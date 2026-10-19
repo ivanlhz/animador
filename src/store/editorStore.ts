@@ -6,7 +6,7 @@ import { createAnimation, createArtboard, createDocument, createId, createShape 
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
-import { findNode, locateNode, moveNodeTo, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
+import { findNode, locateNode, lockedNodeIds, moveNodeTo, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
@@ -388,6 +388,13 @@ export class EditorStore {
     });
   }
 
+  /** Candado de Hierarchy: no es un cambio de diseño, pero se guarda en el documento y se deshace. */
+  toggleLock(nodeId: string): void {
+    this.updateNode(nodeId, (node) => {
+      node.locked = node.locked ? undefined : true;
+    });
+  }
+
   /**
    * Orden de pintado de la selección (o de los ids dados): forward / backward
    * un puesto, front / back hasta el extremo. No crea paso de deshacer si ya
@@ -405,9 +412,10 @@ export class EditorStore {
   /** Flechas: empuja la selección (crea keys de x/y en Animate). */
   nudgeSelection(dx: number, dy: number): void {
     const artboard = this.artboard;
+    const locked = lockedNodeIds(artboard);
     for (const id of this.state.selection) {
       const node = findNode(artboard, id);
-      if (!node) continue;
+      if (!node || locked.has(id)) continue;
       const x = this.displayedValue(node, 'x') as number;
       const y = this.displayedValue(node, 'y') as number;
       this.setProperties(id, { x: x + dx, y: y + dy });

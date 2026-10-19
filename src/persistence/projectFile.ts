@@ -28,6 +28,7 @@ function assertNode(node: unknown, path: string): asserts node is SceneNode {
   if (!isObject(transform) || !['x', 'y', 'scaleX', 'scaleY', 'rotation', 'opacity', 'originX', 'originY'].every((k) => isNumber(transform[k]))) {
     throw new Error(`Transform no válido en ${path}`);
   }
+  if (node.locked !== undefined && typeof node.locked !== 'boolean') throw new Error(`Bloqueo no válido en ${path}`);
   if (node.type === 'group') {
     if (!Array.isArray(node.children)) throw new Error(`Grupo sin children en ${path}`);
     node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`));

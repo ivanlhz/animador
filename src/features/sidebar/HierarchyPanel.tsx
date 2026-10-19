@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { HierarchyContextMenu, type ContextMenuState } from './HierarchyContextMenu';
+import { lockedNodeIds } from '../../model/tree';
 import type { SceneNode } from '../../model/types';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { Icon } from '../common/icons';
@@ -23,6 +24,7 @@ export function HierarchyPanel() {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.selection);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const lockedIds = lockedNodeIds(artboard);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const drag = useHierarchyDrag();
@@ -51,6 +53,8 @@ export function HierarchyPanel() {
     // Arriba lo que se pinta encima, como en Rive.
     [...nodes].reverse().map((node) => {
       const isGroup = node.type === 'group';
+      const locked = lockedIds.has(node.id);
+      const inherited = locked && !node.locked;
       const expanded = isGroup && !collapsed.has(node.id) && node.children.length > 0;
       const dropClass = drag.target?.nodeId === node.id ? `tree__row--drop-${drag.target.position}` : '';
       return (
@@ -107,6 +111,18 @@ export function HierarchyPanel() {
               }}
             >
               <Icon name={node.visible ? 'eye' : 'eyeOff'} size={15} />
+            </button>
+            <button
+              className={`tree__toggle tree__lock ${locked ? 'tree__lock--on' : ''} ${inherited ? 'tree__lock--inherited' : ''}`}
+              title={inherited ? 'Bloqueada por su grupo' : locked ? 'Desbloquear' : 'Bloquear'}
+              aria-label={locked ? 'Desbloquear' : 'Bloquear'}
+              aria-pressed={locked}
+              onClick={(event) => {
+                event.stopPropagation();
+                editorStore.toggleLock(node.id);
+              }}
+            >
+              <Icon name={locked ? 'lock' : 'unlock'} size={15} />
             </button>
           </div>
           {isGroup && !collapsed.has(node.id) && node.children.length > 0 && <ul className="tree">{renderNodes(node.children, depth + 1)}</ul>}

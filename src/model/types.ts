@@ -105,6 +105,8 @@ interface NodeBase {
   id: string;
   name: string;
   visible: boolean;
+  /** Bloqueada en el Stage (no se selecciona ni se mueve con el ratón). Un grupo bloqueado bloquea a sus hijos. */
+  locked?: boolean;
   transform: Transform;
 }
 

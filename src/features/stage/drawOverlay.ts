@@ -2,6 +2,7 @@
 // pluma y artboard en construcción.
 import { applyToPoint, type Matrix } from '../../geometry/matrix';
 import { pathSegments } from '../../geometry/pathOps';
+import { lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import type { EditorMode, ToolId, Viewport } from '../../store/editorStore';
 import { computeGizmo, viewMatrix } from './stageGeometry';
@@ -9,6 +10,7 @@ import type { PenDraft } from './usePenTool';
 
 const ACCENT = '#2563eb';
 const ANIMATE_ACCENT = '#ef4444';
+const LOCKED = '#9ca3af';
 
 export interface OverlayInput {
   artboard: Artboard;
@@ -80,19 +82,24 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
   ctx.fillText(`${artboard.name}  ${artboard.width}×${artboard.height}`, viewport.panX, viewport.panY - 10);
 
+  const locked = lockedNodeIds(artboard);
   selection.forEach((id, index) => {
     const gizmo = computeGizmo(artboard, id, viewport);
     if (!gizmo) return;
     const isPrimary = index === selection.length - 1;
+    const isLocked = locked.has(id);
     if (gizmo.outline.length) {
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = isLocked ? LOCKED : color;
+      ctx.setLineDash(isLocked ? [5, 4] : []);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       gizmo.outline.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       ctx.closePath();
       ctx.stroke();
+      ctx.setLineDash([]);
     }
-    if (!isPrimary || input.tool === 'pen') return;
+    // Bloqueada: solo el contorno, sin manejadores ni origen.
+    if (isLocked || !isPrimary || input.tool === 'pen') return;
     const showScale = input.tool !== 'translate' && input.tool !== 'rotate';
     const showRotate = input.tool !== 'translate' && input.tool !== 'scale';
     for (const handle of gizmo.handles) {

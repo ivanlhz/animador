@@ -2,7 +2,7 @@
 import { applyToPoint, applyToVector, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
-import { findNode, locateNode } from '../../model/tree';
+import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import { buildRenderList, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
@@ -93,11 +93,12 @@ function getHitContext(): CanvasRenderingContext2D | null {
   return hitContext;
 }
 
-/** Forma visible más alta bajo el punto (coordenadas de artboard). */
+/** Forma visible más alta bajo el punto (coordenadas de artboard). Las bloqueadas no se pueden pulsar: el clic pasa a lo que haya detrás. */
 export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): string | null {
   const ctx = getHitContext();
   if (!ctx) return null;
-  const items = buildRenderList(artboard);
+  const locked = lockedNodeIds(artboard);
+  const items = buildRenderList(artboard).filter((item) => !locked.has(item.shape.id));
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (item.opacity <= 0.01 || item.paths.length === 0) continue;

@@ -47,6 +47,20 @@ export function collectNodeIds(nodes: SceneNode[]): Set<string> {
   return ids;
 }
 
+/** Ids de los nodos bloqueados, por sí mismos o porque algún grupo ancestro lo está. */
+export function lockedNodeIds(artboard: Artboard): Set<string> {
+  const ids = new Set<string>();
+  const visit = (nodes: SceneNode[], inherited: boolean) => {
+    for (const node of nodes) {
+      const locked = inherited || node.locked === true;
+      if (locked) ids.add(node.id);
+      if (node.type === 'group') visit(node.children, locked);
+    }
+  };
+  visit(artboard.children, false);
+  return ids;
+}
+
 export function removeNode(artboard: Artboard, nodeId: string): SceneNode | null {
   const location = locateNode(artboard, nodeId);
   if (!location) return null;

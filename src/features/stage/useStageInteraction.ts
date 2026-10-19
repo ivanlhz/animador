@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { applyToPoint, applyToVector, invert, multiply, rotationDeg, translation, type Matrix } from '../../geometry/matrix';
-import { findNode } from '../../model/tree';
+import { findNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Geometry, Vec2 } from '../../model/types';
 import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
@@ -131,7 +131,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
 
     // Select / Translate / Rotate / Scale
-    if (primary) {
+    const locked = lockedNodeIds(displayed);
+    if (primary && !locked.has(primary)) {
       const gizmo = computeGizmo(displayed, primary, viewport);
       const handle = gizmo && hitHandle(gizmo, screen, allowedHandle);
       if (gizmo && handle) {
@@ -142,7 +143,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
     }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
-    if (tool === 'rotate' && primary) {
+    if (tool === 'rotate' && primary && !locked.has(primary)) {
       // Con W, arrastrar en cualquier punto gira la selección.
       editorStore.beginTransaction();
       startHandleDrag('rotate', primary, point, [0, 0]);
@@ -163,7 +164,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
     if (tool === 'select' || tool === 'translate') {
       editorStore.beginTransaction();
-      startMove(point, ids);
+      startMove(point, ids.filter((id) => !locked.has(id)));
     }
   };
 

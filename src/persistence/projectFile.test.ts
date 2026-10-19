@@ -18,6 +18,15 @@ describe('proyecto .anim.json', () => {
     expect(parseProject(serializeProject(document))).toEqual(document);
   });
 
+  it('conserva locked y rechaza un valor que no sea booleano', () => {
+    const document = sampleDocument();
+    document.artboards[0].children[0].locked = true;
+    expect(parseProject(serializeProject(document)).artboards[0].children[0].locked).toBe(true);
+    const broken = JSON.parse(serializeProject(document));
+    broken.document.artboards[0].children[0].locked = 'sí';
+    expect(() => parseProject(JSON.stringify(broken))).toThrow('Bloqueo no válido');
+  });
+
   it('rechaza JSON roto, formato ajeno y capas corruptas con mensajes claros', () => {
     expect(() => parseProject('{')).toThrow('JSON válido');
     expect(() => parseProject(JSON.stringify({ v: '5.7.0', layers: [] }))).toThrow('No es un proyecto');

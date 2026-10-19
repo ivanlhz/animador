@@ -995,3 +995,16 @@ button {
   color: #fff;
   opacity: 0.8;
 }
+
+.tree__lock {
+  opacity: 0.45;
+}
+
+.tree__lock--on {
+  opacity: 1;
+  color: var(--ink);
+}
+
+.tree__lock--inherited {
+  opacity: 0.6;
+}

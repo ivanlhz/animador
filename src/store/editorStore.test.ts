@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyToPoint } from '../geometry/matrix';
-import { findNode } from '../model/tree';
+import { findNode, lockedNodeIds } from '../model/tree';
+import { parseProject, serializeProject } from '../persistence/projectFile';
 import { worldMatrixOf } from '../render/scene';
 import { SHORTCUTS } from '../ui/shortcuts';
 import { EditorStore } from './editorStore';
@@ -223,5 +224,68 @@ describe('orden de capas', () => {
     expect(order()).toBe('ACB');
     press('BracketLeft', true);
     expect(order()).toBe('BAC');
+  });
+});
+
+describe('bloquear capas', () => {
+  function lockedScene() {
+    const store = new EditorStore();
+    const a = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, { x: 5, y: 5 });
+    const b = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, { x: 50, y: 5 });
+    const c = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, { x: 90, y: 5 });
+    store.select([a, b]);
+    store.groupSelection();
+    const group = store.getState().selection[0];
+    return { store, a, b, c, group };
+  }
+
+  it('bloquear un grupo bloquea a sus hijos pero no a sus vecinos', () => {
+    const { store, a, b, c, group } = lockedScene();
+    store.toggleLock(group);
+    const locked = lockedNodeIds(store.artboard);
+    expect([...locked].sort()).toEqual([a, b, group].sort());
+    expect(locked.has(c)).toBe(false);
+    expect(findNode(store.artboard, a)!.locked).toBeUndefined();
+  });
+
+  it('desbloquear el grupo libera a los hijos; un hijo puede estar bloqueado por sí mismo', () => {
+    const { store, a, b, group } = lockedScene();
+    store.toggleLock(a);
+    store.toggleLock(group);
+    store.toggleLock(group);
+    expect([...lockedNodeIds(store.artboard)]).toEqual([a]);
+    expect(lockedNodeIds(store.artboard).has(b)).toBe(false);
+  });
+
+  it('la capa bloqueada se puede seleccionar y editar desde el Inspector (el store)', () => {
+    const { store, c } = lockedScene();
+    store.toggleLock(c);
+    store.select([c]);
+    store.setProperty(c, 'x', 120);
+    expect(store.getState().selection).toEqual([c]);
+    expect(findNode(store.artboard, c)!.transform.x).toBe(120);
+  });
+
+  it('las flechas no empujan una capa bloqueada ni la de un grupo bloqueado', () => {
+    const { store, a, c, group } = lockedScene();
+    store.toggleLock(group);
+    store.toggleLock(c);
+    store.select([a, c]);
+    store.nudgeSelection(10, 0);
+    expect(findNode(store.artboard, a)!.transform.x).toBe(5);
+    expect(findNode(store.artboard, c)!.transform.x).toBe(90);
+  });
+
+  it('el bloqueo se deshace y viaja en el .anim.json', () => {
+    const { store, c, group } = lockedScene();
+    store.toggleLock(group);
+    const restored = parseProject(serializeProject(store.document));
+    expect(findNode(restored.artboards[0], group)!.locked).toBe(true);
+    expect(lockedNodeIds(restored.artboards[0]).size).toBe(3);
+    store.undo();
+    expect(lockedNodeIds(store.artboard).size).toBe(0);
+    store.toggleLock(c);
+    store.redo();
+    expect(lockedNodeIds(store.artboard).has(c)).toBe(true);
   });
 });
