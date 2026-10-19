@@ -2,6 +2,8 @@
 // de Rive (en inglés) para que los tutoriales sirvan tal cual; la ayuda al pasar
 // el ratón va en español. Cambiar un nombre aquí lo cambia en toda la app.
 
+import type { ListenerEvent } from '../model/types';
+
 export interface Label {
   text: string;
   hint: string;
@@ -18,7 +20,28 @@ export const LABELS = {
   assets: label('Assets', 'SVG importados en esta sesión (Ctrl+3)'),
   inspector: label('Inspector', 'Propiedades de la selección'),
   timeline: label('Timeline', 'Keys de la animación seleccionada'),
-  stateMachine: label('State Machine', 'Máquinas de estado: llegan en la fase 2'),
+  stateMachine: label('State Machine', 'Nueva State Machine: estados, transiciones, inputs y listeners. Al seleccionarla, el Graph sustituye al Timeline'),
+  stateMachineGraph: label('State Machine Graph', 'Arrastra una animación de la lista al Graph para crear un estado, o clic derecho. Arrastra desde el asa de un estado hasta otro para crear una transición'),
+  playStateMachine: label('Play SM', 'Ejecutar la State Machine en el Stage: el ratón dispara los listeners (Shift+Space)'),
+  stopStateMachine: label('Stop SM', 'Parar la State Machine y volver a editar (Shift+Space)'),
+  layers: label('Layers', 'Cada layer reproduce un estado a la vez; la de más a la derecha gana si dos animan la misma propiedad'),
+  addLayer: label('+', 'Nueva layer'),
+  inputs: label('Inputs', 'Valores que leen las condiciones de las transiciones. En reproducción se cambian en vivo'),
+  listeners: label('Listeners', 'Eventos del puntero sobre una capa que cambian inputs'),
+  addListener: label('+ Listener', 'Nuevo listener; usa como target la capa seleccionada en Hierarchy o en el Stage'),
+  entry: label('Entry', 'Punto de arranque de la layer'),
+  anyState: label('Any State', 'Sus transiciones se pueden tomar desde cualquier estado y se evalúan primero'),
+  exit: label('Exit', 'Detiene la layer y deja la última pose'),
+  conditions: label('Conditions', 'Todas deben cumplirse (AND). Sin condiciones, la transición se toma al llegar (o al exit time)'),
+  transitionDuration: label('Duration', 'Mezcla entre el estado origen y el destino, en ms o en % de la animación origen. 0 = cambio inmediato'),
+  exitTime: label('Exit Time', 'Espera a que la animación origen llegue a ese punto (en ms o en %). En bucle vale en cada vuelta'),
+  allowExit: label('Allow Exit During Transition', 'Permite tomar otra transición antes de que termine la mezcla'),
+  transitionInterpolation: label('Interpolation', 'Curva de la mezcla'),
+  stateSpeed: label('Speed', 'Velocidad del estado: multiplica la del timeline. Negativa reproduce al revés'),
+  listenTo: label('Listen to', 'Evento del puntero sobre el target'),
+  target: label('Target', 'Capa cuya forma es la zona de impacto (un grupo cuenta con todas sus formas)'),
+  useSelection: label('Use selection', 'Usar como target la capa seleccionada en Hierarchy o en el Stage'),
+  actions: label('Actions', 'Input Change: qué input cambia y a qué valor'),
 
   // Herramientas
   select: label('Select', 'Seleccionar y transformar (V)'),
@@ -101,6 +124,15 @@ export const LABELS = {
 } satisfies Record<string, Label>;
 
 export type LabelId = keyof typeof LABELS;
+
+/** Nombres de Rive para los eventos de los listeners. */
+export const LISTENER_EVENT_LABELS: Record<ListenerEvent, string> = {
+  pointerEnter: 'Pointer Enter',
+  pointerExit: 'Pointer Exit',
+  pointerDown: 'Pointer Down',
+  pointerUp: 'Pointer Up',
+  click: 'Click',
+};
 
 export const PROPERTY_LABELS: Record<string, string> = {
   x: 'X',

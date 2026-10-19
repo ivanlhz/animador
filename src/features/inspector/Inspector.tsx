@@ -4,7 +4,8 @@ import { setOriginKeepingPosition } from '../../model/editing';
 import { LABELS } from '../../ui/labels';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
-import { editorStore } from '../../store/useEditor';
+import { editorStore, useEditor } from '../../store/useEditor';
+import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
 import { PaintEditor } from './PaintEditor';
@@ -82,7 +83,9 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
 }
 
 export function Inspector() {
-  const { node, keyState, setProperty, updateDesign, mode } = useInspector();
+  const { node, keyState, setProperty, updateDesign, mode, keying } = useInspector();
+  const graphSelection = useEditor((s) => (s.activeStateMachineId ? s.graphSelection : null));
+  if (graphSelection) return <StateMachineInspector />;
   if (!node) return <ArtboardInspector />;
 
   const t = node.transform;
@@ -94,7 +97,7 @@ export function Inspector() {
     <aside className="inspector" aria-label={LABELS.inspector.text}>
       <Section title={node.type === 'group' ? 'Group' : 'Shape'} hint={node.name}>
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
-        {mode === 'animate' && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
+        {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
 
       <AlignSection />

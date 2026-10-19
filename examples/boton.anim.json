@@ -1,0 +1,809 @@
+{
+  "format": "animador",
+  "version": 1,
+  "savedAt": "2026-10-19T11:48:25.958Z",
+  "document": {
+    "version": 1,
+    "artboards": [
+      {
+        "id": "artboard_z611x28h",
+        "name": "Botón",
+        "width": 360,
+        "height": 240,
+        "background": [
+          0.96,
+          0.97,
+          0.98,
+          1
+        ],
+        "children": [
+          {
+            "id": "group_soznjzw4",
+            "type": "group",
+            "name": "Botón",
+            "visible": true,
+            "transform": {
+              "x": 180,
+              "y": 120,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "children": [
+              {
+                "id": "shape_4uxb7ixv",
+                "type": "shape",
+                "name": "Fondo",
+                "visible": true,
+                "transform": {
+                  "x": 0,
+                  "y": 0,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "rectangle",
+                  "width": 200,
+                  "height": 64,
+                  "cornerRadius": 32
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.15,
+                      0.39,
+                      0.92,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 4,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              },
+              {
+                "id": "shape_x5adawoy",
+                "type": "shape",
+                "name": "Flecha",
+                "visible": true,
+                "transform": {
+                  "x": 2,
+                  "y": 0,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "path",
+                  "paths": [
+                    {
+                      "vertices": [
+                        [
+                          -7,
+                          -11
+                        ],
+                        [
+                          5,
+                          0
+                        ],
+                        [
+                          -7,
+                          11
+                        ]
+                      ],
+                      "inTangents": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ],
+                      "outTangents": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ],
+                      "closed": false
+                    }
+                  ]
+                },
+                "fill": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.18,
+                      0.47,
+                      0.98,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      1,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "width": 5,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              }
+            ]
+          }
+        ],
+        "animations": [
+          {
+            "id": "anim_yhndx3gx",
+            "name": "Idle",
+            "fps": 60,
+            "durationFrames": 120,
+            "loop": "loop",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleX",
+                "keyframes": [
+                  {
+                    "id": "key_7zu6xyf0",
+                    "frame": 0,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_3ap1xphw",
+                    "frame": 60,
+                    "value": 1.02,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_tf5x5fay",
+                    "frame": 120,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_0gz1z0em",
+                    "frame": 0,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_gi5o68bk",
+                    "frame": 60,
+                    "value": 1.02,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_nms98521",
+                    "frame": 120,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_4uxb7ixv",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "key_pxrth16v",
+                    "frame": 0,
+                    "value": [
+                      0.15,
+                      0.39,
+                      0.92,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "anim_pm0t2qxv",
+            "name": "Hover",
+            "fps": 60,
+            "durationFrames": 18,
+            "loop": "oneShot",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleX",
+                "keyframes": [
+                  {
+                    "id": "key_5ow5bsqt",
+                    "frame": 0,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_masgcyu6",
+                    "frame": 18,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_s85ilvvk",
+                    "frame": 0,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_6fbcm78i",
+                    "frame": 18,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_4uxb7ixv",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "key_nkjzz27q",
+                    "frame": 0,
+                    "value": [
+                      0.15,
+                      0.39,
+                      0.92,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_l9hrkdxp",
+                    "frame": 18,
+                    "value": [
+                      0.24,
+                      0.52,
+                      0.98,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "anim_22ytmp8v",
+            "name": "Press",
+            "fps": 60,
+            "durationFrames": 24,
+            "loop": "oneShot",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleX",
+                "keyframes": [
+                  {
+                    "id": "key_7evqudzq",
+                    "frame": 0,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_b4he8r0l",
+                    "frame": 6,
+                    "value": 0.92,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.34,
+                      "y1": 1.56,
+                      "x2": 0.64,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_b02hvy46",
+                    "frame": 24,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "group_soznjzw4",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_98s0j0au",
+                    "frame": 0,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_pd9lak8b",
+                    "frame": 6,
+                    "value": 0.92,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.34,
+                      "y1": 1.56,
+                      "x2": 0.64,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_kuuctc0e",
+                    "frame": 24,
+                    "value": 1.08,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_4uxb7ixv",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "key_8qravazq",
+                    "frame": 0,
+                    "value": [
+                      0.24,
+                      0.52,
+                      0.98,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_ws95v3ze",
+                    "frame": 6,
+                    "value": [
+                      0.1,
+                      0.27,
+                      0.7,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_stgsbd64",
+                    "frame": 24,
+                    "value": [
+                      0.24,
+                      0.52,
+                      0.98,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "stateMachines": [
+          {
+            "id": "sm_9ydjixp0",
+            "name": "Botón",
+            "layers": [
+              {
+                "id": "layer_9qfqlt4h",
+                "name": "Layer 1",
+                "states": [
+                  {
+                    "id": "state_re2dpmig",
+                    "kind": "entry",
+                    "position": [
+                      40,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_3f6bknx0",
+                    "kind": "anyState",
+                    "position": [
+                      40,
+                      200
+                    ]
+                  },
+                  {
+                    "id": "state_51086d6v",
+                    "kind": "exit",
+                    "position": [
+                      640,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_j4sstvna",
+                    "kind": "animation",
+                    "name": "Idle",
+                    "animationId": "anim_yhndx3gx",
+                    "speed": 1,
+                    "position": [
+                      240,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_7u43hrtu",
+                    "kind": "animation",
+                    "name": "Hover",
+                    "animationId": "anim_pm0t2qxv",
+                    "speed": 1,
+                    "position": [
+                      480,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_y1ucb5lq",
+                    "kind": "animation",
+                    "name": "Press",
+                    "animationId": "anim_22ytmp8v",
+                    "speed": 1,
+                    "position": [
+                      360,
+                      200
+                    ]
+                  }
+                ],
+                "transitions": [
+                  {
+                    "id": "transition_9djhhz2z",
+                    "fromId": "state_re2dpmig",
+                    "toId": "state_j4sstvna",
+                    "conditions": [],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "transition_312zlsgd",
+                    "fromId": "state_j4sstvna",
+                    "toId": "state_7u43hrtu",
+                    "conditions": [
+                      {
+                        "id": "cond_ka0faypq",
+                        "inputId": "input_k3vrnszx",
+                        "op": "==",
+                        "value": true
+                      }
+                    ],
+                    "duration": {
+                      "value": 150,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    },
+                    "allowExitDuringTransition": true
+                  },
+                  {
+                    "id": "transition_f96dt0g2",
+                    "fromId": "state_7u43hrtu",
+                    "toId": "state_j4sstvna",
+                    "conditions": [
+                      {
+                        "id": "cond_7b2towem",
+                        "inputId": "input_k3vrnszx",
+                        "op": "==",
+                        "value": false
+                      }
+                    ],
+                    "duration": {
+                      "value": 200,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    },
+                    "allowExitDuringTransition": true
+                  },
+                  {
+                    "id": "transition_sfy060c3",
+                    "fromId": "state_3f6bknx0",
+                    "toId": "state_y1ucb5lq",
+                    "conditions": [
+                      {
+                        "id": "cond_l5yaq3lu",
+                        "inputId": "input_9pf24wdq"
+                      }
+                    ],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "transition_3ynexan0",
+                    "fromId": "state_y1ucb5lq",
+                    "toId": "state_7u43hrtu",
+                    "conditions": [
+                      {
+                        "id": "cond_v44z1efu",
+                        "inputId": "input_k3vrnszx",
+                        "op": "==",
+                        "value": true
+                      }
+                    ],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    },
+                    "exitTime": {
+                      "value": 100,
+                      "unit": "percent"
+                    }
+                  },
+                  {
+                    "id": "transition_rtodr64g",
+                    "fromId": "state_y1ucb5lq",
+                    "toId": "state_j4sstvna",
+                    "conditions": [
+                      {
+                        "id": "cond_0x5k7vuk",
+                        "inputId": "input_k3vrnszx",
+                        "op": "==",
+                        "value": false
+                      }
+                    ],
+                    "duration": {
+                      "value": 200,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    },
+                    "exitTime": {
+                      "value": 100,
+                      "unit": "percent"
+                    },
+                    "allowExitDuringTransition": true
+                  }
+                ]
+              }
+            ],
+            "inputs": [
+              {
+                "id": "input_k3vrnszx",
+                "name": "hover",
+                "type": "boolean",
+                "defaultValue": false
+              },
+              {
+                "id": "input_9pf24wdq",
+                "name": "press",
+                "type": "trigger"
+              }
+            ],
+            "listeners": [
+              {
+                "id": "listener_t1808p1p",
+                "name": "Hover in",
+                "targetId": "group_soznjzw4",
+                "event": "pointerEnter",
+                "actions": [
+                  {
+                    "id": "action_aplu3vvi",
+                    "inputId": "input_k3vrnszx",
+                    "type": "setBoolean",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "id": "listener_y8wjgjlz",
+                "name": "Hover out",
+                "targetId": "group_soznjzw4",
+                "event": "pointerExit",
+                "actions": [
+                  {
+                    "id": "action_d920i377",
+                    "inputId": "input_k3vrnszx",
+                    "type": "setBoolean",
+                    "value": false
+                  }
+                ]
+              },
+              {
+                "id": "listener_f3ea1xl4",
+                "name": "Press",
+                "targetId": "group_soznjzw4",
+                "event": "pointerDown",
+                "actions": [
+                  {
+                    "id": "action_u2e9jm3w",
+                    "inputId": "input_9pf24wdq",
+                    "type": "fireTrigger"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "defaultInterpolation": {
+      "type": "linear"
+    }
+  }
+}

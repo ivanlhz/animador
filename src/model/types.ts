@@ -194,6 +194,104 @@ export interface Artboard {
   lockAspect?: boolean;
   children: SceneNode[];
   animations: Animation[];
+  stateMachines: StateMachine[];
+}
+
+// ---- State Machine (vocabulario y semántica del runtime de Rive) ----
+
+export type StateMachineInput =
+  | { id: string; name: string; type: 'boolean'; defaultValue: boolean }
+  | { id: string; name: string; type: 'number'; defaultValue: number }
+  | { id: string; name: string; type: 'trigger' };
+
+export type InputType = StateMachineInput['type'];
+export type InputValue = boolean | number;
+
+export type ConditionOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
+
+/** Boolean: == / != contra true o false. Number: los seis operadores. Trigger: sin op ni value. */
+export interface TransitionCondition {
+  id: string;
+  inputId: string;
+  op?: ConditionOperator;
+  value?: InputValue;
+}
+
+/** Duración o exit time: en ms o en % de la animación del estado origen. */
+export interface TimeAmount {
+  value: number;
+  unit: 'ms' | 'percent';
+}
+
+export interface StateTransition {
+  id: string;
+  fromId: string;
+  toId: string;
+  /** Todas deben cumplirse (AND). Varias transiciones entre los mismos estados dan OR. */
+  conditions: TransitionCondition[];
+  /** Mezcla entre el estado origen y el destino. 0 = cambio inmediato. */
+  duration: TimeAmount;
+  /** Si existe, la transición espera a que el origen llegue a ese punto. */
+  exitTime?: TimeAmount;
+  /** Curva de la mezcla. */
+  interpolation: Interpolation;
+  /** Allow Exit During Transition de Rive: sin él, la mezcla termina antes de evaluar otra transición. */
+  allowExitDuringTransition?: boolean;
+}
+
+interface LayerStateBase {
+  id: string;
+  /** Posición en el Graph (solo editor). */
+  position: Vec2;
+}
+
+export type LayerState =
+  | (LayerStateBase & { kind: 'entry' })
+  | (LayerStateBase & { kind: 'anyState' })
+  | (LayerStateBase & { kind: 'exit' })
+  | (LayerStateBase & { kind: 'animation'; name: string; animationId: string | null; speed: number });
+
+export type LayerStateKind = LayerState['kind'];
+export type AnimationLayerState = Extract<LayerState, { kind: 'animation' }>;
+
+export interface StateMachineLayer {
+  id: string;
+  name: string;
+  states: LayerState[];
+  /** El orden es la prioridad entre las transiciones que salen de un mismo estado. */
+  transitions: StateTransition[];
+}
+
+export const LISTENER_EVENTS = ['pointerEnter', 'pointerExit', 'pointerDown', 'pointerUp', 'click'] as const;
+export type ListenerEvent = (typeof LISTENER_EVENTS)[number];
+
+/** Input Change de Rive: Boolean (true, false o toggle), Number (valor fijo) o Trigger (fire). */
+export type ListenerAction =
+  | { id: string; inputId: string; type: 'setBoolean'; value: boolean }
+  | { id: string; inputId: string; type: 'toggleBoolean' }
+  | { id: string; inputId: string; type: 'setNumber'; value: number }
+  | { id: string; inputId: string; type: 'fireTrigger' };
+
+/** Una acción sin id (lo conserva quien la sustituye). */
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
+export type ListenerActionDraft = WithoutId<ListenerAction>;
+
+export interface StateMachineListener {
+  id: string;
+  name: string;
+  /** Nodo cuya forma (o las de sus hijos, si es un grupo) es la zona de impacto. */
+  targetId: string | null;
+  event: ListenerEvent;
+  actions: ListenerAction[];
+}
+
+export interface StateMachine {
+  id: string;
+  name: string;
+  /** Se aplican en orden: la de abajo gana en conflicto. */
+  layers: StateMachineLayer[];
+  inputs: StateMachineInput[];
+  listeners: StateMachineListener[];
 }
 
 export interface AnimDocument {

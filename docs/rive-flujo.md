@@ -157,6 +157,12 @@ Fuentes [OK]: .../state-machine/state-machine.md, states.md, transitions.md, lay
   - Acciones: View Model Change, Input Change (deprecated), Align Target (Preserve Offset), Focus, Report Event y Scripted Action.
   - Para el MVP de fase 2 bastan Pointer Enter, Exit, Down, Up y Click, con acción Input Change (Boolean/Number/Trigger).
 
+### 5.1 Lo que implementa animador (fase 2a, F18 a F25)
+- Modelo (`src/model/types.ts`): StateMachine > layers (states, transitions), inputs, listeners. Single Animation sin loop propio (usa el de la animación, como `AnimationState` en Rive, que solo guarda `animationId`). Sin 1D/Additive Blend, Actions de estado, Randomize, Pause Source When Exiting ni Disable.
+- Motor (`src/engine/stateMachine.ts`) con la semántica leída en rive-runtime (`src/animation/state_machine_instance.cpp`, `state_transition.cpp`) [OK, código fuente]: Any State antes que el estado actual; primera transición permitida de la lista; no se cambia de estado durante una mezcla salvo `EnableEarlyExit` (Allow Exit During Transition); exit time contado desde la vuelta en curso en animaciones en bucle; duración y exit time en % sobre la animación del estado origen; el frame que sale de Entry no suma tiempo al estado nuevo; un trigger usado por una layer no vale otra vez en esa layer el mismo frame, pero un trigger que no se ha usado sí vale en el segundo cambio de estado del mismo frame (A -> B sin condiciones y B -> C con trigger llegan a C); el exit time mide el tiempo reproducido en el sentido de la reproducción (`m_totalTime += abs(delta)` en `linear_animation_instance.cpp`), así que también se cumple con speed negativa; una transición con duración guarda los valores del momento en que empieza (AnimationReset, `animation_reset_factory.cpp`) y mezcla desde ellos sin acumular entre frames; lo que solo animaba el origen conserva su último valor.
+- Versiones de rive-runtime [OK, historial de `src/animation/state_machine_instance.cpp`]: hasta principios de 2025 el bucle era `for (int i = 0; updateState(i != 0); i++)` y a partir del segundo cambio de estado de un frame se ignoraban todas las condiciones de trigger (`ignoreTriggers`; presente en 71ab91aa de 2023, 2c45ce80 de 2024-06 y 35ce3833 de 2025-01). En 6009196e (2025-06) ya es `updateState()` y desde entonces solo se bloquea el trigger que esa layer ya gastó (`isUsedInLayer` en `transition_trigger_condition.cpp`), igual en c4d2c6cb (2026-10). animador sigue la versión actual; un runtime anterior a 2025 se quedaría en B en el caso de arriba.
+- Listeners: Pointer Enter, Exit, Down, Up y Click con acción Input Change (Boolean true / false / toggle, Number fijo, Trigger fire). Hit-testing contra la geometría completa del target (sin Trim Path; un grupo cuenta con sus formas). Sin Opaque Target, Pointer Move ni Drag.
+
 ## 6. Bones, meshes y constraints
 Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.
 - Bones: forman una cadena (cada nuevo bone es hijo del anterior). Solo el bone raíz tiene X/Y; el resto tiene longitud y rotación relativas. Pueden mover un elemento rígidamente (parenting), deformar paths vectoriales o deformar imágenes mediante un mesh.
@@ -189,7 +195,8 @@ Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactiv
 | MVP | Interpolación Linear/Hold/Cubic, Interpolation panel | Easing de los tutoriales |
 | MVP | Animations list, varias animaciones por artboard, Work Area, Show Only Selected | Organizar |
 | MVP | Atajos: V Q W E R O P A G (T llega con Text en fase 2), Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
-| Fase 2 | State Machine: layers, Entry/Any/Exit, Single Animation, transitions con condiciones, Inputs Boolean/Number/Trigger, Listeners Pointer | Los tutoriales 2 y 4 la piden |
+| Fase 2a (hecho) | State Machine: layers, Entry/Any/Exit, Single Animation, transitions con condiciones, Inputs Boolean/Number/Trigger, Listeners Pointer, editable y reproducible en el editor | Los tutoriales 2 y 4 la piden |
+| Fase 2b | Exportar la State Machine (.riv o dotLottie con state machines) | Llevarla a las apps |
 | Fase 2 | Graph Editor (Shift+F3), Cubic Value, Elastic | Easing avanzado |
 | Fase 2 | Trim Path y Dashed, Draw Order, Text, Pen/Edit Vertices avanzado | Efectos típicos |
 | Después | Bones, Weights, Meshes, IK y demás constraints, Joysticks | Rigging |

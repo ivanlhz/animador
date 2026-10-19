@@ -1486,3 +1486,405 @@ button {
 .cp__new span {
   flex: 1;
 }
+
+/* ---------- State Machine ---------- */
+.list-row__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--ink-faint);
+}
+
+.list-row[data-kind='stateMachine'] .list-row__icon {
+  color: var(--accent);
+}
+
+.sm-panel__side {
+  width: 270px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  min-height: 0;
+}
+
+.sm-side .list-row {
+  min-height: 36px;
+}
+
+.sm-panel__controls {
+  flex-wrap: nowrap;
+  gap: 16px;
+}
+
+.sm-panel__name {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sm-panel__play {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sm-layers {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.sm-layers__tab {
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid transparent;
+}
+
+.sm-layers__tab--active {
+  border-bottom-color: var(--accent);
+}
+
+.sm-layers__tab button[role='tab'] {
+  border: 0;
+  background: transparent;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.sm-layers__tab--active button[role='tab'] {
+  color: var(--ink);
+}
+
+.sm-layers__tab input {
+  width: 110px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  outline: 1px solid var(--accent);
+  background: var(--paper);
+}
+
+.sm-layers__action,
+.sm-layers__add {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 0;
+}
+
+.sm-layers__action:hover,
+.sm-layers__add:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.sm-layers__action:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.sm-graph {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  min-height: 0;
+  background: var(--stage);
+}
+
+.sm-graph__canvas {
+  position: relative;
+}
+
+.sm-graph__edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.sm-graph__menu {
+  position: fixed;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+/* Con alto máximo, los items no se encogen: el menú hace scroll. */
+.sm-graph__menu > * {
+  flex-shrink: 0;
+}
+
+.sm-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.sm-edge__line {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+
+.sm-edge--selected .sm-edge__line {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.sm-edge--active .sm-edge__line {
+  stroke: var(--success);
+  stroke-width: 2.6;
+}
+
+.sm-arrow path {
+  fill: var(--ink-faint);
+}
+
+.sm-arrow--selected path {
+  fill: var(--accent);
+}
+
+.sm-arrow--active path {
+  fill: var(--success);
+}
+
+.sm-edge__count {
+  pointer-events: none;
+}
+
+.sm-edge__count circle {
+  fill: var(--paper);
+  stroke: var(--ink-faint);
+}
+
+.sm-edge--selected .sm-edge__count circle {
+  stroke: var(--accent);
+}
+
+.sm-edge__count text {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.sm-edge__draft {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.sm-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: grab;
+  user-select: none;
+  overflow: visible;
+}
+
+.sm-node--entry {
+  border-left-color: var(--success);
+}
+
+.sm-node--anyState {
+  border-left-color: var(--accent);
+}
+
+.sm-node--exit {
+  border-left-color: var(--danger);
+}
+
+.sm-node--selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sm-node--active {
+  border-color: var(--success);
+  box-shadow: 0 0 0 1px var(--success);
+}
+
+.sm-node--leaving {
+  border-style: dashed;
+  border-color: var(--success);
+}
+
+.sm-node__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.sm-node__meta {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.sm-node__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--success);
+}
+
+.sm-node__handle {
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--paper);
+  cursor: crosshair;
+  opacity: 0;
+}
+
+.sm-node:hover .sm-node__handle,
+.sm-node--selected .sm-node__handle {
+  opacity: 1;
+}
+
+.sm-input__type {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.sm-input__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.sm-input__number {
+  width: 76px;
+}
+
+.sm-input__fire {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.sm-condition {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sm-condition .select {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.sm-condition .number-field {
+  flex: 1;
+}
+
+.sm-condition__trigger {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.sm-icon-action {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+.sm-icon-action:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.sm-amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sm-amount .number-field {
+  width: 80px;
+}
+
+.sm-exit-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sm-transition-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sm-parallel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.sm-use-selection {
+  margin: 0 0 12px 106px;
+}
+
+.sm-transition-row {
+  padding-left: 4px;
+}
+
+/* Los controles de valor de un input no son la caja de renombrar de .list-row. */
+.sm-input input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px;
+  outline: 0;
+  accent-color: var(--accent);
+}
+
+.sm-input .number-field input {
+  height: auto;
+  outline: 0;
+  background: transparent;
+}

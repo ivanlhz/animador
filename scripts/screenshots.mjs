@@ -101,7 +101,8 @@ assert('El Lottie descargado es bodymovin con capas', Array.isArray(exported.lay
 // Test Lottie: lottie-web reproduce el JSON exportado
 await page.getByRole('button', { name: 'Test Lottie' }).first().click();
 const status = page.getByTestId('lottie-comparison-status');
-await status.waitFor({ timeout: 10000 });
+// lottie-web se carga bajo demanda: con Vite en frío la primera vez tarda en transformarse.
+await status.waitFor({ timeout: 60000 });
 await page.waitForTimeout(600);
 const lottiePaths = await page.locator('[data-testid="lottie-player"] svg path').count();
 const statusText = await status.textContent();

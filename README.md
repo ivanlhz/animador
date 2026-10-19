@@ -23,6 +23,7 @@ Otros comandos:
 | `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
 | `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
 | `node scripts\capture-hierarchy.mjs` | Capturas de Hierarchy (reposo, hover, selección múltiple y arrastre) en los dos temas en `evidence\`; sale con código 1 si algo falla |
+| `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas 26 y 27 en `evidence\` y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
 | `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align y tema con contraste medido; sale con código 1 si alguna falla |
 
 ## Cómo se usa
@@ -39,6 +40,15 @@ Otros comandos:
 9. **Cadena de proporción**: a la derecha de Scale (X/Y), de Size (W/H) de rectángulos y elipses y de Size del artboard hay un botón de cadena. Activada, cambiar un valor (escribiendo, arrastrando el prefijo, con las flechas o con los manejadores del Stage) escala el otro en la misma proporción, en un solo paso de deshacer; en Animate, Scale crea las keys de X e Y a la vez. Scale y Size tienen cadenas independientes, se guardan en el `.anim.json` (`lockScale`, `lockAspect`) y empiezan desactivadas.
 10. **Align**: la sección Align del Inspector alinea a izquierda, centro, derecha, arriba, medio y abajo. Un elemento se alinea al artboard; varios, a la caja que los envuelve. Distribute (horizontal y vertical) reparte espacios iguales y necesita 3 elementos para mover algo. Atajos de Rive: Shift+A / D (izquierda, derecha), Shift+W / S (arriba, abajo), Shift+H (centro horizontal) y Shift+V (medio vertical). En Animate crea keys de posición.
 11. **Tema**: el botón de la barra (sol, luna o monitor) elige Light, Dark o System. El oscuro es el predeterminado y la preferencia se guarda en el navegador.
+12. **State Machine** (como en Rive; de momento se edita y se prueba dentro del editor, todavía no se exporta):
+    - En Animations, **+ State Machine** crea una y el **Graph** sustituye al Timeline. Doble clic renombra; la papelera la borra.
+    - **Estados**: arrastra una animación de la lista al Graph, o clic derecho en el Graph (Add Empty State o Add State: nombre). Entry, Any State y Exit están siempre (no se borran). Los nodos se arrastran.
+    - **Transiciones**: arrastra desde el asa (el círculo a la derecha del estado) hasta el destino. Son de un solo sentido; si hay varias entre los mismos estados, la flecha lleva un contador y valen como OR. En el Inspector: **Conditions** (AND; Boolean con == / !=, Number con ==, !=, >, >=, <, <=, Trigger sin operador), **Duration** de la mezcla en ms o en %, **Exit Time** opcional en ms o en %, **Interpolation** y **Allow Exit During Transition**. Supr borra el estado o la transición seleccionados.
+    - **Layers**: pestañas encima del Graph con +, doble clic para renombrar, flechas para reordenar y papelera. Cada layer reproduce un estado a la vez; si dos animan la misma propiedad gana la de la derecha (la de abajo en Rive).
+    - **Inputs** (panel izquierdo): + Input crea Boolean, Number o Trigger; doble clic renombra y el control fija el valor por defecto.
+    - **Listeners**: selecciona la capa en Hierarchy o en el Stage y pulsa + Listener; en el Inspector eliges Target (o Use selection), Listen to (Pointer Enter, Exit, Down, Up o Click) y las acciones Input Change.
+    - **Play SM** (o Shift+Space; Space con el Graph abierto) ejecuta la máquina en el Stage: el ratón dispara los listeners, el panel Inputs cambia valores y dispara triggers en vivo, y el Graph marca el estado activo (borde verde y barra de progreso), el que se abandona (discontinuo) y la transición en curso.
+    - Semántica del runtime de Rive: Any State se evalúa primero, gana la primera transición permitida de la lista, los triggers se apagan al final de cada frame y, mientras dura una mezcla, no se sale del estado salvo con Allow Exit During Transition. El ejemplo `examples\boton.anim.json` (Idle, Hover, Press con hover y press) lo usa en las mezclas de hover para que un clic rápido no se pierda.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).
 
@@ -114,15 +124,15 @@ LottieView(animation: .named("me-gusta-like"))
 ## Estructura
 
 ```
-src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe), árbol y orden de capas, Align
-src/engine       Evaluación de keys en el tiempo, easings y modos de bucle
-src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path
+src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine), árbol y orden de capas, Align
+src/engine       Evaluación de keys en el tiempo, easings, modos de bucle y motor de la State Machine (sin React)
+src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path y hit-testing sin canvas (listeners)
 src/render       Pintado Canvas2D
 src/export       Exportador Lottie y la sonda que lee lo que pinta lottie-web
 src/importers    Importador de SVG
 src/presets      Presets de un clic
 src/store        Estado del editor con deshacer/rehacer
-src/features     Interfaz por zonas (toolbar, sidebar, stage, inspector, timeline, dialogs), con la lógica en hooks
+src/features     Interfaz por zonas (toolbar, sidebar, stage, inspector, timeline, stateMachine, dialogs), con la lógica en hooks
 src/ui           Textos (labels.ts), atajos (shortcuts.ts), medidas (layout.ts), color (color.ts) y tema (theme.ts, variables CSS en styles.css) en un solo sitio
 docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
 ```

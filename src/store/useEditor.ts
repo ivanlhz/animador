@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { resolveArtboard } from '../engine/evaluate';
 import { readAutosave } from '../persistence/projectFile';
-import type { Animation, Artboard } from '../model/types';
+import type { Animation, Artboard, StateMachine, StateMachineLayer } from '../model/types';
 import { EditorStore, type EditorState } from './editorStore';
 
 /** Store único de la app. Arranca con el autoguardado si lo hay. */
@@ -24,11 +24,31 @@ export function useActiveAnimation(): Animation | null {
   return useMemo(() => artboard.animations.find((a) => a.id === animationId) ?? null, [artboard, animationId]);
 }
 
-/** Artboard tal como se ve: en Animate, evaluado en el playhead; en Design, el de diseño. */
+export function useActiveStateMachine(): StateMachine | null {
+  const artboard = useActiveArtboard();
+  const machineId = useEditor((s) => s.activeStateMachineId);
+  return useMemo(() => artboard.stateMachines.find((m) => m.id === machineId) ?? null, [artboard, machineId]);
+}
+
+export function useActiveLayer(): StateMachineLayer | null {
+  const machine = useActiveStateMachine();
+  const layerId = useEditor((s) => s.activeLayerId);
+  return useMemo(() => machine?.layers.find((l) => l.id === layerId) ?? machine?.layers[0] ?? null, [machine, layerId]);
+}
+
+/**
+ * Artboard tal como se ve: con una State Machine en reproducción, su pose; en
+ * Animate con un timeline, evaluado en el playhead; si no, el de diseño.
+ */
 export function useDisplayedArtboard(): Artboard {
   const artboard = useActiveArtboard();
   const animation = useActiveAnimation();
   const mode = useEditor((s) => s.mode);
   const frame = useEditor((s) => s.playheadFrame);
-  return useMemo(() => (mode === 'animate' ? resolveArtboard(artboard, animation, frame) : artboard), [artboard, animation, mode, frame]);
+  const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
+  const pose = useEditor((s) => s.smPlayback?.pose ?? null);
+  return useMemo(() => {
+    if (pose) return pose;
+    return mode === 'animate' && !graphOpen ? resolveArtboard(artboard, animation, frame) : artboard;
+  }, [artboard, animation, mode, frame, graphOpen, pose]);
 }

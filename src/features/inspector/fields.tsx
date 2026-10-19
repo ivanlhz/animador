@@ -79,6 +79,33 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
   );
 }
 
+/**
+ * Nombre editable: Enter o salir del campo guardan si cambió; Esc cancela y
+ * vuelve al nombre anterior (como renombrar en la lista de Animations o en las layers).
+ */
+export function NameField({ value, label, onCommit }: { value: string; label: string; onCommit: (name: string) => void }) {
+  return (
+    <input
+      key={value}
+      className="select"
+      aria-label={label}
+      defaultValue={value}
+      onBlur={(event) => {
+        const name = event.target.value.trim();
+        if (name && name !== value) onCommit(name);
+        else event.target.value = value;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') {
+          event.currentTarget.value = value;
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 /** Cadena de proporción a la derecha de un par de campos. */
 export function AspectLock({ locked, onToggle }: { locked: boolean; onToggle: () => void }) {
   const label = locked ? 'Proporción bloqueada: un valor arrastra al otro' : 'Proporción libre: cada valor es independiente';

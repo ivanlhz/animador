@@ -14,22 +14,25 @@ export function useInspector() {
   const selection = useEditor((s) => s.selection);
   const frame = useEditor((s) => Math.round(s.playheadFrame));
   const mode = useEditor((s) => s.mode);
+  const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
   const nodeId = selection[selection.length - 1] ?? null;
   const node: SceneNode | null = nodeId ? findNode(displayed, nodeId) : null;
 
   const keyStates = useMemo(() => {
     const states = new Map<AnimatableProperty, KeyState>();
-    if (!animation || !nodeId) return states;
+    if (!animation || !nodeId || graphOpen) return states;
     for (const track of animation.tracks) {
       if (track.nodeId !== nodeId || track.keyframes.length === 0) continue;
       states.set(track.property, track.keyframes.some((k) => k.frame === frame) ? 'onKey' : 'animated');
     }
     return states;
-  }, [animation, nodeId, frame]);
+  }, [animation, nodeId, frame, graphOpen]);
 
   return {
     node,
     mode,
+    /** Tocar una propiedad crea key: Animate con un timeline (no con el Graph abierto). */
+    keying: mode === 'animate' && animation !== null && !graphOpen,
     keyState: (property: AnimatableProperty): KeyState => keyStates.get(property) ?? 'none',
     setProperty: (property: AnimatableProperty, value: KeyframeValue, transient = false) => {
       if (nodeId) editorStore.setProperty(nodeId, property, value, { transient });

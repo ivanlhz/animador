@@ -1,0 +1,385 @@
+// Motor de la State Machine, sin React. Sigue la semántica del runtime de Rive
+// (rive-runtime: src/animation/state_machine_instance.cpp y state_transition.cpp):
+// - Cada advance: avanza el reloj del estado, la mezcla y, si hace falta, el estado
+//   origen; después busca transiciones (Any State primero, luego el estado actual)
+//   hasta que ninguna se cumple. La primera permitida de la lista gana.
+// - Mientras dura una mezcla no se buscan transiciones salvo que la que mezcla tenga
+//   Allow Exit During Transition. Un trigger que ya usó una layer no vuelve a valer
+//   en esa layer el mismo frame, y todos se apagan al final del advance.
+// - La pose persiste entre frames (como el artboard mutable de Rive): Exit deja la
+//   última pose y lo que solo animaba el estado origen conserva su último valor.
+// - Una transición con duración guarda los valores del momento en que empieza
+//   (AnimationReset, animation_reset_factory.cpp) y los reescribe antes de cada
+//   mezcla: origen al 100 % y destino con el peso de la mezcla, sin acumular.
+import { hitTestNode } from '../geometry/hitTest';
+import { readProperty, supportsProperty, writeProperty } from '../model/properties';
+import { walkNodes } from '../model/tree';
+import type {
+  AnimatableProperty,
+  Animation,
+  Artboard,
+  InputValue,
+  KeyframeValue,
+  LayerState,
+  ListenerAction,
+  SceneNode,
+  StateMachine,
+  StateMachineLayer,
+  StateTransition,
+  TimeAmount,
+  TransitionCondition,
+  Vec2,
+} from '../model/types';
+import { easeProgress } from './easing';
+import { cloneNode, evaluateTrack, frameAtTime, interpolateValue, playbackRange } from './evaluate';
+
+const MAX_ITERATIONS = 100;
+
+interface StateRun {
+  state: LayerState;
+  animation: Animation | null;
+  /** Segundos del estado ya multiplicados por su speed (la del timeline la aplica frameAtTime). Negativo si va al revés. */
+  time: number;
+  /**
+   * Segundos de timeline reproducidos en el sentido de la reproducción, siempre
+   * crecientes (m_totalTime += abs(delta) en LinearAnimationInstance de Rive).
+   * Es lo que mide el exit time.
+   */
+  played: number;
+  lastPlayed: number;
+}
+
+interface LayerRun {
+  layer: StateMachineLayer;
+  current: StateRun | null;
+  from: StateRun | null;
+  transition: StateTransition | null;
+  mix: number;
+  mixFrom: number;
+  /** Triggers que esta layer ya gastó en el frame. */
+  usedTriggers: Set<string>;
+  /**
+   * AnimationReset de Rive: valores de lo que animan el origen y el destino al
+   * empezar una transición con duración. Se reescriben antes de cada mezcla para
+   * que mezclar no acumule de un frame al siguiente.
+   */
+  baseline: Map<string, { nodeId: string; property: AnimatableProperty; value: KeyframeValue }> | null;
+}
+
+export interface LayerSnapshot {
+  layerId: string;
+  stateId: string | null;
+  /** Estado del que se sale mientras dura la mezcla. */
+  fromStateId: string | null;
+  /** Transición en curso (mezcla sin terminar). */
+  transitionId: string | null;
+  mix: number;
+  /** Segundos de timeline que lleva reproducidos el estado actual (siempre crecientes, también al revés). */
+  time: number;
+}
+
+export interface StateMachineSnapshot {
+  layers: LayerSnapshot[];
+  inputs: Record<string, InputValue>;
+}
+
+export type PointerKind = 'move' | 'down' | 'up' | 'leave';
+
+const durationSeconds = (animation: Animation) => {
+  const [start, end] = playbackRange(animation);
+  return (end - start) / animation.fps;
+};
+
+/** Reloj del timeline en segundos, con su Playback Speed. */
+
+function amountSeconds(amount: TimeAmount, run: StateRun | null): number {
+  if (amount.unit === 'ms') return amount.value / 1000;
+  return run?.animation ? (amount.value / 100) * durationSeconds(run.animation) : 0;
+}
+
+export class StateMachineInstance {
+  private readonly designNodes = new Map<string, SceneNode>();
+  private readonly animations: Map<string, Animation>;
+  private readonly values = new Map<string, InputValue>();
+  private readonly layers: LayerRun[];
+  /** Valores que la máquina ha escrito: nodeId -> propiedad -> valor. */
+  private readonly overrides = new Map<string, Map<AnimatableProperty, KeyframeValue>>();
+  private cachedPose: Artboard | null = null;
+  private readonly hovered = new Set<string>();
+  private readonly pressed = new Set<string>();
+
+  constructor(
+    private readonly artboard: Artboard,
+    readonly machine: StateMachine,
+  ) {
+    walkNodes(artboard.children, (node) => this.designNodes.set(node.id, node));
+    this.animations = new Map(artboard.animations.map((a) => [a.id, a]));
+    for (const input of machine.inputs) this.values.set(input.id, input.type === 'trigger' ? false : input.defaultValue);
+    this.layers = machine.layers.map((layer) => ({
+      layer,
+      current: this.makeRun(layer.states.find((s) => s.kind === 'entry') ?? null),
+      from: null,
+      transition: null,
+      mix: 1,
+      mixFrom: 1,
+      usedTriggers: new Set(),
+      baseline: null,
+    }));
+  }
+
+  // ---- inputs ----
+  getInput(inputId: string): InputValue | undefined {
+    return this.values.get(inputId);
+  }
+
+  setInput(inputId: string, value: InputValue): void {
+    const input = this.machine.inputs.find((i) => i.id === inputId);
+    if (!input || input.type === 'trigger') return;
+    this.values.set(inputId, input.type === 'boolean' ? Boolean(value) : Number(value));
+  }
+
+  fireTrigger(inputId: string): void {
+    if (this.machine.inputs.find((i) => i.id === inputId)?.type === 'trigger') this.values.set(inputId, true);
+  }
+
+  conditionHolds(condition: TransitionCondition, used: ReadonlySet<string> = new Set()): boolean {
+    const input = this.machine.inputs.find((i) => i.id === condition.inputId);
+    if (!input) return false;
+    const value = this.values.get(input.id);
+    if (input.type === 'trigger') return value === true && !used.has(input.id);
+    const expected = condition.value;
+    switch (condition.op) {
+      case '==':
+        return value === expected;
+      case '!=':
+        return value !== expected;
+      case '>':
+        return (value as number) > (expected as number);
+      case '>=':
+        return (value as number) >= (expected as number);
+      case '<':
+        return (value as number) < (expected as number);
+      case '<=':
+        return (value as number) <= (expected as number);
+      default:
+        return false;
+    }
+  }
+
+  // ---- reloj ----
+  advance(seconds: number): void {
+    for (const run of this.layers) {
+      run.usedTriggers.clear();
+      const current = run.current;
+      if (current) this.tick(current, seconds);
+      this.updateMix(run, seconds);
+      if (run.from && run.mix < 1) this.tick(run.from, seconds);
+      for (let i = 0; i < MAX_ITERATIONS && this.updateState(run); i++);
+    }
+    for (const input of this.machine.inputs) if (input.type === 'trigger') this.values.set(input.id, false);
+    this.apply();
+  }
+
+  private tick(run: StateRun, seconds: number): void {
+    const delta = seconds * this.stateSpeed(run);
+    run.time += delta;
+    run.lastPlayed = run.played;
+    run.played += Math.abs(delta * (run.animation?.speed ?? 1));
+  }
+
+  private stateSpeed(run: StateRun): number {
+    return run.state.kind === 'animation' ? run.state.speed : 0;
+  }
+
+  private makeRun(state: LayerState | null): StateRun | null {
+    if (!state) return null;
+    const animation = state.kind === 'animation' && state.animationId ? this.animations.get(state.animationId) ?? null : null;
+    return { state, animation, time: 0, played: 0, lastPlayed: 0 };
+  }
+
+  private mixSeconds(run: LayerRun): number {
+    return run.transition ? amountSeconds(run.transition.duration, run.from) : 0;
+  }
+
+  private updateMix(run: LayerRun, seconds: number): void {
+    const mixSeconds = this.mixSeconds(run);
+    if (!run.transition || !run.from || mixSeconds <= 0) {
+      run.mix = 1;
+      return;
+    }
+    run.mix = Math.min(1, Math.max(0, run.mix + seconds / mixSeconds));
+    if (run.mix > 1 - 1e-9) run.mix = 1;
+  }
+
+  private isTransitioning(run: LayerRun): boolean {
+    return run.transition !== null && run.from !== null && this.mixSeconds(run) > 0 && run.mix < 1;
+  }
+
+  private updateState(run: LayerRun): boolean {
+    if (this.isTransitioning(run) && !run.transition!.allowExitDuringTransition) return false;
+    const anyState = this.makeRun(run.layer.states.find((s) => s.kind === 'anyState') ?? null);
+    return this.tryChangeState(run, anyState) || this.tryChangeState(run, run.current);
+  }
+
+  private tryChangeState(run: LayerRun, source: StateRun | null): boolean {
+    if (!source) return false;
+    const transition = run.layer.transitions.find((t) => t.fromId === source.state.id && t.toId !== run.current?.state.id && this.allowed(t, source, run));
+    if (!transition) return false;
+    for (const condition of transition.conditions) {
+      if (this.machine.inputs.find((i) => i.id === condition.inputId)?.type === 'trigger') run.usedTriggers.add(condition.inputId);
+    }
+    run.from = run.current;
+    run.mixFrom = run.mix;
+    run.current = this.makeRun(run.layer.states.find((s) => s.id === transition.toId) ?? null);
+    run.transition = transition;
+    run.mix = 0;
+    this.updateMix(run, 0);
+    run.baseline = run.mix < 1 ? this.captureBaseline(run) : null;
+    return true;
+  }
+
+  private captureBaseline(run: LayerRun): LayerRun['baseline'] {
+    const baseline: NonNullable<LayerRun['baseline']> = new Map();
+    for (const track of [...(run.from?.animation?.tracks ?? []), ...(run.current?.animation?.tracks ?? [])]) {
+      const node = this.designNodes.get(track.nodeId);
+      if (!node || !supportsProperty(node, track.property)) continue;
+      baseline.set(`${track.nodeId}|${track.property}`, { nodeId: track.nodeId, property: track.property, value: this.valueOf(track.nodeId, track.property) });
+    }
+    return baseline;
+  }
+
+  private allowed(transition: StateTransition, source: StateRun, run: LayerRun): boolean {
+    if (!transition.conditions.every((c) => this.conditionHolds(c, run.usedTriggers))) return false;
+    if (!transition.exitTime || !source.animation) return true;
+    const duration = durationSeconds(source.animation);
+    const last = source.lastPlayed;
+    let exit = amountSeconds(transition.exitTime, source);
+    // Exit time de menos de una vuelta: vale en cualquier vuelta, contada desde la de lastTime.
+    if (exit <= duration && source.animation.loop !== 'oneShot' && duration > 0) exit += Math.floor(last / duration) * duration;
+    return source.played >= exit;
+  }
+
+  // ---- pose ----
+  private valueOf(nodeId: string, property: AnimatableProperty): KeyframeValue {
+    return this.overrides.get(nodeId)?.get(property) ?? readProperty(this.designNodes.get(nodeId)!, property);
+  }
+
+  private write(nodeId: string, property: AnimatableProperty, value: KeyframeValue): void {
+    let map = this.overrides.get(nodeId);
+    if (!map) this.overrides.set(nodeId, (map = new Map()));
+    map.set(property, value);
+  }
+
+  private applyRun(run: StateRun, weight: number): void {
+    const animation = run.animation;
+    if (!animation) return;
+    const frame = frameAtTime(animation, run.time);
+    for (const track of animation.tracks) {
+      const node = this.designNodes.get(track.nodeId);
+      const value = evaluateTrack(track, frame);
+      if (!node || value === undefined || !supportsProperty(node, track.property)) continue;
+      this.write(track.nodeId, track.property, weight >= 1 ? value : interpolateValue(this.valueOf(track.nodeId, track.property), value, weight));
+    }
+  }
+
+  private apply(): void {
+    for (const run of this.layers) {
+      const mixing = run.from !== null && run.transition !== null && run.mix < 1;
+      const ease = (mix: number) => (mix >= 1 || !run.transition ? 1 : easeProgress(run.transition.interpolation, mix));
+      // Orden de StateMachineLayerInstance::apply: reset, origen con mixFrom, destino con mix.
+      if (mixing) {
+        run.baseline?.forEach(({ nodeId, property, value }) => this.write(nodeId, property, value));
+        this.applyRun(run.from!, ease(run.mixFrom));
+      }
+      if (run.current) this.applyRun(run.current, ease(run.mix));
+      if (run.mix >= 1) {
+        run.from = null;
+        run.baseline = null;
+      }
+    }
+    this.cachedPose = null;
+  }
+
+  /** Artboard con la pose actual. Los nodos que la máquina no ha tocado se comparten con el diseño. */
+  pose(): Artboard {
+    if (this.cachedPose) return this.cachedPose;
+    const resolve = (nodes: SceneNode[]): SceneNode[] =>
+      nodes.map((node) => {
+        const values = this.overrides.get(node.id);
+        let resolved = node;
+        if (values) {
+          resolved = cloneNode(node);
+          for (const [property, value] of values) writeProperty(resolved, property, value);
+        }
+        if (resolved.type === 'group') resolved = { ...resolved, children: resolve(resolved.children) };
+        return resolved;
+      });
+    this.cachedPose = { ...this.artboard, children: resolve(this.artboard.children) };
+    return this.cachedPose;
+  }
+
+  snapshot(): StateMachineSnapshot {
+    return {
+      layers: this.layers.map((run) => ({
+        layerId: run.layer.id,
+        stateId: run.current?.state.id ?? null,
+        fromStateId: run.mix < 1 ? run.from?.state.id ?? null : null,
+        transitionId: run.mix < 1 ? run.transition?.id ?? null : null,
+        mix: run.mix,
+        time: run.current?.played ?? 0,
+      })),
+      inputs: Object.fromEntries(this.values),
+    };
+  }
+
+  // ---- listeners ----
+  /**
+   * Evento de puntero en coordenadas de artboard. Primero Enter / Exit (cambio de
+   * hover), luego Down / Up sobre el target y por último Click (Down y Up sobre el
+   * mismo target). Devuelve los ids de los listeners que han actuado, en orden.
+   */
+  pointer(kind: PointerKind, point?: Vec2): string[] {
+    const fired: string[] = [];
+    const listeners = this.machine.listeners.filter((l) => l.targetId !== null);
+    const targets = new Set(listeners.map((l) => l.targetId!));
+    const pose = this.pose();
+    const inside = new Set([...targets].filter((id) => kind !== 'leave' && point !== undefined && hitTestNode(pose, id, point)));
+    const run = (event: string, matches: (targetId: string) => boolean) => {
+      for (const listener of listeners) {
+        if (listener.event !== event || !matches(listener.targetId!)) continue;
+        listener.actions.forEach((action) => this.perform(action));
+        fired.push(listener.id);
+      }
+    };
+    run('pointerEnter', (id) => inside.has(id) && !this.hovered.has(id));
+    run('pointerExit', (id) => !inside.has(id) && this.hovered.has(id));
+    this.hovered.clear();
+    inside.forEach((id) => this.hovered.add(id));
+    if (kind === 'down') {
+      run('pointerDown', (id) => inside.has(id));
+      inside.forEach((id) => this.pressed.add(id));
+    } else if (kind === 'up') {
+      run('pointerUp', (id) => inside.has(id));
+      run('click', (id) => inside.has(id) && this.pressed.has(id));
+      this.pressed.clear();
+    } else if (kind === 'leave') {
+      this.pressed.clear();
+    }
+    return fired;
+  }
+
+  private perform(action: ListenerAction): void {
+    switch (action.type) {
+      case 'setBoolean':
+      case 'setNumber':
+        this.setInput(action.inputId, action.value);
+        break;
+      case 'toggleBoolean':
+        this.setInput(action.inputId, !this.values.get(action.inputId));
+        break;
+      case 'fireTrigger':
+        this.fireTrigger(action.inputId);
+        break;
+    }
+  }
+}

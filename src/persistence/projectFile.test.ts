@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createDocument, createShape } from '../model/factory';
+import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
 import { parseProject, readAutosave, serializeProject, writeAutosave } from './projectFile';
 
 function sampleDocument() {
@@ -53,5 +54,65 @@ describe('autoguardado', () => {
     } as unknown as Storage;
     expect(writeAutosave(sampleDocument(), failing)).toBe(false);
     expect(readAutosave(failing)).toBeNull();
+  });
+});
+
+describe('State Machines en el .anim.json', () => {
+  function documentWithMachine() {
+    const document = sampleDocument();
+    const artboard = document.artboards[0];
+    const machine = createStateMachine('Botón');
+    const layer = machine.layers[0];
+    const hover = createInput('boolean', 'hover');
+    const press = createInput('trigger', 'press');
+    machine.inputs.push(hover, press);
+    const state = createAnimationState(artboard.animations[0].id, 'Idle', [200, 60]);
+    layer.states.push(state);
+    const transition = addTransition(layer, fixedState(layer, 'entry').id, state.id)!;
+    transition.conditions.push(defaultCondition(hover), defaultCondition(press));
+    transition.exitTime = { value: 50, unit: 'percent' };
+    machine.listeners.push({ id: 'l1', name: 'Enter', targetId: artboard.children[0].id, event: 'pointerEnter', actions: [{ id: 'a1', inputId: hover.id, type: 'setBoolean', value: true }] });
+    artboard.stateMachines.push(machine);
+    return document;
+  }
+
+  it('ida y vuelta sin pérdida', () => {
+    const document = documentWithMachine();
+    expect(parseProject(serializeProject(document))).toEqual(document);
+  });
+
+  it('un archivo antiguo sin stateMachines abre con la lista vacía', () => {
+    const old = JSON.parse(serializeProject(sampleDocument()));
+    delete old.document.artboards[0].stateMachines;
+    expect(parseProject(JSON.stringify(old)).artboards[0].stateMachines).toEqual([]);
+  });
+
+  it('rechaza transiciones a estados que no existen', () => {
+    const broken = JSON.parse(serializeProject(documentWithMachine()));
+    broken.document.artboards[0].stateMachines[0].layers[0].transitions[0].toId = 'nada';
+    expect(() => parseProject(JSON.stringify(broken))).toThrow('Transición no válida');
+  });
+
+  it('rechaza condiciones con un input desconocido o un operador que el tipo no admite', () => {
+    const unknown = JSON.parse(serializeProject(documentWithMachine()));
+    unknown.document.artboards[0].stateMachines[0].layers[0].transitions[0].conditions[0].inputId = 'nada';
+    expect(() => parseProject(JSON.stringify(unknown))).toThrow('Condición no válida');
+    const operator = JSON.parse(serializeProject(documentWithMachine()));
+    operator.document.artboards[0].stateMachines[0].layers[0].transitions[0].conditions[0].op = '>';
+    expect(() => parseProject(JSON.stringify(operator))).toThrow('Condición no válida');
+  });
+
+  it('rechaza una layer sin Entry, un estado con una animación de otro artboard y un listener con un evento desconocido', () => {
+    const noEntry = JSON.parse(serializeProject(documentWithMachine()));
+    const layer = noEntry.document.artboards[0].stateMachines[0].layers[0];
+    layer.states = layer.states.filter((s: { kind: string }) => s.kind !== 'entry');
+    layer.transitions = [];
+    expect(() => parseProject(JSON.stringify(noEntry))).toThrow('Layer no válida');
+    const foreign = JSON.parse(serializeProject(documentWithMachine()));
+    foreign.document.artboards[0].stateMachines[0].layers[0].states[3].animationId = 'anim_ajena';
+    expect(() => parseProject(JSON.stringify(foreign))).toThrow('Estado no válido');
+    const badEvent = JSON.parse(serializeProject(documentWithMachine()));
+    badEvent.document.artboards[0].stateMachines[0].listeners[0].event = 'hover';
+    expect(() => parseProject(JSON.stringify(badEvent))).toThrow('Listener no válido');
   });
 });
