@@ -314,26 +314,29 @@ button {
 
 .tabs {
   display: flex;
-  gap: 4px;
-  padding: 12px 12px 0;
+  gap: 2px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--line);
 }
 
 .tabs button {
   border: 0;
   background: transparent;
-  padding: 10px 6px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  padding: 9px 8px 8px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ink-faint);
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tabs button:hover {
+  color: var(--ink-soft);
 }
 
 .tabs button[aria-selected='true'] {
   color: var(--ink);
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--accent);
 }
 
 .panel {
@@ -349,74 +352,218 @@ button {
   padding: 0;
 }
 
+.panel--flush {
+  padding: 0;
+}
+
+.panel--flush .empty {
+  padding: 12px 12px;
+}
+
+.panel__toolbar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Filas planas a todo el ancho: sin radio, sin margen, sin borde ni sombra. */
 .tree__row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 6px;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 4px 0 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink);
   cursor: default;
   user-select: none;
 }
 
 .tree__row:hover {
-  background: var(--paper-soft);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.tree__row--selected {
+.tree__row--selected,
+.tree__row--selected:hover {
   background: var(--accent-soft);
 }
 
-.tree__row--drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
+.tree__guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 
-.tree__row--drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.tree__twisty,
+.tree__twisty-space {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.tree__row .tree__toggle.tree__twisty {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  color: var(--ink-faint);
+}
+
+.tree__row .tree__toggle.tree__twisty:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+.tree__twisty svg {
+  transition: transform 0.1s;
+}
+
+.tree__twisty--open svg {
+  transform: rotate(90deg);
+}
+
+/* Indicadores de arrastre: superpuestos, no ocupan espacio ni mueven nada. */
+.tree__row--drop-before::after,
+.tree__row--drop-after::after,
+.tree__tail--drop::after {
+  content: '';
+  position: absolute;
+  left: var(--indent, 20px);
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.tree__row--drop-before::before,
+.tree__row--drop-after::before,
+.tree__tail--drop::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--indent, 20px) - 4px);
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--paper);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tree__row--drop-before::after {
+  top: -1px;
+}
+
+.tree__row--drop-before::before {
+  top: -3px;
+}
+
+.tree__row--drop-after::after {
+  bottom: -1px;
+}
+
+.tree__row--drop-after::before {
+  bottom: -3px;
 }
 
 .tree__tail {
+  position: relative;
   min-height: 28px;
+  --indent: 20px;
 }
 
-.tree__tail--drop {
-  box-shadow: inset 0 2px 0 var(--accent);
+.tree__tail--drop::after {
+  top: -1px;
+}
+
+.tree__tail--drop::before {
+  top: -3px;
 }
 
 .tree__row--drop-inside {
-  outline: 2px solid var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.tree__row--dragging {
+  opacity: 0.4;
+}
+
+.tree__row--dragging:hover .tree__action:not(.tree__action--on) {
+  opacity: 0;
+}
+
+.tree__ghost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  background: var(--paper);
+  opacity: 0.95;
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  pointer-events: none;
 }
 
 .tree__row--artboard {
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  --indent: 20px;
+  font-weight: 600;
+  padding-left: 6px;
+}
+
+.tree__meta {
+  flex: none;
+  padding-right: 6px;
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .tree__name {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tree__name input {
+  display: block;
+  box-sizing: border-box;
   width: 100%;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  padding: 2px 6px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  outline: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
 }
 
-.tree__hidden {
-  opacity: 0.4;
+/* Una capa oculta atenúa su contenido, no sus botones. */
+.tree__hidden .tree__icon,
+.tree__hidden .tree__name {
+  opacity: 0.45;
 }
 
 .tree__icon {
-  width: 18px;
-  text-align: center;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
   color: var(--ink-faint);
-  font-size: 12px;
 }
 
 .tree__toggle {
@@ -434,25 +581,73 @@ button {
   color: var(--ink);
 }
 
+/* Ojo y candado: solo al pasar el ratón, o fijos si están activos. */
+.tree__row .tree__action,
+.list-row .tree__action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  opacity: 0;
+}
+
+.tree__row:hover .tree__action,
+.tree__row:focus-within .tree__action,
+.list-row:hover .tree__action,
+.list-row:focus-within .tree__action,
+.tree__row .tree__action--on {
+  opacity: 1;
+}
+
+.tree__row .tree__action:hover,
+.list-row .tree__action:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
 .list-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 10px;
-  border-radius: 8px;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 4px 4px 12px;
+  font-size: 12.5px;
+  cursor: default;
 }
 
 .list-row:hover {
-  background: var(--paper-soft);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.list-row--selected {
+.list-row--selected,
+.list-row--selected:hover {
   background: var(--accent-soft);
+}
+
+.list-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  outline: 1px solid var(--accent);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
 }
 
 .list-row__meta {
   color: var(--ink-faint);
-  font-size: 12.5px;
+  font-size: 11.5px;
 }
 
 .empty {
@@ -1063,17 +1258,12 @@ button {
   opacity: 0.8;
 }
 
-.tree__lock {
-  opacity: 0.45;
-}
-
 .tree__lock--on {
-  opacity: 1;
   color: var(--ink);
 }
 
 .tree__lock--inherited {
-  opacity: 0.6;
+  color: var(--ink-faint);
 }
 
 .align-grid {

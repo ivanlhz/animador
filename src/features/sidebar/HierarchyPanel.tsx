@@ -6,17 +6,44 @@ import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor
 import { Icon } from '../common/icons';
 import { TAIL_DROP, useHierarchyDrag } from './useHierarchyDrag';
 
-const TYPE_ICONS: Record<string, string> = {
-  group: '▣',
-  rectangle: '▭',
-  ellipse: '◯',
-  polygon: '⬠',
-  star: '★',
-  path: '✎',
-};
+const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', path: 'pen' } as const;
 
-function nodeIcon(node: SceneNode): string {
-  return node.type === 'group' ? TYPE_ICONS.group : TYPE_ICONS[node.geometry.kind];
+function nodeIcon(node: SceneNode) {
+  return node.type === 'group' ? 'group' : GEOMETRY_ICONS[node.geometry.kind];
+}
+
+/** Sangría por nivel y posición del triángulo de la primera columna. */
+const INDENT = 14;
+const BASE = 6;
+const rowPadding = (depth: number) => BASE + depth * INDENT;
+
+/** Guías verticales finas: una por cada nivel que cuelga del artboard, centradas bajo el triángulo del padre. */
+function Guides({ depth }: { depth: number }) {
+  return (
+    <>
+      {Array.from({ length: depth }, (_, i) => (
+        <span key={i} className="tree__guide" style={{ left: rowPadding(i) + 7 }} />
+      ))}
+    </>
+  );
+}
+
+function Twisty({ open, label, onToggle }: { open: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      className={`tree__toggle tree__twisty ${open ? 'tree__twisty--open' : ''}`}
+      aria-label={label}
+      aria-expanded={open}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
+    >
+      <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
+        <path d="M2 1l4 3-4 3z" fill="currentColor" />
+      </svg>
+    </button>
+  );
 }
 
 export function HierarchyPanel() {
@@ -60,28 +87,23 @@ export function HierarchyPanel() {
       return (
         <li key={node.id}>
           <div
-            className={`tree__row ${selection.includes(node.id) ? 'tree__row--selected' : ''} ${dropClass} ${node.visible ? '' : 'tree__hidden'}`}
-            style={{ paddingLeft: 8 + depth * 16 }}
+            className={`tree__row ${selection.includes(node.id) ? 'tree__row--selected' : ''} ${dropClass} ${drag.dragging === node.id ? 'tree__row--dragging' : ''} ${node.visible ? '' : 'tree__hidden'}`}
+            style={{ paddingLeft: rowPadding(depth), ['--indent' as string]: `${rowPadding(depth)}px` }}
             onClick={(event) => onSelect(event, node.id)}
             onDoubleClick={() => setRenaming(node.id)}
             onContextMenu={(event) => onContextMenu(event, node.id)}
             title="Doble clic para renombrar. Arrastra para reordenar o meter en un grupo"
             {...drag.rowProps(node.id, isGroup, expanded)}
           >
+            <Guides depth={depth} />
             {isGroup ? (
-              <button
-                className="tree__toggle"
-                aria-label={collapsed.has(node.id) ? 'Expandir' : 'Contraer'}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  toggleCollapsed(node.id);
-                }}
-              >
-                <Icon name={collapsed.has(node.id) ? 'chevronRight' : 'chevronDown'} size={14} />
-              </button>
+              <Twisty open={!collapsed.has(node.id)} label={collapsed.has(node.id) ? 'Expandir' : 'Contraer'} onToggle={() => toggleCollapsed(node.id)} />
             ) : (
-              <span className="tree__icon">{nodeIcon(node)}</span>
+              <span className="tree__twisty-space" />
             )}
+            <span className="tree__icon">
+              <Icon name={nodeIcon(node)} size={13} />
+            </span>
             <span className="tree__name">
               {renaming === node.id ? (
                 <input
@@ -102,7 +124,7 @@ export function HierarchyPanel() {
               )}
             </span>
             <button
-              className="tree__toggle"
+              className={`tree__toggle tree__action ${node.visible ? '' : 'tree__action--on'}`}
               title={node.visible ? 'Ocultar' : 'Mostrar'}
               aria-label={node.visible ? 'Ocultar' : 'Mostrar'}
               onClick={(event) => {
@@ -110,10 +132,10 @@ export function HierarchyPanel() {
                 editorStore.toggleVisibility(node.id);
               }}
             >
-              <Icon name={node.visible ? 'eye' : 'eyeOff'} size={15} />
+              <Icon name={node.visible ? 'eye' : 'eyeOff'} size={14} />
             </button>
             <button
-              className={`tree__toggle tree__lock ${locked ? 'tree__lock--on' : ''} ${inherited ? 'tree__lock--inherited' : ''}`}
+              className={`tree__toggle tree__action tree__lock ${locked ? 'tree__lock--on tree__action--on' : ''} ${inherited ? 'tree__lock--inherited' : ''}`}
               title={inherited ? 'Bloqueada por su grupo' : locked ? 'Desbloquear' : 'Bloquear'}
               aria-label={locked ? 'Desbloquear' : 'Bloquear'}
               aria-pressed={locked}
@@ -122,7 +144,7 @@ export function HierarchyPanel() {
                 editorStore.toggleLock(node.id);
               }}
             >
-              <Icon name={locked ? 'lock' : 'unlock'} size={15} />
+              <Icon name={locked ? 'lock' : 'unlock'} size={14} />
             </button>
           </div>
           {isGroup && !collapsed.has(node.id) && node.children.length > 0 && <ul className="tree">{renderNodes(node.children, depth + 1)}</ul>}
@@ -131,7 +153,7 @@ export function HierarchyPanel() {
     });
 
   return (
-    <div className="panel">
+    <div className="panel panel--flush">
       <ul className="tree">
         {document.artboards.map((board) => (
           <li key={board.id}>
@@ -143,13 +165,17 @@ export function HierarchyPanel() {
               }}
               title="Artboard. Clic para activarlo y ver sus propiedades en el Inspector"
             >
-              <span className="tree__icon">▢</span>
+              <Twisty open={!collapsed.has(board.id)} label={collapsed.has(board.id) ? 'Expandir artboard' : 'Contraer artboard'} onToggle={() => toggleCollapsed(board.id)} />
+              <span className="tree__icon">
+                <Icon name="artboard" size={13} />
+              </span>
               <span className="tree__name">{board.name}</span>
-              <span className="eyebrow">
+              <span className="tree__meta">
                 {board.width}×{board.height}
               </span>
             </div>
             {board.id === artboard.id &&
+              !collapsed.has(board.id) &&
               (board.children.length ? (
                 <>
                   <ul className="tree">{renderNodes(board.children, 1)}</ul>

@@ -13,6 +13,23 @@ interface DropTarget {
 export const TAIL_DROP = '__tail__';
 
 /**
+ * Imagen de arrastre limpia: un clon de la fila a su ancho real, con el fondo del panel,
+ * que el navegador fotografía fuera de pantalla (la por defecto recorta la fila).
+ */
+function setCleanDragImage(event: DragEvent<HTMLElement>) {
+  const row = event.currentTarget;
+  const rect = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true) as HTMLElement;
+  ghost.classList.remove('tree__row--selected', 'tree__row--dragging');
+  ghost.classList.add('tree__ghost');
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  document.body.appendChild(ghost);
+  event.dataTransfer.setDragImage(ghost, event.clientX - rect.left, event.clientY - rect.top);
+  setTimeout(() => ghost.remove(), 0);
+}
+
+/**
  * Arrastrar y soltar en Hierarchy. La lista se muestra de arriba (se pinta
  * encima) a abajo, al revés que el array de hijos: soltar "before" en una fila
  * coloca el nodo justo encima de ella en el orden de pintado y "after" justo
@@ -59,6 +76,7 @@ export function useHierarchyDrag() {
       onDragStart: (event: DragEvent<HTMLElement>) => {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', nodeId);
+        setCleanDragImage(event);
         setDragging(nodeId);
       },
       onDragOver: (event: DragEvent<HTMLElement>) => {

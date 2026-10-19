@@ -11,8 +11,8 @@ export function AnimationsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
 
   return (
-    <div className="panel">
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+    <div className="panel panel--flush">
+      <div className="panel__toolbar">
         <button
           className="btn"
           title={LABELS.addAnimation.hint}
@@ -57,31 +57,31 @@ export function AnimationsPanel() {
                 }}
               />
             ) : (
-              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{animation.name}</div>
+              <div className="list-row__name">{animation.name}</div>
             )}
             <div className="list-row__meta">
               {(animation.durationFrames / animation.fps).toFixed(2)} s · {animation.fps} fps · {LOOP_NAMES[animation.loop]}
             </div>
           </div>
           <button
-            className="tree__toggle"
+            className="tree__toggle tree__action"
             title="Duplicar"
             onClick={(event) => {
               event.stopPropagation();
               editorStore.duplicateAnimation(animation.id);
             }}
           >
-            <Icon name="copy" size={15} />
+            <Icon name="copy" size={14} />
           </button>
           <button
-            className="tree__toggle"
+            className="tree__toggle tree__action"
             title="Borrar"
             onClick={(event) => {
               event.stopPropagation();
               if (window.confirm(`¿Borrar la animación "${animation.name}"?`)) editorStore.deleteAnimation(animation.id);
             }}
           >
-            <Icon name="trash" size={15} />
+            <Icon name="trash" size={14} />
           </button>
         </div>
       ))}

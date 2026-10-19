@@ -6,10 +6,12 @@ export function AssetsPanel() {
   const assets = useEditor((s) => s.assets);
   const { importSvgFile } = useFileActions();
   return (
-    <div className="panel">
-      <button className="btn" title={LABELS.importSvg.hint} onClick={() => void importSvgFile()} style={{ marginBottom: 14 }}>
-        {LABELS.importSvg.text}
-      </button>
+    <div className="panel panel--flush">
+      <div className="panel__toolbar">
+        <button className="btn" title={LABELS.importSvg.hint} onClick={() => void importSvgFile()}>
+          {LABELS.importSvg.text}
+        </button>
+      </div>
       {assets.length === 0 && <p className="empty">Los SVG que importes aparecerán aquí para insertarlos otra vez.</p>}
       {assets.map((asset) => (
         <div key={asset.id} className="list-row">
