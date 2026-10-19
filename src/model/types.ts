@@ -272,6 +272,10 @@ export type ListenerAction =
   | { id: string; inputId: string; type: 'setNumber'; value: number }
   | { id: string; inputId: string; type: 'fireTrigger' };
 
+/** Una acción sin id (lo conserva quien la sustituye). */
+type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
+export type ListenerActionDraft = WithoutId<ListenerAction>;
+
 export interface StateMachineListener {
   id: string;
   name: string;

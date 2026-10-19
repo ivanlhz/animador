@@ -55,7 +55,17 @@ export const SHORTCUTS: Shortcut[] = [
   tool('A', 'artboard', 'Artboard'),
   tool('G', 'group', 'Group'),
   { combo: 'Tab', description: 'Cambiar entre Design y Animate', match: (e) => e.code === 'Tab' && plain(e), run: (s) => s.toggleMode() },
-  { combo: 'Space', description: 'Play / pausa (Animate)', match: (e) => e.code === 'Space' && plain(e), run: (s) => s.getState().mode === 'animate' && s.togglePlay() },
+  {
+    combo: 'Space',
+    description: 'Play / pausa (Animate); con una State Machine en el Graph, la reproduce',
+    match: (e) => e.code === 'Space' && plain(e) && !e.shiftKey,
+    run: (s) => {
+      if (s.getState().mode !== 'animate') return;
+      if (s.getState().activeStateMachineId) s.toggleStateMachine();
+      else s.togglePlay();
+    },
+  },
+  { combo: 'Shift + Space', description: 'Reproducir / parar la State Machine (Play SM)', match: (e) => e.code === 'Space' && plain(e) && e.shiftKey, run: (s) => s.toggleStateMachine() },
   { combo: ',  /  .', description: 'Playhead 1 frame atrás / adelante', match: (e) => (e.code === 'Comma' || e.code === 'Period') && plain(e) && !e.shiftKey, run: (s, e) => s.stepPlayhead(e.code === 'Comma' ? -1 : 1) },
   { combo: 'Shift + ,  /  .', description: 'Playhead 10 frames', match: (e) => (e.code === 'Comma' || e.code === 'Period') && plain(e) && e.shiftKey, run: (s, e) => s.stepPlayhead(e.code === 'Comma' ? -10 : 10) },
   {
@@ -89,9 +99,14 @@ export const SHORTCUTS: Shortcut[] = [
   },
   {
     combo: 'Backspace  /  Supr',
-    description: 'Borrar la selección (o las keys seleccionadas)',
+    description: 'Borrar la selección (o las keys seleccionadas, o el estado, transición o listener del Graph)',
     match: (e) => (e.code === 'Backspace' || e.code === 'Delete') && plain(e),
-    run: (s) => (s.getState().selectedKeyIds.length ? s.deleteSelectedKeys() : s.deleteSelection()),
+    run: (s) => {
+      const state = s.getState();
+      if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
+      else if (state.selectedKeyIds.length) s.deleteSelectedKeys();
+      else s.deleteSelection();
+    },
   },
   { combo: 'F', description: 'Encuadrar la selección', match: (e) => e.code === 'KeyF' && plain(e) && !e.shiftKey, run: (s) => s.requestFrameSelection() },
   { combo: 'Esc', description: 'Seleccionar el padre', match: (e) => e.code === 'Escape' && plain(e), run: (s) => s.selectParent() },

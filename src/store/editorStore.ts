@@ -2,7 +2,22 @@
 // Las acciones viven aquí para que los componentes solo pinten y los hooks
 // solo traduzcan eventos a acciones.
 import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
+import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
 import { alignDeltas, type AlignAction } from '../model/align';
+import {
+  addTransition,
+  canConnect,
+  createAnimationState,
+  createInput,
+  createLayer,
+  createStateMachine,
+  defaultCondition,
+  moveInList,
+  removeAnimationReferences,
+  removeInput,
+  removeNodeReferences,
+  removeState,
+} from '../model/stateMachine';
 import { createAnimation, createArtboard, createDocument, createId, createShape } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
@@ -14,10 +29,19 @@ import type {
   Animation,
   Artboard,
   Geometry,
+  InputType,
+  InputValue,
   Interpolation,
   KeyframeValue,
+  ListenerAction,
+  ListenerActionDraft,
   SceneNode,
+  StateMachine,
+  StateMachineLayer,
+  StateMachineListener,
+  StateTransition,
   Transform,
+  TransitionCondition,
   Vec2,
 } from '../model/types';
 import { applyPreset } from '../presets/animationPresets';
@@ -46,6 +70,17 @@ export interface Viewport {
   panY: number;
 }
 
+/** Lo seleccionado en el State Machine Graph o en el panel de Listeners; el Inspector lo muestra. */
+export type GraphSelection = { kind: 'state' | 'transition' | 'listener'; id: string } | null;
+
+/** Máquina en reproducción: la instancia vive en el store y la interfaz solo ve esta foto. */
+export interface StateMachinePlayback {
+  machineId: string;
+  snapshot: StateMachineSnapshot;
+  /** Artboard con la pose actual, lo que pinta el Stage. */
+  pose: Artboard;
+}
+
 export interface EditorState {
   history: History<AnimDocument>;
   activeArtboardId: string;
@@ -66,9 +101,22 @@ export interface EditorState {
   viewport: Viewport;
   /** Petición de encuadre (F); el Stage la resuelve porque conoce su tamaño. */
   frameRequest: number;
+  /** State Machine abierta en el Graph (sustituye al Timeline). Excluye a activeAnimationId en la interfaz. */
+  activeStateMachineId: string | null;
+  activeLayerId: string | null;
+  graphSelection: GraphSelection;
+  smPlayback: StateMachinePlayback | null;
 }
 
 type Listener = () => void;
+
+/** Acción Input Change por defecto según el tipo del input. */
+function defaultAction(inputId: string, type: InputType): ListenerAction {
+  const id = createId('action');
+  if (type === 'boolean') return { id, inputId, type: 'setBoolean', value: true };
+  if (type === 'number') return { id, inputId, type: 'setNumber', value: 0 };
+  return { id, inputId, type: 'fireTrigger' };
+}
 
 export class EditorStore {
   private state: EditorState;
@@ -78,6 +126,8 @@ export class EditorStore {
   private noticeCounter = 0;
   /** Valores de la cadena al empezar una edición larga (scrub): la proporción sale de ahí, no del valor anterior. */
   private aspectBaseline: { key: string; values: [number, number] } | null = null;
+  /** Instancia viva de la State Machine en reproducción (mutable, fuera del estado). */
+  private smInstance: StateMachineInstance | null = null;
 
   constructor(document: AnimDocument = createDocument()) {
     this.state = EditorStore.initialState(document);
@@ -103,6 +153,10 @@ export class EditorStore {
       assets: [],
       viewport: { zoom: 1, panX: 0, panY: 0 },
       frameRequest: 0,
+      activeStateMachineId: null,
+      activeLayerId: null,
+      graphSelection: null,
+      smPlayback: null,
     };
   }
 
@@ -132,9 +186,18 @@ export class EditorStore {
     return this.artboard.animations.find((a) => a.id === this.state.activeAnimationId) ?? null;
   }
 
-  /** En Animate con una animación seleccionada, tocar una propiedad crea key (como en Rive). */
+  /** En Animate con una animación seleccionada, tocar una propiedad crea key (como en Rive). Con el Graph abierto no. */
   get keying(): boolean {
-    return this.state.mode === 'animate' && this.animation !== null;
+    return this.state.mode === 'animate' && this.animation !== null && this.state.activeStateMachineId === null;
+  }
+
+  get stateMachine(): StateMachine | null {
+    return this.artboard.stateMachines.find((m) => m.id === this.state.activeStateMachineId) ?? null;
+  }
+
+  get layer(): StateMachineLayer | null {
+    const machine = this.stateMachine;
+    return machine?.layers.find((l) => l.id === this.state.activeLayerId) ?? machine?.layers[0] ?? null;
   }
 
   // ---- documento e historial ----
@@ -142,6 +205,8 @@ export class EditorStore {
   updateDocument(recipe: (draft: AnimDocument) => unknown, options: { transient?: boolean } = {}): void {
     const draft = structuredClone(this.document);
     if (recipe(draft) === false) return;
+    // La instancia en reproducción se construyó con el documento anterior.
+    if (this.state.smPlayback) this.stopStateMachine();
     const transient = options.transient || this.transactionBase !== null;
     const history = transient ? replaceState(this.state.history, draft) : pushState(this.state.history, draft);
     this.set({ history });
@@ -183,11 +248,13 @@ export class EditorStore {
   }
 
   undo = () => {
+    this.stopStateMachine();
     this.set({ history: undo(this.state.history) });
     this.sanitizeSelection();
   };
 
   redo = () => {
+    this.stopStateMachine();
     this.set({ history: redo(this.state.history) });
     this.sanitizeSelection();
   };
@@ -205,10 +272,27 @@ export class EditorStore {
     if (this.state.activeAnimationId && !artboard.animations.some((a) => a.id === this.state.activeAnimationId)) {
       patch.activeAnimationId = artboard.animations[0]?.id ?? null;
     }
+    const machine = artboard.stateMachines.find((m) => m.id === this.state.activeStateMachineId);
+    if (!machine) {
+      Object.assign(patch, { activeStateMachineId: null, activeLayerId: null, graphSelection: null });
+    } else {
+      if (!machine.layers.some((l) => l.id === this.state.activeLayerId)) patch.activeLayerId = machine.layers[0].id;
+      if (!this.graphSelectionExists(machine, patch.activeLayerId ?? this.state.activeLayerId)) patch.graphSelection = null;
+    }
     this.set(patch);
   }
 
+  private graphSelectionExists(machine: StateMachine, layerId: string | null): boolean {
+    const selection = this.state.graphSelection;
+    if (!selection) return true;
+    if (selection.kind === 'listener') return machine.listeners.some((l) => l.id === selection.id);
+    const layer = machine.layers.find((l) => l.id === layerId);
+    const list: { id: string }[] = selection.kind === 'state' ? layer?.states ?? [] : layer?.transitions ?? [];
+    return list.some((item) => item.id === selection.id);
+  }
+
   loadDocument(document: AnimDocument): void {
+    this.smInstance = null;
     this.transactionBase = null;
     this.aspectBaseline = null;
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
@@ -223,6 +307,7 @@ export class EditorStore {
   dismissNotice = () => this.set({ notice: null });
 
   setMode(mode: EditorMode): void {
+    if (mode === 'design') this.stopStateMachine();
     const patch: Partial<EditorState> = { mode, playing: false };
     if (mode === 'animate' && !this.animation) {
       patch.activeAnimationId = this.artboard.animations[0]?.id ?? null;
@@ -287,7 +372,18 @@ export class EditorStore {
   setActiveArtboard(artboardId: string): void {
     const artboard = this.document.artboards.find((a) => a.id === artboardId);
     if (!artboard) return;
-    this.set({ activeArtboardId: artboardId, selection: [], activeAnimationId: artboard.animations[0]?.id ?? null, playheadFrame: 0, playing: false, selectedKeyIds: [] });
+    this.stopStateMachine();
+    this.set({
+      activeArtboardId: artboardId,
+      selection: [],
+      activeAnimationId: artboard.animations[0]?.id ?? null,
+      playheadFrame: 0,
+      playing: false,
+      selectedKeyIds: [],
+      activeStateMachineId: null,
+      activeLayerId: null,
+      graphSelection: null,
+    });
   }
 
   // ---- propiedades (Design vs Animate) ----
@@ -439,7 +535,10 @@ export class EditorStore {
   deleteSelection(): void {
     const ids = this.state.selection;
     if (ids.length === 0) return;
-    this.updateArtboard((artboard) => ids.forEach((id) => removeNode(artboard, id)));
+    this.updateArtboard((artboard) => {
+      ids.forEach((id) => removeNode(artboard, id));
+      removeNodeReferences(artboard);
+    });
     this.set({ selection: [] });
   }
 
@@ -474,6 +573,7 @@ export class EditorStore {
     const released: string[] = [];
     this.updateArtboard((artboard) => {
       for (const id of ids) released.push(...ungroupNode(artboard, id));
+      removeNodeReferences(artboard);
     });
     if (released.length) this.set({ selection: released });
   }
@@ -591,7 +691,8 @@ export class EditorStore {
   }
 
   selectAnimation(animationId: string | null): void {
-    this.set({ activeAnimationId: animationId, playheadFrame: 0, playing: false, selectedKeyIds: [] });
+    this.stopStateMachine();
+    this.set({ activeAnimationId: animationId, playheadFrame: 0, playing: false, selectedKeyIds: [], activeStateMachineId: null, activeLayerId: null, graphSelection: null });
   }
 
   updateAnimation(animationId: string, patch: Partial<Omit<Animation, 'id' | 'tracks'>>, options?: { transient?: boolean }): void {
@@ -612,8 +713,13 @@ export class EditorStore {
   deleteAnimation(animationId: string): void {
     this.updateArtboard((artboard) => {
       artboard.animations = artboard.animations.filter((a) => a.id !== animationId);
+      removeAnimationReferences(artboard, animationId);
     });
-    if (this.state.activeAnimationId === animationId) this.selectAnimation(this.artboard.animations[0]?.id ?? null);
+    if (this.state.activeAnimationId !== animationId) return;
+    const next = this.artboard.animations[0]?.id ?? null;
+    // Con el Graph abierto se sigue en él: solo cambia el timeline de reserva.
+    if (this.state.activeStateMachineId) this.set({ activeAnimationId: next, playheadFrame: 0, selectedKeyIds: [] });
+    else this.selectAnimation(next);
   }
 
   // ---- playhead ----
@@ -629,6 +735,7 @@ export class EditorStore {
 
   setPlaying(playing: boolean): void {
     if (playing && !this.animation) return;
+    if (playing) this.stopStateMachine();
     this.set({ playing });
   }
 
@@ -700,6 +807,359 @@ export class EditorStore {
       return;
     }
     this.set({ mode: 'animate', activeAnimationId: animationId, playheadFrame: target === 'new' ? 0 : this.state.playheadFrame, playing: true, selectedKeyIds: [] });
+  }
+
+  // ---- State Machines ----
+  private updateMachine(recipe: (machine: StateMachine, artboard: Artboard) => unknown, options?: { transient?: boolean }): void {
+    const machineId = this.state.activeStateMachineId;
+    this.updateArtboard((artboard) => {
+      const machine = artboard.stateMachines.find((m) => m.id === machineId);
+      return machine ? recipe(machine, artboard) : false;
+    }, options);
+  }
+
+  private updateLayer(recipe: (layer: StateMachineLayer, machine: StateMachine) => unknown, options?: { transient?: boolean }): void {
+    const layerId = this.layer?.id;
+    this.updateMachine((machine) => {
+      const layer = machine.layers.find((l) => l.id === layerId);
+      return layer ? recipe(layer, machine) : false;
+    }, options);
+  }
+
+  private updateTransitionDraft(transitionId: string, recipe: (transition: StateTransition, machine: StateMachine) => unknown): void {
+    this.updateLayer((layer, machine) => {
+      const transition = layer.transitions.find((t) => t.id === transitionId);
+      return transition ? recipe(transition, machine) : false;
+    });
+  }
+
+  private updateListenerDraft(listenerId: string, recipe: (listener: StateMachineListener, machine: StateMachine) => unknown): void {
+    this.updateMachine((machine) => {
+      const listener = machine.listeners.find((l) => l.id === listenerId);
+      return listener ? recipe(listener, machine) : false;
+    });
+  }
+
+  /** "+" de la lista Animations. Como en Rive, el Graph sustituye al Timeline. */
+  addStateMachine(): string {
+    const machine = createStateMachine(`State Machine ${this.artboard.stateMachines.length + 1}`);
+    this.updateArtboard((artboard) => artboard.stateMachines.push(machine));
+    this.selectStateMachine(machine.id);
+    return machine.id;
+  }
+
+  selectStateMachine(machineId: string): void {
+    const machine = this.artboard.stateMachines.find((m) => m.id === machineId);
+    if (!machine) return;
+    if (this.state.smPlayback?.machineId !== machineId) this.stopStateMachine();
+    this.set({ mode: 'animate', playing: false, selectedKeyIds: [], activeStateMachineId: machineId, activeLayerId: machine.layers[0].id, graphSelection: null });
+  }
+
+  renameStateMachine(machineId: string, name: string): void {
+    this.updateArtboard((artboard) => {
+      const machine = artboard.stateMachines.find((m) => m.id === machineId);
+      if (!machine || !name.trim()) return false;
+      machine.name = name.trim();
+    });
+  }
+
+  deleteStateMachine(machineId: string): void {
+    this.updateArtboard((artboard) => {
+      artboard.stateMachines = artboard.stateMachines.filter((m) => m.id !== machineId);
+    });
+    this.sanitizeSelection();
+  }
+
+  // Layers
+  selectLayer(layerId: string): void {
+    this.set({ activeLayerId: layerId, graphSelection: null });
+  }
+
+  addLayer(): void {
+    const machine = this.stateMachine;
+    if (!machine) return;
+    const layer = createLayer(`Layer ${machine.layers.length + 1}`);
+    this.updateMachine((draft) => draft.layers.push(layer));
+    this.selectLayer(layer.id);
+  }
+
+  renameLayer(layerId: string, name: string): void {
+    this.updateMachine((machine) => {
+      const layer = machine.layers.find((l) => l.id === layerId);
+      if (!layer || !name.trim()) return false;
+      layer.name = name.trim();
+    });
+  }
+
+  deleteLayer(layerId: string): void {
+    if ((this.stateMachine?.layers.length ?? 0) <= 1) {
+      this.notify('La State Machine necesita al menos una layer', 'error');
+      return;
+    }
+    this.updateMachine((machine) => {
+      machine.layers = machine.layers.filter((l) => l.id !== layerId);
+    });
+    this.sanitizeSelection();
+  }
+
+  /** Reordena la layer: la de abajo gana cuando dos animan la misma propiedad. */
+  moveLayer(layerId: string, delta: number): void {
+    this.updateMachine((machine) => moveInList(machine.layers, (l) => l.id === layerId, delta));
+  }
+
+  // Estados y transiciones
+  selectGraph(selection: GraphSelection): void {
+    this.set({ graphSelection: selection });
+  }
+
+  /** Estado nuevo en la layer activa: con animación (soltada desde la lista) o vacío (clic derecho). */
+  addState(animationId: string | null, position: Vec2): string {
+    const animation = animationId ? this.artboard.animations.find((a) => a.id === animationId) : undefined;
+    const state = createAnimationState(animation?.id ?? null, animation?.name ?? 'State', position);
+    this.updateLayer((layer) => layer.states.push(state));
+    this.selectGraph({ kind: 'state', id: state.id });
+    return state.id;
+  }
+
+  moveState(stateId: string, position: Vec2, options?: { transient?: boolean }): void {
+    this.updateLayer((layer) => {
+      const state = layer.states.find((s) => s.id === stateId);
+      if (!state) return false;
+      state.position = position;
+    }, options);
+  }
+
+  updateState(stateId: string, patch: { name?: string; animationId?: string | null; speed?: number }): void {
+    this.updateLayer((layer) => {
+      const state = layer.states.find((s) => s.id === stateId);
+      if (state?.kind !== 'animation') return false;
+      if (patch.name !== undefined) state.name = patch.name.trim() || state.name;
+      if (patch.animationId !== undefined) state.animationId = patch.animationId;
+      if (patch.speed !== undefined) state.speed = patch.speed;
+    });
+  }
+
+  /** Arrastre desde el asa del estado origen hasta el destino. */
+  connectStates(fromId: string, toId: string): string | null {
+    const layer = this.layer;
+    if (!layer || !canConnect(layer, fromId, toId)) {
+      if (fromId !== toId) this.notify('No se puede: a Entry y a Any State no se llega, y de Exit no se sale', 'error');
+      return null;
+    }
+    let created: StateTransition | null = null;
+    this.updateLayer((draft) => {
+      created = addTransition(draft, fromId, toId);
+    });
+    const id = (created as StateTransition | null)?.id ?? null;
+    if (id) this.selectGraph({ kind: 'transition', id });
+    return id;
+  }
+
+  updateTransition(transitionId: string, patch: Partial<Omit<StateTransition, 'id' | 'fromId' | 'toId' | 'conditions'>>): void {
+    this.updateTransitionDraft(transitionId, (transition) => {
+      Object.assign(transition, patch);
+      if ('exitTime' in patch && patch.exitTime === undefined) delete transition.exitTime;
+    });
+  }
+
+  /** Prioridad: sube o baja la transición en la lista. */
+  moveTransition(transitionId: string, delta: number): void {
+    this.updateLayer((layer) => {
+      const transition = layer.transitions.find((t) => t.id === transitionId);
+      if (!transition) return false;
+      // Solo cuenta el orden entre las que salen del mismo estado.
+      const siblings = layer.transitions.filter((t) => t.fromId === transition.fromId);
+      if (!moveInList(siblings, (t) => t.id === transitionId, delta)) return false;
+      let next = 0;
+      layer.transitions = layer.transitions.map((t) => (t.fromId === transition.fromId ? siblings[next++] : t));
+    });
+  }
+
+  deleteGraphSelection(): void {
+    const selection = this.state.graphSelection;
+    if (!selection) return;
+    if (selection.kind === 'listener') {
+      this.updateMachine((machine) => {
+        machine.listeners = machine.listeners.filter((l) => l.id !== selection.id);
+      });
+    } else if (selection.kind === 'transition') {
+      this.updateLayer((layer) => {
+        layer.transitions = layer.transitions.filter((t) => t.id !== selection.id);
+      });
+    } else {
+      let removed = false;
+      this.updateLayer((layer) => (removed = removeState(layer, selection.id)));
+      if (!removed) {
+        this.notify('Entry, Any State y Exit no se borran', 'error');
+        return;
+      }
+    }
+    this.set({ graphSelection: null });
+  }
+
+  // Condiciones
+  addCondition(transitionId: string): void {
+    const input = this.stateMachine?.inputs[0];
+    if (!input) {
+      this.notify('Crea antes un input (Boolean, Number o Trigger) en el panel Inputs', 'error');
+      return;
+    }
+    this.updateTransitionDraft(transitionId, (transition) => transition.conditions.push(defaultCondition(input)));
+  }
+
+  /** Cambiar el input reinicia operador y valor a los del tipo nuevo. */
+  updateCondition(transitionId: string, conditionId: string, patch: Partial<Omit<TransitionCondition, 'id'>>): void {
+    this.updateTransitionDraft(transitionId, (transition, machine) => {
+      const index = transition.conditions.findIndex((c) => c.id === conditionId);
+      if (index < 0) return false;
+      const condition = transition.conditions[index];
+      if (patch.inputId !== undefined && patch.inputId !== condition.inputId) {
+        const input = machine.inputs.find((i) => i.id === patch.inputId);
+        if (!input) return false;
+        transition.conditions[index] = { ...defaultCondition(input), id: conditionId };
+        return;
+      }
+      if (patch.op !== undefined) condition.op = patch.op;
+      if (patch.value !== undefined) condition.value = patch.value;
+    });
+  }
+
+  removeCondition(transitionId: string, conditionId: string): void {
+    this.updateTransitionDraft(transitionId, (transition) => {
+      transition.conditions = transition.conditions.filter((c) => c.id !== conditionId);
+    });
+  }
+
+  // Inputs
+  addInput(type: InputType): string {
+    const label = { boolean: 'Boolean', number: 'Number', trigger: 'Trigger' }[type];
+    const count = (this.stateMachine?.inputs.filter((i) => i.type === type).length ?? 0) + 1;
+    const input = createInput(type, `${label} ${count}`);
+    this.updateMachine((machine) => machine.inputs.push(input));
+    return input.id;
+  }
+
+  renameInput(inputId: string, name: string): void {
+    this.updateMachine((machine) => {
+      const input = machine.inputs.find((i) => i.id === inputId);
+      if (!input || !name.trim()) return false;
+      input.name = name.trim();
+    });
+  }
+
+  setInputDefault(inputId: string, value: InputValue): void {
+    this.updateMachine((machine) => {
+      const input = machine.inputs.find((i) => i.id === inputId);
+      if (!input || input.type === 'trigger') return false;
+      if (input.type === 'boolean') input.defaultValue = Boolean(value);
+      else input.defaultValue = Number(value);
+    });
+  }
+
+  deleteInput(inputId: string): void {
+    this.updateMachine((machine) => removeInput(machine, inputId));
+  }
+
+  // Listeners
+  /** Como en Rive: con un elemento seleccionado, "+" lo usa de target. */
+  addListener(): string {
+    const machine = this.stateMachine;
+    const targetId = this.state.selection[this.state.selection.length - 1] ?? null;
+    const listener: StateMachineListener = { id: createId('listener'), name: `Listener ${(machine?.listeners.length ?? 0) + 1}`, targetId, event: 'pointerDown', actions: [] };
+    this.updateMachine((draft) => draft.listeners.push(listener));
+    this.selectGraph({ kind: 'listener', id: listener.id });
+    return listener.id;
+  }
+
+  updateListener(listenerId: string, patch: Partial<Pick<StateMachineListener, 'name' | 'targetId' | 'event'>>): void {
+    this.updateListenerDraft(listenerId, (listener) => {
+      if (patch.name !== undefined) listener.name = patch.name.trim() || listener.name;
+      if (patch.targetId !== undefined) listener.targetId = patch.targetId;
+      if (patch.event !== undefined) listener.event = patch.event;
+    });
+  }
+
+  /** Target = lo seleccionado en Hierarchy o en el Stage. */
+  setListenerTargetFromSelection(listenerId: string): void {
+    const targetId = this.state.selection[this.state.selection.length - 1];
+    if (!targetId) {
+      this.notify('Selecciona en Hierarchy o en el Stage la capa que hará de target', 'error');
+      return;
+    }
+    this.updateListener(listenerId, { targetId });
+  }
+
+  addListenerAction(listenerId: string): void {
+    const input = this.stateMachine?.inputs[0];
+    if (!input) {
+      this.notify('Crea antes un input para que la acción lo cambie', 'error');
+      return;
+    }
+    this.updateListenerDraft(listenerId, (listener) => listener.actions.push(defaultAction(input.id, input.type)));
+  }
+
+  setListenerAction(listenerId: string, actionId: string, action: ListenerActionDraft): void {
+    this.updateListenerDraft(listenerId, (listener) => {
+      const index = listener.actions.findIndex((a) => a.id === actionId);
+      if (index < 0) return false;
+      listener.actions[index] = { ...action, id: actionId } as ListenerAction;
+    });
+  }
+
+  removeListenerAction(listenerId: string, actionId: string): void {
+    this.updateListenerDraft(listenerId, (listener) => {
+      listener.actions = listener.actions.filter((a) => a.id !== actionId);
+    });
+  }
+
+  // Reproducción
+  /** Play SM / Shift+Space: la máquina abierta en el Graph o, si no hay, la primera del artboard. */
+  playStateMachine(): void {
+    const machine = this.stateMachine ?? this.artboard.stateMachines[0];
+    if (!machine) {
+      this.notify('Este artboard no tiene State Machines. Crea una con + State Machine en Animations', 'error');
+      return;
+    }
+    if (machine.id !== this.state.activeStateMachineId) this.selectStateMachine(machine.id);
+    this.smInstance = new StateMachineInstance(this.artboard, machine);
+    this.set({ playing: false, mode: 'animate' });
+    this.publishPlayback(machine.id);
+  }
+
+  stopStateMachine(): void {
+    this.smInstance = null;
+    if (this.state.smPlayback) this.set({ smPlayback: null });
+  }
+
+  toggleStateMachine = () => (this.state.smPlayback ? this.stopStateMachine() : this.playStateMachine());
+
+  advanceStateMachine(seconds: number): void {
+    if (!this.smInstance) return;
+    this.smInstance.advance(seconds);
+    this.publishPlayback(this.smInstance.machine.id);
+  }
+
+  /** Puntero en coordenadas de artboard sobre el Stage mientras se reproduce. */
+  stateMachinePointer(kind: PointerKind, point?: Vec2): void {
+    if (!this.smInstance) return;
+    if (this.smInstance.pointer(kind, point).length > 0) this.publishPlayback(this.smInstance.machine.id);
+  }
+
+  setLiveInput(inputId: string, value: InputValue): void {
+    if (!this.smInstance) return;
+    this.smInstance.setInput(inputId, value);
+    this.publishPlayback(this.smInstance.machine.id);
+  }
+
+  fireLiveTrigger(inputId: string): void {
+    if (!this.smInstance) return;
+    this.smInstance.fireTrigger(inputId);
+    this.publishPlayback(this.smInstance.machine.id);
+  }
+
+  private publishPlayback(machineId: string): void {
+    const instance = this.smInstance!;
+    this.set({ smPlayback: { machineId, snapshot: instance.snapshot(), pose: instance.pose() } });
   }
 
   // ---- assets ----
