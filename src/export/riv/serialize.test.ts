@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rivSpikeExample } from '../../examples/rivSpikeExample';
-import { createArtboard, createShape } from '../../model/factory';
+import { createArtboard, createShape, createViewModel } from '../../model/factory';
+import { addProperty, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../../model/viewModel';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { decodeRiv, encodeRiv, rivObject } from './file';
 import { exportRiv } from './serialize';
@@ -115,7 +116,25 @@ describe('exportRiv de lo que aún no se soporta', () => {
     const rect = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'Caja');
     rect.stroke.enabled = true;
     artboard.children.push(ellipse, rect);
-    const { warnings } = exportRiv({ version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } });
+    const { warnings } = exportRiv({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
     expect(warnings).toEqual(['A: Caja: el trazo todavía no se exporta', 'A: Bola: ellipse todavía no se exporta']);
+  });
+
+  it('las condiciones y acciones de View Model (Data Binding) se omiten con aviso; las de Inputs se exportan', () => {
+    const document = rivSpikeExample();
+    const viewModel = createViewModel('ViewModel1');
+    const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
+    document.viewModels.push(viewModel);
+    const machine = document.artboards[0].stateMachines[0];
+    const transition = machine.layers[0].transitions.find((t) => t.conditions.length > 0)!;
+    transition.conditions.push(defaultPropertyCondition(bool));
+    machine.listeners[0].actions.push(defaultPropertyAction(bool));
+    const { bytes, warnings } = exportRiv(document);
+    const plain = decodeRiv(exportRiv(rivSpikeExample()).bytes).objects.length;
+    expect(decodeRiv(bytes).objects).toHaveLength(plain);
+    expect(warnings).toEqual([
+      `${document.artboards[0].name}: ${machine.name}: condición sobre la propiedad isHover del View Model omitida (Data Binding todavía no se exporta)`,
+      `${document.artboards[0].name}: ${machine.name}: acción View Model Change de ${machine.listeners[0].name} omitida (Data Binding todavía no se exporta)`,
+    ]);
   });
 });

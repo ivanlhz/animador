@@ -47,6 +47,8 @@ const PATHS = {
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   stop: 'M6 6h12v12H6z',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  listener: 'M9 9l10 4-4 2-2 4zM4 4l2 2M9 3v3M3 9h3',
 } as const;
 
 export type IconName = keyof typeof PATHS;

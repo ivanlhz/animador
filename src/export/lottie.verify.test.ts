@@ -285,7 +285,7 @@ describe('Lottie exportado contra lottie-web', () => {
     const artboard = createArtboard('Presets', 390, 844);
     const shape = createShape({ kind: 'ellipse', width: 120, height: 120 }, { x: 195, y: 400 });
     artboard.children.push(shape);
-    const document = { version: 1 as const, artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
+    const document = { version: 1 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
     const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId, target: 'new', playheadFrame: 0 });
     const animation = artboard.animations.find((a) => a.id === animationId)!;
     await compareTransforms(artboard, animation, [shape.id]);

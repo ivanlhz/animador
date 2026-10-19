@@ -9,6 +9,7 @@ import type {
   ShapeNode,
   Stroke,
   Transform,
+  ViewModel,
 } from './types';
 
 export function createId(prefix: string): string {
@@ -104,9 +105,21 @@ export function createArtboard(name = 'Artboard', width = 390, height = 844): Ar
     children: [],
     animations: [],
     stateMachines: [],
+    viewModelId: null,
+    viewModelInstanceId: null,
   };
 }
 
+/** View Model con la instancia "Instance" que Rive crea con él. */
+export function createViewModel(name: string): ViewModel {
+  return { id: createId('vm'), name, properties: [], instances: [{ id: createId('vminst'), name: 'Instance', values: {} }] };
+}
+
+/** Como en Rive, un archivo nuevo trae ViewModel1 asignado a su artboard. */
 export function createDocument(): AnimDocument {
-  return { version: 1, artboards: [createArtboard()], defaultInterpolation: { type: 'linear' } };
+  const artboard = createArtboard();
+  const viewModel = createViewModel('ViewModel1');
+  artboard.viewModelId = viewModel.id;
+  artboard.viewModelInstanceId = viewModel.instances[0].id;
+  return { version: 1, viewModels: [viewModel], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }

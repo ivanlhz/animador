@@ -1625,7 +1625,7 @@ button {
 .sm-edge__hit {
   fill: none;
   stroke: transparent;
-  stroke-width: 14;
+  stroke-width: 18;
   pointer-events: stroke;
   cursor: pointer;
 }
@@ -1659,31 +1659,72 @@ button {
   fill: var(--success);
 }
 
-.sm-edge__count {
-  pointer-events: none;
+/* Indicador del centro de la flecha: dirección (o contador si hay varias, lógica OR). Se pulsa para seleccionarla. */
+.sm-edge__indicator {
+  cursor: pointer;
 }
 
-.sm-edge__count circle {
+.sm-edge__indicator circle {
   fill: var(--paper);
   stroke: var(--ink-faint);
+  stroke-width: 1.4;
 }
 
-.sm-edge--selected .sm-edge__count circle {
+.sm-edge__direction {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sm-edge--selected .sm-edge__indicator circle {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.sm-edge--selected .sm-edge__direction {
   stroke: var(--accent);
 }
 
-.sm-edge__count text {
-  font-size: 11px;
+.sm-edge--active .sm-edge__indicator circle {
+  stroke: var(--success);
+}
+
+.sm-edge__count {
+  font-size: 10px;
   font-weight: 700;
   fill: var(--ink);
+  pointer-events: none;
 }
 
 .sm-edge__draft {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--ink-faint);
   stroke-width: 2;
   stroke-dasharray: 5 4;
   pointer-events: none;
+}
+
+.sm-edge__draft--valid {
+  stroke: var(--accent);
+}
+
+.sm-graph__canvas--connecting,
+.sm-graph__canvas--connecting .sm-node {
+  cursor: crosshair;
+}
+
+/* Pista del Graph vacío: texto discreto, sin caja. */
+.sm-graph__hint {
+  position: absolute;
+  left: 240px;
+  top: 64px;
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 13px;
+  pointer-events: none;
+  user-select: none;
 }
 
 .sm-node {
@@ -1750,23 +1791,47 @@ button {
   background: var(--success);
 }
 
-.sm-node__handle {
+/* Asa de Rive: círculo en el borde del estado del que se arrastra la transición. */
+.sm-node__handle,
+.sm-graph__handle {
   position: absolute;
-  right: -7px;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 2px solid var(--accent);
   background: var(--paper);
   cursor: crosshair;
-  opacity: 0;
+  z-index: 2;
 }
 
-.sm-node:hover .sm-node__handle,
-.sm-node--selected .sm-node__handle {
+.sm-node__handle {
+  right: -9px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+}
+
+/* Estados sin salidas: el asa queda a la vista a media opacidad para que se descubra. */
+.sm-node__handle--idle {
+  opacity: 0.5;
+}
+
+.sm-node__handle:hover,
+.sm-graph__handle {
   opacity: 1;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sm-node--drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  background: var(--accent-soft);
+}
+
+.sm-node--drop-invalid {
+  outline: 2px dashed var(--danger);
+  outline-offset: 2px;
 }
 
 .sm-input__type {
@@ -1887,4 +1952,153 @@ button {
   height: auto;
   outline: 0;
   background: transparent;
+}
+
+/* Barra del Graph: + State. */
+.sm-panel__add-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Acciones del listener: panel bajo el Graph, como en Rive. */
+.sm-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  border-top: 1px solid var(--line);
+  padding: 8px 14px 4px;
+  background: var(--paper);
+}
+
+/* Solo la lista hace scroll: el menú + de la cabecera no se recorta. */
+.sm-actions__list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sm-actions__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.sm-actions__menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.sm-action .select {
+  max-width: 200px;
+}
+
+.sm-action__kind {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-soft);
+  min-width: 128px;
+}
+
+.sm-action__kind--deprecated {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+
+/* Listeners desplegados bajo su State Machine en Animations. */
+.animations__listeners {
+  margin-left: 22px;
+  border-left: 1px solid var(--line);
+}
+
+/* El icono de listeners está siempre a la vista, como junto a la State Machine en Rive. */
+.list-row .sm-listeners-toggle {
+  opacity: 1;
+}
+
+.list-row .sm-listeners-toggle--open {
+  color: var(--accent);
+}
+
+/* ---------- Data (View Models) ---------- */
+.data-vm {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+
+.data-vm__header .list-row__icon {
+  color: var(--accent);
+}
+
+.data-vm__add {
+  display: grid;
+  place-items: center;
+}
+
+.data-vm__instance {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 6px 22px;
+}
+
+.data-vm__instance .select {
+  flex: 1;
+  min-width: 0;
+}
+
+.data-property__row {
+  padding-left: 22px;
+}
+
+.data-property__value {
+  flex: none;
+  width: 92px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.data-property__value--boolean {
+  width: auto;
+}
+
+.data-property__value .select {
+  width: 100%;
+}
+
+.data-property input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px;
+  outline: 0;
+  accent-color: var(--accent);
+}
+
+.data-property__value .number-field input {
+  height: auto;
+  outline: 0;
+  background: transparent;
+}
+
+.data-property__options {
+  display: block;
+  width: calc(100% - 70px);
+  margin: 0 0 6px 54px;
+  font-size: 12.5px;
+}
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
 }

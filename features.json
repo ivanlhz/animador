@@ -1,6 +1,6 @@
 {
   "project": "animador",
-  "phase": "2b",
+  "phase": "2c",
   "features": [
     {
       "id": "F01",
@@ -320,6 +320,83 @@
       "notes": "Spike, no exportador completo: solo rectángulos con relleno sólido, grupos, pistas x/y/scale/rotation/opacity/fillColor, interpolación Hold/Linear/Cubic, inputs, transiciones con condiciones, duración y exit time, y listeners Pointer Enter/Exit/Down/Up/Click con Input Change; lo demás se omite con aviso. Contra el runtime solo está verificado lo que usa examples/spike.riv. Ver docs/rive-flujo.md §5.2"
     },
     {
+      "id": "F27",
+      "name": "Modelo de Data Binding (View Models) y persistencia",
+      "acceptance": [
+        "El documento tiene viewModels: nombre, propiedades Boolean, Number, String, Trigger y Enum (con sus opciones) e instancias con un valor por propiedad (Trigger no guarda valor)",
+        "Cada artboard guarda viewModelId y viewModelInstanceId (o null); un documento nuevo trae ViewModel1 con la instancia Instance asignada al artboard, como en Rive",
+        "Una condición de transición tiene como fuente una propiedad del View Model (propertyId) o un Input legacy (inputId); operadores según el tipo: Boolean, String y Enum == / !=, Number los seis, Trigger sin operador",
+        "Acción de listener View Model Change: fijar un valor (Boolean, Number, String, Enum), alternar un Boolean o disparar un Trigger; Input Change se conserva",
+        "Se guarda en el .anim.json con validación; un archivo anterior sin viewModels ni viewModelId abre con la lista vacía y el artboard sin View Model; borrar una propiedad o un View Model limpia instancias, condiciones, acciones y asignaciones"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F28",
+      "name": "Motor: condiciones y acciones con propiedades del View Model",
+      "acceptance": [
+        "La State Machine lee los valores de la instancia activa del artboard al arrancar; las condiciones comparan el valor de la propiedad",
+        "Los Trigger del View Model se consumen como los de los Inputs: valen una vez por layer y frame y se apagan al final del advance",
+        "View Model Change en un listener cambia el valor en la instancia en reproducción (set, toggle, fire)",
+        "Valores en vivo: cambiar y disparar propiedades desde la interfaz durante Play; la foto (snapshot) incluye los valores de las propiedades"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F29",
+      "name": "Pestaña Data en la Sidebar",
+      "acceptance": [
+        "Pestañas en el orden de Rive: Hierarchy, Data, Assets, Animations; Ctrl+1 a Ctrl+4 las abren",
+        "Desde Data se crean (+ > View Model), renombran (doble clic) y borran View Models; Add View Model Property crea Boolean, Number, String, Trigger o Enum; las propiedades se renombran y se borran",
+        "Se editan los valores de la instancia activa del artboard y se crean, renombran, eligen y borran instancias; durante Play los controles muestran y cambian los valores en vivo y Fire dispara el Trigger",
+        "En el Inspector del artboard, View Model e Instance asignados"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F30",
+      "name": "Condiciones y Listeners con View Model en la interfaz",
+      "acceptance": [
+        "+ Condition usa por defecto la primera propiedad del View Model del artboard; el desplegable de fuente agrupa View Model e Inputs (legacy)",
+        "Las acciones del listener se editan en un panel bajo el Graph con + (View Model Change, o Input Change marcado como deprecated); Target, Listen to y Name siguen en el Inspector",
+        "En Animations, el icono junto a cada State Machine despliega sus listeners con +, como en la documentación actual; el panel lateral del Graph mantiene Listeners e Inputs (legacy)"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F31",
+      "name": "Graph como en Rive: asa por proximidad, flecha provisional y estados sin cambiar de pestaña",
+      "acceptance": [
+        "Al acercar el cursor al borde de un estado aparece un círculo de al menos 14 px en el punto del borde más cercano; se arrastra desde él",
+        "Mientras se arrastra se ve una flecha provisional que sigue al cursor y el estado de destino válido se resalta",
+        "El asa se ve también en el estado seleccionado y, a media opacidad, en los estados sin transiciones de salida",
+        "Botón + en la barra del Graph con Empty State y la lista de animaciones; el clic derecho y el arrastre desde Animations siguen funcionando",
+        "Las flechas de ida y vuelta se dibujan separadas, con un indicador de dirección en el centro y un área de clic generosa",
+        "Con solo Entry, Any State y Exit el Graph muestra la pista 'Arrastra una animación aquí o usa +'"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F32",
+      "name": "Tutorial Rive 101 Build a simple button reproducido en animador",
+      "acceptance": [
+        "scripts/check-tutorial-button.mjs construye por la interfaz en Chrome el botón del vídeo (grupos hover > click, timelines no hover, hover al 110 % en azul y click con rebote, ViewModel con bool y trig, layers hover y click con transiciones de 500 ms y condiciones, listeners Pointer Enter / Exit / Down con View Model Change) y lo prueba en Play con el ratón real; sale con código distinto de 0 si algo falla",
+        "examples/boton-rive101.anim.json guardado con File > Save desde ese recorrido",
+        "docs/tutorial-boton.md: cada paso del vídeo con su equivalente en animador y los que no lo tienen",
+        "Capturas en evidence/ del panel Data, del asa al acercar el cursor, de la flecha provisional y del botón en Play, en tema claro y oscuro"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F33",
+      "name": "Riesgo para la exportación .riv del Data Binding",
+      "acceptance": [
+        "docs/rive-flujo.md anota las claves de ViewModel, ViewModelProperty*, ViewModelInstance*, DataBind y las condiciones y acciones de View Model del formato .riv según rive-runtime, sin implementarlas",
+        "El exportador .riv omite con aviso las condiciones y acciones de View Model"
+      ],
+      "status": "pending"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [
@@ -330,5 +407,5 @@
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
-  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs y node scripts/check-state-machine.mjs: salen con código 1 si falla alguna comprobación"
+  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs, node scripts/check-state-machine.mjs y node scripts/check-tutorial-button.mjs: salen con código 1 si falla alguna comprobación"
 }

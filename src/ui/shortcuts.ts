@@ -3,7 +3,7 @@
 // Se comparan por event.code para que funcionen igual con teclado español.
 import { EASING_PRESETS } from '../engine/easing';
 import type { AlignAction } from '../model/align';
-import type { EditorStore, ToolId } from '../store/editorStore';
+import type { EditorStore, SidebarTab, ToolId } from '../store/editorStore';
 
 export interface Shortcut {
   combo: string;
@@ -43,6 +43,9 @@ const ALIGN_SHORTCUTS: Shortcut[] = [
   alignShortcut('H', 'centerH', 'Align Center (centra en horizontal)'),
   alignShortcut('V', 'middleV', 'Align Middle (centra en vertical)'),
 ];
+
+/** Ctrl+1..4 en el orden de la Sidebar de Rive (docs/rive-flujo.md §1). */
+const SIDEBAR_KEYS: Record<string, SidebarTab> = { Digit1: 'hierarchy', Digit2: 'data', Digit3: 'assets', Digit4: 'animations' };
 
 export const SHORTCUTS: Shortcut[] = [
   tool('V', 'select', 'Select'),
@@ -124,7 +127,7 @@ export const SHORTCUTS: Shortcut[] = [
   { combo: 'F8', description: 'Cubic Ease In Out', match: code('F8', { shift: false }), run: (s) => s.setInterpolation(easing('easeInOut')) },
   { combo: 'Shift + F8', description: 'Cubic Ease In', match: code('F8', { shift: true }), run: (s) => s.setInterpolation(easing('easeIn')) },
   { combo: 'Ctrl + Shift + F8', description: 'Cubic Ease Out', match: code('F8', { ctrl: true, shift: true }), run: (s) => s.setInterpolation(easing('easeOut')) },
-  { combo: 'Ctrl + 1 / 3 / 4', description: 'Pestañas Hierarchy / Assets / Animations', match: (e) => ctrl(e) && ['Digit1', 'Digit3', 'Digit4'].includes(e.code), run: (s, e) => s.setSidebarTab(e.code === 'Digit1' ? 'hierarchy' : e.code === 'Digit3' ? 'assets' : 'animations') },
+  { combo: 'Ctrl + 1 / 2 / 3 / 4', description: 'Pestañas Hierarchy / Data / Assets / Animations', match: (e) => ctrl(e) && !e.shiftKey && !e.altKey && Object.hasOwn(SIDEBAR_KEYS, e.code), run: (s, e) => s.setSidebarTab(SIDEBAR_KEYS[e.code]) },
   { combo: 'PageUp  /  PageDown', description: 'Animación anterior / siguiente', match: (e) => (e.code === 'PageUp' || e.code === 'PageDown') && plain(e), run: (s, e) => {
     const list = s.artboard.animations;
     const index = list.findIndex((a) => a.id === s.getState().activeAnimationId);

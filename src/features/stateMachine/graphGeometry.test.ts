@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeGeometry, graphExtent, NODE_HEIGHT, NODE_WIDTH, placeMenu } from './graphGeometry';
+import { EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint } from './graphGeometry';
 
 describe('edgeGeometry', () => {
   it('une los bordes de las cajas, no los centros', () => {
@@ -17,6 +17,18 @@ describe('edgeGeometry', () => {
     const back = edgeGeometry([300, 0], [0, 0], true);
     expect(go.start[1]).toBeGreaterThan(NODE_HEIGHT / 2);
     expect(back.start[1]).toBeLessThan(NODE_HEIGHT / 2);
+  });
+
+  it('la ida y la vuelta quedan separadas de sobra para distinguirlas y pulsarlas', () => {
+    const go = edgeGeometry([0, 0], [300, 0], true);
+    const back = edgeGeometry([300, 0], [0, 0], true);
+    expect(go.mid[1] - back.mid[1]).toBeGreaterThanOrEqual(2 * EDGE_INDICATOR_RADIUS + 6);
+  });
+
+  it('da el ángulo de la flecha para el indicador de dirección del centro', () => {
+    expect(edgeGeometry([0, 0], [300, 0], false).angle).toBeCloseTo(0);
+    expect(edgeGeometry([0, 0], [0, 300], false).angle).toBeCloseTo(90);
+    expect(edgeGeometry([300, 0], [0, 0], false).angle).toBeCloseTo(180);
   });
 
   it('dos cajas solapadas no dan NaN', () => {
@@ -44,6 +56,68 @@ describe('placeMenu', () => {
 
   it('más alto que la ventana: ocupa la ventana menos el margen y hace scroll', () => {
     expect(placeMenu([600, 300], { width: 260, height: 2000 }, viewport)).toEqual({ left: 600, top: 8, maxHeight: 768 - 16 });
+  });
+});
+
+describe('asa por proximidad', () => {
+  const states = [
+    { id: 'a', position: [100, 100] as [number, number] },
+    { id: 'b', position: [400, 100] as [number, number] },
+  ];
+
+  it('cerca del borde por fuera aparece en el punto del borde más cercano al cursor', () => {
+    expect(handleNear(states, [100 + NODE_WIDTH + 12, 120])).toEqual({ stateId: 'a', at: [100 + NODE_WIDTH, 120] });
+    expect(handleNear(states, [150, 100 - 10])).toEqual({ stateId: 'a', at: [150, 100] });
+  });
+
+  it('justo por dentro del borde también; en el centro del estado no (ahí se arrastra el nodo)', () => {
+    expect(handleNear(states, [104, 120])).toEqual({ stateId: 'a', at: [100, 120] });
+    expect(handleNear(states, [100 + NODE_WIDTH / 2, 100 + NODE_HEIGHT / 2])).toBeNull();
+  });
+
+  it('lejos de todos los estados no hay asa', () => {
+    expect(handleNear(states, [300, 400])).toBeNull();
+    expect(handleNear(states, [100 - HANDLE_REACH - 2, 120])).toBeNull();
+  });
+
+  it('las esquinas se quedan con el punto de la esquina', () => {
+    expect(handleNear(states, [95, 95])).toEqual({ stateId: 'a', at: [100, 100] });
+  });
+
+  it('se pueden excluir estados (Exit no tiene salidas)', () => {
+    expect(handleNear(states, [100 + NODE_WIDTH + 12, 120], new Set(['a']))).toBeNull();
+  });
+
+  it('el asa mide al menos 14 px', () => {
+    expect(HANDLE_SIZE).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('stateAtPoint', () => {
+  it('devuelve el estado bajo el punto, el de arriba si se solapan', () => {
+    const states = [
+      { id: 'a', position: [0, 0] as [number, number] },
+      { id: 'b', position: [50, 10] as [number, number] },
+    ];
+    expect(stateAtPoint(states, [60, 20])).toBe('b');
+    expect(stateAtPoint(states, [10, 10])).toBe('a');
+    expect(stateAtPoint(states, [500, 500])).toBeNull();
+  });
+});
+
+describe('freeStatePosition', () => {
+  it('coloca el estado nuevo en un hueco libre a la derecha de Entry, sin pisar a nadie', () => {
+    const fixed: [number, number][] = [
+      [40, 60],
+      [40, 200],
+      [640, 60],
+    ];
+    const first = freeStatePosition(fixed);
+    const second = freeStatePosition([...fixed, first]);
+    const overlaps = (a: [number, number], b: [number, number]) => Math.abs(a[0] - b[0]) < NODE_WIDTH && Math.abs(a[1] - b[1]) < NODE_HEIGHT;
+    expect(fixed.some((p) => overlaps(p, first))).toBe(false);
+    expect([...fixed, first].some((p) => overlaps(p, second))).toBe(false);
+    expect(first[0]).toBeGreaterThan(40 + NODE_WIDTH);
   });
 });
 

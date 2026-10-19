@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { Icon, type IconName } from '../common/icons';
+import { ListenerList } from '../stateMachine/ListenersPanel';
 import { ANIMATION_DRAG_TYPE } from '../stateMachine/useGraphInteraction';
 
 const LOOP_NAMES = { oneShot: LABELS.oneShot.text, loop: LABELS.loopMode.text, pingPong: LABELS.pingPong.text };
@@ -82,6 +83,14 @@ export function AnimationsPanel() {
   const activeAnimationId = useEditor((s) => s.activeAnimationId);
   const activeMachineId = useEditor((s) => s.activeStateMachineId);
   const empty = artboard.animations.length === 0 && artboard.stateMachines.length === 0;
+  // Máquinas con la lista de listeners desplegada (el icono junto a la State Machine, como en Rive).
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (machineId: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(machineId)) next.add(machineId);
+      return next;
+    });
 
   return (
     <div className="panel panel--flush">
@@ -133,18 +142,38 @@ export function AnimationsPanel() {
         />
       ))}
       {artboard.stateMachines.map((machine) => (
-        <ListRow
-          key={machine.id}
-          kind="stateMachine"
-          icon="stateMachine"
-          name={machine.name}
-          meta={`${machine.layers.length} ${machine.layers.length === 1 ? 'layer' : 'layers'} · ${machine.inputs.length} inputs · ${machine.listeners.length} listeners`}
-          selected={machine.id === activeMachineId}
-          title="Clic para abrir su Graph. Doble clic para renombrar"
-          onSelect={() => editorStore.selectStateMachine(machine.id)}
-          onRename={(name) => editorStore.renameStateMachine(machine.id, name)}
-          onDelete={() => editorStore.deleteStateMachine(machine.id)}
-        />
+        <Fragment key={machine.id}>
+          <ListRow
+            kind="stateMachine"
+            icon="stateMachine"
+            name={machine.name}
+            meta={`${machine.layers.length} ${machine.layers.length === 1 ? 'layer' : 'layers'} · ${machine.listeners.length} listeners`}
+            selected={machine.id === activeMachineId}
+            title="Clic para abrir su Graph. Doble clic para renombrar"
+            onSelect={() => editorStore.selectStateMachine(machine.id)}
+            onRename={(name) => editorStore.renameStateMachine(machine.id, name)}
+            onDelete={() => editorStore.deleteStateMachine(machine.id)}
+            extraAction={
+              <button
+                className={`tree__toggle tree__action sm-listeners-toggle ${expanded.has(machine.id) ? 'sm-listeners-toggle--open' : ''}`}
+                title={LABELS.showListeners.hint}
+                aria-label={`Listeners de ${machine.name}`}
+                aria-expanded={expanded.has(machine.id)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggle(machine.id);
+                }}
+              >
+                <Icon name="listener" size={14} />
+              </button>
+            }
+          />
+          {expanded.has(machine.id) && (
+            <div className="animations__listeners">
+              <ListenerList machine={machine} />
+            </div>
+          )}
+        </Fragment>
       ))}
     </div>
   );

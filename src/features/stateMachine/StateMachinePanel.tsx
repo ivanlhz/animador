@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import type { StateMachine } from '../../model/types';
-import { editorStore, useActiveLayer, useActiveStateMachine, useEditor } from '../../store/useEditor';
+import { editorStore, useActiveArtboard, useActiveLayer, useActiveStateMachine, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
+import { useDropdown } from '../common/useDropdown';
 import { InputsPanel } from './InputsPanel';
+import { ListenerActionsPanel } from './ListenerActionsPanel';
 import { ListenersPanel } from './ListenersPanel';
 import { StateMachineGraph } from './StateMachineGraph';
+import { useGraphInteraction } from './useGraphInteraction';
 
 function LayerTabs({ machine }: { machine: StateMachine }) {
   const layer = useActiveLayer();
@@ -58,24 +61,58 @@ function LayerTabs({ machine }: { machine: StateMachine }) {
   );
 }
 
+/** Botón + de la barra del Graph: estado vacío o con una animación, sin cambiar de pestaña. */
+function AddStateMenu({ onAdd }: { onAdd: (animationId: string | null) => void }) {
+  const artboard = useActiveArtboard();
+  const menu = useDropdown<HTMLDivElement>();
+  const add = (animationId: string | null) => {
+    onAdd(animationId);
+    menu.setOpen(false);
+  };
+  return (
+    <div className="menu" ref={menu.ref}>
+      <button className="btn sm-panel__add-state" aria-label="Añadir estado" aria-expanded={menu.open} title={LABELS.addState.hint} onClick={menu.toggle}>
+        <Icon name="plus" size={14} />
+        State
+      </button>
+      {menu.open && (
+        <div className="menu__list" role="menu">
+          <button className="menu__item" role="menuitem" onClick={() => add(null)}>
+            Empty State
+          </button>
+          {artboard.animations.length > 0 && <div className="menu__separator" />}
+          {artboard.animations.map((animation) => (
+            <button key={animation.id} className="menu__item" role="menuitem" onClick={() => add(animation.id)}>
+              {animation.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Sustituye al Timeline cuando hay una State Machine seleccionada, como en Rive. */
 export function StateMachinePanel() {
   const machine = useActiveStateMachine();
   const layer = useActiveLayer();
   const playing = useEditor((s) => s.smPlayback !== null);
-  const [side, setSide] = useState<'inputs' | 'listeners'>('inputs');
+  const selection = useEditor((s) => s.graphSelection);
+  const [side, setSide] = useState<'listeners' | 'inputs'>('listeners');
+  const interaction = useGraphInteraction(layer);
   if (!machine || !layer) return null;
   const play = playing ? LABELS.stopStateMachine : LABELS.playStateMachine;
+  const listener = selection?.kind === 'listener' ? machine.listeners.find((l) => l.id === selection.id) : undefined;
 
   return (
     <section className="timeline sm-panel" aria-label={LABELS.stateMachineGraph.text}>
       <aside className="sm-panel__side">
         <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={side === 'inputs'} title={LABELS.inputs.hint} onClick={() => setSide('inputs')}>
-            {LABELS.inputs.text}
-          </button>
           <button role="tab" aria-selected={side === 'listeners'} title={LABELS.listeners.hint} onClick={() => setSide('listeners')}>
             {LABELS.listeners.text}
+          </button>
+          <button role="tab" aria-selected={side === 'inputs'} title={LABELS.inputs.hint} onClick={() => setSide('inputs')}>
+            {LABELS.inputs.text}
           </button>
         </div>
         {side === 'inputs' ? <InputsPanel machine={machine} /> : <ListenersPanel machine={machine} />}
@@ -84,12 +121,14 @@ export function StateMachinePanel() {
         <div className="timeline__controls sm-panel__controls">
           <strong className="sm-panel__name">{machine.name}</strong>
           <LayerTabs machine={machine} />
+          <AddStateMenu onAdd={interaction.addStateInFreeSlot} />
           <button className={`btn sm-panel__play ${playing ? 'btn--active' : ''}`} aria-pressed={playing} title={play.hint} onClick={editorStore.toggleStateMachine}>
             <Icon name={playing ? 'stop' : 'play'} size={14} />
             {play.text}
           </button>
         </div>
-        <StateMachineGraph layer={layer} />
+        <StateMachineGraph layer={layer} interaction={interaction} />
+        {listener && <ListenerActionsPanel machine={machine} listener={listener} />}
       </div>
     </section>
   );

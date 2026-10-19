@@ -14,13 +14,15 @@ import type {
   StateTransition,
   TransitionCondition,
   Vec2,
+  ViewModelPropertyType,
 } from './types';
 
 export const ALL_OPERATORS: ConditionOperator[] = ['==', '!=', '>', '>=', '<', '<='];
 
-export function operatorsFor(type: InputType): ConditionOperator[] {
+/** Number admite los seis; Boolean, String y Enum solo == y !=; Trigger ninguno. */
+export function operatorsFor(type: InputType | ViewModelPropertyType): ConditionOperator[] {
   if (type === 'trigger') return [];
-  return type === 'boolean' ? ['==', '!='] : ALL_OPERATORS;
+  return type === 'number' ? ALL_OPERATORS : ['==', '!='];
 }
 
 export function createLayer(name: string): StateMachineLayer {
@@ -120,7 +122,7 @@ export function removeInput(machine: StateMachine, inputId: string): void {
   for (const layer of machine.layers) {
     for (const transition of layer.transitions) transition.conditions = transition.conditions.filter((c) => c.inputId !== inputId);
   }
-  for (const listener of machine.listeners) listener.actions = listener.actions.filter((a) => a.inputId !== inputId);
+  for (const listener of machine.listeners) listener.actions = listener.actions.filter((a) => !('inputId' in a) || a.inputId !== inputId);
 }
 
 export function removeAnimationReferences(artboard: Artboard, animationId: string): void {

@@ -68,6 +68,8 @@ class ArtboardBuilder {
   constructor(
     private readonly artboard: Artboard,
     private readonly warn: (message: string) => void,
+    /** Nombres de las propiedades de View Model, para avisar de lo que se omite. */
+    private readonly propertyNames: ReadonlyMap<string, string>,
   ) {}
 
   private add(object: RivObject): number {
@@ -245,7 +247,13 @@ class ArtboardBuilder {
         }
         for (const transition of layer.transitions.filter((t) => t.fromId === state.id)) {
           objects.push(this.transition(transition, stateIndex.get(transition.toId)!));
-          for (const condition of transition.conditions) objects.push(this.condition(machine, condition, inputIndex.get(condition.inputId)!));
+          for (const condition of transition.conditions) {
+            if (condition.inputId === undefined) {
+              this.warn(`${machine.name}: condición sobre la propiedad ${this.propertyNames.get(condition.propertyId) ?? '?'} del View Model omitida (Data Binding todavía no se exporta)`);
+              continue;
+            }
+            objects.push(this.condition(machine, condition, inputIndex.get(condition.inputId)!));
+          }
         }
       }
     }
@@ -257,6 +265,10 @@ class ArtboardBuilder {
       }
       objects.push(rivObject('StateMachineListenerSingle', { name: listener.name, targetId: target, listenerTypeValue: LISTENER_TYPE[listener.event] }));
       for (const action of listener.actions) {
+        if (!('inputId' in action)) {
+          this.warn(`${machine.name}: acción View Model Change de ${listener.name} omitida (Data Binding todavía no se exporta)`);
+          continue;
+        }
         const inputId = inputIndex.get(action.inputId)!;
         switch (action.type) {
           case 'setBoolean':
@@ -310,8 +322,9 @@ class ArtboardBuilder {
 export function exportRiv(document: AnimDocument): RivExport {
   const warnings: string[] = [];
   const objects: RivObject[] = [rivObject('Backboard')];
+  const propertyNames = new Map(document.viewModels.flatMap((vm) => vm.properties.map((p) => [p.id, p.name] as const)));
   for (const artboard of document.artboards) {
-    objects.push(...new ArtboardBuilder(artboard, (message) => warnings.push(`${artboard.name}: ${message}`)).build());
+    objects.push(...new ArtboardBuilder(artboard, (message) => warnings.push(`${artboard.name}: ${message}`), propertyNames).build());
   }
   return { bytes: encodeRiv(objects), warnings };
 }

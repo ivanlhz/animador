@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { resolveArtboard } from '../engine/evaluate';
 import { readAutosave } from '../persistence/projectFile';
-import type { Animation, Artboard, StateMachine, StateMachineLayer } from '../model/types';
+import type { Animation, Artboard, StateMachine, StateMachineLayer, ViewModelProperty } from '../model/types';
+import { artboardDataContext } from '../model/viewModel';
 import { EditorStore, type EditorState } from './editorStore';
 
 /** Store único de la app. Arranca con el autoguardado si lo hay. */
@@ -34,6 +35,15 @@ export function useActiveLayer(): StateMachineLayer | null {
   const machine = useActiveStateMachine();
   const layerId = useEditor((s) => s.activeLayerId);
   return useMemo(() => machine?.layers.find((l) => l.id === layerId) ?? machine?.layers[0] ?? null, [machine, layerId]);
+}
+
+const NO_PROPERTIES: ViewModelProperty[] = [];
+
+/** Propiedades del View Model asignado al artboard activo: las que pueden usar condiciones y acciones. */
+export function useViewModelProperties(): ViewModelProperty[] {
+  const document = useEditor((s) => s.history.present);
+  const artboard = useActiveArtboard();
+  return useMemo(() => artboardDataContext(document, artboard)?.viewModel.properties ?? NO_PROPERTIES, [document, artboard]);
 }
 
 /**

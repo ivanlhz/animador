@@ -3,8 +3,16 @@ import type { Vec2 } from '../../model/types';
 
 export const NODE_WIDTH = 136;
 export const NODE_HEIGHT = 40;
-/** Separación de las dos flechas cuando hay transiciones en ambos sentidos. */
-const PARALLEL_OFFSET = 8;
+/** Separación de cada flecha respecto al eje cuando hay transiciones en ambos sentidos. */
+const PARALLEL_OFFSET = 14;
+/** Radio del círculo con la dirección (o el contador) en el centro de cada flecha. */
+export const EDGE_INDICATOR_RADIUS = 8;
+/** Diámetro del asa de la que se arrastra una transición. */
+export const HANDLE_SIZE = 16;
+/** Distancia al borde, por fuera, a la que aparece el asa. */
+export const HANDLE_REACH = 20;
+/** Por dentro del estado el asa solo aparece pegada al borde: el resto arrastra el nodo. */
+const HANDLE_INSIDE = 8;
 const MARGIN = 400;
 const MIN_SIZE = { width: 1200, height: 600 };
 
@@ -12,6 +20,8 @@ export interface EdgeGeometry {
   start: Vec2;
   end: Vec2;
   mid: Vec2;
+  /** Dirección de la flecha en grados (0 = hacia la derecha, 90 = hacia abajo). */
+  angle: number;
 }
 
 /** Punto del borde de la caja (centrada en `center`) en la dirección (dx, dy). */
@@ -25,14 +35,88 @@ export function edgeGeometry(from: Vec2, to: Vec2, bidirectional: boolean): Edge
   const a: Vec2 = [from[0] + NODE_WIDTH / 2, from[1] + NODE_HEIGHT / 2];
   const b: Vec2 = [to[0] + NODE_WIDTH / 2, to[1] + NODE_HEIGHT / 2];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (length < 1e-6) return { start: a, end: a, mid: a };
+  if (length < 1e-6) return { start: a, end: a, mid: a, angle: 0 };
   const dx = (b[0] - a[0]) / length;
   const dy = (b[1] - a[1]) / length;
   // Normal a la derecha del sentido de la flecha: ida y vuelta quedan a lados opuestos.
   const offset: Vec2 = bidirectional ? [-dy * PARALLEL_OFFSET, dx * PARALLEL_OFFSET] : [0, 0];
   const start = boxBorder([a[0] + offset[0], a[1] + offset[1]], dx, dy);
   const end = boxBorder([b[0] + offset[0], b[1] + offset[1]], -dx, -dy);
-  return { start, end, mid: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2] };
+  return { start, end, mid: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+}
+
+interface PlacedState {
+  id: string;
+  position: Vec2;
+}
+
+export interface HandleSpot {
+  stateId: string;
+  /** Punto del borde del estado donde se dibuja el asa. */
+  at: Vec2;
+}
+
+/**
+ * Asa de Rive: al acercar el cursor al borde de un estado aparece un círculo en el
+ * punto del borde más cercano, y de él se arrastra la transición. Por fuera vale
+ * hasta HANDLE_REACH; por dentro, solo pegado al borde. Gana el estado más cercano.
+ */
+export function handleNear(states: PlacedState[], [px, py]: Vec2, exclude: ReadonlySet<string> = new Set()): HandleSpot | null {
+  let best: { spot: HandleSpot; distance: number } | null = null;
+  for (const { id, position } of states) {
+    if (exclude.has(id)) continue;
+    const [x, y] = position;
+    const right = x + NODE_WIDTH;
+    const bottom = y + NODE_HEIGHT;
+    const inside = px >= x && px <= right && py >= y && py <= bottom;
+    let at: Vec2;
+    let distance: number;
+    if (inside) {
+      const edges: [number, Vec2][] = [
+        [px - x, [x, py]],
+        [right - px, [right, py]],
+        [py - y, [px, y]],
+        [bottom - py, [px, bottom]],
+      ];
+      [distance, at] = edges.reduce((min, edge) => (edge[0] < min[0] ? edge : min));
+      if (distance > HANDLE_INSIDE) continue;
+    } else {
+      at = [Math.min(Math.max(px, x), right), Math.min(Math.max(py, y), bottom)];
+      distance = Math.hypot(px - at[0], py - at[1]);
+      if (distance > HANDLE_REACH) continue;
+    }
+    if (!best || distance < best.distance) best = { spot: { stateId: id, at }, distance };
+  }
+  return best?.spot ?? null;
+}
+
+/** Asa fija (estado seleccionado o sin salidas): en el centro del borde derecho. */
+export function restingHandlePoint([x, y]: Vec2): Vec2 {
+  return [x + NODE_WIDTH, y + NODE_HEIGHT / 2];
+}
+
+/** Estado bajo el punto; si se solapan, el que se pinta encima (el último). */
+export function stateAtPoint(states: PlacedState[], [px, py]: Vec2): string | null {
+  for (let i = states.length - 1; i >= 0; i--) {
+    const [x, y] = states[i].position;
+    if (px >= x && px <= x + NODE_WIDTH && py >= y && py <= y + NODE_HEIGHT) return states[i].id;
+  }
+  return null;
+}
+
+const SLOT_GAP: Vec2 = [64, 40];
+const SLOT_ORIGIN: Vec2 = [240, 60];
+const SLOT_ROWS = 6;
+
+/** Hueco para un estado nuevo creado con el botón +: columnas a la derecha de Entry, de arriba abajo. */
+export function freeStatePosition(positions: Vec2[]): Vec2 {
+  const free = (candidate: Vec2) => positions.every((p) => Math.abs(p[0] - candidate[0]) >= NODE_WIDTH + SLOT_GAP[0] / 2 || Math.abs(p[1] - candidate[1]) >= NODE_HEIGHT + SLOT_GAP[1] / 2);
+  for (let column = 0; ; column++) {
+    for (let row = 0; row < SLOT_ROWS; row++) {
+      const candidate: Vec2 = [SLOT_ORIGIN[0] + column * (NODE_WIDTH + SLOT_GAP[0]), SLOT_ORIGIN[1] + row * (NODE_HEIGHT + SLOT_GAP[1])];
+      if (free(candidate)) return candidate;
+    }
+  }
 }
 
 const MENU_MARGIN = 8;

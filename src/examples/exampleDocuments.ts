@@ -28,7 +28,7 @@ export function likeButtonExample(): AnimDocument {
   const { group: heart } = importSvg(HEART_SVG, 'Corazón');
   heart.transform = { ...heart.transform, x: 256, y: 262, scaleX: 3, scaleY: 3 };
   artboard.children.push(ring, heart);
-  const document: AnimDocument = { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const heartShape = heart.children[0];
   const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: heartShape.id, presetId: 'like', target: 'new', playheadFrame: 0 });
   const animation = artboard.animations.find((a) => a.id === animationId)!;
@@ -76,7 +76,7 @@ export function loaderExample(): AnimDocument {
     key(dots, dot.id, 'opacity', index * 6 + 10, 1);
   });
   artboard.animations.push(dots);
-  return { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 /** Pantalla de éxito para móvil: círculo con degradado, check dibujado, estrella y texto que entra. */
@@ -97,7 +97,7 @@ export function successExample(): AnimDocument {
   const label = createShape({ kind: 'rectangle', width: 220, height: 52, cornerRadius: 26 }, { x: 195, y: 520 }, 'Etiqueta');
   label.fill.paint = { kind: 'linear', start: [-110, 0], end: [110, 0], stops: [{ offset: 0, color: [0.07, 0.09, 0.15, 1] }, { offset: 1, color: [0.22, 0.25, 0.32, 1] }] };
   artboard.children.push(circle, check, star, label);
-  const document: AnimDocument = { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 
   const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: circle.id, presetId: 'pop', target: 'new', playheadFrame: 0 });
   const animation = artboard.animations.find((a) => a.id === animationId)!;
@@ -187,7 +187,7 @@ export function interactiveButtonExample(): AnimDocument {
     { id: createId('listener'), name: 'Press', targetId: button.id, event: 'pointerDown', actions: [{ id: createId('action'), inputId: pressInput.id, type: 'fireTrigger' }] },
   );
   artboard.stateMachines.push(machine);
-  return { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 export const EXAMPLES = [

@@ -49,5 +49,5 @@ export function rivSpikeExample(): AnimDocument {
     { id: createId('listener'), name: 'Exit', targetId: rect.id, event: 'pointerExit', actions: [{ id: createId('action'), inputId: input.id, type: 'setBoolean', value: false }] },
   );
   artboard.stateMachines.push(machine);
-  return { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
