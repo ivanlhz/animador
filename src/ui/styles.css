@@ -1613,8 +1613,13 @@ button {
 
 .sm-graph__menu {
   position: fixed;
-  top: auto;
   z-index: 40;
+  overflow-y: auto;
+}
+
+/* Con alto máximo, los items no se encogen: el menú hace scroll. */
+.sm-graph__menu > * {
+  flex-shrink: 0;
 }
 
 .sm-edge__hit {

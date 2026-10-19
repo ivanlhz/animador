@@ -35,6 +35,29 @@ export function edgeGeometry(from: Vec2, to: Vec2, bidirectional: boolean): Edge
   return { start, end, mid: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2] };
 }
 
+const MENU_MARGIN = 8;
+
+export interface MenuPlacement {
+  left: number;
+  top: number;
+  /** Si el menú es más alto que la ventana, su alto máximo (y hace scroll). */
+  maxHeight: number | null;
+}
+
+/**
+ * Posición del menú del clic derecho dentro de la ventana: hacia abajo y a la
+ * derecha del clic si cabe; si no, hacia arriba o hacia la izquierda; y pegado
+ * al borde con scroll si es más alto que la ventana.
+ */
+export function placeMenu([x, y]: Vec2, size: { width: number; height: number }, viewport: { width: number; height: number }): MenuPlacement {
+  const clamp = (value: number, extent: number, limit: number) => Math.max(MENU_MARGIN, Math.min(value, limit - extent - MENU_MARGIN));
+  const left = clamp(x + size.width <= viewport.width - MENU_MARGIN ? x : x - size.width, size.width, viewport.width);
+  const available = viewport.height - 2 * MENU_MARGIN;
+  if (size.height > available) return { left, top: MENU_MARGIN, maxHeight: available };
+  const top = clamp(y + size.height <= viewport.height - MENU_MARGIN ? y : y - size.height, size.height, viewport.height);
+  return { left, top, maxHeight: null };
+}
+
 /** Tamaño del lienzo del Graph: los estados más un margen para arrastrar más allá. */
 export function graphExtent(positions: Vec2[]): { width: number; height: number } {
   const maxX = Math.max(0, ...positions.map((p) => p[0] + NODE_WIDTH + MARGIN));

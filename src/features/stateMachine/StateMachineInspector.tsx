@@ -17,7 +17,7 @@ import {
 import { editorStore, useActiveArtboard, useActiveLayer, useActiveStateMachine, useEditor } from '../../store/useEditor';
 import { LABELS, LISTENER_EVENT_LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
-import { FieldRow, NumberField, Segmented } from '../inspector/fields';
+import { FieldRow, NameField, NumberField, Segmented } from '../inspector/fields';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -63,14 +63,7 @@ function StateInspector({ layer, stateId }: { layer: StateMachineLayer; stateId:
         {state.kind === 'animation' ? (
           <>
             <FieldRow label="Name">
-              <input
-                key={state.id + state.name}
-                className="select"
-                aria-label="Nombre del estado"
-                defaultValue={state.name}
-                onBlur={(event) => event.target.value.trim() !== state.name && editorStore.updateState(state.id, { name: event.target.value })}
-                onKeyDown={(event) => event.key === 'Enter' && (event.target as HTMLInputElement).blur()}
-              />
+              <NameField key={state.id} value={state.name} label="Nombre del estado" onCommit={(name) => editorStore.updateState(state.id, { name })} />
             </FieldRow>
             <FieldRow label="Timeline">
               <select className="select" aria-label="Animación del estado" value={state.animationId ?? ''} onChange={(event) => editorStore.updateState(state.id, { animationId: event.target.value || null })}>
@@ -321,14 +314,7 @@ function ListenerInspector({ machine, listenerId }: { machine: StateMachine; lis
     <>
       <Section title="Listener" hint={LABELS.listeners.hint}>
         <FieldRow label="Name">
-          <input
-            key={listener.id + listener.name}
-            className="select"
-            aria-label="Nombre del listener"
-            defaultValue={listener.name}
-            onBlur={(event) => event.target.value.trim() !== listener.name && editorStore.updateListener(listener.id, { name: event.target.value })}
-            onKeyDown={(event) => event.key === 'Enter' && (event.target as HTMLInputElement).blur()}
-          />
+          <NameField key={listener.id} value={listener.name} label="Nombre del listener" onCommit={(name) => editorStore.updateListener(listener.id, { name })} />
         </FieldRow>
         <FieldRow label={LABELS.target}>
           <select className="select" aria-label="Target del listener" value={listener.targetId ?? ''} onChange={(event) => editorStore.updateListener(listener.id, { targetId: event.target.value || null })}>

@@ -290,6 +290,58 @@ describe('StateMachineInstance: exit time', () => {
   });
 });
 
+describe('StateMachineInstance: exit time con speed negativa', () => {
+  // Rive suma |delta| (m_totalTime += abs(deltaSeconds)): el exit time mide lo reproducido en el sentido de la reproducción.
+  const build = (stateSpeed: number, animationSpeed: number) => {
+    const f = fixture();
+    const a = f.state('A', { x: 100 }, 'oneShot');
+    const b = f.state('B', { x: 200 });
+    const stateA = f.layer.states.find((s) => s.id === a);
+    if (stateA?.kind === 'animation') stateA.speed = stateSpeed;
+    f.artboard.animations.find((anim) => anim.name === 'A')!.speed = animationSpeed;
+    f.connect(f.entry(), a);
+    f.connect(a, b, { exitTime: { value: 100, unit: 'percent' } });
+    const instance = new StateMachineInstance(f.artboard, f.machine);
+    instance.advance(0);
+    return { instance, a, b };
+  };
+
+  it.each([
+    ['speed del estado', -1, 1],
+    ['Playback Speed de la animación', 1, -1],
+    ['la speed del estado y la Playback Speed', -2, -1],
+  ])('con %s negativa el exit time se cumple al reproducir la duración', (_name, stateSpeed, animationSpeed) => {
+    const { instance, a, b } = build(stateSpeed, animationSpeed);
+    const seconds = 1 / Math.abs(stateSpeed * animationSpeed);
+    instance.advance(seconds * 0.6);
+    expect(current(instance)).toBe(a);
+    instance.advance(seconds * 0.5);
+    expect(current(instance)).toBe(b);
+  });
+});
+
+describe('StateMachineInstance: varios cambios de estado en un frame', () => {
+  it('A -> B sin condiciones y B -> C con trigger llegan a C en el mismo frame (rive-runtime actual, sin ignoreTriggers)', () => {
+    const f = fixture();
+    const press = createInput('trigger', 'press');
+    f.machine.inputs.push(press);
+    const go = createInput('boolean', 'go');
+    f.machine.inputs.push(go);
+    const a = f.state('A', { x: 100 });
+    const b = f.state('B', { x: 200 });
+    const c = f.state('C', { x: 300 });
+    f.connect(f.entry(), a);
+    f.connect(a, b, { conditions: [defaultCondition(go)] });
+    f.connect(b, c, { conditions: [defaultCondition(press)] });
+    const instance = new StateMachineInstance(f.artboard, f.machine);
+    instance.advance(0);
+    instance.setInput(go.id, true);
+    instance.fireTrigger(press.id);
+    instance.advance(0.016);
+    expect(current(instance)).toBe(c);
+  });
+});
+
 describe('StateMachineInstance: mezcla', () => {
   it('mezcla lineal durante la duración en ms', () => {
     const f = fixture();

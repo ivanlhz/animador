@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { StateMachineLayer, Vec2 } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { NODE_HEIGHT, NODE_WIDTH } from './graphGeometry';
+import { NODE_HEIGHT, NODE_WIDTH, placeMenu, type MenuPlacement } from './graphGeometry';
 
 /** Tipo MIME con el que la lista de Animations arrastra una animación al Graph. */
 export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
@@ -33,8 +33,19 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
   const [connect, setConnect] = useState<ConnectDraft | null>(null);
   const [menu, setMenu] = useState<GraphMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  /** null hasta medir el menú: se pinta oculto en el clic y luego se coloca dentro de la ventana. */
+  const [menuPlacement, setMenuPlacement] = useState<MenuPlacement | null>(null);
 
-  // El menú del clic derecho se cierra al pulsar fuera o con Esc (sin que Esc llegue a los atajos).
+  useLayoutEffect(() => {
+    const element = menuRef.current;
+    if (!menu || !element) {
+      setMenuPlacement(null);
+      return;
+    }
+    setMenuPlacement(placeMenu(menu.client, { width: element.offsetWidth, height: element.scrollHeight }, { width: window.innerWidth, height: window.innerHeight }));
+  }, [menu]);
+
+  // El menú del clic derecho se cierra al pulsar fuera, con Esc (sin que Esc llegue a los atajos) o al cambiar el tamaño de la ventana.
   useEffect(() => {
     if (!menu) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -46,11 +57,14 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
       event.stopPropagation();
       setMenu(null);
     };
+    const onResize = () => setMenu(null);
     window.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [menu]);
 
@@ -150,6 +164,7 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     menuRef,
     connect,
     menu,
+    menuPlacement,
     addStateFromMenu,
     onNodePointerDown,
     onHandlePointerDown,

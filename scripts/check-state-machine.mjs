@@ -255,6 +255,49 @@ await page.waitForSelector('.stage canvas');
 await page.getByRole('tab', { name: 'Animations' }).click();
 await page.locator('.list-row[data-kind="stateMachine"]', { hasText: 'State Machine 2' }).click();
 check('Tras recargar (autoguardado) la máquina creada conserva estados y transiciones', (await node('Idle').count()) === 1 && (await edges('Idle', 'Hover')) === 1);
+
+// ---------- 6. El menú del clic derecho no se sale de la ventana ----------
+for (const viewport of [
+  { width: 1600, height: 1000 },
+  { width: 1366, height: 768 },
+]) {
+  const size = `${viewport.width}x${viewport.height}`;
+  const small = await browser.newPage({ viewport });
+  small.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+  await small.goto(URL);
+  await small.evaluate(() => localStorage.clear());
+  await small.reload();
+  await small.waitForSelector('.stage canvas');
+  await small.getByRole('button', { name: 'File' }).click();
+  const smallChooser = small.waitForEvent('filechooser');
+  await small.getByRole('button', { name: /^Open/ }).click();
+  await (await smallChooser).setFiles(EXAMPLE);
+  await small.getByRole('tab', { name: 'Animations' }).click();
+  await small.locator('.list-row[data-kind="stateMachine"]', { hasText: 'Botón' }).click();
+  const box = await small.locator('.sm-graph').boundingBox();
+  await small.mouse.click(box.x + box.width - 6, box.y + box.height - 6, { button: 'right' });
+  const items = small.getByRole('menu').locator('.menu__item');
+  await small.waitForFunction(() => getComputedStyle(document.querySelector('.sm-graph__menu')).visibility === 'visible');
+  const menuBox = await small.getByRole('menu').boundingBox();
+  if (viewport.width === 1366) await small.screenshot({ path: path.join(OUT, '28-sm-menu-1366.png') });
+  const inside = menuBox.x >= 0 && menuBox.y >= 0 && menuBox.x + menuBox.width <= viewport.width && menuBox.y + menuBox.height <= viewport.height;
+  const itemTexts = await items.allTextContents();
+  check(`${size}: el menú del clic derecho en la esquina inferior derecha del Graph queda dentro de la ventana`, inside, `menú en ${Math.round(menuBox.x)},${Math.round(menuBox.y)} ${Math.round(menuBox.width)}x${Math.round(menuBox.height)}`);
+  // Cada item, visible tras el scroll del propio menú si hiciera falta, cae dentro de la ventana y se puede pulsar.
+  let allReachable = true;
+  for (let i = 0; i < itemTexts.length; i++) {
+    await items.nth(i).scrollIntoViewIfNeeded();
+    const itemBox = await items.nth(i).boundingBox();
+    const ok = itemBox && itemBox.y >= 0 && itemBox.y + itemBox.height <= viewport.height && itemBox.x >= 0 && itemBox.x + itemBox.width <= viewport.width;
+    const hit = ok && (await small.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.menu__item')?.textContent ?? '', [itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2]));
+    if (!ok || hit !== itemTexts[i]) allReachable = false;
+  }
+  check(`${size}: los ${itemTexts.length} items del menú están dentro de la ventana y se pueden pulsar`, allReachable && itemTexts.includes('Add State: Press'), itemTexts.join(' | '));
+  const before = await small.locator('.sm-node').count();
+  await items.filter({ hasText: 'Add State: Press' }).click();
+  check(`${size}: Add State: Press desde ese menú crea el estado`, (await small.locator('.sm-node').count()) === before + 1);
+  await small.close();
+}
 } catch (error) {
   await page.screenshot({ path: path.join(OUT, 'state-machine-fallo.png') }).catch(() => {});
   check('El recorrido llega al final sin excepciones', false, String(error.message).split('\n')[0]);

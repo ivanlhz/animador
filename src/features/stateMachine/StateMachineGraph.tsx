@@ -16,7 +16,7 @@ export function StateMachineGraph({ layer }: { layer: StateMachineLayer }) {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.graphSelection);
   const live = useEditor((s) => s.smPlayback?.snapshot.layers.find((l) => l.layerId === layer.id) ?? null);
-  const { canvasRef, menuRef, connect, menu, addStateFromMenu, onNodePointerDown, onHandlePointerDown, canvasHandlers } = useGraphInteraction(layer);
+  const { canvasRef, menuRef, connect, menu, menuPlacement, addStateFromMenu, onNodePointerDown, onHandlePointerDown, canvasHandlers } = useGraphInteraction(layer);
   const states = new Map(layer.states.map((s) => [s.id, s]));
   const extent = graphExtent(layer.states.map((s) => s.position));
   const edges = graphEdges(layer);
@@ -97,7 +97,7 @@ export function StateMachineGraph({ layer }: { layer: StateMachineLayer }) {
 
       {menu &&
         createPortal(
-          <div ref={menuRef} className="menu__list sm-graph__menu" role="menu" style={{ left: menu.client[0], top: menu.client[1] }}>
+          <div ref={menuRef} className="menu__list sm-graph__menu" role="menu" style={menuPlacement ? { left: menuPlacement.left, top: menuPlacement.top, maxHeight: menuPlacement.maxHeight ?? undefined } : { left: menu.client[0], top: menu.client[1], visibility: 'hidden' }}>
             <button className="menu__item" onClick={() => addStateFromMenu(null)}>
               Add Empty State
             </button>

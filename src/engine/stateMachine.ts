@@ -38,9 +38,15 @@ const MAX_ITERATIONS = 100;
 interface StateRun {
   state: LayerState;
   animation: Animation | null;
-  /** Segundos del estado ya multiplicados por su speed (la del timeline la aplica frameAtTime). */
+  /** Segundos del estado ya multiplicados por su speed (la del timeline la aplica frameAtTime). Negativo si va al revés. */
   time: number;
-  lastTime: number;
+  /**
+   * Segundos de timeline reproducidos en el sentido de la reproducción, siempre
+   * crecientes (m_totalTime += abs(delta) en LinearAnimationInstance de Rive).
+   * Es lo que mide el exit time.
+   */
+  played: number;
+  lastPlayed: number;
 }
 
 interface LayerRun {
@@ -68,7 +74,7 @@ export interface LayerSnapshot {
   /** Transición en curso (mezcla sin terminar). */
   transitionId: string | null;
   mix: number;
-  /** Segundos que lleva el estado actual. */
+  /** Segundos de timeline que lleva reproducidos el estado actual (siempre crecientes, también al revés). */
   time: number;
 }
 
@@ -85,7 +91,6 @@ const durationSeconds = (animation: Animation) => {
 };
 
 /** Reloj del timeline en segundos, con su Playback Speed. */
-const animationClock = (run: StateRun, time: number) => time * Math.abs(run.animation?.speed ?? 1);
 
 function amountSeconds(amount: TimeAmount, run: StateRun | null): number {
   if (amount.unit === 'ms') return amount.value / 1000;
@@ -166,19 +171,20 @@ export class StateMachineInstance {
     for (const run of this.layers) {
       run.usedTriggers.clear();
       const current = run.current;
-      if (current) {
-        current.lastTime = current.time;
-        current.time += seconds * this.stateSpeed(current);
-      }
+      if (current) this.tick(current, seconds);
       this.updateMix(run, seconds);
-      if (run.from && run.mix < 1) {
-        run.from.lastTime = run.from.time;
-        run.from.time += seconds * this.stateSpeed(run.from);
-      }
+      if (run.from && run.mix < 1) this.tick(run.from, seconds);
       for (let i = 0; i < MAX_ITERATIONS && this.updateState(run); i++);
     }
     for (const input of this.machine.inputs) if (input.type === 'trigger') this.values.set(input.id, false);
     this.apply();
+  }
+
+  private tick(run: StateRun, seconds: number): void {
+    const delta = seconds * this.stateSpeed(run);
+    run.time += delta;
+    run.lastPlayed = run.played;
+    run.played += Math.abs(delta * (run.animation?.speed ?? 1));
   }
 
   private stateSpeed(run: StateRun): number {
@@ -188,7 +194,7 @@ export class StateMachineInstance {
   private makeRun(state: LayerState | null): StateRun | null {
     if (!state) return null;
     const animation = state.kind === 'animation' && state.animationId ? this.animations.get(state.animationId) ?? null : null;
-    return { state, animation, time: 0, lastTime: 0 };
+    return { state, animation, time: 0, played: 0, lastPlayed: 0 };
   }
 
   private mixSeconds(run: LayerRun): number {
@@ -246,11 +252,11 @@ export class StateMachineInstance {
     if (!transition.conditions.every((c) => this.conditionHolds(c, run.usedTriggers))) return false;
     if (!transition.exitTime || !source.animation) return true;
     const duration = durationSeconds(source.animation);
-    const last = animationClock(source, source.lastTime);
+    const last = source.lastPlayed;
     let exit = amountSeconds(transition.exitTime, source);
     // Exit time de menos de una vuelta: vale en cualquier vuelta, contada desde la de lastTime.
     if (exit <= duration && source.animation.loop !== 'oneShot' && duration > 0) exit += Math.floor(last / duration) * duration;
-    return animationClock(source, source.time) >= exit;
+    return source.played >= exit;
   }
 
   // ---- pose ----
@@ -320,7 +326,7 @@ export class StateMachineInstance {
         fromStateId: run.mix < 1 ? run.from?.state.id ?? null : null,
         transitionId: run.mix < 1 ? run.transition?.id ?? null : null,
         mix: run.mix,
-        time: run.current?.time ?? 0,
+        time: run.current?.played ?? 0,
       })),
       inputs: Object.fromEntries(this.values),
     };
