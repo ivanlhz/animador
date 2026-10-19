@@ -1,0 +1,37 @@
+// Iconos de trazo simple (24x24) para la barra de herramientas.
+const PATHS = {
+  select: 'M5 3l13 8-6 1.5L9 19z',
+  translate: 'M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3',
+  rotate: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
+  scale: 'M4 20h7v-7H4zM10 14l9-9M14 5h5v5',
+  rectangle: 'M4 6h16v12H4z',
+  ellipse: 'M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z',
+  polygon: 'M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z',
+  star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
+  pen: 'M4 20l3-1 11-11-2-2L5 17zM14 6l4 4',
+  artboard: 'M7 3v18M17 3v18M3 7h18M3 17h18',
+  group: 'M4 4h7v7H4zM13 13h7v7h-7zM4 15h5v5H4zM15 4h5v5h-5z',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  play: 'M7 4l13 8-13 8z',
+  pause: 'M7 4h4v16H7zM14 4h4v16h-4z',
+  toStart: 'M6 4v16M20 4L9 12l11 8z',
+  toEnd: 'M18 4v16M4 4l11 8-11 8z',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  eyeOff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.1 6.2A17 17 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 4.2-.9',
+  chevronRight: 'M9 6l6 6-6 6',
+  chevronDown: 'M6 9l6 6 6-6',
+  plus: 'M12 5v14M5 12h14',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

@@ -1,0 +1,254 @@
+import type { ReactNode } from 'react';
+import type { AnimatableProperty, Geometry, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
+import { setOriginKeepingPosition } from '../../model/editing';
+import { LABELS } from '../../ui/labels';
+import { ArtboardInspector } from './ArtboardInspector';
+import { FieldRow, NumberField, Segmented } from './fields';
+import { KeyButton } from './KeyButton';
+import { PaintEditor } from './PaintEditor';
+import { useInspector } from './useInspector';
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="inspector__section">
+      <h3 className="section-title" title={hint}>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry: Geometry, transient: boolean) => void }) {
+  const g = shape.geometry;
+  switch (g.kind) {
+    case 'rectangle':
+      return (
+        <>
+          <FieldRow label={LABELS.size}>
+            <div className="field-pair">
+              <NumberField prefix="W" value={g.width} min={1} onChange={(width, t) => update({ ...g, width }, t)} />
+              <NumberField prefix="H" value={g.height} min={1} onChange={(height, t) => update({ ...g, height }, t)} />
+            </div>
+          </FieldRow>
+          <FieldRow label={LABELS.corner}>
+            <NumberField prefix="R" value={g.cornerRadius} min={0} onChange={(cornerRadius, t) => update({ ...g, cornerRadius }, t)} />
+          </FieldRow>
+        </>
+      );
+    case 'ellipse':
+      return (
+        <FieldRow label={LABELS.size}>
+          <div className="field-pair">
+            <NumberField prefix="W" value={g.width} min={1} onChange={(width, t) => update({ ...g, width }, t)} />
+            <NumberField prefix="H" value={g.height} min={1} onChange={(height, t) => update({ ...g, height }, t)} />
+          </div>
+        </FieldRow>
+      );
+    case 'polygon':
+      return (
+        <>
+          <FieldRow label={LABELS.points}>
+            <NumberField value={g.points} decimals={0} min={3} max={40} onChange={(points, t) => update({ ...g, points: Math.round(points) }, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.radius}>
+            <NumberField value={g.radius} min={1} onChange={(radius, t) => update({ ...g, radius }, t)} />
+          </FieldRow>
+        </>
+      );
+    case 'star':
+      return (
+        <>
+          <FieldRow label={LABELS.points}>
+            <NumberField value={g.points} decimals={0} min={3} max={40} onChange={(points, t) => update({ ...g, points: Math.round(points) }, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.radius}>
+            <NumberField value={g.outerRadius} min={1} onChange={(outerRadius, t) => update({ ...g, outerRadius }, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.innerRadius}>
+            <NumberField value={g.innerRadius} min={0} onChange={(innerRadius, t) => update({ ...g, innerRadius }, t)} />
+          </FieldRow>
+        </>
+      );
+    case 'path':
+      return <p className="empty">Trazado con {g.paths.reduce((n, p) => n + p.vertices.length, 0)} vértices.</p>;
+  }
+}
+
+export function Inspector() {
+  const { node, keyState, setProperty, updateDesign, mode } = useInspector();
+  if (!node) return <ArtboardInspector />;
+
+  const t = node.transform;
+  const key = (property: AnimatableProperty) => <KeyButton nodeId={node.id} property={property} state={keyState(property)} />;
+  const keyed = (property: AnimatableProperty) => keyState(property) !== 'none';
+  const num = (property: AnimatableProperty, scale = 1) => (value: number, transient: boolean) => setProperty(property, value / scale, transient);
+
+  return (
+    <aside className="inspector" aria-label={LABELS.inspector.text}>
+      <Section title={node.type === 'group' ? 'Group' : 'Shape'} hint={node.name}>
+        <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
+        {mode === 'animate' && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
+      </Section>
+
+      <Section title={LABELS.transform.text} hint={LABELS.transform.hint}>
+        <FieldRow label={LABELS.position}>
+          <div className="field-pair">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {key('x')}
+              <NumberField prefix="X" value={t.x} keyed={keyed('x')} onChange={num('x')} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {key('y')}
+              <NumberField prefix="Y" value={t.y} keyed={keyed('y')} onChange={num('y')} />
+            </div>
+          </div>
+        </FieldRow>
+        <FieldRow label={LABELS.rotation} keyButton={key('rotation')}>
+          <NumberField prefix="°" value={t.rotation} keyed={keyed('rotation')} onChange={num('rotation')} />
+        </FieldRow>
+        <FieldRow label={LABELS.scaleProp}>
+          <div className="field-pair">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {key('scaleX')}
+              <NumberField prefix="X" value={t.scaleX} decimals={3} step={0.01} keyed={keyed('scaleX')} onChange={num('scaleX')} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              {key('scaleY')}
+              <NumberField prefix="Y" value={t.scaleY} decimals={3} step={0.01} keyed={keyed('scaleY')} onChange={num('scaleY')} />
+            </div>
+          </div>
+        </FieldRow>
+        <FieldRow label={LABELS.opacity} keyButton={key('opacity')}>
+          <NumberField prefix="%" value={t.opacity * 100} decimals={0} min={0} max={100} keyed={keyed('opacity')} onChange={num('opacity', 100)} />
+        </FieldRow>
+        <FieldRow label={LABELS.origin}>
+          <div className="field-pair" title={mode === 'animate' ? 'El origen se edita en Design' : LABELS.origin.hint}>
+            <NumberField
+              prefix="X"
+              value={t.originX}
+              onChange={(originX, transient) => updateDesign((n) => moveOrigin(n, originX, n.transform.originY), transient)}
+            />
+            <NumberField
+              prefix="Y"
+              value={t.originY}
+              onChange={(originY, transient) => updateDesign((n) => moveOrigin(n, n.transform.originX, originY), transient)}
+            />
+          </div>
+        </FieldRow>
+      </Section>
+
+      {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
+    </aside>
+  );
+}
+
+function moveOrigin(node: SceneNode, originX: number, originY: number): void {
+  setOriginKeepingPosition(node.transform, [originX, originY]);
+}
+
+interface ShapeSectionsProps {
+  shape: ShapeNode;
+  keyed: (property: AnimatableProperty) => boolean;
+  keyButton: (property: AnimatableProperty) => ReactNode;
+  setProperty: ReturnType<typeof useInspector>['setProperty'];
+  updateDesign: ReturnType<typeof useInspector>['updateDesign'];
+}
+
+function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: ShapeSectionsProps) {
+  const updateShape = (recipe: (s: ShapeNode) => void, transient: boolean) =>
+    updateDesign((n) => {
+      if (n.type === 'shape') recipe(n);
+    }, transient);
+  const trim = shape.trim;
+  return (
+    <>
+      <Section title={shape.geometry.kind === 'path' ? 'Path' : shape.geometry.kind[0].toUpperCase() + shape.geometry.kind.slice(1)}>
+        <GeometryFields shape={shape} update={(geometry, transient) => updateShape((s) => (s.geometry = geometry), transient)} />
+      </Section>
+
+      <Section title={LABELS.fill.text} hint={LABELS.fill.hint}>
+        <label className="checkbox" style={{ marginBottom: 12 }}>
+          <input type="checkbox" checked={shape.fill.enabled} onChange={(e) => updateShape((s) => (s.fill.enabled = e.target.checked), false)} />
+          Visible
+        </label>
+        {shape.fill.enabled && (
+          <PaintEditor
+            shape={shape}
+            paint={shape.fill.paint}
+            keyButton={keyButton('fillColor')}
+            keyed={keyed('fillColor')}
+            onSolidColor={(color: Rgba, transient) => setProperty('fillColor', color, transient)}
+            onPaint={(paint, transient) => updateShape((s) => (s.fill.paint = paint), transient)}
+          />
+        )}
+      </Section>
+
+      <Section title={LABELS.stroke.text} hint={LABELS.stroke.hint}>
+        <label className="checkbox" style={{ marginBottom: 12 }}>
+          <input type="checkbox" checked={shape.stroke.enabled} onChange={(e) => updateShape((s) => (s.stroke.enabled = e.target.checked), false)} />
+          Visible
+        </label>
+        {shape.stroke.enabled && (
+          <>
+            <PaintEditor
+              shape={shape}
+              paint={shape.stroke.paint}
+              keyButton={keyButton('strokeColor')}
+              keyed={keyed('strokeColor')}
+              onSolidColor={(color: Rgba, transient) => setProperty('strokeColor', color, transient)}
+              onPaint={(paint, transient) => updateShape((s) => (s.stroke.paint = paint), transient)}
+            />
+            <FieldRow label={LABELS.thickness}>
+              <NumberField value={shape.stroke.width} min={0} onChange={(width, transient) => updateShape((s) => (s.stroke.width = width), transient)} />
+            </FieldRow>
+            <FieldRow label={LABELS.cap}>
+              <Segmented<StrokeCap>
+                value={shape.stroke.cap}
+                options={[
+                  { id: 'butt', label: 'Butt' },
+                  { id: 'round', label: 'Round' },
+                  { id: 'square', label: 'Square' },
+                ]}
+                onChange={(cap) => updateShape((s) => (s.stroke.cap = cap), false)}
+              />
+            </FieldRow>
+            <FieldRow label={LABELS.join}>
+              <Segmented<StrokeJoin>
+                value={shape.stroke.join}
+                options={[
+                  { id: 'round', label: 'Round' },
+                  { id: 'bevel', label: 'Bevel' },
+                  { id: 'miter', label: 'Miter' },
+                ]}
+                onChange={(join) => updateShape((s) => (s.stroke.join = join), false)}
+              />
+            </FieldRow>
+          </>
+        )}
+      </Section>
+
+      <Section title={LABELS.trimPath.text} hint={LABELS.trimPath.hint}>
+        <FieldRow label={LABELS.trimStart} keyButton={keyButton('trimStart')}>
+          <NumberField prefix="%" value={trim.start * 100} decimals={1} min={0} max={100} keyed={keyed('trimStart')} onChange={(v, t) => setProperty('trimStart', v / 100, t)} />
+        </FieldRow>
+        <FieldRow label={LABELS.trimEnd} keyButton={keyButton('trimEnd')}>
+          <NumberField prefix="%" value={trim.end * 100} decimals={1} min={0} max={100} keyed={keyed('trimEnd')} onChange={(v, t) => setProperty('trimEnd', v / 100, t)} />
+        </FieldRow>
+        <FieldRow label={LABELS.trimOffset} keyButton={keyButton('trimOffset')}>
+          <NumberField prefix="%" value={trim.offset * 100} decimals={1} keyed={keyed('trimOffset')} onChange={(v, t) => setProperty('trimOffset', v / 100, t)} />
+        </FieldRow>
+        <FieldRow label={LABELS.trimMode}>
+          <Segmented<TrimMode>
+            value={trim.mode}
+            options={[
+              { id: 'sequential', label: 'Sequential' },
+              { id: 'synced', label: 'Synced' },
+            ]}
+            onChange={(trimMode) => updateShape((s) => (s.trim.mode = trimMode), false)}
+          />
+        </FieldRow>
+      </Section>
+    </>
+  );
+}

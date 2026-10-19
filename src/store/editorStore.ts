@@ -1,0 +1,582 @@
+// Estado del editor: documento con historial + estado de interfaz.
+// Las acciones viven aquí para que los componentes solo pinten y los hooks
+// solo traduzcan eventos a acciones.
+import { evaluateProperty } from '../engine/evaluate';
+import { createAnimation, createArtboard, createDocument, createId, createShape } from '../model/factory';
+import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
+import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
+import { readProperty, supportsProperty, writeProperty } from '../model/properties';
+import { findNode, locateNode, removeNode, shiftNode, moveNodeTo } from '../model/tree';
+import type {
+  AnimatableProperty,
+  AnimDocument,
+  Animation,
+  Artboard,
+  Geometry,
+  Interpolation,
+  KeyframeValue,
+  SceneNode,
+  Transform,
+  Vec2,
+} from '../model/types';
+import { applyPreset } from '../presets/animationPresets';
+import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
+
+export type EditorMode = 'design' | 'animate';
+export type ToolId = 'select' | 'translate' | 'rotate' | 'scale' | 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'pen' | 'artboard' | 'group';
+export type SidebarTab = 'hierarchy' | 'animations' | 'assets';
+export type DialogId = 'preview' | 'lottie' | 'shortcuts' | null;
+
+export interface Notice {
+  id: number;
+  text: string;
+  tone: 'info' | 'error';
+}
+
+export interface ImportedAsset {
+  id: string;
+  name: string;
+  svg: string;
+}
+
+export interface Viewport {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export interface EditorState {
+  history: History<AnimDocument>;
+  activeArtboardId: string;
+  selection: string[];
+  mode: EditorMode;
+  tool: ToolId;
+  activeAnimationId: string | null;
+  playheadFrame: number;
+  playing: boolean;
+  selectedKeyIds: string[];
+  showOnlySelected: boolean;
+  sidebarTab: SidebarTab;
+  dialog: DialogId;
+  notice: Notice | null;
+  assets: ImportedAsset[];
+  viewport: Viewport;
+  /** Petición de encuadre (F); el Stage la resuelve porque conoce su tamaño. */
+  frameRequest: number;
+}
+
+type Listener = () => void;
+
+export class EditorStore {
+  private state: EditorState;
+  private readonly listeners = new Set<Listener>();
+  /** Documento al empezar un arrastre: al terminar se guarda como un solo paso. */
+  private transactionBase: AnimDocument | null = null;
+  private noticeCounter = 0;
+
+  constructor(document: AnimDocument = createDocument()) {
+    this.state = EditorStore.initialState(document);
+  }
+
+  private static initialState(document: AnimDocument): EditorState {
+    const artboard = document.artboards[0];
+    return {
+      history: createHistory(document),
+      activeArtboardId: artboard.id,
+      selection: [],
+      mode: 'design',
+      tool: 'select',
+      activeAnimationId: artboard.animations[0]?.id ?? null,
+      playheadFrame: 0,
+      playing: false,
+      selectedKeyIds: [],
+      showOnlySelected: false,
+      sidebarTab: 'hierarchy',
+      dialog: null,
+      notice: null,
+      assets: [],
+      viewport: { zoom: 1, panX: 0, panY: 0 },
+      frameRequest: 0,
+    };
+  }
+
+  // ---- suscripción (useSyncExternalStore) ----
+  subscribe = (listener: Listener) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getState = () => this.state;
+
+  private set(patch: Partial<EditorState>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // ---- lectura ----
+  get document(): AnimDocument {
+    return this.state.history.present;
+  }
+
+  get artboard(): Artboard {
+    return this.document.artboards.find((a) => a.id === this.state.activeArtboardId) ?? this.document.artboards[0];
+  }
+
+  get animation(): Animation | null {
+    return this.artboard.animations.find((a) => a.id === this.state.activeAnimationId) ?? null;
+  }
+
+  /** En Animate con una animación seleccionada, tocar una propiedad crea key (como en Rive). */
+  get keying(): boolean {
+    return this.state.mode === 'animate' && this.animation !== null;
+  }
+
+  // ---- documento e historial ----
+  /** Aplica una receta sobre una copia del documento. */
+  updateDocument(recipe: (draft: AnimDocument) => void, options: { transient?: boolean } = {}): void {
+    const draft = structuredClone(this.document);
+    recipe(draft);
+    const transient = options.transient || this.transactionBase !== null;
+    const history = transient ? replaceState(this.state.history, draft) : pushState(this.state.history, draft);
+    this.set({ history });
+  }
+
+  private updateArtboard(recipe: (artboard: Artboard, draft: AnimDocument) => void, options?: { transient?: boolean }): void {
+    const artboardId = this.artboard.id;
+    this.updateDocument((draft) => {
+      const artboard = draft.artboards.find((a) => a.id === artboardId);
+      if (artboard) recipe(artboard, draft);
+    }, options);
+  }
+
+  beginTransaction(): void {
+    if (this.transactionBase === null) this.transactionBase = this.document;
+  }
+
+  endTransaction(): void {
+    const base = this.transactionBase;
+    this.transactionBase = null;
+    if (base && base !== this.document) {
+      const history = pushState({ ...this.state.history, present: base }, this.document, base);
+      this.set({ history });
+    }
+  }
+
+  undo = () => {
+    this.set({ history: undo(this.state.history) });
+    this.sanitizeSelection();
+  };
+
+  redo = () => {
+    this.set({ history: redo(this.state.history) });
+    this.sanitizeSelection();
+  };
+
+  get canUndo(): boolean {
+    return this.state.history.past.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.state.history.future.length > 0;
+  }
+
+  /** Quita de la selección lo que ya no existe tras deshacer o borrar. */
+  private sanitizeSelection(): void {
+    const document = this.document;
+    let artboard = document.artboards.find((a) => a.id === this.state.activeArtboardId);
+    const patch: Partial<EditorState> = {};
+    if (!artboard) {
+      artboard = document.artboards[0];
+      patch.activeArtboardId = artboard.id;
+    }
+    patch.selection = this.state.selection.filter((id) => findNode(artboard!, id));
+    if (this.state.activeAnimationId && !artboard.animations.some((a) => a.id === this.state.activeAnimationId)) {
+      patch.activeAnimationId = artboard.animations[0]?.id ?? null;
+    }
+    this.set(patch);
+  }
+
+  loadDocument(document: AnimDocument): void {
+    this.transactionBase = null;
+    this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // ---- interfaz ----
+  notify(text: string, tone: Notice['tone'] = 'info'): void {
+    this.set({ notice: { id: ++this.noticeCounter, text, tone } });
+  }
+
+  dismissNotice = () => this.set({ notice: null });
+
+  setMode(mode: EditorMode): void {
+    const patch: Partial<EditorState> = { mode, playing: false };
+    if (mode === 'animate' && !this.animation) {
+      patch.activeAnimationId = this.artboard.animations[0]?.id ?? null;
+    }
+    if (mode === 'animate') patch.sidebarTab = this.state.sidebarTab === 'hierarchy' ? 'hierarchy' : this.state.sidebarTab;
+    this.set(patch);
+  }
+
+  toggleMode = () => this.setMode(this.state.mode === 'design' ? 'animate' : 'design');
+
+  setTool(tool: ToolId): void {
+    this.set({ tool });
+  }
+
+  setSidebarTab(tab: SidebarTab): void {
+    this.set({ sidebarTab: tab });
+  }
+
+  openDialog(dialog: DialogId): void {
+    this.set({ dialog, playing: false });
+  }
+
+  setViewport(viewport: Viewport): void {
+    this.set({ viewport });
+  }
+
+  requestFrameSelection(): void {
+    this.set({ frameRequest: this.state.frameRequest + 1 });
+  }
+
+  select(ids: string[]): void {
+    this.set({ selection: ids });
+  }
+
+  toggleSelection(id: string): void {
+    const selection = this.state.selection.includes(id) ? this.state.selection.filter((s) => s !== id) : [...this.state.selection, id];
+    this.set({ selection });
+  }
+
+  /** Esc: selecciona el padre de la selección actual. */
+  selectParent(): void {
+    const id = this.state.selection[this.state.selection.length - 1];
+    if (!id) return;
+    const parent = locateNode(this.artboard, id)?.parent;
+    this.set({ selection: parent ? [parent.id] : [] });
+  }
+
+  setActiveArtboard(artboardId: string): void {
+    const artboard = this.document.artboards.find((a) => a.id === artboardId);
+    if (!artboard) return;
+    this.set({ activeArtboardId: artboardId, selection: [], activeAnimationId: artboard.animations[0]?.id ?? null, playheadFrame: 0, playing: false, selectedKeyIds: [] });
+  }
+
+  // ---- propiedades (Design vs Animate) ----
+  /** Valor que muestra el Inspector: en Animate, el evaluado en el playhead. */
+  displayedValue(node: SceneNode, property: AnimatableProperty): KeyframeValue {
+    if (this.state.mode !== 'animate') return readProperty(node, property);
+    return evaluateProperty(node, this.animation, property, this.state.playheadFrame);
+  }
+
+  /**
+   * Cambia una propiedad animable. En Animate con timeline seleccionado crea o
+   * actualiza la key en el playhead; en Design cambia el valor de diseño.
+   */
+  setProperty(nodeId: string, property: AnimatableProperty, value: KeyframeValue, options: { transient?: boolean } = {}): void {
+    this.setProperties(nodeId, { [property]: value } as Partial<Record<AnimatableProperty, KeyframeValue>>, options);
+  }
+
+  setProperties(nodeId: string, values: Partial<Record<AnimatableProperty, KeyframeValue>>, options: { transient?: boolean } = {}): void {
+    const keying = this.keying;
+    const animationId = this.state.activeAnimationId;
+    const frame = Math.round(this.state.playheadFrame);
+    this.updateArtboard((artboard, draft) => {
+      const node = findNode(artboard, nodeId);
+      if (!node) return;
+      for (const [property, value] of Object.entries(values) as [AnimatableProperty, KeyframeValue][]) {
+        if (!supportsProperty(node, property)) continue;
+        if (keying) {
+          const animation = artboard.animations.find((a) => a.id === animationId)!;
+          upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+        } else {
+          writeProperty(node, property, value);
+        }
+      }
+    }, options);
+  }
+
+  /** Botón de key del Inspector: añade key con el valor actual o la quita si ya hay una en el playhead. */
+  toggleKey(nodeId: string, property: AnimatableProperty): void {
+    let animation = this.animation;
+    if (!animation) {
+      this.addAnimation();
+      animation = this.animation;
+    }
+    if (this.state.mode !== 'animate') this.setMode('animate');
+    const frame = Math.round(this.state.playheadFrame);
+    const node = findNode(this.artboard, nodeId);
+    if (!node || !animation) return;
+    const existing = findTrack(animation, nodeId, property)?.keyframes.find((k) => k.frame === frame);
+    const value = evaluateProperty(node, animation, property, this.state.playheadFrame);
+    const animationId = animation.id;
+    this.updateArtboard((artboard, draft) => {
+      const target = artboard.animations.find((a) => a.id === animationId)!;
+      if (existing) removeKeyframes(target, new Set([existing.id]));
+      else upsertKeyframe(target, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+    });
+  }
+
+  /** Cambios que no son animables (tamaño, geometría, estilo): siempre de diseño. */
+  updateNode(nodeId: string, recipe: (node: SceneNode) => void, options?: { transient?: boolean }): void {
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      if (node) recipe(node);
+    }, options);
+  }
+
+  setOrigin(nodeId: string, origin: Vec2, options?: { transient?: boolean }): void {
+    this.updateNode(nodeId, (node) => setOriginKeepingPosition(node.transform, origin), options);
+  }
+
+  // ---- capas ----
+  addShape(geometry: Geometry, transform: Partial<Transform>, options: { transient?: boolean } = {}): string {
+    const shape = createShape(geometry, transform);
+    this.updateArtboard((artboard) => artboard.children.push(shape), options);
+    this.set({ selection: [shape.id] });
+    return shape.id;
+  }
+
+  insertNode(node: SceneNode): void {
+    this.updateArtboard((artboard) => artboard.children.push(node));
+    this.set({ selection: [node.id] });
+  }
+
+  deleteSelection(): void {
+    const ids = this.state.selection;
+    if (ids.length === 0) return;
+    this.updateArtboard((artboard) => ids.forEach((id) => removeNode(artboard, id)));
+    this.set({ selection: [] });
+  }
+
+  duplicateSelection(): void {
+    let created: string[] = [];
+    const ids = this.state.selection;
+    if (ids.length === 0) return;
+    this.updateArtboard((artboard) => {
+      created = duplicateNodes(artboard, ids);
+    });
+    this.set({ selection: created });
+  }
+
+  groupSelection(): void {
+    const ids = this.state.selection;
+    if (ids.length === 0) return;
+    let groupId: string | null = null;
+    this.updateArtboard((artboard) => {
+      groupId = groupNodes(artboard, ids);
+    });
+    if (groupId) this.set({ selection: [groupId] });
+  }
+
+  /** G + clic: grupo vacío en ese punto. */
+  addEmptyGroup(at: Vec2): void {
+    const group = { id: createId('group'), type: 'group' as const, name: 'Group', visible: true, children: [], transform: { x: at[0], y: at[1], originX: 0, originY: 0, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1 } };
+    this.insertNode(group);
+  }
+
+  ungroupSelection(): void {
+    const ids = this.state.selection;
+    const released: string[] = [];
+    this.updateArtboard((artboard) => {
+      for (const id of ids) released.push(...ungroupNode(artboard, id));
+    });
+    if (released.length) this.set({ selection: released });
+  }
+
+  renameNode(nodeId: string, name: string): void {
+    this.updateNode(nodeId, (node) => {
+      node.name = name.trim() || node.name;
+    });
+  }
+
+  toggleVisibility(nodeId: string): void {
+    this.updateNode(nodeId, (node) => {
+      node.visible = !node.visible;
+    });
+  }
+
+  /** Ctrl+] / Ctrl+[: sube o baja en el orden de pintado. */
+  reorderSelection(delta: number): void {
+    const ids = this.state.selection;
+    this.updateArtboard((artboard) => ids.forEach((id) => shiftNode(artboard, id, delta)));
+  }
+
+  moveNode(nodeId: string, parentId: string | null, index: number): void {
+    this.updateArtboard((artboard) => {
+      moveNodeTo(artboard, nodeId, parentId, index);
+    });
+  }
+
+  /** Flechas: empuja la selección (crea keys de x/y en Animate). */
+  nudgeSelection(dx: number, dy: number): void {
+    const artboard = this.artboard;
+    for (const id of this.state.selection) {
+      const node = findNode(artboard, id);
+      if (!node) continue;
+      const x = this.displayedValue(node, 'x') as number;
+      const y = this.displayedValue(node, 'y') as number;
+      this.setProperties(id, { x: x + dx, y: y + dy });
+    }
+  }
+
+  /** Teclas 1..0: opacidad en pasos del 10 %. */
+  setSelectionOpacity(opacity: number): void {
+    for (const id of this.state.selection) this.setProperty(id, 'opacity', opacity);
+  }
+
+  // ---- artboards ----
+  addArtboard(rect: { x?: number; y?: number; width: number; height: number }): void {
+    const artboard = createArtboard(`Artboard ${this.document.artboards.length + 1}`, Math.round(rect.width), Math.round(rect.height));
+    this.updateDocument((draft) => draft.artboards.push(artboard));
+    this.setActiveArtboard(artboard.id);
+    this.set({ tool: 'select' });
+  }
+
+  updateActiveArtboard(recipe: (artboard: Artboard) => void, options?: { transient?: boolean }): void {
+    this.updateArtboard(recipe, options);
+  }
+
+  deleteArtboard(artboardId: string): void {
+    if (this.document.artboards.length <= 1) {
+      this.notify('El archivo necesita al menos un artboard', 'error');
+      return;
+    }
+    this.updateDocument((draft) => {
+      draft.artboards = draft.artboards.filter((a) => a.id !== artboardId);
+    });
+    this.sanitizeSelection();
+    this.setActiveArtboard(this.document.artboards[0].id);
+  }
+
+  setDefaultInterpolation(interpolation: Interpolation): void {
+    this.updateDocument((draft) => {
+      draft.defaultInterpolation = interpolation;
+    });
+  }
+
+  // ---- animaciones ----
+  addAnimation(): void {
+    const animation = createAnimation(`Timeline ${this.artboard.animations.length + 1}`);
+    this.updateArtboard((artboard) => artboard.animations.push(animation));
+    this.set({ activeAnimationId: animation.id, playheadFrame: 0, selectedKeyIds: [] });
+  }
+
+  selectAnimation(animationId: string | null): void {
+    this.set({ activeAnimationId: animationId, playheadFrame: 0, playing: false, selectedKeyIds: [] });
+  }
+
+  updateAnimation(animationId: string, patch: Partial<Omit<Animation, 'id' | 'tracks'>>, options?: { transient?: boolean }): void {
+    this.updateArtboard((artboard) => {
+      const animation = artboard.animations.find((a) => a.id === animationId);
+      if (animation) Object.assign(animation, patch);
+    }, options);
+  }
+
+  duplicateAnimation(animationId: string): void {
+    const source = this.artboard.animations.find((a) => a.id === animationId);
+    if (!source) return;
+    const copy: Animation = { ...structuredClone(source), id: createId('anim'), name: `${source.name} copy` };
+    this.updateArtboard((artboard) => artboard.animations.push(copy));
+    this.selectAnimation(copy.id);
+  }
+
+  deleteAnimation(animationId: string): void {
+    this.updateArtboard((artboard) => {
+      artboard.animations = artboard.animations.filter((a) => a.id !== animationId);
+    });
+    if (this.state.activeAnimationId === animationId) this.selectAnimation(this.artboard.animations[0]?.id ?? null);
+  }
+
+  // ---- playhead ----
+  setPlayhead(frame: number): void {
+    const duration = this.animation?.durationFrames ?? 0;
+    this.set({ playheadFrame: Math.min(Math.max(0, frame), duration) });
+  }
+
+  stepPlayhead(delta: number): void {
+    this.set({ playing: false });
+    this.setPlayhead(Math.round(this.state.playheadFrame) + delta);
+  }
+
+  setPlaying(playing: boolean): void {
+    if (playing && !this.animation) return;
+    this.set({ playing });
+  }
+
+  togglePlay = () => this.setPlaying(!this.state.playing);
+
+  toggleShowOnlySelected(): void {
+    this.set({ showOnlySelected: !this.state.showOnlySelected });
+  }
+
+  // ---- keys ----
+  selectKeys(keyIds: string[]): void {
+    this.set({ selectedKeyIds: keyIds });
+  }
+
+  moveSelectedKeys(delta: number, options?: { transient?: boolean }): void {
+    const ids = new Set(this.state.selectedKeyIds);
+    const animationId = this.state.activeAnimationId;
+    this.updateArtboard((artboard) => {
+      const animation = artboard.animations.find((a) => a.id === animationId);
+      if (animation) moveKeyframes(animation, ids, delta);
+    }, options);
+  }
+
+  deleteSelectedKeys(): void {
+    const ids = new Set(this.state.selectedKeyIds);
+    if (ids.size === 0) return;
+    const animationId = this.state.activeAnimationId;
+    this.updateArtboard((artboard) => {
+      const animation = artboard.animations.find((a) => a.id === animationId);
+      if (animation) removeKeyframes(animation, ids);
+    });
+    this.set({ selectedKeyIds: [] });
+  }
+
+  setInterpolation(interpolation: Interpolation, options?: { transient?: boolean }): void {
+    const ids = new Set(this.state.selectedKeyIds);
+    if (ids.size === 0) return;
+    const animationId = this.state.activeAnimationId;
+    this.updateArtboard((artboard) => {
+      const animation = artboard.animations.find((a) => a.id === animationId);
+      for (const track of animation?.tracks ?? []) {
+        for (const key of track.keyframes) if (ids.has(key.id)) key.interpolation = { ...interpolation };
+      }
+    }, options);
+  }
+
+  // ---- presets ----
+  applyPreset(presetId: string, target: 'new' | 'current'): void {
+    const nodeId = this.state.selection[this.state.selection.length - 1];
+    if (!nodeId) {
+      this.notify('Selecciona una capa para aplicar el preset', 'error');
+      return;
+    }
+    let animationId = '';
+    try {
+      const artboardId = this.artboard.id;
+      const draft = structuredClone(this.document);
+      ({ animationId } = applyPreset(draft, {
+        artboardId,
+        nodeId,
+        presetId,
+        target,
+        animationId: this.state.activeAnimationId ?? undefined,
+        playheadFrame: this.state.playheadFrame,
+      }));
+      this.set({ history: pushState(this.state.history, draft) });
+    } catch (error) {
+      this.notify(error instanceof Error ? error.message : String(error), 'error');
+      return;
+    }
+    this.set({ mode: 'animate', activeAnimationId: animationId, playheadFrame: target === 'new' ? 0 : this.state.playheadFrame, playing: true, selectedKeyIds: [] });
+  }
+
+  // ---- assets ----
+  addAsset(name: string, svg: string): void {
+    this.set({ assets: [...this.state.assets, { id: createId('asset'), name, svg }] });
+  }
+}

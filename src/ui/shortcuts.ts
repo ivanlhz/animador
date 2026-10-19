@@ -1,0 +1,107 @@
+// Tabla de atajos (los de Rive documentados en docs/rive-flujo.md, sección 2).
+// Se usa para el manejador de teclado y para el panel de ayuda (Shift+/).
+// Se comparan por event.code para que funcionen igual con teclado español.
+import { EASING_PRESETS } from '../engine/easing';
+import type { EditorStore, ToolId } from '../store/editorStore';
+
+export interface Shortcut {
+  combo: string;
+  description: string;
+  match: (event: KeyboardEvent) => boolean;
+  run: (store: EditorStore, event: KeyboardEvent) => void;
+}
+
+const ctrl = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
+const plain = (e: KeyboardEvent) => !ctrl(e) && !e.altKey;
+const code = (value: string, options: { ctrl?: boolean; shift?: boolean; alt?: boolean } = {}) => (e: KeyboardEvent) =>
+  e.code === value && ctrl(e) === !!options.ctrl && (options.shift === undefined || e.shiftKey === options.shift) && e.altKey === !!options.alt;
+
+const easing = (id: string) => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
+
+const tool = (key: string, id: ToolId, name: string): Shortcut => ({
+  combo: key,
+  description: `Herramienta ${name}`,
+  match: (e) => plain(e) && !e.shiftKey && e.code === `Key${key}`,
+  run: (store) => store.setTool(id),
+});
+
+export const SHORTCUTS: Shortcut[] = [
+  tool('V', 'select', 'Select'),
+  tool('Q', 'translate', 'Translate'),
+  tool('W', 'rotate', 'Rotate'),
+  tool('E', 'scale', 'Scale'),
+  tool('R', 'rectangle', 'Rectangle'),
+  tool('O', 'ellipse', 'Ellipse'),
+  tool('P', 'pen', 'Pen'),
+  tool('A', 'artboard', 'Artboard'),
+  tool('G', 'group', 'Group'),
+  { combo: 'Tab', description: 'Cambiar entre Design y Animate', match: (e) => e.code === 'Tab' && plain(e), run: (s) => s.toggleMode() },
+  { combo: 'Space', description: 'Play / pausa (Animate)', match: (e) => e.code === 'Space' && plain(e), run: (s) => s.getState().mode === 'animate' && s.togglePlay() },
+  { combo: ',  /  .', description: 'Playhead 1 frame atrás / adelante', match: (e) => (e.code === 'Comma' || e.code === 'Period') && plain(e) && !e.shiftKey, run: (s, e) => s.stepPlayhead(e.code === 'Comma' ? -1 : 1) },
+  { combo: 'Shift + ,  /  .', description: 'Playhead 10 frames', match: (e) => (e.code === 'Comma' || e.code === 'Period') && plain(e) && e.shiftKey, run: (s, e) => s.stepPlayhead(e.code === 'Comma' ? -10 : 10) },
+  {
+    combo: 'Ctrl + Shift + ,  /  .',
+    description: 'Playhead al inicio / al final',
+    match: (e) => (e.code === 'Comma' || e.code === 'Period') && ctrl(e) && e.shiftKey,
+    run: (s, e) => s.setPlayhead(e.code === 'Comma' ? 0 : s.animation?.durationFrames ?? 0),
+  },
+  { combo: 'Ctrl + Z', description: 'Deshacer', match: code('KeyZ', { ctrl: true, shift: false }), run: (s) => s.undo() },
+  { combo: 'Ctrl + Shift + Z  /  Ctrl + Y', description: 'Rehacer', match: (e) => code('KeyZ', { ctrl: true, shift: true })(e) || code('KeyY', { ctrl: true, shift: false })(e), run: (s) => s.redo() },
+  { combo: 'Ctrl + D', description: 'Duplicar la selección', match: code('KeyD', { ctrl: true, shift: false }), run: (s) => s.duplicateSelection() },
+  { combo: 'Ctrl + G', description: 'Agrupar', match: code('KeyG', { ctrl: true, shift: false }), run: (s) => s.groupSelection() },
+  { combo: 'Ctrl + Shift + G', description: 'Desagrupar', match: code('KeyG', { ctrl: true, shift: true }), run: (s) => s.ungroupSelection() },
+  { combo: 'Ctrl + ]  /  [', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && !e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 1 : -1) },
+  { combo: 'Ctrl + Alt + ]  /  [', description: 'Al tope / al fondo', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 9999 : -9999) },
+  {
+    combo: 'Flechas  (Shift: 10)',
+    description: 'Empujar la selección',
+    match: (e) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && plain(e),
+    run: (s, e) => {
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0;
+      const dy = e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0;
+      s.nudgeSelection(dx, dy);
+    },
+  },
+  {
+    combo: 'Backspace  /  Supr',
+    description: 'Borrar la selección (o las keys seleccionadas)',
+    match: (e) => (e.code === 'Backspace' || e.code === 'Delete') && plain(e),
+    run: (s) => (s.getState().selectedKeyIds.length ? s.deleteSelectedKeys() : s.deleteSelection()),
+  },
+  { combo: 'F', description: 'Encuadrar la selección', match: (e) => e.code === 'KeyF' && plain(e) && !e.shiftKey, run: (s) => s.requestFrameSelection() },
+  { combo: 'Esc', description: 'Seleccionar el padre', match: (e) => e.code === 'Escape' && plain(e), run: (s) => s.selectParent() },
+  {
+    combo: '1 … 0',
+    description: 'Opacidad en pasos del 10 % (0 = 100 %)',
+    match: (e) => /^Digit\d$/.test(e.code) && plain(e) && !e.shiftKey,
+    run: (s, e) => {
+      const digit = Number(e.code.slice(5));
+      s.setSelectionOpacity(digit === 0 ? 1 : digit / 10);
+    },
+  },
+  { combo: 'F6', description: 'Interpolación Hold en las keys seleccionadas', match: code('F6', { shift: false }), run: (s) => s.setInterpolation({ type: 'hold' }) },
+  { combo: 'F7', description: 'Interpolación Linear', match: code('F7', { shift: false }), run: (s) => s.setInterpolation({ type: 'linear' }) },
+  { combo: 'F8', description: 'Cubic Ease In Out', match: code('F8', { shift: false }), run: (s) => s.setInterpolation(easing('easeInOut')) },
+  { combo: 'Shift + F8', description: 'Cubic Ease In', match: code('F8', { shift: true }), run: (s) => s.setInterpolation(easing('easeIn')) },
+  { combo: 'Ctrl + Shift + F8', description: 'Cubic Ease Out', match: code('F8', { ctrl: true, shift: true }), run: (s) => s.setInterpolation(easing('easeOut')) },
+  { combo: 'Ctrl + 1 / 3 / 4', description: 'Pestañas Hierarchy / Assets / Animations', match: (e) => ctrl(e) && ['Digit1', 'Digit3', 'Digit4'].includes(e.code), run: (s, e) => s.setSidebarTab(e.code === 'Digit1' ? 'hierarchy' : e.code === 'Digit3' ? 'assets' : 'animations') },
+  { combo: 'PageUp  /  PageDown', description: 'Animación anterior / siguiente', match: (e) => (e.code === 'PageUp' || e.code === 'PageDown') && plain(e), run: (s, e) => {
+    const list = s.artboard.animations;
+    const index = list.findIndex((a) => a.id === s.getState().activeAnimationId);
+    const next = list[(index + (e.code === 'PageDown' ? 1 : -1) + list.length) % list.length];
+    if (next) s.selectAnimation(next.id);
+  } },
+  { combo: 'Shift + /', description: 'Panel de atajos', match: (e) => (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) && !ctrl(e), run: (s) => s.openDialog('shortcuts') },
+];
+
+/** Atajos que Rive tiene y aquí todavía no: se listan en la ayuda para no inventarlos. */
+export const MISSING_SHORTCUTS = [
+  'T Text, N Components, B Bones, Shift+B Weight y el resto de herramientas de rigging',
+  'Ctrl+C / Ctrl+V / Ctrl+X (copiar y pegar capas o keys)',
+  'Alt+arrastrar para duplicar y Alt+, / . para mover keys',
+  'Ctrl+, / . para saltar de key en key y U para revelar keys',
+  'Shift+F3 Graph Editor, F9 Cubic Value y F10 Elastic',
+  'Align (Shift+W/S/A/D/H/V) y Origin (Alt+W/S/A/D/H/V)',
+  'Enter para editar vértices de una forma existente',
+];

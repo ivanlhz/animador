@@ -1,0 +1,286 @@
+import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { applyToPoint, applyToVector, invert, multiply, rotationDeg, translation, type Matrix } from '../../geometry/matrix';
+import { findNode } from '../../model/tree';
+import type { Artboard, Geometry, Vec2 } from '../../model/types';
+import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
+import type { Viewport } from '../../store/editorStore';
+import { editorStore, useEditor } from '../../store/useEditor';
+import { computeGizmo, hitHandle, hitTestShape, screenToArtboard, selectableNode, type HandleId } from './stageGeometry';
+import { usePenTool } from './usePenTool';
+
+type Drag =
+  | { kind: 'move'; start: Vec2; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
+  | { kind: 'scale'; id: string; handle: HandleId; relative: Vec2; frameInverse: Matrix; sx0: number; sy0: number }
+  | { kind: 'rotate'; id: string; center: Vec2; angle0: number; rotation0: number }
+  | { kind: 'origin'; id: string; worldInverse: Matrix }
+  | { kind: 'create'; tool: 'rectangle' | 'ellipse' | 'polygon' | 'star'; start: Vec2; shapeId: string | null }
+  | { kind: 'artboard'; start: Vec2; current: Vec2 }
+  | { kind: 'pan'; start: Vec2; viewport: Viewport };
+
+const DRAG_THRESHOLD = 2;
+
+function geometryForDrag(tool: 'rectangle' | 'ellipse' | 'polygon' | 'star', start: Vec2, current: Vec2, shift: boolean, alt: boolean) {
+  if (tool === 'polygon' || tool === 'star') {
+    const radius = Math.max(1, Math.hypot(current[0] - start[0], current[1] - start[1]));
+    const geometry: Geometry =
+      tool === 'polygon' ? { kind: 'polygon', points: 6, radius } : { kind: 'star', points: 5, outerRadius: radius, innerRadius: radius * 0.45 };
+    return { geometry, center: start };
+  }
+  let dx = current[0] - start[0];
+  let dy = current[1] - start[1];
+  if (shift) {
+    const size = Math.max(Math.abs(dx), Math.abs(dy));
+    dx = Math.sign(dx || 1) * size;
+    dy = Math.sign(dy || 1) * size;
+  }
+  const width = Math.max(1, alt ? Math.abs(dx) * 2 : Math.abs(dx));
+  const height = Math.max(1, alt ? Math.abs(dy) * 2 : Math.abs(dy));
+  const center: Vec2 = alt ? start : [start[0] + dx / 2, start[1] + dy / 2];
+  const geometry: Geometry = tool === 'rectangle' ? { kind: 'rectangle', width, height, cornerRadius: 0 } : { kind: 'ellipse', width, height };
+  return { geometry, center };
+}
+
+/**
+ * Traduce el ratón en el Stage a acciones del store según la herramienta.
+ * `displayed` es el artboard tal como se ve (evaluado en Animate).
+ */
+export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
+  const tool = useEditor((s) => s.tool);
+  const mode = useEditor((s) => s.mode);
+  const selection = useEditor((s) => s.selection);
+  const drag = useRef<Drag | null>(null);
+  const [artboardDraft, setArtboardDraft] = useState<{ start: Vec2; current: Vec2 } | null>(null);
+  const pen = usePenTool(tool === 'pen', viewport.zoom);
+  const primary = selection[selection.length - 1] ?? null;
+
+  const localPoint = (event: ReactPointerEvent): Vec2 => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return [event.clientX - rect.left, event.clientY - rect.top];
+  };
+
+  const allowedHandle = (id: HandleId): boolean => {
+    if (id === 'origin') return mode === 'design';
+    if (tool === 'translate') return false;
+    if (tool === 'rotate') return id === 'rotate';
+    if (tool === 'scale') return id !== 'rotate';
+    return true;
+  };
+
+  const startMove = (point: Vec2, ids: string[]) => {
+    drag.current = {
+      kind: 'move',
+      start: point,
+      items: ids.flatMap((id) => {
+        const node = findNode(displayed, id);
+        const parent = parentMatrixOf(displayed, id);
+        return node && parent ? [{ id, x0: node.transform.x, y0: node.transform.y, parentInverse: invert(parent) }] : [];
+      }),
+    };
+  };
+
+  const startHandleDrag = (handle: HandleId, nodeId: string, point: Vec2, localHandle: Vec2) => {
+    const node = findNode(displayed, nodeId);
+    const parent = parentMatrixOf(displayed, nodeId);
+    const world = worldMatrixOf(displayed, nodeId);
+    if (!node || !parent || !world) return;
+    const t = node.transform;
+    if (handle === 'origin') {
+      drag.current = { kind: 'origin', id: nodeId, worldInverse: invert(world) };
+    } else if (handle === 'rotate') {
+      const center = applyToPoint(world, [t.originX, t.originY]);
+      drag.current = { kind: 'rotate', id: nodeId, center, angle0: Math.atan2(point[1] - center[1], point[0] - center[0]), rotation0: t.rotation };
+    } else {
+      const frame = multiply(multiply(parent, translation(t.x, t.y)), rotationDeg(t.rotation));
+      drag.current = {
+        kind: 'scale',
+        id: nodeId,
+        handle,
+        relative: [localHandle[0] - t.originX, localHandle[1] - t.originY],
+        frameInverse: invert(frame),
+        sx0: t.scaleX,
+        sy0: t.scaleY,
+      };
+    }
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const screen = localPoint(event);
+    const point = screenToArtboard(viewport, screen);
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    if (event.button === 1 || event.button === 2) {
+      drag.current = { kind: 'pan', start: screen, viewport };
+      return;
+    }
+    if (tool === 'pen') {
+      pen.pointerDown(point);
+      return;
+    }
+    if (tool === 'rectangle' || tool === 'ellipse' || tool === 'polygon' || tool === 'star') {
+      drag.current = { kind: 'create', tool, start: point, shapeId: null };
+      return;
+    }
+    if (tool === 'artboard') {
+      drag.current = { kind: 'artboard', start: point, current: point };
+      return;
+    }
+    if (tool === 'group') {
+      editorStore.addEmptyGroup(point);
+      editorStore.setTool('select');
+      return;
+    }
+
+    // Select / Translate / Rotate / Scale
+    if (primary) {
+      const gizmo = computeGizmo(displayed, primary, viewport);
+      const handle = gizmo && hitHandle(gizmo, screen, allowedHandle);
+      if (gizmo && handle) {
+        const local = gizmo.handles.find((h) => h.id === handle)!.local;
+        editorStore.beginTransaction();
+        startHandleDrag(handle, primary, point, local);
+        return;
+      }
+    }
+    const shapeId = hitTestShape(displayed, point, viewport.zoom);
+    if (tool === 'rotate' && primary) {
+      // Con W, arrastrar en cualquier punto gira la selección.
+      editorStore.beginTransaction();
+      startHandleDrag('rotate', primary, point, [0, 0]);
+      return;
+    }
+    if (!shapeId) {
+      if (!event.shiftKey) editorStore.select([]);
+      return;
+    }
+    const target = selectableNode(displayed, shapeId, selection, event.ctrlKey || event.metaKey);
+    let ids: string[];
+    if (event.shiftKey) {
+      editorStore.toggleSelection(target);
+      ids = editorStore.getState().selection;
+    } else {
+      ids = selection.includes(target) ? selection : [target];
+      editorStore.select(ids);
+    }
+    if (tool === 'select' || tool === 'translate') {
+      editorStore.beginTransaction();
+      startMove(point, ids);
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const screen = localPoint(event);
+    const point = screenToArtboard(viewport, screen);
+    if (tool === 'pen') {
+      pen.pointerMove(point);
+      return;
+    }
+    const current = drag.current;
+    if (!current) return;
+    switch (current.kind) {
+      case 'pan':
+        editorStore.setViewport({ ...current.viewport, panX: current.viewport.panX + screen[0] - current.start[0], panY: current.viewport.panY + screen[1] - current.start[1] });
+        break;
+      case 'move': {
+        const delta: Vec2 = [point[0] - current.start[0], point[1] - current.start[1]];
+        for (const item of current.items) {
+          const local = applyToVector(item.parentInverse, delta);
+          editorStore.setProperties(item.id, { x: item.x0 + local[0], y: item.y0 + local[1] });
+        }
+        break;
+      }
+      case 'rotate': {
+        const angle = Math.atan2(point[1] - current.center[1], point[0] - current.center[0]);
+        let rotation = current.rotation0 + ((angle - current.angle0) * 180) / Math.PI;
+        if (event.shiftKey) rotation = Math.round(rotation / 15) * 15;
+        editorStore.setProperty(current.id, 'rotation', rotation);
+        break;
+      }
+      case 'scale': {
+        const q = applyToPoint(current.frameInverse, point);
+        const affectsX = current.handle !== 'n' && current.handle !== 's';
+        const affectsY = current.handle !== 'e' && current.handle !== 'w';
+        let sx = affectsX && Math.abs(current.relative[0]) > 1e-6 ? q[0] / current.relative[0] : current.sx0;
+        let sy = affectsY && Math.abs(current.relative[1]) > 1e-6 ? q[1] / current.relative[1] : current.sy0;
+        if (event.shiftKey) {
+          const factor = affectsX ? sx / current.sx0 : sy / current.sy0;
+          sx = current.sx0 * factor;
+          sy = current.sy0 * factor;
+        }
+        editorStore.setProperties(current.id, { scaleX: sx, scaleY: sy });
+        break;
+      }
+      case 'origin':
+        editorStore.setOrigin(current.id, applyToPoint(current.worldInverse, point));
+        break;
+      case 'create': {
+        const moved = Math.hypot(point[0] - current.start[0], point[1] - current.start[1]) * viewport.zoom > DRAG_THRESHOLD;
+        if (!moved && !current.shapeId) return;
+        const { geometry, center } = geometryForDrag(current.tool, current.start, point, event.shiftKey, event.altKey);
+        if (!current.shapeId) {
+          editorStore.beginTransaction();
+          current.shapeId = editorStore.addShape(geometry, { x: center[0], y: center[1] });
+        } else {
+          editorStore.updateNode(current.shapeId, (node) => {
+            if (node.type !== 'shape') return;
+            node.geometry = geometry;
+            node.transform.x = center[0];
+            node.transform.y = center[1];
+          });
+        }
+        break;
+      }
+      case 'artboard':
+        current.current = point;
+        setArtboardDraft({ start: current.start, current: point });
+        break;
+    }
+  };
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (tool === 'pen') {
+      pen.pointerUp();
+      return;
+    }
+    const current = drag.current;
+    drag.current = null;
+    if (!current) return;
+    if (current.kind === 'create') {
+      if (current.shapeId) editorStore.setTool('select');
+      else {
+        // Clic sin arrastrar: forma de 100 px centrada en el clic.
+        const { geometry } = geometryForDrag(current.tool, [0, 0], [50, 50], true, true);
+        editorStore.addShape(geometry, { x: current.start[0], y: current.start[1] });
+        editorStore.setTool('select');
+      }
+    }
+    if (current.kind === 'artboard') {
+      setArtboardDraft(null);
+      const width = Math.abs(current.current[0] - current.start[0]);
+      const height = Math.abs(current.current[1] - current.start[1]);
+      if (width > 4 && height > 4) editorStore.addArtboard({ width, height });
+    }
+    editorStore.endTransaction();
+  };
+
+  /** Rueda: desplaza; con Ctrl, zoom hacia el cursor. Se engancha como listener nativo (no pasivo). */
+  const handleWheel = (event: WheelEvent, screen: Vec2) => {
+    event.preventDefault();
+    const view = editorStore.getState().viewport;
+    if (event.ctrlKey || event.metaKey) {
+      const factor = Math.exp(-event.deltaY * 0.0015);
+      const zoom = Math.max(0.05, Math.min(16, view.zoom * factor));
+      const anchor = screenToArtboard(view, screen);
+      editorStore.setViewport({ zoom, panX: screen[0] - anchor[0] * zoom, panY: screen[1] - anchor[1] * zoom });
+    } else {
+      editorStore.setViewport({ ...view, panX: view.panX - event.deltaX, panY: view.panY - event.deltaY });
+    }
+  };
+
+  return {
+    pen: pen.draft,
+    artboardDraft,
+    handleWheel,
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
+  };
+}

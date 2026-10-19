@@ -1,0 +1,138 @@
+// Operaciones de edición que necesitan geometría (agrupar, desagrupar, duplicar,
+// mover el origen). Mutan el borrador del artboard que reciben.
+import { applyToPoint, applyToVector, decompose, multiply, rotationDeg, scaling, transformToMatrix, translation, type Matrix } from '../geometry/matrix';
+import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } from '../geometry/pathOps';
+import { geometryToPaths } from '../geometry/shapes';
+import { createGroup, createId } from './factory';
+import { collectNodeIds, locateNode } from './tree';
+import type { Artboard, SceneNode, Transform, Vec2 } from './types';
+
+/** Límites del contenido de un nodo en sus coordenadas locales. */
+export function localBounds(node: SceneNode): Bounds {
+  if (node.type === 'shape') {
+    const bounds = pathsBounds(geometryToPaths(node.geometry));
+    const pad = node.stroke.enabled ? node.stroke.width / 2 : 0;
+    return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
+  }
+  return node.children.reduce((acc, child) => unionBounds(acc, boundsInParent(child)), { ...EMPTY_BOUNDS });
+}
+
+/** Límites de un nodo expresados en el espacio de su padre. */
+export function boundsInParent(node: SceneNode): Bounds {
+  const local = localBounds(node);
+  if (isEmptyBounds(local)) return local;
+  const m = transformToMatrix(node.transform);
+  const corners: Vec2[] = [
+    [local.minX, local.minY],
+    [local.maxX, local.minY],
+    [local.maxX, local.maxY],
+    [local.minX, local.maxY],
+  ].map((p) => applyToPoint(m, p as Vec2));
+  return corners.reduce<Bounds>(
+    (b, [x, y]) => ({ minX: Math.min(b.minX, x), minY: Math.min(b.minY, y), maxX: Math.max(b.maxX, x), maxY: Math.max(b.maxY, y) }),
+    { ...EMPTY_BOUNDS },
+  );
+}
+
+/** Transform cuya matriz es m, conservando el origen indicado. */
+export function transformFromMatrix(m: Matrix, origin: Vec2, opacity: number): Transform {
+  const placed = decompose(multiply(m, translation(origin[0], origin[1])));
+  return {
+    x: placed.x,
+    y: placed.y,
+    originX: origin[0],
+    originY: origin[1],
+    scaleX: placed.scaleX,
+    scaleY: placed.scaleY,
+    rotation: placed.rotation,
+    opacity,
+  };
+}
+
+/**
+ * Agrupa nodos hermanos. El grupo queda con su origen en el centro de la
+ * selección, así que rotar o escalar el grupo pivota sobre ese centro.
+ */
+export function groupNodes(artboard: Artboard, nodeIds: string[]): string | null {
+  const locations = nodeIds.map((id) => locateNode(artboard, id)).filter((l) => l !== null);
+  if (locations.length === 0) return null;
+  const siblings = locations[0].siblings;
+  const sameParent = locations.filter((l) => l.siblings === siblings).sort((a, b) => a.index - b.index);
+  const bounds = sameParent.reduce((acc, l) => unionBounds(acc, boundsInParent(l.node)), { ...EMPTY_BOUNDS });
+  const center: Vec2 = isEmptyBounds(bounds) ? [0, 0] : [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
+  const insertAt = sameParent[sameParent.length - 1].index - (sameParent.length - 1);
+  for (const location of [...sameParent].reverse()) siblings.splice(location.index, 1);
+  const group = createGroup(
+    sameParent.map((l) => l.node),
+    { x: center[0], y: center[1], originX: center[0], originY: center[1] },
+  );
+  siblings.splice(insertAt, 0, group);
+  return group.id;
+}
+
+/** Saca los hijos del grupo a su padre conservando su posición visual. */
+export function ungroupNode(artboard: Artboard, groupId: string): string[] {
+  const location = locateNode(artboard, groupId);
+  if (!location || location.node.type !== 'group') return [];
+  const group = location.node;
+  const groupMatrix = transformToMatrix(group.transform);
+  const children = group.children.map((child) => {
+    const m = multiply(groupMatrix, transformToMatrix(child.transform));
+    child.transform = transformFromMatrix(m, [child.transform.originX, child.transform.originY], child.transform.opacity * group.transform.opacity);
+    return child;
+  });
+  location.siblings.splice(location.index, 1, ...children);
+  for (const animation of artboard.animations) {
+    animation.tracks = animation.tracks.filter((track) => track.nodeId !== groupId);
+  }
+  return children.map((c) => c.id);
+}
+
+function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode {
+  const copy: SceneNode = structuredClone(node);
+  const reassign = (n: SceneNode) => {
+    const fresh = createId(n.type);
+    idMap.set(n.id, fresh);
+    n.id = fresh;
+    if (n.type === 'group') n.children.forEach(reassign);
+  };
+  reassign(copy);
+  return copy;
+}
+
+/** Duplica nodos (con sus pistas de animación) justo encima de los originales. */
+export function duplicateNodes(artboard: Artboard, nodeIds: string[]): string[] {
+  const created: string[] = [];
+  for (const id of nodeIds) {
+    const location = locateNode(artboard, id);
+    if (!location) continue;
+    const idMap = new Map<string, string>();
+    const copy = cloneWithNewIds(location.node, idMap);
+    copy.name = `${location.node.name} copy`;
+    location.siblings.splice(location.index + 1, 0, copy);
+    for (const animation of artboard.animations) {
+      const copies = animation.tracks
+        .filter((track) => idMap.has(track.nodeId))
+        .map((track) => ({ ...structuredClone(track), nodeId: idMap.get(track.nodeId)! }));
+      for (const track of copies) track.keyframes.forEach((k) => (k.id = createId('key')));
+      animation.tracks.push(...copies);
+    }
+    created.push(copy.id);
+  }
+  return created;
+}
+
+/** Mueve el origen (pivote) sin que la forma se desplace en pantalla. */
+export function setOriginKeepingPosition(transform: Transform, origin: Vec2): void {
+  const linear = multiply(rotationDeg(transform.rotation), scaling(transform.scaleX, transform.scaleY));
+  const delta = applyToVector(linear, [origin[0] - transform.originX, origin[1] - transform.originY]);
+  transform.x += delta[0];
+  transform.y += delta[1];
+  transform.originX = origin[0];
+  transform.originY = origin[1];
+}
+
+export function nodeIdsInSubtree(artboard: Artboard, nodeId: string): Set<string> {
+  const location = locateNode(artboard, nodeId);
+  return location ? collectNodeIds([location.node]) : new Set();
+}

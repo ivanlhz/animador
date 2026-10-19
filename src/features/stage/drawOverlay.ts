@@ -1,0 +1,140 @@
+// Capa de interfaz del Stage (en píxeles de pantalla): selección, manejadores,
+// pluma y artboard en construcción.
+import { applyToPoint, type Matrix } from '../../geometry/matrix';
+import { pathSegments } from '../../geometry/pathOps';
+import type { Artboard, Vec2 } from '../../model/types';
+import type { EditorMode, ToolId, Viewport } from '../../store/editorStore';
+import { computeGizmo, viewMatrix } from './stageGeometry';
+import type { PenDraft } from './usePenTool';
+
+const ACCENT = '#2563eb';
+const ANIMATE_ACCENT = '#ef4444';
+
+export interface OverlayInput {
+  artboard: Artboard;
+  viewport: Viewport;
+  selection: string[];
+  mode: EditorMode;
+  tool: ToolId;
+  pen: PenDraft;
+  artboardDraft: { start: Vec2; current: Vec2 } | null;
+}
+
+function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(x - 4, y - 4, 8, 8);
+  ctx.strokeRect(x - 4, y - 4, 8, 8);
+}
+
+function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix): void {
+  if (pen.vertices.length === 0) return;
+  const toScreen = (p: Vec2) => applyToPoint(view, p);
+  const path = { vertices: pen.vertices, inTangents: pen.inTangents, outTangents: pen.outTangents, closed: false };
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const first = toScreen(pen.vertices[0]);
+  ctx.moveTo(first[0], first[1]);
+  for (const [, c1, c2, end] of pathSegments(path)) {
+    const a = toScreen(c1);
+    const b = toScreen(c2);
+    const e = toScreen(end);
+    ctx.bezierCurveTo(a[0], a[1], b[0], b[1], e[0], e[1]);
+  }
+  if (pen.cursor && !pen.dragging) {
+    const last = pen.vertices[pen.vertices.length - 1];
+    const out = pen.outTangents[pen.outTangents.length - 1];
+    const c1 = toScreen([last[0] + out[0], last[1] + out[1]]);
+    const end = toScreen(pen.cursor);
+    ctx.bezierCurveTo(c1[0], c1[1], end[0], end[1], end[0], end[1]);
+  }
+  ctx.stroke();
+  // Manejadores del último vértice.
+  const lastIndex = pen.vertices.length - 1;
+  const last = pen.vertices[lastIndex];
+  for (const tangent of [pen.inTangents[lastIndex], pen.outTangents[lastIndex]]) {
+    if (tangent[0] === 0 && tangent[1] === 0) continue;
+    const from = toScreen(last);
+    const to = toScreen([last[0] + tangent[0], last[1] + tangent[1]]);
+    ctx.beginPath();
+    ctx.moveTo(from[0], from[1]);
+    ctx.lineTo(to[0], to[1]);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(to[0], to[1], 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = ACCENT;
+    ctx.fill();
+  }
+  pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : ACCENT));
+}
+
+export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput): void {
+  const { artboard, viewport, selection, mode } = input;
+  const view = viewMatrix(viewport);
+  const color = mode === 'animate' ? ANIMATE_ACCENT : ACCENT;
+
+  // Nombre del artboard encima, como en el Stage de Rive.
+  ctx.fillStyle = '#4b5563';
+  ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
+  ctx.fillText(`${artboard.name}  ${artboard.width}×${artboard.height}`, viewport.panX, viewport.panY - 10);
+
+  selection.forEach((id, index) => {
+    const gizmo = computeGizmo(artboard, id, viewport);
+    if (!gizmo) return;
+    const isPrimary = index === selection.length - 1;
+    if (gizmo.outline.length) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      gizmo.outline.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.closePath();
+      ctx.stroke();
+    }
+    if (!isPrimary || input.tool === 'pen') return;
+    const showScale = input.tool !== 'translate' && input.tool !== 'rotate';
+    const showRotate = input.tool !== 'translate' && input.tool !== 'scale';
+    for (const handle of gizmo.handles) {
+      if (handle.id === 'origin') continue;
+      if (handle.id === 'rotate') {
+        if (!showRotate) continue;
+        const top = gizmo.handles.find((h) => h.id === 'n')!.point;
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(top[0], top[1]);
+        ctx.lineTo(handle.point[0], handle.point[1]);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(handle.point[0], handle.point[1], 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.stroke();
+      } else if (showScale) {
+        handleSquare(ctx, handle.point, color);
+      }
+    }
+    // Origen: círculo con cruz.
+    const [ox, oy] = gizmo.origin;
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+    ctx.moveTo(ox - 10, oy);
+    ctx.lineTo(ox + 10, oy);
+    ctx.moveTo(ox, oy - 10);
+    ctx.lineTo(ox, oy + 10);
+    ctx.stroke();
+  });
+
+  drawPen(ctx, input.pen, view);
+
+  if (input.artboardDraft) {
+    const a = applyToPoint(view, input.artboardDraft.start);
+    const b = applyToPoint(view, input.artboardDraft.current);
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = ACCENT;
+    ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    ctx.setLineDash([]);
+  }
+}

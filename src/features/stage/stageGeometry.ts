@@ -1,0 +1,137 @@
+// Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
+import { applyToPoint, applyToVector, invert, multiply, type Matrix } from '../../geometry/matrix';
+import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
+import { localBounds } from '../../model/editing';
+import { findNode, locateNode } from '../../model/tree';
+import type { Artboard, Vec2 } from '../../model/types';
+import { buildRenderList, worldMatrixOf } from '../../render/scene';
+import type { Viewport } from '../../store/editorStore';
+
+export function viewMatrix(viewport: Viewport): Matrix {
+  return [viewport.zoom, 0, 0, viewport.zoom, viewport.panX, viewport.panY];
+}
+
+export function screenToArtboard(viewport: Viewport, point: Vec2): Vec2 {
+  return [(point[0] - viewport.panX) / viewport.zoom, (point[1] - viewport.panY) / viewport.zoom];
+}
+
+/** Encaja un rectángulo (en coordenadas de artboard) en el Stage con margen. */
+export function fitViewport(bounds: Bounds, width: number, height: number, padding = 60): Viewport {
+  const w = Math.max(bounds.maxX - bounds.minX, 1);
+  const h = Math.max(bounds.maxY - bounds.minY, 1);
+  const zoom = Math.max(0.05, Math.min(8, Math.min((width - padding * 2) / w, (height - padding * 2) / h)));
+  return {
+    zoom,
+    panX: width / 2 - ((bounds.minX + bounds.maxX) / 2) * zoom,
+    panY: height / 2 - ((bounds.minY + bounds.maxY) / 2) * zoom,
+  };
+}
+
+export type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'origin';
+
+export interface Gizmo {
+  nodeId: string;
+  /** Local del nodo → pantalla. */
+  matrix: Matrix;
+  bounds: Bounds | null;
+  outline: Vec2[];
+  handles: { id: HandleId; point: Vec2; local: Vec2 }[];
+  origin: Vec2;
+}
+
+const ROTATE_OFFSET = 28;
+
+export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewport): Gizmo | null {
+  const node = findNode(artboard, nodeId);
+  const world = worldMatrixOf(artboard, nodeId);
+  if (!node || !world) return null;
+  const matrix = multiply(viewMatrix(viewport), world);
+  const origin = applyToPoint(matrix, [node.transform.originX, node.transform.originY]);
+  const raw = localBounds(node);
+  if (isEmptyBounds(raw)) {
+    return { nodeId, matrix, bounds: null, outline: [], handles: [{ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] }], origin };
+  }
+  const { minX, minY, maxX, maxY } = raw;
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  const locals: [HandleId, Vec2][] = [
+    ['nw', [minX, minY]],
+    ['n', [midX, minY]],
+    ['ne', [maxX, minY]],
+    ['e', [maxX, midY]],
+    ['se', [maxX, maxY]],
+    ['s', [midX, maxY]],
+    ['sw', [minX, maxY]],
+    ['w', [minX, midY]],
+  ];
+  const handles = locals.map(([id, local]) => ({ id, local, point: applyToPoint(matrix, local) }));
+  const top = applyToPoint(matrix, [midX, minY]);
+  const down = applyToVector(matrix, [0, 1]);
+  const length = Math.hypot(down[0], down[1]) || 1;
+  const rotatePoint: Vec2 = [top[0] - (down[0] / length) * ROTATE_OFFSET, top[1] - (down[1] / length) * ROTATE_OFFSET];
+  handles.push({ id: 'rotate', point: rotatePoint, local: [midX, minY] });
+  handles.push({ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] });
+  const outline = [handles[0].point, handles[2].point, handles[4].point, handles[6].point];
+  return { nodeId, matrix, bounds: raw, outline, handles, origin };
+}
+
+const HANDLE_RADIUS = 8;
+
+export function hitHandle(gizmo: Gizmo, point: Vec2, allowed: (id: HandleId) => boolean): HandleId | null {
+  // El origen tiene prioridad: suele quedar dentro de la forma.
+  const ordered = [...gizmo.handles.filter((h) => h.id === 'origin'), ...gizmo.handles.filter((h) => h.id !== 'origin')];
+  for (const handle of ordered) {
+    if (!allowed(handle.id)) continue;
+    if (Math.hypot(handle.point[0] - point[0], handle.point[1] - point[1]) <= HANDLE_RADIUS) return handle.id;
+  }
+  return null;
+}
+
+let hitContext: CanvasRenderingContext2D | null = null;
+function getHitContext(): CanvasRenderingContext2D | null {
+  if (!hitContext) hitContext = document.createElement('canvas').getContext('2d');
+  return hitContext;
+}
+
+/** Forma visible más alta bajo el punto (coordenadas de artboard). */
+export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): string | null {
+  const ctx = getHitContext();
+  if (!ctx) return null;
+  const items = buildRenderList(artboard);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (item.opacity <= 0.01 || item.paths.length === 0) continue;
+    const local = applyToPoint(invert(item.matrix), point);
+    const path = new Path2D();
+    tracePaths(path, item.paths);
+    const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
+    ctx.lineWidth = Math.max(item.shape.stroke.enabled ? item.shape.stroke.width : 0, 8 / (zoom * scale));
+    if ((item.shape.fill.enabled && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
+      return item.shape.id;
+    }
+  }
+  return null;
+}
+
+/**
+ * Nodo que selecciona un clic sobre una forma. Como en Rive, el clic normal
+ * selecciona al nivel de la selección actual (o el de primer nivel) y Ctrl+clic
+ * hace Deep Select de la forma.
+ */
+export function selectableNode(artboard: Artboard, shapeId: string, currentSelection: string[], deep: boolean): string {
+  if (deep) return shapeId;
+  const location = locateNode(artboard, shapeId);
+  if (!location) return shapeId;
+  const chain = [...location.ancestors.map((a) => a.id), shapeId];
+  const current = currentSelection[currentSelection.length - 1];
+  const currentParent = current ? locateNode(artboard, current)?.parent?.id ?? null : null;
+  if (current) {
+    // Si el clic cae dentro de lo seleccionado o de un hermano suyo, se queda a ese nivel.
+    const index = chain.findIndex((id) => {
+      const parent = locateNode(artboard, id)?.parent?.id ?? null;
+      return parent === currentParent;
+    });
+    if (index >= 0) return chain[index];
+  }
+  return chain[0];
+}

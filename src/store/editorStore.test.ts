@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { applyToPoint } from '../geometry/matrix';
+import { findNode } from '../model/tree';
+import { worldMatrixOf } from '../render/scene';
+import { EditorStore } from './editorStore';
+
+function storeWithRectangle() {
+  const store = new EditorStore();
+  const id = store.addShape({ kind: 'rectangle', width: 100, height: 50, cornerRadius: 0 }, { x: 100, y: 200 });
+  return { store, id };
+}
+
+describe('Design y Animate', () => {
+  it('en Design cambiar una propiedad modifica el valor de diseño y no crea keys', () => {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.setMode('design');
+    store.setProperty(id, 'x', 150);
+    expect(findNode(store.artboard, id)!.transform.x).toBe(150);
+    expect(store.animation!.tracks).toHaveLength(0);
+  });
+
+  it('en Animate cambiar una propiedad crea la key en el playhead con la interpolación por defecto', () => {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.setMode('animate');
+    store.setPlayhead(12.4);
+    store.setProperty(id, 'opacity', 0.5);
+    const track = store.animation!.tracks[0];
+    expect(track).toMatchObject({ nodeId: id, property: 'opacity' });
+    expect(track.keyframes[0]).toMatchObject({ frame: 12, value: 0.5, interpolation: { type: 'linear' } });
+    expect(findNode(store.artboard, id)!.transform.opacity).toBe(1);
+  });
+
+  it('en Animate sin timeline seleccionado no se crean keys', () => {
+    const { store, id } = storeWithRectangle();
+    store.setMode('animate');
+    store.setProperty(id, 'x', 10);
+    expect(findNode(store.artboard, id)!.transform.x).toBe(10);
+  });
+
+  it('el botón de key alterna añadir y quitar', () => {
+    const { store, id } = storeWithRectangle();
+    store.toggleKey(id, 'rotation');
+    expect(store.animation!.tracks[0].keyframes).toHaveLength(1);
+    store.toggleKey(id, 'rotation');
+    expect(store.animation!.tracks).toHaveLength(0);
+  });
+});
+
+describe('deshacer y rehacer', () => {
+  it('un arrastre completo es un solo paso', () => {
+    const { store, id } = storeWithRectangle();
+    const steps = store.getState().history.past.length;
+    store.beginTransaction();
+    for (let x = 101; x <= 140; x++) store.setProperty(id, 'x', x);
+    store.endTransaction();
+    expect(store.getState().history.past.length).toBe(steps + 1);
+    store.undo();
+    expect(findNode(store.artboard, id)!.transform.x).toBe(100);
+    store.redo();
+    expect(findNode(store.artboard, id)!.transform.x).toBe(140);
+  });
+
+  it('deshacer la creación quita la forma de la selección', () => {
+    const { store } = storeWithRectangle();
+    store.undo();
+    expect(store.artboard.children).toHaveLength(0);
+    expect(store.getState().selection).toEqual([]);
+  });
+});
+
+describe('agrupar', () => {
+  it('Ctrl+G y Ctrl+Shift+G conservan la posición en pantalla', () => {
+    const { store, id } = storeWithRectangle();
+    const second = store.addShape({ kind: 'ellipse', width: 40, height: 40 }, { x: 300, y: 300, rotation: 30 });
+    const before = [id, second].map((nodeId) => applyToPoint(worldMatrixOf(store.artboard, nodeId)!, [10, 5]));
+    store.select([id, second]);
+    store.groupSelection();
+    const groupId = store.getState().selection[0];
+    expect(findNode(store.artboard, groupId)!.type).toBe('group');
+    store.setProperty(groupId, 'rotation', 90);
+    store.setProperty(groupId, 'rotation', 0);
+    store.ungroupSelection();
+    const after = [id, second].map((nodeId) => applyToPoint(worldMatrixOf(store.artboard, nodeId)!, [10, 5]));
+    after.forEach((point, i) => {
+      expect(point[0]).toBeCloseTo(before[i][0]);
+      expect(point[1]).toBeCloseTo(before[i][1]);
+    });
+  });
+
+  it('mover el origen no desplaza la forma', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperty(id, 'rotation', 45);
+    const before = applyToPoint(worldMatrixOf(store.artboard, id)!, [50, 25]);
+    store.setOrigin(id, [50, 25]);
+    const after = applyToPoint(worldMatrixOf(store.artboard, id)!, [50, 25]);
+    expect(after[0]).toBeCloseTo(before[0]);
+    expect(after[1]).toBeCloseTo(before[1]);
+  });
+});
+
+describe('presets', () => {
+  it('aplicar un preset crea una animación nueva y pasa a Animate reproduciendo', () => {
+    const { store, id } = storeWithRectangle();
+    store.select([id]);
+    store.applyPreset('pop', 'new');
+    const state = store.getState();
+    expect(state.mode).toBe('animate');
+    expect(state.playing).toBe(true);
+    expect(store.animation!.name).toContain('Pop');
+    expect(store.animation!.tracks.map((t) => t.property).sort()).toEqual(['opacity', 'scaleX', 'scaleY']);
+  });
+
+  it('el preset en la animación actual empieza en el playhead', () => {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.select([id]);
+    store.setPlayhead(30);
+    store.applyPreset('shake', 'current');
+    expect(store.animation!.tracks[0].keyframes[0].frame).toBe(30);
+    expect(store.animation!.durationFrames).toBe(66);
+  });
+});

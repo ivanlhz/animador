@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react';
+import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds } from '../../geometry/pathOps';
+import { localBounds } from '../../model/editing';
+import { findNode } from '../../model/tree';
+import type { Artboard } from '../../model/types';
+import { drawArtboard } from '../../render/canvasRenderer';
+import { worldMatrixOf } from '../../render/scene';
+import { editorStore, useEditor } from '../../store/useEditor';
+import { drawOverlay, type OverlayInput } from './drawOverlay';
+import { fitViewport, viewMatrix } from './stageGeometry';
+
+/** Tamaño del canvas, encuadre automático y pintado de artboard + interfaz. */
+export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const viewport = useEditor((s) => s.viewport);
+  const frameRequest = useEditor((s) => s.frameRequest);
+  const artboardId = useEditor((s) => s.activeArtboardId);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+
+  // Encuadra el artboard al cambiar de artboard o al tener tamaño por primera vez.
+  const fittedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (size.width === 0 || fittedFor.current === artboardId) return;
+    fittedFor.current = artboardId;
+    const artboard = editorStore.artboard;
+    editorStore.setViewport(fitViewport({ minX: 0, minY: 0, maxX: artboard.width, maxY: artboard.height }, size.width, size.height));
+  }, [size, artboardId]);
+
+  // F: encuadra la selección (o el artboard si no hay).
+  useEffect(() => {
+    if (frameRequest === 0 || size.width === 0) return;
+    const artboard: Artboard = editorStore.artboard;
+    let bounds = { ...EMPTY_BOUNDS };
+    for (const id of editorStore.getState().selection) {
+      const node = findNode(artboard, id);
+      const world = worldMatrixOf(artboard, id);
+      if (!node || !world) continue;
+      const local = localBounds(node);
+      if (isEmptyBounds(local)) continue;
+      const corners = pathsBounds(
+        [{ vertices: [[local.minX, local.minY], [local.maxX, local.minY], [local.maxX, local.maxY], [local.minX, local.maxY]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], closed: true }],
+        world,
+      );
+      bounds = unionBounds(bounds, corners);
+    }
+    if (isEmptyBounds(bounds)) bounds = { minX: 0, minY: 0, maxX: artboard.width, maxY: artboard.height };
+    editorStore.setViewport(fitViewport(bounds, size.width, size.height, 90));
+  }, [frameRequest, size]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx || size.width === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(size.width * dpr) || canvas.height !== Math.round(size.height * dpr)) {
+      canvas.width = Math.round(size.width * dpr);
+      canvas.height = Math.round(size.height * dpr);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const view = viewMatrix(viewport);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.shadowColor = 'rgba(17, 24, 39, 0.12)';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(view[4], view[5], overlay.artboard.width * view[0], overlay.artboard.height * view[3]);
+    ctx.restore();
+    drawArtboard(ctx, overlay.artboard, [view[0] * dpr, 0, 0, view[3] * dpr, view[4] * dpr, view[5] * dpr]);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawOverlay(ctx, { ...overlay, viewport });
+    ctx.restore();
+  });
+
+  return { canvasRef, viewport };
+}

@@ -1,0 +1,61 @@
+import { useEffect } from 'react';
+import { useDisplayedArtboard, useEditor } from '../../store/useEditor';
+import type { ToolId } from '../../store/editorStore';
+import { useStageCanvas } from './useStageCanvas';
+import { useStageInteraction } from './useStageInteraction';
+
+const TOOL_HINTS: Partial<Record<ToolId, string>> = {
+  rectangle: 'Arrastra para dibujar un rectángulo. Shift: cuadrado. Alt: desde el centro',
+  ellipse: 'Arrastra para dibujar una elipse. Shift: círculo. Alt: desde el centro',
+  polygon: 'Arrastra desde el centro para dibujar un polígono',
+  star: 'Arrastra desde el centro para dibujar una estrella',
+  pen: 'Clic: vértice. Arrastra: curva. Clic en el primero: cerrar. Enter: terminar. Esc: cancelar',
+  artboard: 'Arrastra para crear un artboard nuevo',
+  group: 'Clic para crear un grupo vacío',
+  rotate: 'Arrastra para girar la selección alrededor de su origen. Shift: pasos de 15°',
+  scale: 'Arrastra un manejador para escalar desde el origen. Shift: proporcional',
+  translate: 'Arrastra para mover la selección',
+};
+
+const CURSORS: Partial<Record<ToolId, string>> = {
+  rectangle: 'crosshair',
+  ellipse: 'crosshair',
+  polygon: 'crosshair',
+  star: 'crosshair',
+  pen: 'crosshair',
+  artboard: 'crosshair',
+  group: 'copy',
+  translate: 'move',
+};
+
+export function Stage() {
+  const artboard = useDisplayedArtboard();
+  const viewport = useEditor((s) => s.viewport);
+  const selection = useEditor((s) => s.selection);
+  const mode = useEditor((s) => s.mode);
+  const tool = useEditor((s) => s.tool);
+  const interaction = useStageInteraction(artboard, viewport);
+  const { canvasRef } = useStageCanvas({ artboard, selection, mode, tool, pen: interaction.pen, artboardDraft: interaction.artboardDraft });
+
+  const { handleWheel } = interaction;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      handleWheel(event, [event.clientX - rect.left, event.clientY - rect.top]);
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [canvasRef, handleWheel]);
+
+  const hint = TOOL_HINTS[tool] ?? (mode === 'animate' ? 'Animate: mover, girar o escalar crea keys en el playhead' : 'Clic para seleccionar. Ctrl+clic: Deep Select. Ctrl+rueda: zoom. Botón derecho: desplazar');
+
+  return (
+    <main className="stage" aria-label="Stage">
+      <canvas ref={canvasRef} style={{ cursor: CURSORS[tool] ?? 'default' }} {...interaction.handlers} />
+      <div className="stage__hint">{hint}</div>
+      <div className="stage__zoom">{Math.round(viewport.zoom * 100)} %</div>
+    </main>
+  );
+}
