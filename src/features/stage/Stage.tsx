@@ -63,11 +63,11 @@ export function Stage() {
     : textEdit
       ? 'Editando texto: Enter nueva línea. Esc o clic fuera para terminar'
       : (TOOL_HINTS[tool] ??
-      (graphOpen
-        ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
-        : mode === 'animate'
-          ? 'Animate: mover, girar o escalar crea keys en el playhead'
-          : 'Clic para seleccionar. Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
+        (graphOpen
+          ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
+          : mode === 'animate'
+            ? 'Animate: mover, girar o escalar crea keys en el playhead'
+            : 'Clic para seleccionar. Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
     <main className="stage" aria-label="Stage">
