@@ -200,7 +200,7 @@
       ],
       "status": "done",
       "evidence": "src/store/editorStore.test.ts (cadena de proporción); check-interactions.mjs (sección Cadena de proporción, con ratón real sobre el manejador lateral); evidence/25-cadena-proporcion-oscuro.png",
-      "notes": "Scale y Size tienen cadenas independientes (lockScale y lockAspect): con un solo campo, pulsar una movía la otra. Si durante un scrub el valor pasa exactamente por 0, el otro eje también queda en 0"
+      "notes": "Scale y Size tienen cadenas independientes (lockScale y lockAspect): con un solo campo, pulsar una movía la otra. La proporción se fija al empezar la edición (valor inicial del otro por nuevo/inicial de este), como sx0 * factor en el Stage: un scrub que pasa por 0 y vuelve recupera la proporción; si el inicial de este eje es 0, el otro no se toca"
     },
     {
       "id": "F10",

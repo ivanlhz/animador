@@ -76,6 +76,8 @@ export class EditorStore {
   /** Documento al empezar un arrastre: al terminar se guarda como un solo paso. */
   private transactionBase: AnimDocument | null = null;
   private noticeCounter = 0;
+  /** Valores de la cadena al empezar una edición larga (scrub): la proporción sale de ahí, no del valor anterior. */
+  private aspectBaseline: { key: string; values: [number, number] } | null = null;
 
   constructor(document: AnimDocument = createDocument()) {
     this.state = EditorStore.initialState(document);
@@ -154,12 +156,26 @@ export class EditorStore {
   }
 
   beginTransaction(): void {
-    if (this.transactionBase === null) this.transactionBase = this.document;
+    if (this.transactionBase === null) {
+      this.transactionBase = this.document;
+      this.aspectBaseline = null;
+    }
+  }
+
+  /**
+   * [este eje, otro eje] al empezar la edición. Fuera de una transacción cada
+   * llamada es una edición nueva y se lee el valor actual; dentro, se fija en la primera.
+   */
+  private aspectStart(key: string, read: () => [number, number]): [number, number] {
+    if (this.transactionBase === null) return read();
+    if (this.aspectBaseline?.key !== key) this.aspectBaseline = { key, values: read() };
+    return this.aspectBaseline.values;
   }
 
   endTransaction(): void {
     const base = this.transactionBase;
     this.transactionBase = null;
+    this.aspectBaseline = null;
     if (base && base !== this.document) {
       const history = pushState({ ...this.state.history, present: base }, this.document, base);
       this.set({ history });
@@ -194,6 +210,7 @@ export class EditorStore {
 
   loadDocument(document: AnimDocument): void {
     this.transactionBase = null;
+    this.aspectBaseline = null;
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
     this.listeners.forEach((listener) => listener());
   }
@@ -337,33 +354,37 @@ export class EditorStore {
   }
 
   /**
-   * Scale X/Y del Inspector. Con la cadena activada el otro eje se escala por
-   * la misma proporción (nuevo/viejo); si cualquiera de los dos vale 0 no hay
-   * proporción que conservar y solo cambia el pedido. Un solo paso de deshacer.
+   * Scale X/Y del Inspector. Con la cadena activada el otro eje vale
+   * `inicialOtro * (nuevo / inicialEste)`, con los iniciales tomados al empezar la
+   * edición (como `sx0 * factor` en los manejadores del Stage): un scrub que pasa
+   * por 0 y vuelve recupera la proporción. Si el inicial de este eje es 0 no hay
+   * proporción y el otro no se toca. Un solo paso de deshacer.
    */
   setScaleAxis(nodeId: string, axis: 'scaleX' | 'scaleY', value: number, options?: { transient?: boolean }): void {
     const node = findNode(this.artboard, nodeId);
     if (!node) return;
     const otherAxis = axis === 'scaleX' ? 'scaleY' : 'scaleX';
-    const old = this.displayedValue(node, axis) as number;
-    const other = this.displayedValue(node, otherAxis) as number;
     const values: Partial<Record<AnimatableProperty, number>> = { [axis]: value };
-    if (node.lockScale && old !== 0 && other !== 0) values[otherAxis] = (other * value) / old;
+    if (node.lockScale) {
+      const [start, otherStart] = this.aspectStart(`scale:${nodeId}:${axis}`, () => [this.displayedValue(node, axis) as number, this.displayedValue(node, otherAxis) as number]);
+      if (start !== 0) values[otherAxis] = otherStart * (value / start);
+    }
     this.setProperties(nodeId, values, options);
   }
 
   /** W/H de rectangle y ellipse con la misma regla de cadena; el tamaño no se anima. */
   setShapeSize(nodeId: string, axis: 'width' | 'height', value: number, options?: { transient?: boolean }): void {
+    const current = findNode(this.artboard, nodeId);
+    if (current?.type !== 'shape' || (current.geometry.kind !== 'rectangle' && current.geometry.kind !== 'ellipse')) return;
+    const geometry = current.geometry;
+    const otherAxis = axis === 'width' ? 'height' : 'width';
+    const [start, otherStart] = this.aspectStart(`size:${nodeId}:${axis}`, () => [geometry[axis], geometry[otherAxis]]);
     this.updateNode(
       nodeId,
       (node) => {
         if (node.type !== 'shape' || (node.geometry.kind !== 'rectangle' && node.geometry.kind !== 'ellipse')) return;
-        const geometry = node.geometry;
-        const otherAxis = axis === 'width' ? 'height' : 'width';
-        const old = geometry[axis];
-        const other = geometry[otherAxis];
-        geometry[axis] = value;
-        if (node.lockAspect && old !== 0 && other !== 0) geometry[otherAxis] = Math.max(1, (other * value) / old);
+        node.geometry[axis] = value;
+        if (node.lockAspect && start !== 0) node.geometry[otherAxis] = Math.max(1, otherStart * (value / start));
       },
       options,
     );
@@ -371,18 +392,23 @@ export class EditorStore {
 
   /** W/H del artboard activo (enteros) con la misma regla de cadena. */
   setArtboardSize(axis: 'width' | 'height', value: number, options?: { transient?: boolean }): void {
+    const otherAxis = axis === 'width' ? 'height' : 'width';
+    const [start, otherStart] = this.aspectStart(`artboard:${axis}`, () => [this.artboard[axis], this.artboard[otherAxis]]);
     this.updateArtboard((artboard) => {
-      const otherAxis = axis === 'width' ? 'height' : 'width';
-      const old = artboard[axis];
-      const other = artboard[otherAxis];
       artboard[axis] = Math.max(1, Math.round(value));
-      if (artboard.lockAspect && old !== 0 && other !== 0) artboard[otherAxis] = Math.max(1, Math.round((other * value) / old));
+      if (artboard.lockAspect && start !== 0) artboard[otherAxis] = Math.max(1, Math.round(otherStart * (value / start)));
     }, options);
   }
 
-  /** La cadena se guarda en el documento (nodo o, con null, artboard activo) y se deshace como cualquier cambio. */
+  /**
+   * La cadena se guarda en el documento y se deshace como cualquier cambio. Un
+   * nodo admite lockAspect (Size) y lockScale (Scale); el artboard (nodeId null) solo lockAspect.
+   */
+  setLockAspect(nodeId: string, locked: boolean, field?: 'lockAspect' | 'lockScale'): void;
+  setLockAspect(nodeId: null, locked: boolean, field?: 'lockAspect'): void;
   setLockAspect(nodeId: string | null, locked: boolean, field: 'lockAspect' | 'lockScale' = 'lockAspect'): void {
     if (nodeId === null) {
+      if (field !== 'lockAspect') throw new Error('El artboard solo tiene la cadena de Size (lockAspect)');
       this.updateArtboard((artboard) => {
         artboard.lockAspect = locked || undefined;
       });

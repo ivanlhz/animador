@@ -554,3 +554,52 @@ describe('selección por rango en Hierarchy', () => {
     expect(names(store)).toBe('E');
   });
 });
+
+describe('cadena que cruza 0', () => {
+  it('un scrub 2 -> 0 -> 2 recupera la proporción original', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperties(id, { scaleX: 2, scaleY: 3 });
+    store.setLockAspect(id, true, 'lockScale');
+    const steps = store.getState().history.past.length;
+    store.beginTransaction();
+    for (const x of [1.5, 1, 0.5, 0, 0.5, 1, 1.5, 2]) store.setScaleAxis(id, 'scaleX', x, { transient: true });
+    const t = findNode(store.artboard, id)!.transform;
+    expect([t.scaleX, t.scaleY]).toEqual([2, 3]);
+    store.endTransaction();
+    expect(store.getState().history.past.length).toBe(steps + 1);
+  });
+
+  it('en el 0 del scrub el otro eje también es 0 y no se pierde', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperties(id, { scaleX: 2, scaleY: 3 });
+    store.setLockAspect(id, true, 'lockScale');
+    store.beginTransaction();
+    store.setScaleAxis(id, 'scaleX', 0, { transient: true });
+    expect(findNode(store.artboard, id)!.transform.scaleY).toBe(0);
+    store.endTransaction();
+  });
+
+  it('si el valor inicial de este eje es 0 no se toca el otro', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperties(id, { scaleX: 0, scaleY: 3 });
+    store.setLockAspect(id, true, 'lockScale');
+    store.setScaleAxis(id, 'scaleX', 4);
+    expect(findNode(store.artboard, id)!.transform).toMatchObject({ scaleX: 4, scaleY: 3 });
+  });
+
+  it('el Size del artboard no acumula redondeos en un scrub largo', () => {
+    const store = new EditorStore();
+    const { width, height } = store.artboard;
+    store.setLockAspect(null, true);
+    store.beginTransaction();
+    for (let w = width + 1; w <= width + 50; w++) store.setArtboardSize('width', w, { transient: true });
+    for (let w = width + 49; w >= width; w--) store.setArtboardSize('width', w, { transient: true });
+    store.endTransaction();
+    expect([store.artboard.width, store.artboard.height]).toEqual([width, height]);
+  });
+
+  it('la cadena de Scale no existe en el artboard', () => {
+    const store = new EditorStore();
+    expect(() => (store.setLockAspect as (n: null, l: boolean, f: string) => void)(null, true, 'lockScale')).toThrow(/artboard/);
+  });
+});

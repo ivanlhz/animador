@@ -47,7 +47,7 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
           <div className="field-pair field-pair--lock">
             <NumberField prefix="W" value={g.width} min={1} onChange={size('width')} />
             <NumberField prefix="H" value={g.height} min={1} onChange={size('height')} />
-              {lock}
+            {lock}
           </div>
         </FieldRow>
       );
