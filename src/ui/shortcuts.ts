@@ -97,7 +97,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 /** Atajos que Rive tiene y aquí todavía no: se listan en la ayuda para no inventarlos. */
 export const MISSING_SHORTCUTS = [
-  'T Text, N Components, B Bones, Shift+B Weight y el resto de herramientas de rigging',
+  'T Text (fase 2), N Components, B Bones, Shift+B Weight y el resto de herramientas de rigging',
   'Ctrl+C / Ctrl+V / Ctrl+X (copiar y pegar capas o keys)',
   'Alt+arrastrar para duplicar y Alt+, / . para mover keys',
   'Ctrl+, / . para saltar de key en key y U para revelar keys',

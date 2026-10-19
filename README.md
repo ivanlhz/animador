@@ -21,8 +21,8 @@ Otros comandos:
 | `pnpm test` | Tests (motor, easings, geometría, SVG, exportador Lottie verificado contra lottie-web, store, ejemplos) |
 | `pnpm build` | Type-check y build de producción en `dist\` |
 | `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
-| `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado) |
-| `node scripts\check-interactions.mjs` | Comprobaciones de manejadores, Hierarchy, keys e Interpolation en Chrome |
+| `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
+| `node scripts\check-interactions.mjs` | Comprobaciones de manejadores, Hierarchy, keys, atajos e Interpolation en Chrome; sale con código 1 si alguna falla |
 
 ## Cómo se usa
 
@@ -37,7 +37,7 @@ La lista completa de atajos está en File > Shortcuts (Shift+/).
 
 ## Usar el Lottie en una app
 
-Cada animación se exporta en un JSON. El modo de bucle viaja en `meta.loop` y lo aplica el reproductor: `oneShot` es `loop = false`; `loop` y `pingPong` son `loop = true` (Ping-Pong ya va horneado en el JSON, ida y vuelta).
+Cada animación se exporta en un JSON. El modo de bucle viaja en `meta.loop` y lo aplica el reproductor: `oneShot` es `loop = false`; `loop` y `pingPong` son `loop = true` (Ping-Pong ya va horneado en el JSON, ida y vuelta). Si la animación tiene Playback Speed negativo, `meta.direction` vale `-1`: Lottie no guarda la dirección y hay que pedirla al reproductor (`speed={-1}` en lottie-react-native, `setDirection(-1)` en web, velocidad negativa en Android e iOS). El editor avisa al exportar.
 
 ### React Native (lottie-react-native)
 

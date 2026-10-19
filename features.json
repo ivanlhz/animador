@@ -24,7 +24,8 @@
         "Fill y Stroke sólidos o con degradado lineal"
       ],
       "status": "done",
-      "evidence": "src/geometry, src/importers (svgImport.test.ts); evidence/07-pluma.png, 08-svg-importado.png, 15-degradado.png"
+      "evidence": "src/geometry, src/importers (svgImport.test.ts); evidence/07-pluma.png, 08-svg-importado.png, 15-degradado.png",
+      "notes": "Text (herramienta T) queda para la fase 2 según docs/rive-flujo.md §8"
     },
     {
       "id": "F03",
@@ -35,7 +36,7 @@
         "Punto de origen editable sin desplazar la forma"
       ],
       "status": "done",
-      "evidence": "src/model/editing.ts, editorStore.test.ts; evidence/12-origen-movido.png; interacciones.log"
+      "evidence": "src/model/editing.ts, editorStore.test.ts; evidence/12-origen-movido.png; interacciones.log; check-interactions.mjs (orden de pestañas Hierarchy, Assets, Animations)"
     },
     {
       "id": "F04",
@@ -47,7 +48,7 @@
         "En modo Animate, cambiar una propiedad crea o actualiza el keyframe en el playhead"
       ],
       "status": "done",
-      "evidence": "src/engine/evaluate.test.ts, editorStore.test.ts; evidence/03-preset-pop-timeline.png; interacciones.log"
+      "evidence": "src/engine/evaluate.test.ts, editorStore.test.ts; evidence/03-preset-pop-timeline.png; interacciones.log; check-interactions.mjs (atajos con foco en checkbox)"
     },
     {
       "id": "F05",
@@ -97,7 +98,9 @@
         "Exporta transforms, opacidad, rc, el, sr, sh, fl, st, gf, tm, easing bezier y hold, y duración de bucle",
         "Ventana Test Lottie que reproduce el JSON con lottie-web",
         "Tests que comparan fotogramas del motor propio contra lottie-web evaluando el JSON exportado",
-        "3 ejemplos en examples/ con su Lottie exportado"
+        "3 ejemplos en examples/ con su Lottie exportado",
+        "Playback Speed negativo: velocidad absoluta en fr, meta.direction = -1 y aviso en la interfaz",
+        "La comparación falla si lottie-web no pinta una capa animada; degradados lineal y radial y Trim Path de los presets comparados contra lottie-web"
       ],
       "status": "done",
       "evidence": "src/export/lottie.test.ts, lottie.verify.test.ts, src/examples/examples.verify.test.ts; evidence/05-test-lottie.png, 11-ejemplo-*.png; examples/"
@@ -111,5 +114,7 @@
       "status": "done",
       "evidence": "README.md"
     }
-  ]
+  ],
+  "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
+  "evidenceScripts": "node scripts/screenshots.mjs y node scripts/check-interactions.mjs: salen con código 1 si falla alguna comprobación"
 }
