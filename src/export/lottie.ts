@@ -423,6 +423,18 @@ function backgroundLayer(artboard: Artboard, op: number): LottieShapeLayer {
   };
 }
 
+/** Avisos para el usuario sobre lo que el Lottie no puede guardar tal cual. */
+export function exportWarnings(animation: Animation | null): string[] {
+  const warnings: string[] = [];
+  if (animation && animation.speed < 0) {
+    warnings.push(
+      `Playback Speed negativo (${animation.speed}x): Lottie no guarda la dirección. El JSON va hacia delante a ${Math.abs(animation.speed)}x; ` +
+        'para verlo al revés, ponlo en el reproductor (speed={-1} en lottie-react-native, setDirection(-1) en web, speed = -1 en Android e iOS).',
+    );
+  }
+  return warnings;
+}
+
 export interface LottieExportOptions {
   /** Incluir el color de fondo del artboard como capa (por defecto, sí si no es transparente). */
   includeBackground?: boolean;
@@ -442,7 +454,8 @@ export function exportLottie(artboard: Artboard, animation: Animation | null, op
   const oneShot = !animation || animation.loop === 'oneShot';
   const op = pingPong ? duration * 2 : oneShot ? duration + 1 : duration;
   const fps = animation?.fps ?? 60;
-  const speed = animation && animation.speed > 0 ? animation.speed : 1;
+  // Lottie no guarda la dirección: la velocidad viaja en fr y el sentido en meta.direction.
+  const speed = animation && animation.speed !== 0 ? Math.abs(animation.speed) : 1;
 
   const shapes = [...artboard.children].reverse().flatMap((node) => nodeToGroup(node, animation, timeline) ?? []);
   const content: LottieShapeLayer = { ddd: 0, ind: 1, ty: 4, nm: artboard.name, sr: 1, ks: staticLayerTransform(), ao: 0, shapes, ip: 0, op, st: 0, bm: 0 };
@@ -460,6 +473,6 @@ export function exportLottie(artboard: Artboard, animation: Animation | null, op
     assets: [],
     layers: includeBackground ? [content, backgroundLayer(artboard, op)] : [content],
     markers: [],
-    meta: { g: 'animador', loop: animation?.loop ?? 'oneShot' },
+    meta: { g: 'animador', loop: animation?.loop ?? 'oneShot', direction: animation && animation.speed < 0 ? -1 : 1 },
   };
 }

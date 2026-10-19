@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { exportLottie } from '../../export/lottie';
+import { exportLottie, exportWarnings } from '../../export/lottie';
 import { importSvg } from '../../importers/svgImport';
 import { createDocument } from '../../model/factory';
 import { parseProject, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
@@ -75,7 +75,9 @@ export function useFileActions() {
     const json = exportLottie(artboard, animation);
     const name = safeName(animation ? `${artboard.name}-${animation.name}` : artboard.name);
     download(`${name}.json`, JSON.stringify(json));
-    editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
+    const warnings = exportWarnings(animation);
+    if (warnings.length) editorStore.notify(`Lottie exportado con avisos. ${warnings.join(' ')}`, 'error');
+    else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
   }, []);
 
   return { newFile, save, open, importSvgFile, exportLottieFile };

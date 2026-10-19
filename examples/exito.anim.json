@@ -1,12 +1,12 @@
 {
   "format": "animador",
   "version": 1,
-  "savedAt": "2026-10-19T09:33:44.070Z",
+  "savedAt": "2026-10-19T09:37:52.185Z",
   "document": {
     "version": 1,
     "artboards": [
       {
-        "id": "artboard_14gupv96",
+        "id": "artboard_ny5rgjpf",
         "name": "Éxito",
         "width": 390,
         "height": 844,
@@ -18,7 +18,7 @@
         ],
         "children": [
           {
-            "id": "shape_uclsciw2",
+            "id": "shape_5cisxsg6",
             "type": "shape",
             "name": "Círculo",
             "visible": true,
@@ -91,7 +91,7 @@
             }
           },
           {
-            "id": "shape_kwwa6mmv",
+            "id": "shape_thnpxhsb",
             "type": "shape",
             "name": "Check",
             "visible": true,
@@ -190,7 +190,7 @@
             }
           },
           {
-            "id": "shape_mzg52vh9",
+            "id": "shape_wvxs7xee",
             "type": "shape",
             "name": "Destello",
             "visible": true,
@@ -245,7 +245,7 @@
             }
           },
           {
-            "id": "shape_5dsgpk3f",
+            "id": "shape_vz3sboho",
             "type": "shape",
             "name": "Etiqueta",
             "visible": true,
@@ -324,7 +324,7 @@
         ],
         "animations": [
           {
-            "id": "anim_kosd2fi0",
+            "id": "anim_18bz7bqh",
             "name": "Success",
             "fps": 60,
             "durationFrames": 90,
@@ -337,11 +337,11 @@
             },
             "tracks": [
               {
-                "nodeId": "shape_uclsciw2",
+                "nodeId": "shape_5cisxsg6",
                 "property": "scaleX",
                 "keyframes": [
                   {
-                    "id": "key_4de5ss0v",
+                    "id": "key_rcu4lgno",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -353,7 +353,7 @@
                     }
                   },
                   {
-                    "id": "key_u0o2wx06",
+                    "id": "key_zdhjbx85",
                     "frame": 16,
                     "value": 1.18,
                     "interpolation": {
@@ -365,7 +365,7 @@
                     }
                   },
                   {
-                    "id": "key_hi9y19cn",
+                    "id": "key_8ortsjly",
                     "frame": 26,
                     "value": 0.93,
                     "interpolation": {
@@ -377,7 +377,7 @@
                     }
                   },
                   {
-                    "id": "key_jrgt00pz",
+                    "id": "key_512guonk",
                     "frame": 34,
                     "value": 1.03,
                     "interpolation": {
@@ -389,7 +389,7 @@
                     }
                   },
                   {
-                    "id": "key_rddzlyao",
+                    "id": "key_xd6v05s5",
                     "frame": 40,
                     "value": 1,
                     "interpolation": {
@@ -399,11 +399,11 @@
                 ]
               },
               {
-                "nodeId": "shape_uclsciw2",
+                "nodeId": "shape_5cisxsg6",
                 "property": "scaleY",
                 "keyframes": [
                   {
-                    "id": "key_dxvl1kgw",
+                    "id": "key_j6hpd7fs",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -415,7 +415,7 @@
                     }
                   },
                   {
-                    "id": "key_ejgsx6e9",
+                    "id": "key_9jb8gjfv",
                     "frame": 16,
                     "value": 1.18,
                     "interpolation": {
@@ -427,7 +427,7 @@
                     }
                   },
                   {
-                    "id": "key_oro3x445",
+                    "id": "key_2mvnno0p",
                     "frame": 26,
                     "value": 0.93,
                     "interpolation": {
@@ -439,7 +439,7 @@
                     }
                   },
                   {
-                    "id": "key_2apz2l67",
+                    "id": "key_9zjlrv4w",
                     "frame": 34,
                     "value": 1.03,
                     "interpolation": {
@@ -451,7 +451,7 @@
                     }
                   },
                   {
-                    "id": "key_2rwtdtpa",
+                    "id": "key_ux4xexuu",
                     "frame": 40,
                     "value": 1,
                     "interpolation": {
@@ -461,11 +461,11 @@
                 ]
               },
               {
-                "nodeId": "shape_uclsciw2",
+                "nodeId": "shape_5cisxsg6",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_5xfsme93",
+                    "id": "key_t3al4gct",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -477,7 +477,7 @@
                     }
                   },
                   {
-                    "id": "key_cml0jx1q",
+                    "id": "key_oa19y3vs",
                     "frame": 8,
                     "value": 1,
                     "interpolation": {
@@ -487,11 +487,11 @@
                 ]
               },
               {
-                "nodeId": "shape_kwwa6mmv",
+                "nodeId": "shape_thnpxhsb",
                 "property": "trimEnd",
                 "keyframes": [
                   {
-                    "id": "key_yqtyvq1c",
+                    "id": "key_yi3rc598",
                     "frame": 18,
                     "value": 0,
                     "interpolation": {
@@ -503,7 +503,7 @@
                     }
                   },
                   {
-                    "id": "key_si3jcsoi",
+                    "id": "key_sxu4ebys",
                     "frame": 46,
                     "value": 1,
                     "interpolation": {
@@ -513,11 +513,11 @@
                 ]
               },
               {
-                "nodeId": "shape_mzg52vh9",
+                "nodeId": "shape_wvxs7xee",
                 "property": "scaleX",
                 "keyframes": [
                   {
-                    "id": "key_4qdpvf60",
+                    "id": "key_f7rqk2wu",
                     "frame": 30,
                     "value": 0,
                     "interpolation": {
@@ -529,7 +529,7 @@
                     }
                   },
                   {
-                    "id": "key_dug2i0th",
+                    "id": "key_rx2k7zjc",
                     "frame": 48,
                     "value": 1,
                     "interpolation": {
@@ -539,11 +539,11 @@
                 ]
               },
               {
-                "nodeId": "shape_mzg52vh9",
+                "nodeId": "shape_wvxs7xee",
                 "property": "scaleY",
                 "keyframes": [
                   {
-                    "id": "key_r8o5kr3w",
+                    "id": "key_ip9crbwl",
                     "frame": 30,
                     "value": 0,
                     "interpolation": {
@@ -555,7 +555,7 @@
                     }
                   },
                   {
-                    "id": "key_yulrr95s",
+                    "id": "key_n67krp4z",
                     "frame": 48,
                     "value": 1,
                     "interpolation": {
@@ -565,11 +565,11 @@
                 ]
               },
               {
-                "nodeId": "shape_mzg52vh9",
+                "nodeId": "shape_wvxs7xee",
                 "property": "rotation",
                 "keyframes": [
                   {
-                    "id": "key_zaqp8mmz",
+                    "id": "key_fa6jh4ye",
                     "frame": 30,
                     "value": -45,
                     "interpolation": {
@@ -581,7 +581,7 @@
                     }
                   },
                   {
-                    "id": "key_sdby2axp",
+                    "id": "key_ymunen1i",
                     "frame": 60,
                     "value": 45,
                     "interpolation": {
@@ -591,11 +591,11 @@
                 ]
               },
               {
-                "nodeId": "shape_mzg52vh9",
+                "nodeId": "shape_wvxs7xee",
                 "property": "fillColor",
                 "keyframes": [
                   {
-                    "id": "key_brwg3ram",
+                    "id": "key_qj0w0ljf",
                     "frame": 48,
                     "value": [
                       0.98,
@@ -608,7 +608,7 @@
                     }
                   },
                   {
-                    "id": "key_0zt026se",
+                    "id": "key_0uno2mjg",
                     "frame": 60,
                     "value": [
                       1,
@@ -623,11 +623,11 @@
                 ]
               },
               {
-                "nodeId": "shape_5dsgpk3f",
+                "nodeId": "shape_vz3sboho",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_ld43dyr2",
+                    "id": "key_uhjssoqy",
                     "frame": 40,
                     "value": 0,
                     "interpolation": {
@@ -639,7 +639,7 @@
                     }
                   },
                   {
-                    "id": "key_zp3ac8ap",
+                    "id": "key_io2vo2o8",
                     "frame": 68,
                     "value": 1,
                     "interpolation": {
@@ -649,11 +649,11 @@
                 ]
               },
               {
-                "nodeId": "shape_5dsgpk3f",
+                "nodeId": "shape_vz3sboho",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_j1y597hv",
+                    "id": "key_60nb67p8",
                     "frame": 40,
                     "value": 580,
                     "interpolation": {
@@ -665,7 +665,7 @@
                     }
                   },
                   {
-                    "id": "key_chgk7r62",
+                    "id": "key_s2clxugh",
                     "frame": 76,
                     "value": 520,
                     "interpolation": {

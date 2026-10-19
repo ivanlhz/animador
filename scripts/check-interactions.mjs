@@ -149,6 +149,17 @@ const frameAfter = Number(await current.inputValue());
 check('Con el foco en Show Only Selected, "." avanza el playhead', frameAfter === frameBefore + 1, `${frameBefore} -> ${frameAfter}`);
 await showOnly.click();
 
+// Velocidad negativa: exportar avisa en la interfaz
+const speed = page.locator('.timeline__control', { hasText: 'Speed' }).locator('input');
+await speed.fill('-1');
+await speed.press('Enter');
+await page.getByRole('button', { name: 'File' }).click();
+await page.locator('.menu__item', { hasText: 'Export for Runtime' }).click();
+const toast = await page.locator('.toast').textContent();
+check('Exportar con Playback Speed negativo avisa al usuario', toast.includes('no guarda la dirección'), toast.slice(0, 60));
+await speed.fill('1');
+await speed.press('Enter');
+
 // Herramienta Artboard (A)
 await page.keyboard.press('Tab');
 await page.keyboard.press('KeyA');

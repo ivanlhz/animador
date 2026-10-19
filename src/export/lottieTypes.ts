@@ -127,5 +127,6 @@ export interface LottieAnimation {
   layers: LottieShapeLayer[];
   markers: [];
   /** Metadatos propios: el modo de bucle recomendado para el reproductor. */
-  meta: { g: string; loop: 'oneShot' | 'loop' | 'pingPong' };
+  /** direction -1 = Playback Speed negativo: el reproductor debe ir hacia atrás. */
+  meta: { g: string; loop: 'oneShot' | 'loop' | 'pingPong'; direction: 1 | -1 };
 }

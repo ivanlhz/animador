@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createArtboard, createShape } from '../model/factory';
 import type { LottieShapeItem } from './lottieTypes';
-import { exportLottie } from './lottie';
+import { exportLottie, exportWarnings } from './lottie';
 
 function items(json: ReturnType<typeof exportLottie>): LottieShapeItem[] {
   const flat: LottieShapeItem[] = [];
@@ -28,6 +28,16 @@ describe('exportLottie: estructura', () => {
   it('Playback Speed positivo multiplica fr', () => {
     const json = exportLottie(createArtboard(), createAnimation('a', { fps: 60, speed: 2 }));
     expect(json.fr).toBe(120);
+  });
+
+  it('Playback Speed negativo: fr con el valor absoluto, dirección en meta y aviso para el usuario', () => {
+    const animation = createAnimation('a', { fps: 60, speed: -2 });
+    const json = exportLottie(createArtboard(), animation);
+    expect(json.fr).toBe(120);
+    expect(json.meta.direction).toBe(-1);
+    expect(exportWarnings(animation)).toHaveLength(1);
+    expect(exportWarnings(animation)[0]).toContain('Lottie no guarda la dirección');
+    expect(exportWarnings(createAnimation('b', { speed: 1.5 }))).toEqual([]);
   });
 
   it('cada primitiva usa su tipo de Lottie', () => {

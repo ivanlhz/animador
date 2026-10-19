@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { exportWarnings } from '../../export/lottie';
 import { OPACITY_TOLERANCE, POSITION_TOLERANCE } from '../../export/lottieComparison';
 import { useActiveAnimation, useActiveArtboard } from '../../store/useEditor';
 import { useFileActions } from '../toolbar/useFileActions';
@@ -50,6 +51,11 @@ export function LottieTestDialog() {
               Descargar JSON
             </button>
           </div>
+          {exportWarnings(animation).map((warning) => (
+            <p key={warning} className="status-bad" data-testid="export-warning" style={{ lineHeight: 1.5 }}>
+              {warning}
+            </p>
+          ))}
           {test.error && <p className="status-bad">Error de lottie-web: {test.error}</p>}
           <p className="eyebrow">Comparación de fotogramas</p>
           {test.rows.length === 0 ? (

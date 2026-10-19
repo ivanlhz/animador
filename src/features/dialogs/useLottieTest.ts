@@ -29,7 +29,11 @@ export function useLottieTest(artboard: Artboard, animation: Animation | null, r
     loadLottie()
       .then((lottie) => {
         if (cancelled) return;
-        item = lottie.loadAnimation({ container, renderer: 'svg', loop: json.meta.loop !== 'oneShot', autoplay: true, animationData: structuredClone(json) });
+        item = lottie.loadAnimation({ container, renderer: 'svg', loop: json.meta.loop !== 'oneShot', autoplay: false, animationData: structuredClone(json) });
+        // Igual que haría la app: la dirección de meta.direction se aplica en el reproductor.
+        item.setDirection(json.meta.direction);
+        if (json.meta.direction < 0) item.goToAndPlay(json.op - 1, true);
+        else item.play();
       })
       .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
     return () => {
