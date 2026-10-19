@@ -394,3 +394,75 @@ describe('cadena de proporción', () => {
     expect(() => parseProject(JSON.stringify(broken))).toThrow(/Proporción/);
   });
 });
+
+describe('atajos de orden para teclado español', () => {
+  function threeLayers() {
+    const store = new EditorStore();
+    const ids = ['A', 'B', 'C'].map((name) => {
+      const id = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {});
+      store.renameNode(id, name);
+      return id;
+    });
+    const order = () => store.artboard.children.map((n) => n.name).join('');
+    store.select([ids[0]]);
+    return { store, order };
+  }
+  const press = (store: EditorStore, init: KeyboardEventInit) => {
+    const event = new KeyboardEvent('keydown', init);
+    const shortcut = SHORTCUTS.find((s) => s.match(event));
+    shortcut?.run(store, event);
+    return shortcut;
+  };
+
+  it('Ctrl+flechas suben o bajan un puesto y Ctrl+Shift+flechas van a los extremos', () => {
+    const { store, order } = threeLayers();
+    press(store, { code: 'ArrowUp', ctrlKey: true });
+    expect(order()).toBe('BAC');
+    press(store, { code: 'ArrowDown', ctrlKey: true });
+    expect(order()).toBe('ABC');
+    press(store, { code: 'ArrowUp', ctrlKey: true, shiftKey: true });
+    expect(order()).toBe('BCA');
+    press(store, { code: 'ArrowDown', ctrlKey: true, shiftKey: true });
+    expect(order()).toBe('ABC');
+  });
+
+  it('no chocan con el nudge: Ctrl+flecha no mueve la capa y la flecha sola (con o sin Shift) sí', () => {
+    const { store } = threeLayers();
+    const id = store.getState().selection[0];
+    const x = () => findNode(store.artboard, id)!.transform.x;
+    press(store, { code: 'ArrowRight', ctrlKey: true });
+    press(store, { code: 'ArrowRight', ctrlKey: true, shiftKey: true });
+    expect(x()).toBe(0);
+    press(store, { code: 'ArrowRight' });
+    press(store, { code: 'ArrowRight', shiftKey: true });
+    expect(x()).toBe(11);
+  });
+
+  it('AltGr (Ctrl+Alt en Windows) no dispara Ctrl+Alt+[ ni ]; el Alt real sí', () => {
+    const { store, order } = threeLayers();
+    expect(press(store, { code: 'BracketLeft', ctrlKey: true, altKey: true, modifierAltGraph: true })).toBeUndefined();
+    expect(order()).toBe('ABC');
+    press(store, { code: 'BracketRight', ctrlKey: true, altKey: true });
+    expect(order()).toBe('BCA');
+  });
+});
+
+describe('candado heredado', () => {
+  it('el botón de un hijo bloqueado por su grupo no crea un locked propio', () => {
+    const store = new EditorStore();
+    const a = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {});
+    const b = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {});
+    store.select([a, b]);
+    store.groupSelection();
+    const group = store.getState().selection[0];
+    store.toggleLock(group);
+    const steps = store.getState().history.past.length;
+    store.toggleLock(a);
+    expect(findNode(store.artboard, a)!.locked).toBeUndefined();
+    expect(store.getState().history.past.length).toBe(steps);
+    store.toggleLock(group);
+    expect(lockedNodeIds(store.artboard).size).toBe(0);
+    store.toggleLock(a);
+    expect(findNode(store.artboard, a)!.locked).toBe(true);
+  });
+});

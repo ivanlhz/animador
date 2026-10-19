@@ -71,7 +71,11 @@ export const SHORTCUTS: Shortcut[] = [
   { combo: 'Ctrl + G', description: 'Agrupar', match: code('KeyG', { ctrl: true, shift: false }), run: (s) => s.groupSelection() },
   { combo: 'Ctrl + Shift + G', description: 'Desagrupar', match: code('KeyG', { ctrl: true, shift: true }), run: (s) => s.ungroupSelection() },
   { combo: 'Ctrl + ]  /  [', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && !e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'forward' : 'backward') },
-  { combo: 'Ctrl + Alt + ]  /  [', description: 'Al tope / al fondo', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'front' : 'back') },
+  // AltGr en Windows llega como Ctrl+Alt: en teclado español AltGr+` escribe "[" y no debe mandar la capa al fondo.
+  { combo: 'Ctrl + Alt + ]  /  [', description: 'Al tope / al fondo', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && e.altKey && !e.getModifierState('AltGraph'), run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'front' : 'back') },
+  // Alternativa para teclado español, donde [ y ] van con AltGr. No chocan con el nudge: este exige que no haya Ctrl.
+  { combo: 'Ctrl + ↑  /  ↓', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'ArrowUp' || e.code === 'ArrowDown') && ctrl(e) && !e.altKey && !e.shiftKey, run: (s, e) => s.reorderSelection(e.code === 'ArrowUp' ? 'forward' : 'backward') },
+  { combo: 'Ctrl + Shift + ↑  /  ↓', description: 'Al tope / al fondo', match: (e) => (e.code === 'ArrowUp' || e.code === 'ArrowDown') && ctrl(e) && !e.altKey && e.shiftKey, run: (s, e) => s.reorderSelection(e.code === 'ArrowUp' ? 'front' : 'back') },
   {
     combo: 'Flechas  (Shift: 10)',
     description: 'Empujar la selección',

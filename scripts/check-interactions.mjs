@@ -483,6 +483,7 @@ await page.keyboard.press('KeyR');
 await drag({ x: s.x - 100, y: s.y - 150 }, { x: s.x - 60, y: s.y - 110 });
 await hierarchyRows().nth(0).click();
 await hierarchyRows().nth(1).click({ modifiers: ['Shift'] });
+check('Con 2 elementos Distribute está desactivado y el tooltip pide 3', (await alignButton('Distribute Horizontally').isDisabled()) && /3 o más/.test(await alignButton('Distribute Vertically').getAttribute('title')));
 await hierarchyRows().nth(2).click({ modifiers: ['Shift'] });
 check('Con 3 elementos Distribute se activa', !(await alignButton('Distribute Horizontally').isDisabled()) && !(await alignButton('Distribute Vertically').isDisabled()));
 await alignButton('Align Left').click();
@@ -561,6 +562,101 @@ await chain('Size').click();
 await setField('Size', 'W', aw * 2);
 check('Artboard: la cadena mantiene la proporción', (await settled('Size', 'H')) === ah * 2, `${aw}x${ah} -> ${await settled('Size', 'W')}x${await settled('Size', 'H')}`);
 await page.keyboard.press('Control+KeyZ');
+
+// ---------------- 4c. Stage con la cadena, campos, atajos de orden, candado heredado, Esc y capa oculta ----------------
+await fresh();
+s = await stageBox();
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 60, y: s.y - 30 }, { x: s.x + 60, y: s.y + 30 });
+await page.waitForTimeout(150);
+// Manejador de un solo eje (el del borde derecho) con ratón real.
+await drag({ x: s.x + 60, y: s.y }, { x: s.x + 120, y: s.y });
+const freeScale = [await settled('Scale', 'X'), await settled('Scale', 'Y')];
+check('Manejador lateral sin cadena: solo cambia X', Math.abs(freeScale[0] - 2) < 0.05 && freeScale[1] === 1, `scale=${freeScale}`);
+await page.keyboard.press('Control+KeyZ');
+await chain('Scale').click();
+await drag({ x: s.x + 60, y: s.y }, { x: s.x + 120, y: s.y });
+const lockedScale = [await settled('Scale', 'X'), await settled('Scale', 'Y')];
+check('Manejador lateral con la cadena de Scale: Y sigue a X', Math.abs(lockedScale[0] - 2) < 0.05 && Math.abs(lockedScale[1] - 2) < 0.05, `scale=${lockedScale}`);
+await page.keyboard.press('Control+KeyZ');
+check('Y el arrastre del Stage con la cadena es un solo paso de deshacer', (await settled('Scale', 'X')) === 1 && (await settled('Scale', 'Y')) === 1);
+// Un valor de 4 cifras con decimal se lee entero con la cadena puesta.
+await chain('Size').click();
+await setField('Size', 'W', 1024.5);
+const clipped = await page.evaluate(() => [...document.querySelectorAll('.inspector .field-pair--lock .number-field input')].filter((i) => i.scrollWidth > i.clientWidth).map((i) => i.value));
+check('Size con la cadena muestra 1024.5 sin recortar', (await field('Size', 'W')) === 1024.5 && clipped.length === 0, `recortados=${clipped}`);
+// Atajos de orden con Ctrl+flechas (teclado español).
+await fresh();
+s = await stageBox();
+await place('KeyR', -140);
+await renameFirstRow('A');
+await place('KeyO', 0);
+await renameFirstRow('B');
+await place('KeyR', 140);
+await renameFirstRow('C');
+await rowNamed('A').click();
+await press('Control+ArrowUp', 'CAB', 'Ctrl+↑ sube un puesto');
+await press('Control+ArrowDown', 'CBA', 'Ctrl+↓ baja un puesto');
+await press('Control+Shift+ArrowUp', 'ACB', 'Ctrl+Shift+↑ la lleva al tope');
+await press('Control+Shift+ArrowDown', 'CBA', 'Ctrl+Shift+↓ la lleva al fondo');
+const xBeforeNudge = await settled('Position', 'X');
+await page.keyboard.press('Control+ArrowRight');
+check('Ctrl+→ no empuja la capa (el nudge sigue siendo flecha sola)', (await settled('Position', 'X')) === xBeforeNudge);
+await page.keyboard.press('ArrowRight');
+check('La flecha sola sí la empuja', (await settled('Position', 'X')) === xBeforeNudge + 1);
+await page.keyboard.press('Control+KeyZ');
+// AltGr (Ctrl+Alt + AltGraph) no es Ctrl+Alt+[.
+await page.evaluate(() => {
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'BracketRight', ctrlKey: true, altKey: true, modifierAltGraph: true, bubbles: true, cancelable: true }));
+});
+check('AltGr+] no manda la capa al tope', (await order()) === 'CBA', await order());
+// Esc cierra el menú contextual sin seleccionar el padre.
+await rowNamed('A').click();
+await rowNamed('B').click({ modifiers: ['Shift'] });
+await page.keyboard.press('Control+KeyG');
+await rowNamed('A').click();
+check('Un hijo del grupo está seleccionado', (await inspectorTitle()) === 'Shape', await inspectorTitle());
+await rowNamed('A').click({ button: 'right' });
+await page.keyboard.press('Escape');
+check('Esc cierra el menú contextual', (await page.getByRole('menu').count()) === 0);
+check('Y no ejecuta "seleccionar padre"', (await inspectorTitle()) === 'Shape', await inspectorTitle());
+// Candado heredado desactivado con su explicación.
+await rowNamed('Group').getByRole('button', { name: 'Bloquear' }).click();
+const inheritedBtn = page.locator('.tree__lock--inherited').first();
+check('El candado de un hijo bloqueado por su grupo está desactivado y lo explica', (await inheritedBtn.isDisabled()) && /grupo/.test(await inheritedBtn.getAttribute('title')), await inheritedBtn.getAttribute('title'));
+await inheritedBtn.click({ force: true });
+const lockedFlat = flatten((await savedDocument()).artboards[0].children);
+check('Pulsarlo no crea un locked propio en el hijo', lockedFlat.filter((n) => n.locked).length === 1 && lockedFlat.find((n) => n.type === 'group').locked === true);
+await rowNamed('Group').getByRole('button', { name: 'Desbloquear' }).click();
+// Nombre de una capa oculta: 4.5:1 en los dos temas.
+await rowNamed('C').getByRole('button', { name: 'Ocultar' }).click();
+await page.locator('.tree__row--artboard').click();
+const hiddenContrast = (theme) =>
+  page.evaluate((t) => {
+    document.documentElement.dataset.theme = t;
+    const el = document.querySelector('.tree__hidden .tree__name');
+    const parse = (v) => v.match(/[\d.]+/g).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    let bg = [255, 255, 255];
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if ((c[3] ?? 1) === 1) {
+        bg = c;
+        break;
+      }
+    }
+    const cs = getComputedStyle(el);
+    const [hi, lo] = [lum(parse(cs.color)), lum(bg)].sort((a, b) => b - a);
+    return { ratio: (hi + 0.05) / (lo + 0.05), opacity: cs.opacity };
+  }, theme);
+for (const theme of ['dark', 'light']) {
+  const { ratio, opacity } = await hiddenContrast(theme);
+  check(`Nombre de capa oculta en tema ${theme}: contraste >= 4.5:1 sin opacity`, ratio >= 4.5 && opacity === '1', `${ratio.toFixed(2)}:1, opacity=${opacity}`);
+}
+await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
 
 // ---------------- 5. Tema ----------------
 await fresh();

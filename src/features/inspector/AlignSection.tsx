@@ -37,8 +37,8 @@ export function AlignSection() {
             key={b.action}
             className="icon-btn"
             aria-label={b.label}
-            title={count < 2 ? `${b.label}: selecciona 2 o más elementos` : `${b.label}: reparte espacios iguales y deja fijos los extremos`}
-            disabled={count < 2}
+            title={count < 3 ? `${b.label}: necesita 3 o más elementos (reparte espacios iguales y deja fijos los extremos)` : `${b.label}: reparte espacios iguales y deja fijos los extremos`}
+            disabled={count < 3}
             onClick={() => editorStore.alignSelection(b.action)}
           >
             <Icon name={b.icon} />

@@ -35,7 +35,7 @@ Editor:
 - Flechas empujan 1 unidad y Shift+flechas 10.
 - Enter edita vértices de un path. Ctrl+G agrupa. Ctrl+Shift+G desagrupa.
 - Ctrl+D duplica. Shift+X intercambia Fill y Stroke. 1 a 0 fija la opacidad en pasos del 10 %.
-- Ctrl+] y Ctrl+[ cambian el orden de capa. Con Alt van al tope o al fondo.
+- Ctrl+] y Ctrl+[ cambian el orden de capa. Con Alt van al tope o al fondo. (Animador añade Ctrl+↑/↓ y Ctrl+Shift+↑/↓ para teclado español, donde AltGr escribe [ y ].)
 - Ctrl+Z / Ctrl+Shift+Z deshacen y rehacen. Ctrl+C / V / X copian, pegan y cortan. Ctrl+Alt+C / V copian y pegan estilo.
 - Alt arrastrando duplica. Alt crea o redimensiona desde el centro u origen.
 - Ctrl+K o Ctrl+F abre Search. Ctrl+A selecciona todo.

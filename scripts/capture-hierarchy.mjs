@@ -1,7 +1,7 @@
 // Capturas del panel Hierarchy en reposo, con hover, selección múltiple y a mitad de un arrastre, en los dos temas.
 // Uso: pnpm dev (en otra terminal) y después node scripts/capture-hierarchy.mjs
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
@@ -9,6 +9,11 @@ const OUT = path.resolve('evidence');
 const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].filter(Boolean).find((p) => existsSync(p));
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
+const pageErrors = [];
+page.on('pageerror', (error) => pageErrors.push(error.message));
+const written = [];
+// Cualquier fallo (selector que no aparece, excepción en la página, captura vacía) deja el código de salida en 1.
+try {
 await page.goto(URL);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
@@ -45,7 +50,9 @@ await page.mouse.move(900, 900);
 
 const sidebar = page.locator('.sidebar');
 const shot = async (theme, name) => {
-  await page.screenshot({ path: path.join(OUT, `24-jerarquia-${name}-${theme}.png`), clip: { ...(await sidebar.boundingBox()), height: 430 } });
+  const file = path.join(OUT, `24-jerarquia-${name}-${theme}.png`);
+  await page.screenshot({ path: file, clip: { ...(await sidebar.boundingBox()), height: 430 } });
+  written.push(file);
 };
 const rowNamed = (n) => page.locator('.tree__row', { has: page.locator('.tree__name', { hasText: new RegExp(`^${n}$`) }) });
 
@@ -86,4 +93,13 @@ for (const theme of ['oscuro', 'claro']) {
   await page.waitForTimeout(150);
   await page.keyboard.press('Control+KeyZ');
 }
-await browser.close();
+if (pageErrors.length) throw new Error(`Errores de página: ${pageErrors.join(' | ')}`);
+const empty = written.filter((file) => !existsSync(file) || statSync(file).size === 0);
+if (written.length !== 10 || empty.length) throw new Error(`Capturas incompletas: ${written.length}/10 escritas, vacías: ${empty.join(', ')}`);
+console.log(`${written.length} capturas escritas en ${OUT}`);
+} catch (error) {
+  console.error(`capture-hierarchy falló: ${error instanceof Error ? error.message : error}`);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

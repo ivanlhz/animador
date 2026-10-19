@@ -136,9 +136,10 @@ export function HierarchyPanel() {
             </button>
             <button
               className={`tree__toggle tree__action tree__lock ${locked ? 'tree__lock--on tree__action--on' : ''} ${inherited ? 'tree__lock--inherited' : ''}`}
-              title={inherited ? 'Bloqueada por su grupo' : locked ? 'Desbloquear' : 'Bloquear'}
+              title={inherited ? 'Bloqueada por su grupo: desbloquea el grupo para editarla' : locked ? 'Desbloquear' : 'Bloquear'}
               aria-label={locked ? 'Desbloquear' : 'Bloquear'}
               aria-pressed={locked}
+              disabled={inherited}
               onClick={(event) => {
                 event.stopPropagation();
                 editorStore.toggleLock(node.id);

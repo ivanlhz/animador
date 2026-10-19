@@ -448,6 +448,9 @@ export class EditorStore {
 
   /** Candado de Hierarchy: no es un cambio de diseño, pero se guarda en el documento y se deshace. */
   toggleLock(nodeId: string): void {
+    // Un hijo bloqueado por su grupo no guarda un `locked` propio que nadie vería: se desbloquea desde el grupo.
+    const node = findNode(this.artboard, nodeId);
+    if (node && !node.locked && lockedNodeIds(this.artboard).has(nodeId)) return;
     this.updateNode(nodeId, (node) => {
       node.locked = node.locked ? undefined : true;
     });

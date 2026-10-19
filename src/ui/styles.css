@@ -552,10 +552,15 @@ button {
   font: inherit;
 }
 
+.tree__action:disabled {
+  cursor: default;
+}
+
 /* Una capa oculta atenúa su contenido, no sus botones. */
 .tree__hidden .tree__icon,
 .tree__hidden .tree__name {
-  opacity: 0.45;
+  color: var(--ink-soft);
+  font-style: italic;
 }
 
 .tree__icon {
@@ -731,8 +736,18 @@ button {
 }
 
 .field-pair--lock {
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
+  gap: 4px;
+}
+
+/* Con la cadena cada campo pierde ~20 px: prefijo e input más compactos para que quepa un valor como 1024.5. */
+.field-pair--lock .number-field span {
+  padding: 0 3px 0 6px;
+}
+
+.field-pair--lock .number-field input {
+  padding-right: 4px;
 }
 
 .aspect-lock {

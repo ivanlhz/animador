@@ -135,28 +135,30 @@
       "id": "F13",
       "name": "Orden de capas en las dos direcciones",
       "acceptance": [
-        "Ctrl+] y Ctrl+[ suben y bajan un puesto; Ctrl+Alt+] y Ctrl+Alt+[ llevan al tope y al fondo",
+        "Ctrl+] y Ctrl+[ suben y bajan un puesto; Ctrl+Alt+] y Ctrl+Alt+[ llevan al tope y al fondo (atajos de Rive)",
+        "Alternativa para teclado español: Ctrl+↑ / Ctrl+↓ suben y bajan un puesto y Ctrl+Shift+↑ / Ctrl+Shift+↓ van al tope y al fondo; los cuatro atajos salen en el menú contextual y en el panel de atajos (Shift+/)",
+        "AltGr (Ctrl+Alt con AltGraph) no dispara Ctrl+Alt+[ ni ]",
         "Arrastrar en Hierarchy permite soltar encima, debajo y en la última posición",
         "Menú contextual de Hierarchy con Bring to Front, Bring Forward, Send Backward y Send to Back",
         "Los extremos no crean pasos de deshacer; varias capas seleccionadas conservan su orden relativo"
       ],
       "status": "done",
       "evidence": "src/store/editorStore.test.ts (orden de capas); check-interactions.mjs (atajos, menú contextual y tres arrastres); evidence/21-orden-capas.png, 22-menu-contextual-orden.png",
-      "notes": "No se reprodujo en Chrome un fallo de Ctrl+[ con teclado US. Lo que no se podía hacer era soltar una fila por debajo de la última (arrastre): corregido. Los atajos se comparan por la tecla física (event.code), así que en un teclado español el corchete cae en la tecla ` / ^ y el ] en la tecla + / *"
+      "notes": "No se reprodujo en Chrome un fallo de Ctrl+[ con teclado US. Lo que no se podía hacer era soltar una fila por debajo de la última (arrastre): corregido. Los atajos se comparan por la tecla física (event.code), así que en un teclado español el corchete cae en la tecla ` / ^ y el ] en la tecla + / *, y con AltGr (que Windows entrega como Ctrl+Alt) se escribe el carácter: por eso se ignora getModifierState('AltGraph') y existen Ctrl+flechas. Ctrl+flechas no chocan con el empuje de la selección, que exige que no haya Ctrl (flecha sola, con Shift = 10)"
     },
     {
       "id": "F14",
       "name": "Align y Distribute",
       "acceptance": [
         "Sección Align en el Inspector: izquierda, centro, derecha, arriba, medio y abajo",
-        "Distribute horizontal y vertical, activos con 2 o más elementos",
+        "Distribute horizontal y vertical, activos con 3 o más elementos; con menos están desactivados y el tooltip explica que hacen falta 3",
         "Un elemento se alinea al artboard; varios, a la caja que los envuelve",
         "Atajos de Rive: Shift+W Top, Shift+S Bottom, Shift+A Left, Shift+D Right, Shift+H Center (horizontal) y Shift+V Middle (vertical)",
         "En Animate, alinear crea keys de posición, en un solo paso de deshacer"
       ],
       "status": "done",
       "evidence": "src/model/align.test.ts; check-interactions.mjs; evidence/20-alinear-oscuro.png",
-      "notes": "Distribute deja fijos los extremos e iguala los espacios entre bordes: con 2 elementos no hay nada que repartir y no cambia nada (hacen falta 3). Se miden las cajas visibles incluido el trazo; una forma girada cuenta con su caja envolvente. Rive no documenta atajo de Distribute: no se inventa. Origin (Alt+W/S/A/D/H/V) sigue sin implementar"
+      "notes": "Distribute deja fijos los extremos e iguala los espacios entre bordes: con 2 elementos no hay nada que repartir, por eso el botón se desactiva con menos de 3. Se miden las cajas visibles incluido el trazo; una forma girada cuenta con su caja envolvente. Rive no documenta atajo de Distribute: no se inventa. Origin (Alt+W/S/A/D/H/V) sigue sin implementar"
     },
     {
       "id": "F15",
@@ -172,6 +174,34 @@
       "notes": "Texto >= 4.5:1 y selección en el Stage >= 3:1 en los dos temas. Lo que se pinta en canvas lee las variables CSS del tema activo. index.html fija data-theme antes del primer pintado. El marco del móvil de Preview y Test Lottie es oscuro en ambos temas a propósito"
     },
     {
+      "id": "F16",
+      "name": "Hierarchy como árbol de capas",
+      "acceptance": [
+        "Filas planas con guías de sangría, triángulo de plegado, ojo y candado que aparecen al hover",
+        "Selección múltiple con Shift y Ctrl, y indicador de arrastre superpuesto (línea entre filas, contorno sobre un grupo) con imagen de arrastre limpia",
+        "Una capa oculta se distingue por el icono de ojo tachado y un nombre atenuado con el color del tema (>= 4.5:1 en claro y oscuro, sin opacity)",
+        "El candado de un hijo bloqueado por su grupo está desactivado y su title explica que lo bloquea el grupo: no guarda un locked propio invisible",
+        "Esc en el menú contextual lo cierra sin ejecutar Seleccionar padre"
+      ],
+      "status": "done",
+      "evidence": "src/features/sidebar/HierarchyContextMenu.test.tsx; src/store/editorStore.test.ts (candado heredado); check-interactions.mjs; node scripts/capture-hierarchy.mjs (sale con código 1 si falla); evidence/24-jerarquia-*.png (reposo, hover, selección múltiple y arrastre, en los dos temas)"
+    },
+    {
+      "id": "F17",
+      "name": "Cadena de proporción en Scale y Size",
+      "acceptance": [
+        "Botón de cadena (icono SVG, title y aria-pressed) a la derecha de Scale X/Y, Size W/H de rectangle y ellipse, y Size del artboard",
+        "Con la cadena activada, cambiar un valor (escribir, scrub, flechas, manejadores del Stage) escala el otro por nuevo/viejo; si el otro vale 0 no se toca",
+        "Los dos cambios son un solo paso de deshacer; un arrastre transitorio, uno al soltar",
+        "En Animate, Scale encadenado crea o actualiza las keys de scaleX y scaleY a la vez; Size no es animable",
+        "Estado guardado en el .anim.json en campos opcionales: lockAspect (Size, por nodo y por artboard) y lockScale (Scale, por nodo); por defecto desactivados y los archivos antiguos abren igual",
+        "Los manejadores de escala del Stage respetan lockScale igual que Shift, también los de un solo eje; un valor como 1024.5 se lee entero en Size"
+      ],
+      "status": "done",
+      "evidence": "src/store/editorStore.test.ts (cadena de proporción); check-interactions.mjs (sección Cadena de proporción, con ratón real sobre el manejador lateral); evidence/25-cadena-proporcion-oscuro.png",
+      "notes": "Scale y Size tienen cadenas independientes (lockScale y lockAspect): con un solo campo, pulsar una movía la otra. Si durante un scrub el valor pasa exactamente por 0, el otro eje también queda en 0"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [
@@ -182,5 +212,5 @@
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
-  "evidenceScripts": "node scripts/screenshots.mjs y node scripts/check-interactions.mjs: salen con código 1 si falla alguna comprobación"
+  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs y node scripts/capture-hierarchy.mjs: salen con código 1 si falla alguna comprobación"
 }
