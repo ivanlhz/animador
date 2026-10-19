@@ -318,6 +318,63 @@ export class EditorStore {
     }, options);
   }
 
+  /**
+   * Scale X/Y del Inspector. Con la cadena activada el otro eje se escala por
+   * la misma proporción (nuevo/viejo); si cualquiera de los dos vale 0 no hay
+   * proporción que conservar y solo cambia el pedido. Un solo paso de deshacer.
+   */
+  setScaleAxis(nodeId: string, axis: 'scaleX' | 'scaleY', value: number, options?: { transient?: boolean }): void {
+    const node = findNode(this.artboard, nodeId);
+    if (!node) return;
+    const otherAxis = axis === 'scaleX' ? 'scaleY' : 'scaleX';
+    const old = this.displayedValue(node, axis) as number;
+    const other = this.displayedValue(node, otherAxis) as number;
+    const values: Partial<Record<AnimatableProperty, number>> = { [axis]: value };
+    if (node.lockScale && old !== 0 && other !== 0) values[otherAxis] = (other * value) / old;
+    this.setProperties(nodeId, values, options);
+  }
+
+  /** W/H de rectangle y ellipse con la misma regla de cadena; el tamaño no se anima. */
+  setShapeSize(nodeId: string, axis: 'width' | 'height', value: number, options?: { transient?: boolean }): void {
+    this.updateNode(
+      nodeId,
+      (node) => {
+        if (node.type !== 'shape' || (node.geometry.kind !== 'rectangle' && node.geometry.kind !== 'ellipse')) return;
+        const geometry = node.geometry;
+        const otherAxis = axis === 'width' ? 'height' : 'width';
+        const old = geometry[axis];
+        const other = geometry[otherAxis];
+        geometry[axis] = value;
+        if (node.lockAspect && old !== 0 && other !== 0) geometry[otherAxis] = Math.max(1, (other * value) / old);
+      },
+      options,
+    );
+  }
+
+  /** W/H del artboard activo (enteros) con la misma regla de cadena. */
+  setArtboardSize(axis: 'width' | 'height', value: number, options?: { transient?: boolean }): void {
+    this.updateArtboard((artboard) => {
+      const otherAxis = axis === 'width' ? 'height' : 'width';
+      const old = artboard[axis];
+      const other = artboard[otherAxis];
+      artboard[axis] = Math.max(1, Math.round(value));
+      if (artboard.lockAspect && old !== 0 && other !== 0) artboard[otherAxis] = Math.max(1, Math.round((other * value) / old));
+    }, options);
+  }
+
+  /** La cadena se guarda en el documento (nodo o, con null, artboard activo) y se deshace como cualquier cambio. */
+  setLockAspect(nodeId: string | null, locked: boolean, field: 'lockAspect' | 'lockScale' = 'lockAspect'): void {
+    if (nodeId === null) {
+      this.updateArtboard((artboard) => {
+        artboard.lockAspect = locked || undefined;
+      });
+    } else {
+      this.updateNode(nodeId, (node) => {
+        node[field] = locked || undefined;
+      });
+    }
+  }
+
   setOrigin(nodeId: string, origin: Vec2, options?: { transient?: boolean }): void {
     this.updateNode(nodeId, (node) => setOriginKeepingPosition(node.transform, origin), options);
   }

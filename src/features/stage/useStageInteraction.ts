@@ -202,7 +202,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         const affectsY = current.handle !== 'e' && current.handle !== 'w';
         let sx = affectsX && Math.abs(current.relative[0]) > 1e-6 ? q[0] / current.relative[0] : current.sx0;
         let sy = affectsY && Math.abs(current.relative[1]) > 1e-6 ? q[1] / current.relative[1] : current.sy0;
-        if (event.shiftKey) {
+        if (event.shiftKey || findNode(editorStore.artboard, current.id)?.lockScale) {
           const factor = affectsX ? sx / current.sx0 : sy / current.sy0;
           sx = current.sx0 * factor;
           sy = current.sy0 * factor;

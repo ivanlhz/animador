@@ -107,6 +107,10 @@ interface NodeBase {
   visible: boolean;
   /** Bloqueada en el Stage (no se selecciona ni se mueve con el ratón). Un grupo bloqueado bloquea a sus hijos. */
   locked?: boolean;
+  /** Cadena de proporción del Size (W/H) de la forma; ausente = desactivada. */
+  lockAspect?: boolean;
+  /** Cadena de proporción de Scale (X/Y); ausente = desactivada. Independiente de la de Size. */
+  lockScale?: boolean;
   transform: Transform;
 }
 
@@ -186,6 +190,8 @@ export interface Artboard {
   width: number;
   height: number;
   background: Rgba;
+  /** Cadena de proporción del Size del artboard; ausente = desactivada. */
+  lockAspect?: boolean;
   children: SceneNode[];
   animations: Animation[];
 }

@@ -289,3 +289,108 @@ describe('bloquear capas', () => {
     expect(lockedNodeIds(store.artboard).has(c)).toBe(true);
   });
 });
+
+describe('cadena de proporción', () => {
+  const scale = (store: EditorStore, id: string) => {
+    const t = findNode(store.artboard, id)!.transform;
+    return [t.scaleX, t.scaleY];
+  };
+
+  it('por defecto está desactivada y cada eje es independiente', () => {
+    const { store, id } = storeWithRectangle();
+    expect(findNode(store.artboard, id)!.lockAspect).toBeUndefined();
+    store.setScaleAxis(id, 'scaleX', 2);
+    expect(scale(store, id)).toEqual([2, 1]);
+  });
+
+  it('con la cadena, cambiar un eje escala el otro por nuevo/viejo y es un solo paso de deshacer', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperties(id, { scaleX: 2, scaleY: 3 });
+    store.setLockAspect(id, true, 'lockScale');
+    const steps = store.getState().history.past.length;
+    store.setScaleAxis(id, 'scaleX', 4);
+    expect(scale(store, id)).toEqual([4, 6]);
+    expect(store.getState().history.past.length).toBe(steps + 1);
+    store.undo();
+    expect(scale(store, id)).toEqual([2, 3]);
+  });
+
+  it('un arrastre con cadena es un único paso al soltar', () => {
+    const { store, id } = storeWithRectangle();
+    store.setLockAspect(id, true, 'lockScale');
+    const steps = store.getState().history.past.length;
+    store.beginTransaction();
+    for (let i = 1; i <= 20; i++) store.setScaleAxis(id, 'scaleY', 1 + i * 0.1, { transient: true });
+    store.endTransaction();
+    expect(store.getState().history.past.length).toBe(steps + 1);
+    expect(scale(store, id)[0]).toBeCloseTo(3, 9);
+    store.undo();
+    expect(scale(store, id)).toEqual([1, 1]);
+  });
+
+  it('si el otro eje vale 0 no se toca', () => {
+    const { store, id } = storeWithRectangle();
+    store.setProperties(id, { scaleX: 2, scaleY: 0 });
+    store.setLockAspect(id, true, 'lockScale');
+    store.setScaleAxis(id, 'scaleX', 5);
+    expect(scale(store, id)).toEqual([5, 0]);
+  });
+
+  it('en Animate crea o actualiza las keys de scaleX y scaleY a la vez', () => {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.setMode('animate');
+    store.setLockAspect(id, true, 'lockScale');
+    store.setPlayhead(10);
+    store.setScaleAxis(id, 'scaleX', 2);
+    const tracks = store.animation!.tracks;
+    expect(tracks.map((t) => t.property).sort()).toEqual(['scaleX', 'scaleY']);
+    expect(tracks.every((t) => t.keyframes.length === 1 && t.keyframes[0].frame === 10)).toBe(true);
+    store.setScaleAxis(id, 'scaleY', 3);
+    expect(tracks.map((t) => t.keyframes.length)).toEqual([1, 1]);
+    const values = Object.fromEntries(store.animation!.tracks.map((t) => [t.property, t.keyframes[0].value]));
+    expect(values).toEqual({ scaleX: 3, scaleY: 3 });
+    store.undo();
+    expect(store.animation!.tracks.map((t) => t.keyframes[0].value)).toEqual([2, 2]);
+  });
+
+  it('Size de la forma conserva la proporción con la cadena y no es animable', () => {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.setMode('animate');
+    store.setLockAspect(id, true);
+    store.setShapeSize(id, 'width', 200);
+    const shape = findNode(store.artboard, id)!;
+    expect(shape.type === 'shape' && shape.geometry.kind === 'rectangle' && [shape.geometry.width, shape.geometry.height]).toEqual([200, 100]);
+    expect(store.animation!.tracks).toHaveLength(0);
+    store.undo();
+    expect(findNode(store.artboard, id)).toMatchObject({ geometry: { width: 100, height: 50 } });
+  });
+
+  it('Size del artboard mantiene la proporción con enteros', () => {
+    const store = new EditorStore();
+    const { width, height } = store.artboard;
+    store.setLockAspect(null, true);
+    store.setArtboardSize('width', width * 2);
+    expect([store.artboard.width, store.artboard.height]).toEqual([width * 2, Math.round(height * 2)]);
+    store.setLockAspect(null, false);
+    store.setArtboardSize('height', 100);
+    expect(store.artboard.width).toBe(width * 2);
+    expect(store.artboard.lockAspect).toBeUndefined();
+  });
+
+  it('se guarda en el .anim.json, y los archivos sin el campo siguen abriendo', () => {
+    const { store, id } = storeWithRectangle();
+    store.setLockAspect(id, true);
+    store.setLockAspect(id, true, 'lockScale');
+    store.setLockAspect(null, true);
+    const loaded = parseProject(serializeProject(store.document));
+    expect(findNode(loaded.artboards[0], id)).toMatchObject({ lockAspect: true, lockScale: true });
+    expect(loaded.artboards[0].lockAspect).toBe(true);
+    const old = parseProject(serializeProject(new EditorStore().document));
+    expect(old.artboards[0].lockAspect).toBeUndefined();
+    const broken = JSON.parse(serializeProject(store.document));
+    broken.document.artboards[0].children[0].lockAspect = 'sí';
+    expect(() => parseProject(JSON.stringify(broken))).toThrow(/Proporción/);
+  });
+});

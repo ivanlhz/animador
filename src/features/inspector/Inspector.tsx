@@ -4,7 +4,8 @@ import { setOriginKeepingPosition } from '../../model/editing';
 import { LABELS } from '../../ui/labels';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
-import { FieldRow, NumberField, Segmented } from './fields';
+import { editorStore } from '../../store/useEditor';
+import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
 import { PaintEditor } from './PaintEditor';
 import { useInspector } from './useInspector';
@@ -21,15 +22,18 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry: Geometry, transient: boolean) => void }) {
+  const size = (axis: 'width' | 'height') => (value: number, transient: boolean) => editorStore.setShapeSize(shape.id, axis, value, { transient });
+  const lock = <AspectLock locked={shape.lockAspect === true} onToggle={() => editorStore.setLockAspect(shape.id, shape.lockAspect !== true)} />;
   const g = shape.geometry;
   switch (g.kind) {
     case 'rectangle':
       return (
         <>
           <FieldRow label={LABELS.size}>
-            <div className="field-pair">
-              <NumberField prefix="W" value={g.width} min={1} onChange={(width, t) => update({ ...g, width }, t)} />
-              <NumberField prefix="H" value={g.height} min={1} onChange={(height, t) => update({ ...g, height }, t)} />
+            <div className="field-pair field-pair--lock">
+              <NumberField prefix="W" value={g.width} min={1} onChange={size('width')} />
+              <NumberField prefix="H" value={g.height} min={1} onChange={size('height')} />
+              {lock}
             </div>
           </FieldRow>
           <FieldRow label={LABELS.corner}>
@@ -40,9 +44,10 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
     case 'ellipse':
       return (
         <FieldRow label={LABELS.size}>
-          <div className="field-pair">
-            <NumberField prefix="W" value={g.width} min={1} onChange={(width, t) => update({ ...g, width }, t)} />
-            <NumberField prefix="H" value={g.height} min={1} onChange={(height, t) => update({ ...g, height }, t)} />
+          <div className="field-pair field-pair--lock">
+            <NumberField prefix="W" value={g.width} min={1} onChange={size('width')} />
+            <NumberField prefix="H" value={g.height} min={1} onChange={size('height')} />
+              {lock}
           </div>
         </FieldRow>
       );
@@ -111,15 +116,16 @@ export function Inspector() {
           <NumberField prefix="°" value={t.rotation} keyed={keyed('rotation')} onChange={num('rotation')} />
         </FieldRow>
         <FieldRow label={LABELS.scaleProp}>
-          <div className="field-pair">
+          <div className="field-pair field-pair--lock">
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {key('scaleX')}
-              <NumberField prefix="X" value={t.scaleX} decimals={3} step={0.01} keyed={keyed('scaleX')} onChange={num('scaleX')} />
+              <NumberField prefix="X" value={t.scaleX} decimals={3} step={0.01} keyed={keyed('scaleX')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleX', v, { transient: tr })} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {key('scaleY')}
-              <NumberField prefix="Y" value={t.scaleY} decimals={3} step={0.01} keyed={keyed('scaleY')} onChange={num('scaleY')} />
+              <NumberField prefix="Y" value={t.scaleY} decimals={3} step={0.01} keyed={keyed('scaleY')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleY', v, { transient: tr })} />
             </div>
+            <AspectLock locked={node.lockScale === true} onToggle={() => editorStore.setLockAspect(node.id, node.lockScale !== true, 'lockScale')} />
           </div>
         </FieldRow>
         <FieldRow label={LABELS.opacity} keyButton={key('opacity')}>

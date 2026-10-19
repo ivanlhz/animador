@@ -3,7 +3,7 @@ import { ARTBOARD_PRESETS } from '../../model/factory';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { ColorField } from './ColorField';
-import { FieldRow, NumberField } from './fields';
+import { AspectLock, FieldRow, NumberField } from './fields';
 
 /** Sin selección: propiedades del artboard activo y del archivo, como en Rive. */
 export function ArtboardInspector() {
@@ -32,9 +32,10 @@ export function ArtboardInspector() {
           />
         </FieldRow>
         <FieldRow label={LABELS.size}>
-          <div className="field-pair">
-            <NumberField prefix="W" value={artboard.width} decimals={0} min={1} onChange={(width, t) => update((a) => (a.width = Math.round(width)), t)} />
-            <NumberField prefix="H" value={artboard.height} decimals={0} min={1} onChange={(height, t) => update((a) => (a.height = Math.round(height)), t)} />
+          <div className="field-pair field-pair--lock">
+            <NumberField prefix="W" value={artboard.width} decimals={0} min={1} onChange={(width, t) => editorStore.setArtboardSize('width', width, { transient: t })} />
+            <NumberField prefix="H" value={artboard.height} decimals={0} min={1} onChange={(height, t) => editorStore.setArtboardSize('height', height, { transient: t })} />
+            <AspectLock locked={artboard.lockAspect === true} onToggle={() => editorStore.setLockAspect(null, artboard.lockAspect !== true)} />
           </div>
         </FieldRow>
         <FieldRow label="Presets">

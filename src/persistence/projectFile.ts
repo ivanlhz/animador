@@ -29,6 +29,9 @@ function assertNode(node: unknown, path: string): asserts node is SceneNode {
     throw new Error(`Transform no válido en ${path}`);
   }
   if (node.locked !== undefined && typeof node.locked !== 'boolean') throw new Error(`Bloqueo no válido en ${path}`);
+  for (const key of ['lockAspect', 'lockScale'] as const) {
+    if (node[key] !== undefined && typeof node[key] !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
+  }
   if (node.type === 'group') {
     if (!Array.isArray(node.children)) throw new Error(`Grupo sin children en ${path}`);
     node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`));
@@ -47,6 +50,7 @@ function assertArtboard(artboard: unknown, path: string): asserts artboard is Ar
   if (!isObject(artboard) || typeof artboard.id !== 'string' || !isNumber(artboard.width) || !isNumber(artboard.height)) {
     throw new Error(`Artboard no válido en ${path}`);
   }
+  if (artboard.lockAspect !== undefined && typeof artboard.lockAspect !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));

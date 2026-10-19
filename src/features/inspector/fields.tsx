@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Icon } from '../common/icons';
 import { editorStore } from '../../store/useEditor';
 import type { Label } from '../../ui/labels';
 
@@ -75,6 +76,16 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
         }}
       />
     </label>
+  );
+}
+
+/** Cadena de proporción a la derecha de un par de campos. */
+export function AspectLock({ locked, onToggle }: { locked: boolean; onToggle: () => void }) {
+  const label = locked ? 'Proporción bloqueada: un valor arrastra al otro' : 'Proporción libre: cada valor es independiente';
+  return (
+    <button type="button" className={`aspect-lock ${locked ? 'aspect-lock--on' : ''}`} title={label} aria-label={label} aria-pressed={locked} onClick={onToggle}>
+      <Icon name={locked ? 'link' : 'unlink'} size={14} />
+    </button>
   );
 }
 

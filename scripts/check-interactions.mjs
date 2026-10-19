@@ -507,6 +507,61 @@ await page.keyboard.press('Control+KeyZ');
 check('Y alinear varios elementos es un solo paso de deshacer', (await keyCount()) === keysBeforeAlign, `keys=${await keyCount()}`);
 await page.keyboard.press('Tab');
 
+// ---------------- 4b. Cadena de proporción ----------------
+await fresh();
+s = await stageBox();
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 60, y: s.y - 30 }, { x: s.x + 60, y: s.y + 30 });
+const chain = (row) => page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('.aspect-lock');
+check('Hay una cadena junto a Scale y otra junto a Size, apagadas por defecto',
+  (await chain('Scale').getAttribute('aria-pressed')) === 'false' && (await chain('Size').getAttribute('aria-pressed')) === 'false');
+const w0 = await settled('Size', 'W');
+const h0 = await settled('Size', 'H');
+await setField('Size', 'W', w0 * 2);
+check('Sin cadena, cambiar W no toca H', (await settled('Size', 'H')) === h0);
+await page.keyboard.press('Control+KeyZ');
+await chain('Size').click();
+check('La cadena de Size se activa (aria-pressed)', (await chain('Size').getAttribute('aria-pressed')) === 'true');
+await setField('Size', 'W', w0 * 2);
+check('Con la cadena, doblar W dobla H', Math.abs((await settled('Size', 'H')) - h0 * 2) < 0.2, `H ${h0} -> ${await settled('Size', 'H')}`);
+await page.keyboard.press('Control+KeyZ');
+check('Y deshacer devuelve W y H de una vez', (await settled('Size', 'W')) === w0 && (await settled('Size', 'H')) === h0, `${await settled('Size', 'W')}x${await settled('Size', 'H')}`);
+await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Size$/ }) }).locator('input').first().focus();
+await page.keyboard.press('ArrowUp');
+await page.keyboard.press('Tab');
+const hArrow = await settled('Size', 'H');
+check('Las flechas también arrastran el otro valor', Math.abs(hArrow - h0 * (w0 + 1) / w0) < 0.2, `H=${hArrow}`);
+await page.keyboard.press('Control+KeyZ');
+await chain('Scale').click();
+await setField('Scale', 'X', 2);
+check('Con la cadena de Scale, X=2 deja Y=2', (await settled('Scale', 'Y')) === 2, `Y=${await settled('Scale', 'Y')}`);
+await setField('Scale', 'Y', 0);
+await setField('Scale', 'X', 3);
+check('Si el otro vale 0 no se toca', (await settled('Scale', 'Y')) === 0 && (await settled('Scale', 'X')) === 3);
+await page.keyboard.press('Control+KeyZ');
+await page.keyboard.press('Control+KeyZ');
+await setField('Scale', 'X', 1);
+const savedRect = flatten((await savedDocument()).artboards[0].children)[0];
+check('La cadena se guarda en el documento', savedRect.lockAspect === true, JSON.stringify(savedRect.lockAspect));
+await page.screenshot({ path: path.join(OUT, '25-cadena-proporcion-oscuro.png') });
+// Animate: una sola key doble
+await page.keyboard.press('Tab');
+const addTlChain = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+if (await addTlChain.count()) await addTlChain.click();
+const keysB = await keyCount();
+await setField('Scale', 'X', 2);
+check('En Animate, con la cadena, un valor crea las keys de X e Y a la vez', (await keyCount()) >= keysB + 2 && (await settled('Scale', 'Y')) === 2, `keys ${keysB}->${await keyCount()}`);
+await page.keyboard.press('Tab');
+// Artboard
+await page.keyboard.press('Escape');
+await page.waitForTimeout(100);
+const aw = await settled('Size', 'W');
+const ah = await settled('Size', 'H');
+await chain('Size').click();
+await setField('Size', 'W', aw * 2);
+check('Artboard: la cadena mantiene la proporción', (await settled('Size', 'H')) === ah * 2, `${aw}x${ah} -> ${await settled('Size', 'W')}x${await settled('Size', 'H')}`);
+await page.keyboard.press('Control+KeyZ');
+
 // ---------------- 5. Tema ----------------
 await fresh();
 const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
