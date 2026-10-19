@@ -106,6 +106,72 @@
       "evidence": "src/export/lottie.test.ts, lottie.verify.test.ts, src/examples/examples.verify.test.ts; evidence/05-test-lottie.png, 11-ejemplo-*.png; examples/"
     },
     {
+      "id": "F11",
+      "name": "Selector de color propio",
+      "acceptance": [
+        "Popover con cuadrado de saturación y brillo, deslizador de tono, deslizador de alpha, campo HEX, modos RGB y HSL y muestra del color anterior y el nuevo",
+        "Se usa en Fill, Stroke, stops de degradado y fondo del artboard (ya no hay input type=color nativo)",
+        "En modo Animate, cambiar el color crea la key de fillColor o strokeColor en el playhead",
+        "Un arrastre del selector (cuadrado, tono o alpha) es un solo paso de deshacer"
+      ],
+      "status": "done",
+      "evidence": "src/ui/color.test.ts; check-interactions.mjs (arrastre = un Ctrl+Z, HEX, RGB, HSL, Stroke, stops, fondo, key en Animate); evidence/18-color-picker-oscuro.png, 18-color-picker-claro.png",
+      "notes": "Sin cuentagotas. El selector se abre a la izquierda de la muestra y se cierra con Esc, un clic fuera o al cambiar el tamaño de la ventana"
+    },
+    {
+      "id": "F12",
+      "name": "Bloquear capas",
+      "acceptance": [
+        "Candado junto al ojo en cada fila de Hierarchy",
+        "Una capa bloqueada no se selecciona ni se mueve desde el Stage (el clic pasa a lo que hay detrás; las flechas tampoco la empujan), pero se selecciona desde Hierarchy y se edita en el Inspector",
+        "Bloquear un grupo bloquea a sus hijos",
+        "El estado se guarda en el .anim.json (campo locked)"
+      ],
+      "status": "done",
+      "evidence": "src/store/editorStore.test.ts (bloquear capas), src/persistence/projectFile.test.ts; check-interactions.mjs; evidence/19-candado-oscuro.png",
+      "notes": "El bloqueo de un grupo se hereda al leer (no se copia a los hijos): al desbloquear el grupo, los hijos vuelven a su estado propio. Align actúa también sobre capas bloqueadas porque es una edición del Inspector"
+    },
+    {
+      "id": "F13",
+      "name": "Orden de capas en las dos direcciones",
+      "acceptance": [
+        "Ctrl+] y Ctrl+[ suben y bajan un puesto; Ctrl+Alt+] y Ctrl+Alt+[ llevan al tope y al fondo",
+        "Arrastrar en Hierarchy permite soltar encima, debajo y en la última posición",
+        "Menú contextual de Hierarchy con Bring to Front, Bring Forward, Send Backward y Send to Back",
+        "Los extremos no crean pasos de deshacer; varias capas seleccionadas conservan su orden relativo"
+      ],
+      "status": "done",
+      "evidence": "src/store/editorStore.test.ts (orden de capas); check-interactions.mjs (atajos, menú contextual y tres arrastres); evidence/21-orden-capas.png, 22-menu-contextual-orden.png",
+      "notes": "No se reprodujo en Chrome un fallo de Ctrl+[ con teclado US. Lo que no se podía hacer era soltar una fila por debajo de la última (arrastre): corregido. Los atajos se comparan por la tecla física (event.code), así que en un teclado español el corchete cae en la tecla ` / ^ y el ] en la tecla + / *"
+    },
+    {
+      "id": "F14",
+      "name": "Align y Distribute",
+      "acceptance": [
+        "Sección Align en el Inspector: izquierda, centro, derecha, arriba, medio y abajo",
+        "Distribute horizontal y vertical, activos con 2 o más elementos",
+        "Un elemento se alinea al artboard; varios, a la caja que los envuelve",
+        "Atajos de Rive: Shift+W Top, Shift+S Bottom, Shift+A Left, Shift+D Right, Shift+H Center (horizontal) y Shift+V Middle (vertical)",
+        "En Animate, alinear crea keys de posición, en un solo paso de deshacer"
+      ],
+      "status": "done",
+      "evidence": "src/model/align.test.ts; check-interactions.mjs; evidence/20-alinear-oscuro.png",
+      "notes": "Distribute deja fijos los extremos e iguala los espacios entre bordes: con 2 elementos no hay nada que repartir y no cambia nada (hacen falta 3). Se miden las cajas visibles incluido el trazo; una forma girada cuenta con su caja envolvente. Rive no documenta atajo de Distribute: no se inventa. Origin (Alt+W/S/A/D/H/V) sigue sin implementar"
+    },
+    {
+      "id": "F15",
+      "name": "Tema Claro / Oscuro / Sistema",
+      "acceptance": [
+        "Selector en la barra con Light, Dark y System; el oscuro es el predeterminado",
+        "Colores en variables CSS en :root, redefinidas en [data-theme=dark]",
+        "La preferencia se guarda en localStorage con try/catch; si falla, el tema vale para la sesión y se avisa",
+        "Contraste revisado en Timeline, Inspector, Hierarchy, Stage y selector de color en los dos temas"
+      ],
+      "status": "done",
+      "evidence": "src/ui/theme.test.ts; check-interactions.mjs (contraste WCAG medido en unos 20 elementos por tema, System, persistencia, localStorage bloqueado); evidence/16-tema-oscuro.png, 16-tema-oscuro-animate.png, 17-tema-claro-animate.png",
+      "notes": "Texto >= 4.5:1 y selección en el Stage >= 3:1 en los dos temas. Lo que se pinta en canvas lee las variables CSS del tema activo. index.html fija data-theme antes del primer pintado. El marco del móvil de Preview y Test Lottie es oscuro en ambos temas a propósito"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

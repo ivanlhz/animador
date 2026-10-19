@@ -22,7 +22,7 @@ Otros comandos:
 | `pnpm build` | Type-check y build de producción en `dist\` |
 | `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
 | `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
-| `node scripts\check-interactions.mjs` | Comprobaciones de manejadores, Hierarchy, keys, atajos e Interpolation en Chrome; sale con código 1 si alguna falla |
+| `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align y tema con contraste medido; sale con código 1 si alguna falla |
 
 ## Cómo se usa
 
@@ -32,6 +32,11 @@ Otros comandos:
 4. **Presets**: el botón Presets aplica a la capa seleccionada Fade + Slide In, Pop, Pulse, Shake, Loading Spin, Like Heartbeat o Draw Stroke. Crean keys normales, editables después.
 5. **Preview** la enseña en un marco de móvil y **Test Lottie** reproduce el Lottie exportado con lottie-web al lado del editor y compara fotogramas.
 6. **File > Export for Runtime (Lottie)** descarga la animación seleccionada como JSON.
+
+7. **Color**: un clic en la muestra de color de Fill, Stroke, los stops de degradado o el fondo del artboard abre el selector propio: cuadrado de saturación y brillo, tono, alpha, HEX (#RGB, #RRGGBB o #RRGGBBAA), modos RGB y HSL y el color anterior junto al nuevo (clic en el anterior para volver a él). Un arrastre es un solo paso de deshacer; en Animate crea la key de color.
+8. **Capas**: en Hierarchy, el ojo oculta y el candado bloquea. Una capa bloqueada no se selecciona ni se mueve desde el Stage (el clic pasa a lo que haya detrás) pero se edita desde Hierarchy y el Inspector; bloquear un grupo bloquea a sus hijos y el estado se guarda en el `.anim.json`. Orden: Ctrl+] / Ctrl+[ suben y bajan un puesto, Ctrl+Alt+] / Ctrl+Alt+[ van al tope y al fondo, clic derecho en una fila abre Bring to Front, Bring Forward, Send Backward y Send to Back, y arrastrar admite soltar encima, debajo y en la zona libre bajo la lista (última posición).
+9. **Align**: la sección Align del Inspector alinea a izquierda, centro, derecha, arriba, medio y abajo. Un elemento se alinea al artboard; varios, a la caja que los envuelve. Distribute (horizontal y vertical) reparte espacios iguales y necesita 3 elementos para mover algo. Atajos de Rive: Shift+A / D (izquierda, derecha), Shift+W / S (arriba, abajo), Shift+H (centro horizontal) y Shift+V (medio vertical). En Animate crea keys de posición.
+10. **Tema**: el botón de la barra (sol, luna o monitor) elige Light, Dark o System. El oscuro es el predeterminado y la preferencia se guarda en el navegador.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).
 
@@ -107,7 +112,7 @@ LottieView(animation: .named("me-gusta-like"))
 ## Estructura
 
 ```
-src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe)
+src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe), árbol y orden de capas, Align
 src/engine       Evaluación de keys en el tiempo, easings y modos de bucle
 src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path
 src/render       Pintado Canvas2D
@@ -116,6 +121,6 @@ src/importers    Importador de SVG
 src/presets      Presets de un clic
 src/store        Estado del editor con deshacer/rehacer
 src/features     Interfaz por zonas (toolbar, sidebar, stage, inspector, timeline, dialogs), con la lógica en hooks
-src/ui           Textos (labels.ts), atajos (shortcuts.ts) y medidas (layout.ts) en un solo sitio
+src/ui           Textos (labels.ts), atajos (shortcuts.ts), medidas (layout.ts), color (color.ts) y tema (theme.ts, variables CSS en styles.css) en un solo sitio
 docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
 ```

@@ -70,7 +70,13 @@ Vista:
 Hierarchy:
 - Esc selecciona el padre. Enter selecciona el primer hijo. X hace scroll hasta la selección. Ctrl+R renombra.
 
-Align (Shift+W/S/A/D/H/V) y Origin (Alt+W/S/A/D/H/V): también [OK] en la misma página.
+Align y Origin [OK] (misma página, sección "Align and origin"). La doc da pares "A / B" y el orden de cada par es el de la tecla:
+- Align Top / Bottom: Shift+W / Shift+S.
+- Align Left / Right: Shift+A / Shift+D.
+- Align Center / Middle: Shift+H / Shift+V. Center centra en horizontal y Middle en vertical (por los nombres de Rive; la tabla no lo dice con más palabras) [?].
+- Origin Top / Bottom, Left / Right, Center / Middle: lo mismo con Alt en lugar de Shift.
+- Las formas con Shift de los filtros de propiedades (T/P/S/R/O) comparten tecla con estas: la doc avisa de que Shift+S es Align Bottom y Shift+R es Row, y que el filtro solo actúa con objetos seleccionados.
+- Distribute: la tabla no le da atajo [?]. Align and Distribute [OK] (https://rive.app/docs/editor/fundamentals/align-and-distribute.md): con un objeto alinea al artboard; con varios, entre ellos; Distribute aparece con varios objetos y reparte a espacios iguales. Rive añade el "Key Object" (clic otra vez en uno de los seleccionados para que los demás se alineen a él): no está implementado.
 
 NO confirmados [?]: atajos de los menús contextuales y de los gizmos. Tampoco hay una tecla confirmada para "Set key" ni para "Autokey".
 
@@ -182,7 +188,7 @@ Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactiv
 | MVP | Keys, botón de key, playhead, Space, loop One-Shot/Loop/Ping-Pong, Duration | Animar |
 | MVP | Interpolación Linear/Hold/Cubic, Interpolation panel | Easing de los tutoriales |
 | MVP | Animations list, varias animaciones por artboard, Work Area, Show Only Selected | Organizar |
-| MVP | Atajos: V Q W E R O P T A G, Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
+| MVP | Atajos: V Q W E R O P A G (T llega con Text en fase 2), Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
 | Fase 2 | State Machine: layers, Entry/Any/Exit, Single Animation, transitions con condiciones, Inputs Boolean/Number/Trigger, Listeners Pointer | Los tutoriales 2 y 4 la piden |
 | Fase 2 | Graph Editor (Shift+F3), Cubic Value, Elastic | Easing avanzado |
 | Fase 2 | Trim Path y Dashed, Draw Order, Text, Pen/Edit Vertices avanzado | Efectos típicos |

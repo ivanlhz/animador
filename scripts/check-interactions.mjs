@@ -1,5 +1,6 @@
 // Comprobaciones de interacción en Chrome real: manejadores del Stage, Hierarchy,
-// keys desde el Inspector, Interpolation panel y herramienta Artboard.
+// keys desde el Inspector, Interpolation panel, herramienta Artboard, selector de color,
+// candado, orden de capas, Align y tema claro/oscuro/sistema.
 // Uso: pnpm dev (en otra terminal) y después node scripts/check-interactions.mjs
 import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
@@ -177,6 +178,524 @@ await drag({ x: c.x - 80, y: c.y - 40 }, { x: c.x + 80, y: c.y + 40 });
 await page.locator('.inspector').getByRole('button', { name: 'Linear', exact: true }).click();
 check('Fill pasa a Linear Gradient con dos stops', (await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).count()) === 1);
 await page.screenshot({ path: path.join(OUT, '15-degradado.png') });
+
+// ====================================================================
+// Selector de color, candado, orden de capas, Align y tema
+// ====================================================================
+const fresh = async () => {
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('.stage canvas');
+  await page.waitForTimeout(150);
+};
+const stageBox = async () => {
+  const b = await page.locator('.stage canvas').boundingBox();
+  return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), box: b };
+};
+const slowDrag = async (from, to, steps = 30) => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.up();
+};
+const hierarchyRows = () => page.locator('.tree__row:not(.tree__row--artboard)');
+const rowNames = async () => (await page.locator('.tree__row:not(.tree__row--artboard) .tree__name').allTextContents()).map((t) => t.trim());
+const rowNamed = (name) => hierarchyRows().filter({ has: page.locator('.tree__name', { hasText: new RegExp(`^${name}$`) }) });
+const renameFirstRow = async (name) => {
+  await hierarchyRows().first().locator('.tree__name').dblclick();
+  await page.locator('.tree__name input').fill(name);
+  await page.locator('.tree__name input').press('Enter');
+};
+/** Documento autoguardado (se espera a que el autoguardado de 800 ms lo escriba). */
+const savedDocument = async () => {
+  await page.waitForTimeout(1100);
+  return page.evaluate(() => JSON.parse(localStorage.getItem('animador:autosave')).document);
+};
+const flatten = (nodes) => nodes.flatMap((n) => [n, ...(n.children ? flatten(n.children) : [])]);
+const keyCount = () => page.locator('.keyframe:not(.keyframe--summary)').count();
+const inspectorTitle = async () => (await page.locator('.inspector h3').first().textContent()).trim();
+/** React pinta un render después del evento y los campos numéricos se sincronizan en un efecto: se espera antes de leer. */
+const tick = () => page.waitForTimeout(100);
+const fillHex = async (section = 'Fill') => {
+  await tick();
+  return page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${section}$`) }) }).locator('.color-field__hex').first().textContent();
+};
+const swatchOf = (section = 'Fill', index = 0) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${section}$`) }) }).locator('.swatch').nth(index);
+
+// ---------------- 1. Selector de color propio ----------------
+await fresh();
+let s = await stageBox();
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 80, y: s.y - 60 }, { x: s.x + 60, y: s.y + 40 });
+check('El Fill ya no usa el selector nativo del sistema', (await page.locator('.inspector input[type="color"]').count()) === 0);
+const hexBefore = await fillHex();
+await swatchOf('Fill').click();
+check('Un clic en la muestra abre el popover del selector', await page.locator('.cp').isVisible());
+check('El popover tiene cuadrado S/B, tono, alpha, HEX, modos RGB y HSL y anterior/nuevo',
+  (await page.locator('.cp .cp__sv, .cp input[aria-label="Hue"], .cp input[aria-label="Alpha"], .cp .cp__hex, .cp .cp__old, .cp .cp__new').count()) === 6 &&
+    (await page.locator('.cp .segmented button').allTextContents()).join() === 'RGB,HSL');
+await page.screenshot({ path: path.join(OUT, '18-color-picker-oscuro.png') });
+
+// Un arrastre en el cuadrado, con muchos movimientos, es un solo paso de deshacer.
+const sv = await page.locator('.cp__sv').boundingBox();
+await slowDrag({ x: sv.x + 12, y: sv.y + 12 }, { x: sv.x + sv.width - 12, y: sv.y + sv.height - 12 }, 40);
+const hexAfterSv = await fillHex();
+check('Arrastrar en el cuadrado de saturación y brillo cambia el relleno', hexAfterSv !== hexBefore, `${hexBefore} -> ${hexAfterSv}`);
+const previousColor = await page.locator('.cp__old span').evaluate((el) => getComputedStyle(el).backgroundColor);
+const newColor = await page.locator('.cp__new span').evaluate((el) => getComputedStyle(el).backgroundColor);
+check('El color anterior se queda y el nuevo cambia', previousColor === 'rgb(46, 120, 250)' && newColor !== previousColor, `${previousColor} / ${newColor}`);
+await page.keyboard.press('Escape');
+check('Esc cierra el popover', (await page.locator('.cp').count()) === 0);
+await page.keyboard.press('Control+KeyZ');
+check('Un arrastre del cuadrado = un solo Ctrl+Z', (await fillHex()) === hexBefore, `tras deshacer: ${await fillHex()}`);
+await page.keyboard.press('Control+Shift+KeyZ');
+check('Rehacer devuelve el color del arrastre', (await fillHex()) === hexAfterSv);
+
+// Tono y alpha (deslizadores): un arrastre cada uno.
+await swatchOf('Fill').click();
+const hue = await page.locator('.cp input[aria-label="Hue"]').boundingBox();
+const hexBeforeHue = await fillHex();
+await slowDrag({ x: hue.x + 4, y: hue.y + hue.height / 2 }, { x: hue.x + hue.width * 0.8, y: hue.y + hue.height / 2 }, 25);
+const hexAfterHue = await fillHex();
+check('El deslizador de tono cambia el color', hexAfterHue !== hexBeforeHue, `${hexBeforeHue} -> ${hexAfterHue}`);
+const alpha = await page.locator('.cp input[aria-label="Alpha"]').boundingBox();
+await slowDrag({ x: alpha.x + alpha.width - 4, y: alpha.y + alpha.height / 2 }, { x: alpha.x + alpha.width * 0.3, y: alpha.y + alpha.height / 2 }, 25);
+await tick();
+const alphaField = Number(await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.number-field input').last().inputValue());
+check('El deslizador de alpha baja la opacidad del color', alphaField > 20 && alphaField < 40, `A=${alphaField}`);
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+KeyZ');
+await tick();
+check('El arrastre de alpha es un paso de deshacer', Number(await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.number-field input').last().inputValue()) === 100);
+await page.keyboard.press('Control+KeyZ');
+check('El arrastre de tono es otro paso de deshacer', (await fillHex()) === hexBeforeHue, `${await fillHex()}`);
+
+// HEX, RGB y HSL.
+await swatchOf('Fill').click();
+await page.locator('.cp__hex').fill('#ff0000');
+await page.locator('.cp__hex').press('Enter');
+check('El campo HEX aplica el color escrito', (await fillHex()) === '#FF0000');
+await page.locator('.cp__hex').fill('#0f0');
+await page.locator('.cp__hex').press('Enter');
+check('El HEX acepta el formato corto de 3 dígitos', (await fillHex()) === '#00FF00');
+await page.locator('.cp__hex').fill('zzz');
+await page.locator('.cp__hex').press('Enter');
+check('Un HEX no válido se descarta y se restaura el anterior', (await fillHex()) === '#00FF00' && (await page.locator('.cp__hex').inputValue()) === '#00FF00');
+const cpField = (prefix) => page.locator('.cp__fields .number-field', { has: page.locator(`span:text-is("${prefix}")`) }).locator('input');
+await cpField('B').fill('128');
+await cpField('B').press('Enter');
+check('El modo RGB edita un canal', (await fillHex()) === '#00FF80');
+await page.locator('.cp .segmented button', { hasText: 'HSL' }).click();
+await cpField('S').fill('0');
+await cpField('S').press('Enter');
+const gray = await fillHex();
+check('El modo HSL con S=0 da un gris', /^#([0-9A-F]{2})\1\1$/.test(gray), gray);
+await cpField('L').fill('100');
+await cpField('L').press('Enter');
+check('El modo HSL con L=100 da blanco', (await fillHex()) === '#FFFFFF');
+await page.keyboard.press('Escape');
+
+// Stroke, stops de degradado, fondo del artboard.
+await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Stroke$/ }) }).locator('input[type="checkbox"]').check();
+await swatchOf('Stroke').click();
+await page.locator('.cp__hex').fill('#112233');
+await page.locator('.cp__hex').press('Enter');
+check('El selector funciona en Stroke', (await fillHex('Stroke')) === '#112233');
+await page.keyboard.press('Escape');
+await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).getByRole('button', { name: 'Linear', exact: true }).click();
+await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).locator('.swatch').click();
+await page.locator('.cp__hex').fill('#ff00ff');
+await page.locator('.cp__hex').press('Enter');
+check('El selector funciona en los stops del degradado', (await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).locator('.color-field__hex').textContent()) === '#FF00FF');
+await page.keyboard.press('Escape');
+await page.locator('.tree__row--artboard').first().click();
+await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.swatch').click();
+const backgroundBefore = await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.color-field__hex').textContent();
+const sv2 = await page.locator('.cp__sv').boundingBox();
+await slowDrag({ x: sv2.x + 20, y: sv2.y + 20 }, { x: sv2.x + 120, y: sv2.y + 100 }, 20);
+const backgroundAfter = await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.color-field__hex').textContent();
+check('El selector funciona en el fondo del artboard', backgroundAfter !== backgroundBefore, `${backgroundBefore} -> ${backgroundAfter}`);
+await page.keyboard.press('Escape');
+
+// Animate: cambiar el color con el picker crea una key y el arrastre es un paso.
+await hierarchyRows().first().click();
+await page.keyboard.press('Tab');
+const addTl = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+if (await addTl.count()) await addTl.click();
+const frameInput = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+await frameInput.fill('20');
+await frameInput.press('Enter');
+const keysBeforePicker = await keyCount();
+await page.screenshot({ path: path.join(OUT, '23-animate-oscuro.png') });
+await swatchOf('Stroke').click();
+const sv3 = await page.locator('.cp__sv').boundingBox();
+await slowDrag({ x: sv3.x + 30, y: sv3.y + 30 }, { x: sv3.x + 150, y: sv3.y + 110 }, 30);
+const keysAfterPicker = await keyCount();
+check('En Animate, el picker crea una key de color en el playhead (una sola, aunque el arrastre tenga 30 movimientos)', keysAfterPicker === keysBeforePicker + 1, `keys ${keysBeforePicker}->${keysAfterPicker}`);
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+KeyZ');
+check('Y deshacerlo de una vez quita esa key', (await keyCount()) === keysBeforePicker, `keys=${await keyCount()}`);
+await page.keyboard.press('Tab');
+
+// ---------------- 2. Bloquear capas ----------------
+await fresh();
+s = await stageBox();
+const place = async (key, dx) => {
+  await page.keyboard.press(key);
+  await drag({ x: s.x + dx - 30, y: s.y - 30 }, { x: s.x + dx + 30, y: s.y + 30 });
+};
+await place('KeyR', -140);
+await renameFirstRow('Izq');
+await place('KeyO', 0);
+await renameFirstRow('Medio');
+await place('KeyR', 140);
+await renameFirstRow('Der');
+const medioRow = page.locator('.tree__row', { hasText: 'Medio' });
+await medioRow.getByRole('button', { name: 'Bloquear' }).click();
+check('Hay un candado en la fila de Hierarchy, junto al ojo', (await medioRow.getByRole('button', { name: 'Desbloquear' }).getAttribute('aria-pressed')) === 'true' && (await medioRow.locator('.tree__toggle').count()) === 2);
+await page.mouse.click(s.x, s.y);
+check('Una capa bloqueada no se selecciona desde el Stage', (await inspectorTitle()) === 'Artboard', `Inspector: ${await inspectorTitle()}`);
+await medioRow.click();
+check('Pero sí se selecciona desde Hierarchy', (await inspectorTitle()) === 'Shape' && (await page.locator('.inspector p').first().textContent()) === 'Medio');
+const medioX = await field('Position', 'X');
+await drag({ x: s.x, y: s.y }, { x: s.x + 60, y: s.y + 30 });
+await medioRow.click();
+check('No se puede mover arrastrándola en el Stage', (await field('Position', 'X')) === medioX, `X ${medioX} -> ${await field('Position', 'X')}`);
+await page.keyboard.press('ArrowRight');
+check('Las flechas tampoco la empujan', (await field('Position', 'X')) === medioX);
+await setField('Position', 'X', medioX + 25);
+check('Se edita en el Inspector', (await field('Position', 'X')) === medioX + 25);
+await page.screenshot({ path: path.join(OUT, '19-candado-oscuro.png') });
+// Grupo bloqueado: sus hijos quedan bloqueados.
+await medioRow.getByRole('button', { name: 'Desbloquear' }).click();
+await rowNamed('Izq').click();
+await rowNamed('Der').click({ modifiers: ['Shift'] });
+await page.keyboard.press('Control+KeyG');
+const lockedGroupRow = page.locator('.tree__row', { hasText: 'Group' });
+await lockedGroupRow.getByRole('button', { name: 'Bloquear' }).click();
+const inheritedLocks = await page.locator('.tree__lock--inherited').count();
+check('Bloquear un grupo bloquea también a sus hijos (candados heredados en Hierarchy)', inheritedLocks === 2, `heredados=${inheritedLocks}`);
+await page.mouse.click(s.x - 140, s.y);
+check('Un hijo de un grupo bloqueado no se selecciona en el Stage', (await inspectorTitle()) === 'Artboard');
+const doc = await savedDocument();
+const flat = flatten(doc.artboards[0].children);
+check('El bloqueo se guarda en el documento (.anim.json)', flat.find((n) => n.type === 'group')?.locked === true && flat.filter((n) => n.locked).length === 1, JSON.stringify(flat.map((n) => [n.name, n.locked ?? false])));
+await page.reload();
+await page.waitForSelector('.stage canvas');
+check('Y sobrevive a recargar', (await page.locator('.tree__lock--on').count()) === 3, `candados activos=${await page.locator('.tree__lock--on').count()}`);
+
+// ---------------- 3. Orden de capas ----------------
+await fresh();
+s = await stageBox();
+await place('KeyR', -140);
+await renameFirstRow('A');
+await place('KeyO', 0);
+await renameFirstRow('B');
+await place('KeyR', 140);
+await renameFirstRow('C');
+const order = async () => (await rowNames()).join('');
+check('Hierarchy muestra arriba lo que se pinta encima', (await order()) === 'CBA', await order());
+await rowNamed('A').click();
+const press = async (combo, expected, label) => {
+  await page.keyboard.press(combo);
+  check(label, (await order()) === expected, `${combo}: ${await order()} (esperado ${expected})`);
+};
+await press('Control+BracketRight', 'CAB', 'Ctrl+] sube un puesto');
+await press('Control+BracketLeft', 'CBA', 'Ctrl+[ baja un puesto');
+await press('Control+BracketLeft', 'CBA', 'Ctrl+[ en el fondo no hace nada');
+await press('Control+Alt+BracketRight', 'ACB', 'Ctrl+Alt+] la lleva al tope');
+await press('Control+Alt+BracketRight', 'ACB', 'Ctrl+Alt+] en el tope no hace nada');
+await press('Control+Alt+BracketLeft', 'CBA', 'Ctrl+Alt+[ la lleva al fondo');
+// Menú contextual.
+const menuAction = async (rowName, action, expected) => {
+  await rowNamed(rowName).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: action }).click();
+  check(`Menú contextual: ${action} sobre ${rowName}`, (await order()) === expected, `${await order()} (esperado ${expected})`);
+};
+await rowNamed('B').click({ button: 'right' });
+check('El menú contextual de Hierarchy ofrece las cuatro acciones', (await page.getByRole('menuitem').allTextContents()).map((t) => t.replace(/\s*Ctrl.*$/, '')).join() === 'Bring to Front,Bring Forward,Send Backward,Send to Back');
+await page.screenshot({ path: path.join(OUT, '22-menu-contextual-orden.png') });
+await page.keyboard.press('Escape');
+await menuAction('B', 'Bring to Front', 'BCA');
+await menuAction('B', 'Send to Back', 'CAB');
+await menuAction('C', 'Send Backward', 'ACB');
+await menuAction('C', 'Bring Forward', 'CAB');
+// Arrastrar en Hierarchy: al fondo (zona bajo la última fila), al tope y justo debajo de la última fila.
+await hierarchyRows().first().dragTo(page.locator('.tree__tail'));
+check('Arrastrar una fila a la zona bajo la lista la deja en la última posición', (await order()) === 'ABC', await order());
+await hierarchyRows().last().dragTo(hierarchyRows().first(), { targetPosition: { x: 40, y: 3 } });
+check('Arrastrar una fila sobre la mitad superior de la primera la sube al tope', (await order()) === 'CAB', await order());
+const lastBox = await hierarchyRows().last().boundingBox();
+await hierarchyRows().first().dragTo(hierarchyRows().last(), { targetPosition: { x: 40, y: lastBox.height - 3 } });
+check('Arrastrar una fila sobre la mitad inferior de la última la deja debajo de ella', (await order()) === 'ABC', await order());
+await hierarchyRows().last().dragTo(hierarchyRows().nth(1), { targetPosition: { x: 40, y: 3 } });
+check('Y arrastrar hacia arriba, entre dos filas, también funciona', (await order()) === 'ACB', await order());
+await page.screenshot({ path: path.join(OUT, '21-orden-capas.png') });
+
+// ---------------- 4. Align ----------------
+await fresh();
+s = await stageBox();
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 40, y: s.y - 30 }, { x: s.x + 40, y: s.y + 30 });
+/** Los campos del Inspector se actualizan en un efecto, un render después: se espera antes de leer. */
+const settled = async (row, prefix) => {
+  await page.waitForTimeout(100);
+  return field(row, prefix);
+};
+const alignButton = (name) => page.locator('.inspector').getByRole('button', { name, exact: true });
+check('El Inspector tiene la sección Align con las 6 alineaciones y 2 Distribute',
+  (await page.locator('.inspector .align-grid button').count()) === 8 &&
+    (await alignButton('Distribute Horizontally').isDisabled()) &&
+    (await alignButton('Distribute Vertically').isDisabled()), 'Distribute desactivado con 1 elemento');
+const rectWidth = await settled('Size', 'W');
+const rectHeight = await settled('Size', 'H');
+await alignButton('Align Left').click();
+check('Un solo elemento: Align Left respecto al artboard', Math.abs((await settled('Position', 'X')) - rectWidth / 2) < 0.2, `X=${await settled('Position', 'X')}, W=${rectWidth}`);
+await alignButton('Align Right').click();
+check('Align Right respecto al artboard', Math.abs((await settled('Position', 'X')) - (390 - rectWidth / 2)) < 0.2);
+await alignButton('Align Center').click();
+check('Align Center centra en horizontal', Math.abs((await settled('Position', 'X')) - 195) < 0.2);
+await alignButton('Align Top').click();
+check('Align Top', Math.abs((await settled('Position', 'Y')) - rectHeight / 2) < 0.2);
+await alignButton('Align Bottom').click();
+check('Align Bottom', Math.abs((await settled('Position', 'Y')) - (844 - rectHeight / 2)) < 0.2);
+await alignButton('Align Middle').click();
+check('Align Middle centra en vertical', Math.abs((await settled('Position', 'Y')) - 422) < 0.2);
+// Atajos de Rive: Shift+A/D/W/S/H/V.
+await page.keyboard.press('Shift+KeyA');
+const xLeft = await settled('Position', 'X');
+await page.keyboard.press('Shift+KeyD');
+const xRight = await settled('Position', 'X');
+await page.keyboard.press('Shift+KeyH');
+const xCenter = await settled('Position', 'X');
+await page.keyboard.press('Shift+KeyW');
+const yTop = await settled('Position', 'Y');
+await page.keyboard.press('Shift+KeyS');
+const yBottom = await settled('Position', 'Y');
+await page.keyboard.press('Shift+KeyV');
+const yMiddle = await settled('Position', 'Y');
+check('Shift+A/D/H = izquierda, derecha y centro', Math.abs(xLeft - rectWidth / 2) < 0.2 && Math.abs(xRight - (390 - rectWidth / 2)) < 0.2 && Math.abs(xCenter - 195) < 0.2, `${xLeft} ${xRight} ${xCenter}`);
+check('Shift+W/S/V = arriba, abajo y medio', Math.abs(yTop - rectHeight / 2) < 0.2 && Math.abs(yBottom - (844 - rectHeight / 2)) < 0.2 && Math.abs(yMiddle - 422) < 0.2, `${yTop} ${yBottom} ${yMiddle}`);
+// Varios elementos: caja envolvente y Distribute con tres.
+await page.keyboard.press('KeyO');
+await drag({ x: s.x + 60, y: s.y + 100 }, { x: s.x + 100, y: s.y + 140 });
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 100, y: s.y - 150 }, { x: s.x - 60, y: s.y - 110 });
+await hierarchyRows().nth(0).click();
+await hierarchyRows().nth(1).click({ modifiers: ['Shift'] });
+await hierarchyRows().nth(2).click({ modifiers: ['Shift'] });
+check('Con 3 elementos Distribute se activa', !(await alignButton('Distribute Horizontally').isDisabled()) && !(await alignButton('Distribute Vertically').isDisabled()));
+await alignButton('Align Left').click();
+let boxes = (await savedDocument()).artboards[0].children.map((n) => ({ x: n.transform.x, w: n.geometry.width, y: n.transform.y, h: n.geometry.height }));
+const lefts = boxes.map((b) => b.x - b.w / 2);
+check('Varios elementos: Align Left alinea los bordes izquierdos entre sí (caja envolvente, no el artboard)', Math.max(...lefts) - Math.min(...lefts) < 0.2 && Math.min(...lefts) > 1, lefts.map((l) => l.toFixed(1)).join(', '));
+await page.locator('.inspector').getByRole('button', { name: 'Align Top', exact: true }).click();
+await page.keyboard.press('Shift+KeyV');
+await page.screenshot({ path: path.join(OUT, '20-alinear-oscuro.png') });
+// Animate: alinear crea keys de posición.
+await page.keyboard.press('Tab');
+const addTl2 = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+if (await addTl2.count()) await addTl2.click();
+const frame2 = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+await frame2.fill('15');
+await frame2.press('Enter');
+const keysBeforeAlign = await keyCount();
+await page.keyboard.press('Shift+KeyD');
+const keysAfterAlign = await keyCount();
+check('En Animate, alinear crea keys de posición en el playhead', keysAfterAlign > keysBeforeAlign, `keys ${keysBeforeAlign}->${keysAfterAlign}`);
+await page.keyboard.press('Control+KeyZ');
+check('Y alinear varios elementos es un solo paso de deshacer', (await keyCount()) === keysBeforeAlign, `keys=${await keyCount()}`);
+await page.keyboard.press('Tab');
+
+// ---------------- 5. Tema ----------------
+await fresh();
+const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+check('El tema oscuro es el predeterminado', (await theme()) === 'dark');
+s = await stageBox();
+await page.keyboard.press('KeyR');
+await drag({ x: s.x - 80, y: s.y - 60 }, { x: s.x + 60, y: s.y + 40 });
+await page.keyboard.press('Tab');
+const addTl3 = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+if (await addTl3.count()) await addTl3.click();
+await page.locator('.inspector .key-btn[aria-label="Key rotation"]').click();
+await page.waitForTimeout(150);
+
+const contrast = () =>
+  page.evaluate(() => {
+    const parse = (value) => {
+      const m = value.match(/[\d.]+/g).map(Number);
+      return { r: m[0], g: m[1], b: m[2], a: m[3] ?? 1 };
+    };
+    const over = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
+    const backgroundOf = (el) => {
+      const layers = [];
+      for (let node = el; node; node = node.parentElement) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color.a > 0) layers.push(color);
+        if (color.a === 1) break;
+      }
+      return layers.reduceRight((acc, layer) => over(layer, acc), { r: 255, g: 255, b: 255, a: 1 });
+    };
+    const lum = ({ r, g, b }) => {
+      const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const ratio = (a, b) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const targets = {
+      'Timeline: etiqueta de fila': '.timeline__row-label--node',
+      'Timeline: controles': '.timeline__control',
+      'Timeline: regla': '.timeline__ruler-label',
+      'Inspector: etiqueta': '.inspector .field-row__label',
+      'Inspector: título de sección': '.inspector .section-title',
+      'Inspector: valor numérico': '.inspector .number-field input',
+      'Hierarchy: nombre': '.tree__name',
+      'Hierarchy: pestaña activa': '.tabs [aria-selected="true"]',
+      'Hierarchy: pestaña inactiva': '.tabs [aria-selected="false"]',
+      'Toolbar: botón': '.toolbar .btn',
+      'Toolbar: modo activo': '.mode-toggle [aria-pressed="true"]',
+      'Stage: pista': '.stage__hint',
+      'Stage: zoom': '.stage__zoom',
+    };
+    const rows = [];
+    for (const [name, selector] of Object.entries(targets)) {
+      const el = document.querySelector(selector);
+      if (!el) {
+        rows.push({ name, missing: true });
+        continue;
+      }
+      const fg = parse(getComputedStyle(el).color);
+      const bg = backgroundOf(el);
+      rows.push({ name, ratio: ratio(over(fg, bg), bg) });
+    }
+    // Colores que el Stage pinta en canvas: etiqueta del artboard y selección, sobre el fondo del Stage.
+    const root = getComputedStyle(document.documentElement);
+    const stageBg = parse(getComputedStyle(document.querySelector('.stage')).backgroundColor);
+    const css = (name) => {
+      const probe = document.createElement('i');
+      probe.style.color = root.getPropertyValue(name);
+      document.body.appendChild(probe);
+      const color = parse(getComputedStyle(probe).color);
+      probe.remove();
+      return color;
+    };
+    rows.push({ name: 'Stage (canvas): nombre del artboard (--ink-soft)', ratio: ratio(css('--ink-soft'), stageBg) });
+    rows.push({ name: 'Stage (canvas): selección y manejadores (--accent), no texto', ratio: ratio(css('--accent'), stageBg), min: 3 });
+    rows.push({ name: 'Stage (canvas): selección en Animate (--animate), no texto', ratio: ratio(css('--animate'), stageBg), min: 3 });
+    return rows;
+  });
+
+const checkContrast = async (label) => {
+  const rows = await contrast();
+  for (const row of rows) {
+    if (row.missing) {
+      check(`Contraste ${label}: ${row.name}`, false, 'el elemento no existe');
+      continue;
+    }
+    const min = row.min ?? 4.5;
+    check(`Contraste ${label}: ${row.name}`, row.ratio >= min, `${row.ratio.toFixed(2)}:1 (mínimo ${min})`);
+  }
+};
+
+// Contraste con el Timeline abierto (Animate), el Inspector, la Hierarchy, el Stage y el picker.
+await page.screenshot({ path: path.join(OUT, '16-tema-oscuro-animate.png') });
+await checkContrast('oscuro');
+await page.keyboard.press('Tab');
+await hierarchyRows().first().click();
+await swatchOf('Fill').click();
+const pickerRows = await page.evaluate(() => {
+  const parse = (value) => value.match(/[\d.]+/g).map(Number);
+  const lum = ([r, g, b]) => {
+    const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const popover = document.querySelector('.cp');
+  const bg = parse(getComputedStyle(popover).backgroundColor);
+  return ['.cp__hex', '.cp__fields .number-field input', '.cp__fields .number-field span', '.cp .segmented button[aria-pressed="false"]'].map((selector) => {
+    const el = popover.querySelector(selector);
+    const elBg = getComputedStyle(el).backgroundColor;
+    const base = /rgba\(.*, 0\)$/.test(elBg) || elBg === 'transparent' ? bg : parse(elBg);
+    return { selector, ratio: ratio(parse(getComputedStyle(el).color), base) };
+  });
+});
+for (const row of pickerRows) check(`Contraste oscuro: picker ${row.selector}`, row.ratio >= 4.5, `${row.ratio.toFixed(2)}:1`);
+await page.screenshot({ path: path.join(OUT, '18-color-picker-oscuro.png') });
+await page.keyboard.press('Escape');
+
+// Cambiar a Claro con el selector de la barra.
+await page.getByRole('button', { name: 'Theme' }).click();
+await page.getByRole('menuitemradio', { name: 'Light' }).click();
+check('El selector de la barra cambia a Claro', (await theme()) === 'light');
+check('La preferencia queda en localStorage', (await page.evaluate(() => localStorage.getItem('animador:theme'))) === 'light');
+await page.keyboard.press('Tab');
+await page.waitForTimeout(150);
+await page.screenshot({ path: path.join(OUT, '17-tema-claro-animate.png') });
+await checkContrast('claro');
+await hierarchyRows().first().click();
+await swatchOf('Fill').click();
+await page.screenshot({ path: path.join(OUT, '18-color-picker-claro.png') });
+const lightPicker = await page.evaluate(() => {
+  const popover = document.querySelector('.cp');
+  return { bg: getComputedStyle(popover).backgroundColor, hex: getComputedStyle(popover.querySelector('.cp__hex')).color };
+});
+check('Claro: el picker usa el fondo claro y texto oscuro', lightPicker.bg === 'rgb(255, 255, 255)' && lightPicker.hex !== lightPicker.bg, JSON.stringify(lightPicker));
+await page.keyboard.press('Escape');
+await page.reload();
+await page.waitForSelector('.stage canvas');
+check('Claro persiste al recargar (sin destello: data-theme ya está puesto)', (await theme()) === 'light');
+// El canvas del Stage también cambia: el color de fondo del Stage se refleja en el DOM.
+const stageLight = await page.locator('.stage').evaluate((el) => getComputedStyle(el).backgroundColor);
+await page.getByRole('button', { name: 'Theme' }).click();
+await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+const stageDark = await page.locator('.stage').evaluate((el) => getComputedStyle(el).backgroundColor);
+check('El Stage cambia de color con el tema', stageLight !== stageDark && (await theme()) === 'dark', `${stageLight} -> ${stageDark}`);
+await page.screenshot({ path: path.join(OUT, '16-tema-oscuro.png') });
+// System sigue al sistema operativo.
+await page.emulateMedia({ colorScheme: 'light' });
+await page.getByRole('button', { name: 'Theme' }).click();
+await page.getByRole('menuitemradio', { name: 'System' }).click();
+check('System con el sistema en claro usa Claro', (await theme()) === 'light');
+await page.emulateMedia({ colorScheme: 'dark' });
+await page.waitForTimeout(100);
+check('System reacciona al cambio del sistema sin recargar', (await theme()) === 'dark');
+check('La preferencia System se guarda como tal', (await page.evaluate(() => localStorage.getItem('animador:theme'))) === 'system');
+await page.reload();
+await page.waitForSelector('.stage canvas');
+check('System persiste al recargar', (await theme()) === 'dark' && (await page.evaluate(() => localStorage.getItem('animador:theme'))) === 'system');
+await page.emulateMedia({ colorScheme: null });
+
+// localStorage que falla: el tema se aplica igualmente, avisa y no revienta.
+const hostile = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+await hostile.addInitScript(() => {
+  const originalSet = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    if (key === 'animador:theme') throw new DOMException('cuota', 'QuotaExceededError');
+    return originalSet.call(this, key, value);
+  };
+  const originalGet = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (key) {
+    if (key === 'animador:theme') throw new DOMException('bloqueado', 'SecurityError');
+    return originalGet.call(this, key);
+  };
+});
+const hostilePage = await hostile.newPage();
+const hostileErrors = [];
+hostilePage.on('pageerror', (e) => hostileErrors.push(e.message));
+await hostilePage.goto(URL);
+await hostilePage.waitForSelector('.stage canvas');
+const hostileTheme = () => hostilePage.evaluate(() => document.documentElement.dataset.theme);
+check('Con localStorage bloqueado arranca en oscuro', (await hostileTheme()) === 'dark');
+await hostilePage.getByRole('button', { name: 'Theme' }).click();
+await hostilePage.getByRole('menuitemradio', { name: 'Light' }).click();
+check('Con localStorage que falla al escribir, el tema cambia igualmente y se avisa', (await hostileTheme()) === 'light' && (await hostilePage.locator('.toast').textContent()).includes('solo para esta sesión'));
+check('Sin excepciones con localStorage bloqueado', hostileErrors.length === 0, hostileErrors.join(' | '));
+await hostile.close();
 
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await writeFile(path.join(OUT, 'interacciones.log'), [...results, failed ? `FALLOS: ${failed}` : 'TODO OK'].join('\n'));
