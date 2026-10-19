@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Rgba } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
 import type { Label } from '../../ui/labels';
 
@@ -76,36 +75,6 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
         }}
       />
     </label>
-  );
-}
-
-const toHex = (c: number) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, '0');
-export const rgbaToHex = (color: Rgba) => `#${toHex(color[0])}${toHex(color[1])}${toHex(color[2])}`;
-const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
-
-/** Color + alfa en %. El selector nativo emite muchos cambios: se agrupan en un paso. */
-export function ColorField({ value, onChange, keyed }: { value: Rgba; onChange: (value: Rgba, transient: boolean) => void; keyed?: boolean }) {
-  const editing = useRef(false);
-  return (
-    <div className="color-field">
-      <input
-        type="color"
-        value={rgbaToHex(value)}
-        onFocus={() => {
-          editing.current = true;
-          editorStore.beginTransaction();
-        }}
-        onBlur={() => {
-          editing.current = false;
-          editorStore.endTransaction();
-        }}
-        onChange={(event) => onChange([...hexToRgb(event.target.value), value[3]], editing.current)}
-      />
-      <span className="color-field__hex">{rgbaToHex(value).toUpperCase()}</span>
-      <div style={{ width: 74, flex: 'none' }}>
-        <NumberField value={value[3] * 100} decimals={0} min={0} max={100} prefix="A" keyed={keyed} onChange={(alpha, transient) => onChange([value[0], value[1], value[2], alpha / 100], transient)} />
-      </div>
-    </div>
   );
 }
 

@@ -2,7 +2,8 @@ import { EASING_PRESETS } from '../../engine/easing';
 import { ARTBOARD_PRESETS } from '../../model/factory';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
-import { ColorField, FieldRow, NumberField } from './fields';
+import { ColorField } from './ColorField';
+import { FieldRow, NumberField } from './fields';
 
 /** Sin selección: propiedades del artboard activo y del archivo, como en Rive. */
 export function ArtboardInspector() {

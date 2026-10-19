@@ -1,7 +1,8 @@
 import { localBounds } from '../../model/editing';
 import type { Paint, Rgba, ShapeNode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
-import { ColorField, FieldRow, NumberField, Segmented } from './fields';
+import { ColorField } from './ColorField';
+import { FieldRow, NumberField, Segmented } from './fields';
 
 type PaintKind = Paint['kind'];
 
