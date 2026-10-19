@@ -5,12 +5,12 @@ import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
 import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
 import { alignDeltas, type AlignAction } from '../model/align';
 import {
-  addTransition,
   canConnect,
   createAnimationState,
   createInput,
   createLayer,
   createStateMachine,
+  createTransition,
   defaultCondition,
   moveInList,
   removeAnimationReferences,
@@ -389,7 +389,7 @@ export class EditorStore {
   // ---- propiedades (Design vs Animate) ----
   /** Valor que muestra el Inspector: en Animate, el evaluado en el playhead. */
   displayedValue(node: SceneNode, property: AnimatableProperty): KeyframeValue {
-    if (this.state.mode !== 'animate') return readProperty(node, property);
+    if (!this.keying) return readProperty(node, property);
     return evaluateProperty(node, this.animation, property, this.state.playheadFrame);
   }
 
@@ -687,7 +687,7 @@ export class EditorStore {
   addAnimation(): void {
     const animation = createAnimation(`Timeline ${this.artboard.animations.length + 1}`);
     this.updateArtboard((artboard) => artboard.animations.push(animation));
-    this.set({ activeAnimationId: animation.id, playheadFrame: 0, selectedKeyIds: [] });
+    this.selectAnimation(animation.id);
   }
 
   selectAnimation(animationId: string | null): void {
@@ -946,13 +946,10 @@ export class EditorStore {
       if (fromId !== toId) this.notify('No se puede: a Entry y a Any State no se llega, y de Exit no se sale', 'error');
       return null;
     }
-    let created: StateTransition | null = null;
-    this.updateLayer((draft) => {
-      created = addTransition(draft, fromId, toId);
-    });
-    const id = (created as StateTransition | null)?.id ?? null;
-    if (id) this.selectGraph({ kind: 'transition', id });
-    return id;
+    const transition = createTransition(fromId, toId);
+    this.updateLayer((draft) => draft.transitions.push(transition));
+    this.selectGraph({ kind: 'transition', id: transition.id });
+    return transition.id;
   }
 
   updateTransition(transitionId: string, patch: Partial<Omit<StateTransition, 'id' | 'fromId' | 'toId' | 'conditions'>>): void {

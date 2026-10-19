@@ -48,6 +48,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const tool = useEditor((s) => s.tool);
   const mode = useEditor((s) => s.mode);
   const selection = useEditor((s) => s.selection);
+  /** Con la State Machine en reproducción el ratón es del usuario final: dispara listeners, no edita. */
+  const smPlaying = useEditor((s) => s.smPlayback !== null);
   const drag = useRef<Drag | null>(null);
   const [artboardDraft, setArtboardDraft] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   const pen = usePenTool(tool === 'pen', viewport.zoom);
@@ -112,6 +114,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       drag.current = { kind: 'pan', start: screen, viewport };
       return;
     }
+    if (smPlaying) {
+      editorStore.stateMachinePointer('down', point);
+      return;
+    }
     if (tool === 'pen') {
       pen.pointerDown(point);
       return;
@@ -171,6 +177,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const screen = localPoint(event);
     const point = screenToArtboard(viewport, screen);
+    if (smPlaying && drag.current?.kind !== 'pan') {
+      editorStore.stateMachinePointer('move', point);
+      return;
+    }
     if (tool === 'pen') {
       pen.pointerMove(point);
       return;
@@ -239,6 +249,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (smPlaying && drag.current?.kind !== 'pan') {
+      editorStore.stateMachinePointer('up', screenToArtboard(viewport, localPoint(event)));
+      return;
+    }
     if (tool === 'pen') {
       pen.pointerUp();
       return;
@@ -282,6 +296,6 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     pen: pen.draft,
     artboardDraft,
     handleWheel,
-    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };
 }

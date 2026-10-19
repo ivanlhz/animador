@@ -7,8 +7,10 @@
 //   Allow Exit During Transition. Un trigger que ya usó una layer no vuelve a valer
 //   en esa layer el mismo frame, y todos se apagan al final del advance.
 // - La pose persiste entre frames (como el artboard mutable de Rive): Exit deja la
-//   última pose y, si la transición dura algo, lo que solo animaba el estado origen
-//   vuelve a su valor de diseño durante la mezcla.
+//   última pose y lo que solo animaba el estado origen conserva su último valor.
+// - Una transición con duración guarda los valores del momento en que empieza
+//   (AnimationReset, animation_reset_factory.cpp) y los reescribe antes de cada
+//   mezcla: origen al 100 % y destino con el peso de la mezcla, sin acumular.
 import { hitTestNode } from '../geometry/hitTest';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { walkNodes } from '../model/tree';
@@ -50,6 +52,12 @@ interface LayerRun {
   mixFrom: number;
   /** Triggers que esta layer ya gastó en el frame. */
   usedTriggers: Set<string>;
+  /**
+   * AnimationReset de Rive: valores de lo que animan el origen y el destino al
+   * empezar una transición con duración. Se reescriben antes de cada mezcla para
+   * que mezclar no acumule de un frame al siguiente.
+   */
+  baseline: Map<string, { nodeId: string; property: AnimatableProperty; value: KeyframeValue }> | null;
 }
 
 export interface LayerSnapshot {
@@ -110,6 +118,7 @@ export class StateMachineInstance {
       mix: 1,
       mixFrom: 1,
       usedTriggers: new Set(),
+      baseline: null,
     }));
   }
 
@@ -219,7 +228,18 @@ export class StateMachineInstance {
     run.transition = transition;
     run.mix = 0;
     this.updateMix(run, 0);
+    run.baseline = run.mix < 1 ? this.captureBaseline(run) : null;
     return true;
+  }
+
+  private captureBaseline(run: LayerRun): LayerRun['baseline'] {
+    const baseline: NonNullable<LayerRun['baseline']> = new Map();
+    for (const track of [...(run.from?.animation?.tracks ?? []), ...(run.current?.animation?.tracks ?? [])]) {
+      const node = this.designNodes.get(track.nodeId);
+      if (!node || !supportsProperty(node, track.property)) continue;
+      baseline.set(`${track.nodeId}|${track.property}`, { nodeId: track.nodeId, property: track.property, value: this.valueOf(track.nodeId, track.property) });
+    }
+    return baseline;
   }
 
   private allowed(transition: StateTransition, source: StateRun, run: LayerRun): boolean {
@@ -258,25 +278,20 @@ export class StateMachineInstance {
 
   private apply(): void {
     for (const run of this.layers) {
-      // Rive solo prepara el reset de lo que animaba el origen si la transición dura algo; una instantánea deja la pose.
-      const mixing = run.from !== null && run.transition !== null && this.mixSeconds(run) > 0;
-      const weight = run.mix >= 1 || !run.transition ? 1 : easeProgress(run.transition.interpolation, run.mix);
-      if (mixing && run.mix < 1) this.applyRun(run.from!, run.mixFrom >= 1 ? 1 : easeProgress(run.transition!.interpolation, run.mixFrom));
-      if (mixing) this.resetFromOnly(run, weight);
-      if (run.current) this.applyRun(run.current, weight);
-      if (run.mix >= 1) run.from = null;
+      const mixing = run.from !== null && run.transition !== null && run.mix < 1;
+      const ease = (mix: number) => (mix >= 1 || !run.transition ? 1 : easeProgress(run.transition.interpolation, mix));
+      // Orden de StateMachineLayerInstance::apply: reset, origen con mixFrom, destino con mix.
+      if (mixing) {
+        run.baseline?.forEach(({ nodeId, property, value }) => this.write(nodeId, property, value));
+        this.applyRun(run.from!, ease(run.mixFrom));
+      }
+      if (run.current) this.applyRun(run.current, ease(run.mix));
+      if (run.mix >= 1) {
+        run.from = null;
+        run.baseline = null;
+      }
     }
     this.cachedPose = null;
-  }
-
-  /** Lo que animaba el origen y no anima el destino vuelve a su valor de diseño. */
-  private resetFromOnly(run: LayerRun, weight: number): void {
-    const keyed = new Set(run.current?.animation?.tracks.map((t) => `${t.nodeId}|${t.property}`) ?? []);
-    for (const track of run.from?.animation?.tracks ?? []) {
-      const node = this.designNodes.get(track.nodeId);
-      if (!node || keyed.has(`${track.nodeId}|${track.property}`) || !supportsProperty(node, track.property)) continue;
-      this.write(track.nodeId, track.property, interpolateValue(this.valueOf(track.nodeId, track.property), readProperty(node, track.property), weight));
-    }
   }
 
   /** Artboard con la pose actual. Los nodos que la máquina no ha tocado se comparten con el diseño. */

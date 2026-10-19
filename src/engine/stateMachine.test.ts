@@ -349,7 +349,26 @@ describe('StateMachineInstance: mezcla', () => {
     expect(x(held, f)).toBeCloseTo(200);
   });
 
-  it('lo que solo anima el origen vuelve a su valor de diseño durante la mezcla', () => {
+  it('lo que solo anima el destino se mezcla desde su valor al empezar la transición, sin acumular entre frames', () => {
+    const f = fixture();
+    const go = createInput('boolean', 'go');
+    f.machine.inputs.push(go);
+    const a = f.state('A', { x: 100 });
+    const b = f.state('B', { x: 200, y: 300 });
+    f.connect(f.entry(), a);
+    f.connect(a, b, { conditions: [defaultCondition(go)], duration: { value: 1000, unit: 'ms' } });
+    const instance = new StateMachineInstance(f.artboard, f.machine);
+    instance.advance(0);
+    instance.setInput(go.id, true);
+    instance.advance(0);
+    // Diez frames hasta la mitad: lineal es 50 + (300 - 50) * 0.5 = 175; acumulando saldría más.
+    for (let i = 0; i < 10; i++) instance.advance(0.05);
+    expect(y(instance, f)).toBeCloseTo(175);
+    for (let i = 0; i < 10; i++) instance.advance(0.05);
+    expect(y(instance, f)).toBeCloseTo(300);
+  });
+
+  it('lo que solo anima el origen conserva su último valor (Rive no lo devuelve al diseño)', () => {
     const f = fixture();
     const go = createInput('boolean', 'go');
     f.machine.inputs.push(go);
@@ -359,13 +378,13 @@ describe('StateMachineInstance: mezcla', () => {
     f.connect(a, b, { conditions: [defaultCondition(go)], duration: { value: 1000, unit: 'ms' } });
     const instance = new StateMachineInstance(f.artboard, f.machine);
     instance.advance(0);
-    expect(y(instance, f)).toBe(300);
     instance.setInput(go.id, true);
     instance.advance(0);
     instance.advance(0.5);
-    expect(y(instance, f)).toBeCloseTo(175);
-    instance.advance(0.5);
-    expect(y(instance, f)).toBeCloseTo(50);
+    expect(y(instance, f)).toBe(300);
+    instance.advance(0.6);
+    expect(current(instance)).toBe(b);
+    expect(y(instance, f)).toBe(300);
   });
 
   it('una transición instantánea deja lo que animaba el origen (Rive no prepara reset sin duración)', () => {

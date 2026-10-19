@@ -214,8 +214,9 @@
         "Listener: target (nodo), evento Pointer Enter / Exit / Down / Up / Click y acciones Input Change (Boolean true, false o toggle; Number fijo; Trigger fire)",
         "Se guarda en el .anim.json con validación; un archivo sin stateMachines abre con la lista vacía; borrar una animación, un input o un nodo limpia las referencias"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "src/model/stateMachine.test.ts (12 tests), src/persistence/projectFile.test.ts (ida y vuelta, archivo antiguo sin stateMachines, transición a estado inexistente, condición con input desconocido u operador inválido, layer sin Entry, estado con animación ajena, evento desconocido); src/store/stateMachineStore.test.ts (borrar animación, input o forma limpia referencias)",
+      "notes": "El loop de un estado es el de su animación: AnimationState de Rive solo guarda animationId. duration y exitTime se guardan como número (Rive los serializa como uint: al exportar se redondean). Una condición Boolean guarda op y value; Rive codifica == false como notEqual"
     },
     {
       "id": "F19",
@@ -224,12 +225,13 @@
         "advance(dt) por layer sin React; Any State se evalúa antes que el estado actual y gana la primera transición permitida de la lista",
         "Exit Time en ms y en % con la regla de Rive (en bucle se cuenta desde la vuelta en curso); mientras dura una mezcla no se sale del estado salvo que la transición lo permita",
         "Los triggers se consumen al final del frame aunque nadie los use",
-        "Mezcla lineal (o con la interpolación de la transición) de todas las propiedades animables durante la duración; lo que solo anima el origen vuelve a su valor de diseño",
+        "Mezcla lineal (o con la interpolación de la transición) de todas las propiedades animables durante la duración, desde los valores del momento en que empieza la transición y sin acumular entre frames; lo que solo anima el origen conserva su último valor, como en Rive",
         "Varias layers: se aplican en orden y la de abajo gana en conflicto; Exit detiene la layer y deja la pose",
         "Tests de transiciones con exitTime, triggers, Any State, Exit, mezcla, dos layers y eventos de puntero"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "src/engine/stateMachine.test.ts (29 tests: Entry, Boolean, AND, seis operadores, prioridad, Any State, Any State sin reinicio, Exit, estado vacío, valores por defecto, triggers consumidos y de un solo uso, exit time en ms, en % con bucle y con speed, mezcla en ms y en %, Cubic y Hold, mezcla sin acumular entre frames (10 pasos), lo que solo anima el origen conserva su valor, transición instantánea, bloqueo durante la mezcla y Allow Exit, dos layers, Exit con otra layer viva, sin mutar el diseño, puntero)",
+      "notes": "Semántica leída en rive-runtime (state_machine_instance.cpp, state_transition.cpp y animation_reset_factory.cpp). La pose persiste entre frames como el artboard mutable de Rive. Corregido durante la fase: la primera versión mezclaba desde el valor del frame anterior (acumulaba: 291,8 en vez de 175 a media mezcla) y devolvía al diseño lo que solo animaba el origen; ninguna de las dos cosas es lo que hace Rive"
     },
     {
       "id": "F20",
@@ -239,8 +241,9 @@
         "Pointer Enter / Exit por cambio de hover, Down y Up si el puntero está dentro, Click = Down y Up sobre el mismo target",
         "Las acciones cambian los inputs al instante y la transición se toma en el siguiente advance"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "src/geometry/hitTest.test.ts (escala, giro, elipse, grupo, trazo abierto, oculto); src/engine/stateMachine.test.ts (Enter/Exit sobre la pose, Down, Up, Click, leave); src/examples/buttonExample.test.ts (borde redondeado)",
+      "notes": "Hit-testing sin canvas (polilíneas de 16 muestras por segmento y regla nonzero) para que el motor corra fuera del DOM. Se usa la geometría completa (sin Trim Path); el relleno cuenta aunque esté desactivado"
     },
     {
       "id": "F21",
@@ -253,8 +256,8 @@
         "Pestañas de Layers con +, renombrar, borrar y reordenar",
         "Tema claro y oscuro con las variables CSS del proyecto, sin tarjetas ni degradados"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "scripts/check-state-machine.mjs (+ State Machine, Graph en lugar del Timeline, arrastrar Idle al Graph, clic derecho > Add State, mover nodo, asa Entry->Idle e Idle->Hover, contador 2, Supr, transición a Entry rechazada, layers +/renombrar/reordenar/borrar, contraste en los dos temas); evidence/26-sm-graph-oscuro.png, 26-sm-graph-claro.png"
     },
     {
       "id": "F22",
@@ -264,8 +267,8 @@
         "Panel de Listeners: + crea uno con la selección de Hierarchy o del Stage como target; en el Inspector se cambia el target (lista o Use selection), el evento y las acciones",
         "El Inspector muestra el estado seleccionado (nombre, animación, speed y sus transiciones) o la transición (condiciones, duration, exit time, interpolación)"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "scripts/check-state-machine.mjs (+ Input > Boolean y renombrar, + Condition hover == true, Duration, + Listener con la capa de Hierarchy como target, Pointer Enter, + Input Change = true); src/store/stateMachineStore.test.ts; evidence/26-sm-listener.png"
     },
     {
       "id": "F23",
@@ -276,8 +279,9 @@
         "El panel de Inputs cambia valores y dispara triggers en vivo",
         "El Graph resalta el estado activo de cada layer y la transición en curso"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "scripts/check-state-machine.mjs (Play SM, ratón real sobre el botón -> Hover, Shift+Space, Pointer Down -> Press, vuelta a Hover por exit time, Pointer Exit -> Idle, checkbox hover en vivo, Fire en el panel); src/store/stateMachineStore.test.ts (Play SM, puntero, inputs en vivo, Shift+Space, Space con el Graph, editar para la reproducción); evidence/27-sm-reproduccion-creada.png, 27-sm-reproduccion-press.png, 27-sm-reproduccion-ejemplo.png",
+      "notes": "Editar el documento, deshacer o pasar a Design paran la reproducción: la instancia se construyó con el documento anterior"
     },
     {
       "id": "F24",
@@ -286,8 +290,9 @@
         "examples/boton.anim.json con animaciones Idle, Hover y Press, inputs hover (Boolean) y press (Trigger) y listeners Pointer Enter, Exit y Down sobre el botón",
         "Su Lottie de cada animación coincide con lottie-web y su máquina se prueba en el motor"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "examples/boton.anim.json y boton-idle/hover/press.lottie.json; src/examples/examples.verify.test.ts (cada animación contra lottie-web en 40 fotogramas, ida y vuelta del .anim.json); src/examples/buttonExample.test.ts",
+      "notes": "Las mezclas de hover llevan Allow Exit During Transition: sin él, un clic durante los 150 ms de la mezcla se perdía (comportamiento por defecto de Rive). Probado en rojo y en verde"
     },
     {
       "id": "F25",
@@ -296,8 +301,8 @@
         "scripts/check-state-machine.mjs crea la máquina por la interfaz, añade estados y una transición con condición, pasa el ratón sobre el botón del ejemplo y comprueba el cambio de estado; sale con código 1 si algo falla",
         "Capturas del Graph en los dos temas y del modo de reproducción en evidence/"
       ],
-      "status": "in_progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "node scripts/check-state-machine.mjs con ANIMADOR_URL=http://127.0.0.1:5281/: 41 comprobaciones, código 0 (y check-interactions.mjs sigue en 168 OK, screenshots.mjs y capture-hierarchy.mjs a 0); evidence/26-*.png y 27-*.png"
     },
     {
       "id": "F10",
@@ -310,5 +315,5 @@
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
-  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs y node scripts/capture-hierarchy.mjs: salen con código 1 si falla alguna comprobación"
+  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs y node scripts/check-state-machine.mjs: salen con código 1 si falla alguna comprobación"
 }

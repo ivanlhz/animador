@@ -8,6 +8,8 @@ import { Sidebar } from './features/sidebar/Sidebar';
 import { Stage } from './features/stage/Stage';
 import { Inspector } from './features/inspector/Inspector';
 import { Timeline } from './features/timeline/Timeline';
+import { StateMachinePanel } from './features/stateMachine/StateMachinePanel';
+import { useStateMachinePlayback } from './features/stateMachine/useStateMachinePlayback';
 import { Dialogs } from './features/dialogs/Dialogs';
 import { NoticeToast } from './features/notices/NoticeToast';
 import { useEditor } from './store/useEditor';
@@ -17,8 +19,10 @@ export function App() {
   useKeyboardShortcuts();
   useAutosave();
   usePlayback();
+  useStateMachinePlayback();
   useFileShortcuts();
   const mode = useEditor((s) => s.mode);
+  const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
 
   const style = {
     '--toolbar-height': `${LAYOUT.toolbarHeight}px`,
@@ -33,7 +37,7 @@ export function App() {
       <Sidebar />
       <Stage />
       <Inspector />
-      {mode === 'animate' && <Timeline />}
+      {mode === 'animate' && (graphOpen ? <StateMachinePanel /> : <Timeline />)}
       <Dialogs />
       <NoticeToast />
     </div>

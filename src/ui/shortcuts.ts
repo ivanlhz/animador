@@ -143,4 +143,5 @@ export const MISSING_SHORTCUTS = [
   'Shift+F3 Graph Editor, F9 Cubic Value y F10 Elastic',
   'Origin (Alt+W/S/A/D/H/V) y Distribute, que en Rive no tiene atajo documentado',
   'Enter para editar vértices de una forma existente',
+  'Ctrl+M para desactivar una layer de State Machine',
 ];

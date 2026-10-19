@@ -28,14 +28,18 @@ const CURSORS: Partial<Record<ToolId, string>> = {
   translate: 'move',
 };
 
+const NO_SELECTION: string[] = [];
+
 export function Stage() {
   const artboard = useDisplayedArtboard();
   const viewport = useEditor((s) => s.viewport);
   const selection = useEditor((s) => s.selection);
   const mode = useEditor((s) => s.mode);
   const tool = useEditor((s) => s.tool);
+  const smPlaying = useEditor((s) => s.smPlayback !== null);
+  const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
   const interaction = useStageInteraction(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection, mode, tool, pen: interaction.pen, artboardDraft: interaction.artboardDraft });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, artboardDraft: interaction.artboardDraft });
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -49,11 +53,18 @@ export function Stage() {
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [canvasRef, handleWheel]);
 
-  const hint = TOOL_HINTS[tool] ?? (mode === 'animate' ? 'Animate: mover, girar o escalar crea keys en el playhead' : 'Clic para seleccionar. Ctrl+clic: Deep Select. Ctrl+rueda: zoom. Botón derecho: desplazar');
+  const hint = smPlaying
+    ? 'State Machine en reproducción: el ratón dispara los listeners. Shift+Space para parar'
+    : (TOOL_HINTS[tool] ??
+      (graphOpen
+        ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
+        : mode === 'animate'
+          ? 'Animate: mover, girar o escalar crea keys en el playhead'
+          : 'Clic para seleccionar. Ctrl+clic: Deep Select. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
     <main className="stage" aria-label="Stage">
-      <canvas ref={canvasRef} style={{ cursor: CURSORS[tool] ?? 'default' }} {...interaction.handlers} />
+      <canvas ref={canvasRef} data-sm-playing={smPlaying || undefined} style={{ cursor: smPlaying ? 'default' : CURSORS[tool] ?? 'default' }} {...interaction.handlers} />
       <div className="stage__hint">{hint}</div>
       <div className="stage__zoom">{Math.round(viewport.zoom * 100)} %</div>
     </main>

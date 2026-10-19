@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "examples": "vite-node scripts/build-examples.ts",
     "screenshots": "node scripts/screenshots.mjs",
-    "check:ui": "node scripts/check-interactions.mjs"
+    "check:ui": "node scripts/check-interactions.mjs",
+    "check:sm": "node scripts/check-state-machine.mjs"
   },
   "dependencies": {
     "lottie-web": "^5.13.0",

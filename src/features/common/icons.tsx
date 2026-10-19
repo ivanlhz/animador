@@ -39,6 +39,14 @@ const PATHS = {
   unlink: 'M9 15l-1.2 1.2a4 4 0 0 1-5.7-5.7l3-3A4 4 0 0 1 11 7.4M15 9l1.2-1.2a4 4 0 0 1 5.7 5.7l-3 3A4 4 0 0 1 13 16.6M8 3v2M3 8h2M16 21v-2M21 16h-2',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   unlock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.6-1.6',
+  timeline: 'M4 6h16M4 12h10M4 18h13M17 10l3 2-3 2',
+  stateMachine: 'M3 5h7v5H3zM14 14h7v5h-7zM10 7.5h4a2 2 0 0 1 2 2V14M14 12l2 2 2-2',
+  arrowUp: 'M12 19V5M6 11l6-6 6 6',
+  arrowDown: 'M12 5v14M6 13l6 6 6-6',
+  arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
+  arrowRight: 'M5 12h14M13 6l6 6-6 6',
+  stop: 'M6 6h12v12H6z',
+  bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

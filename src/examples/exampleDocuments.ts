@@ -1,10 +1,11 @@
-// Tres documentos de ejemplo construidos con la API del modelo y los presets.
+// Documentos de ejemplo construidos con la API del modelo y los presets.
 // scripts/build-examples.ts los guarda en examples/ (.anim.json y Lottie).
 import { EASING_PRESETS } from '../engine/easing';
 import { importSvg } from '../importers/svgImport';
-import { createAnimation, createArtboard, createId, createShape } from '../model/factory';
+import { createAnimation, createArtboard, createGroup, createId, createShape } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
-import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue } from '../model/types';
+import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
+import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, Rgba, StateTransition, TransitionCondition } from '../model/types';
 import { applyPreset } from '../presets/animationPresets';
 
 const ease = (id: string): Interpolation => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
@@ -116,8 +117,82 @@ export function successExample(): AnimDocument {
   return document;
 }
 
+const BLUE: Rgba = [0.15, 0.39, 0.92, 1];
+const BLUE_HOVER: Rgba = [0.24, 0.52, 0.98, 1];
+const BLUE_PRESS: Rgba = [0.1, 0.27, 0.7, 1];
+
+/**
+ * Botón interactivo (tutoriales "Interactive Animated Button" y "Interactive Menu"
+ * de Rive): Idle, Hover y Press, inputs hover (Boolean) y press (Trigger) y
+ * listeners Pointer Enter, Exit y Down sobre el botón.
+ */
+export function interactiveButtonExample(): AnimDocument {
+  const artboard = createArtboard('Botón', 360, 240);
+  artboard.background = [0.96, 0.97, 0.98, 1];
+  const background = createShape({ kind: 'rectangle', width: 200, height: 64, cornerRadius: 32 }, {}, 'Fondo');
+  background.fill.paint = { kind: 'solid', color: BLUE };
+  const arrow = createShape(
+    { kind: 'path', paths: [{ vertices: [[-7, -11], [5, 0], [-7, 11]], inTangents: [[0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0]], closed: false }] },
+    { x: 2 },
+    'Flecha',
+  );
+  arrow.fill.enabled = false;
+  arrow.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 1, 1, 1] }, width: 5, cap: 'round', join: 'round' };
+  const button = createGroup([background, arrow], { x: 180, y: 120 }, 'Botón');
+  artboard.children.push(button);
+
+  const scale = (animation: Animation, frame: number, value: number, interpolation?: Interpolation) => {
+    key(animation, button.id, 'scaleX', frame, value, interpolation);
+    key(animation, button.id, 'scaleY', frame, value, interpolation);
+  };
+  const idle = createAnimation('Idle', { durationFrames: 120, loop: 'loop' });
+  scale(idle, 0, 1, ease('easeInOut'));
+  scale(idle, 60, 1.02, ease('easeInOut'));
+  scale(idle, 120, 1);
+  key(idle, background.id, 'fillColor', 0, BLUE);
+  const hover = createAnimation('Hover', { durationFrames: 18, loop: 'oneShot' });
+  scale(hover, 0, 1, ease('easeOut'));
+  scale(hover, 18, 1.08);
+  key(hover, background.id, 'fillColor', 0, BLUE, ease('easeOut'));
+  key(hover, background.id, 'fillColor', 18, BLUE_HOVER);
+  const press = createAnimation('Press', { durationFrames: 24, loop: 'oneShot' });
+  scale(press, 0, 1.08, ease('easeOut'));
+  scale(press, 6, 0.92, ease('backOut'));
+  scale(press, 24, 1.08);
+  key(press, background.id, 'fillColor', 0, BLUE_HOVER, ease('easeOut'));
+  key(press, background.id, 'fillColor', 6, BLUE_PRESS, ease('easeInOut'));
+  key(press, background.id, 'fillColor', 24, BLUE_HOVER);
+  artboard.animations.push(idle, hover, press);
+
+  const machine = createStateMachine('Botón');
+  const layer = machine.layers[0];
+  const hoverInput = createInput('boolean', 'hover');
+  const pressInput = createInput('trigger', 'press');
+  machine.inputs.push(hoverInput, pressInput);
+  const idleState = createAnimationState(idle.id, 'Idle', [240, 60]);
+  const hoverState = createAnimationState(hover.id, 'Hover', [480, 60]);
+  const pressState = createAnimationState(press.id, 'Press', [360, 200]);
+  layer.states.push(idleState, hoverState, pressState);
+  const isHover = (value: boolean): TransitionCondition => ({ ...defaultCondition(hoverInput), value });
+  const connect = (fromId: string, toId: string, patch: Partial<StateTransition>) => Object.assign(addTransition(layer, fromId, toId)!, patch);
+  connect(fixedState(layer, 'entry').id, idleState.id, {});
+  connect(idleState.id, hoverState.id, { conditions: [isHover(true)], duration: { value: 150, unit: 'ms' }, allowExitDuringTransition: true });
+  connect(hoverState.id, idleState.id, { conditions: [isHover(false)], duration: { value: 200, unit: 'ms' }, allowExitDuringTransition: true });
+  connect(fixedState(layer, 'anyState').id, pressState.id, { conditions: [defaultCondition(pressInput)] });
+  connect(pressState.id, hoverState.id, { conditions: [isHover(true)], exitTime: { value: 100, unit: 'percent' } });
+  connect(pressState.id, idleState.id, { conditions: [isHover(false)], exitTime: { value: 100, unit: 'percent' }, duration: { value: 200, unit: 'ms' }, allowExitDuringTransition: true });
+  machine.listeners.push(
+    { id: createId('listener'), name: 'Hover in', targetId: button.id, event: 'pointerEnter', actions: [{ id: createId('action'), inputId: hoverInput.id, type: 'setBoolean', value: true }] },
+    { id: createId('listener'), name: 'Hover out', targetId: button.id, event: 'pointerExit', actions: [{ id: createId('action'), inputId: hoverInput.id, type: 'setBoolean', value: false }] },
+    { id: createId('listener'), name: 'Press', targetId: button.id, event: 'pointerDown', actions: [{ id: createId('action'), inputId: pressInput.id, type: 'fireTrigger' }] },
+  );
+  artboard.stateMachines.push(machine);
+  return { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+}
+
 export const EXAMPLES = [
   { file: 'me-gusta', build: likeButtonExample },
   { file: 'cargando', build: loaderExample },
   { file: 'exito', build: successExample },
+  { file: 'boton', build: interactiveButtonExample },
 ] as const;

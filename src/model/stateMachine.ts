@@ -74,16 +74,14 @@ export function canConnect(layer: StateMachineLayer, fromId: string, toId: strin
   return from.kind !== 'exit' && to.kind !== 'entry' && to.kind !== 'anyState';
 }
 
+/** Transición sin condiciones, inmediata y Linear (los valores por defecto de Rive). */
+export function createTransition(fromId: string, toId: string): StateTransition {
+  return { id: createId('transition'), fromId, toId, conditions: [], duration: { value: 0, unit: 'ms' }, interpolation: { type: 'linear' } };
+}
+
 export function addTransition(layer: StateMachineLayer, fromId: string, toId: string): StateTransition | null {
   if (!canConnect(layer, fromId, toId)) return null;
-  const transition: StateTransition = {
-    id: createId('transition'),
-    fromId,
-    toId,
-    conditions: [],
-    duration: { value: 0, unit: 'ms' },
-    interpolation: { type: 'linear' },
-  };
+  const transition = createTransition(fromId, toId);
   layer.transitions.push(transition);
   return transition;
 }
