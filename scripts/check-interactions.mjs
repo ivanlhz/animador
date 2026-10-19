@@ -47,6 +47,8 @@ await page.goto(URL);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForSelector('.stage canvas');
+const tabs = await page.getByRole('tab').allTextContents();
+check('Pestañas de la Sidebar en el orden de Rive', tabs.join(',') === 'Hierarchy,Assets,Animations', tabs.join(','));
 const box = await page.locator('.stage canvas').boundingBox();
 const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 

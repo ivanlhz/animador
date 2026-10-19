@@ -5,10 +5,11 @@ import { AnimationsPanel } from './AnimationsPanel';
 import { AssetsPanel } from './AssetsPanel';
 import { HierarchyPanel } from './HierarchyPanel';
 
+// Orden de Rive (Hierarchy, Data, Assets, Animations); Data no existe en el MVP.
 const TABS: { id: SidebarTab; label: LabelId }[] = [
   { id: 'hierarchy', label: 'hierarchy' },
-  { id: 'animations', label: 'animations' },
   { id: 'assets', label: 'assets' },
+  { id: 'animations', label: 'animations' },
 ];
 
 export function Sidebar() {
