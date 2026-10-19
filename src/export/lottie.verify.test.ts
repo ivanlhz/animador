@@ -76,6 +76,43 @@ function rectangle(overrides: Partial<ShapeNode['transform']> = {}): ShapeNode {
   return createShape({ kind: 'rectangle', width: 80, height: 40, cornerRadius: 8 }, { x: 100, y: 100, ...overrides });
 }
 
+/** Longitud recortada y punto de arranque del trazo: motor propio contra lottie-web. */
+function expectTrimMatches(artboard: Artboard, animation: Animation, shapeIds: string[], frames: number[]): void {
+  for (const frame of frames) {
+    probe!.goTo(frame);
+    const resolved = resolveArtboard(artboard, animation, sourceFrame(animation, frame));
+    for (const id of shapeIds) {
+      const shape = locateNode(resolved, id)!.node as ShapeNode;
+      const ours = trimPaths(geometryToPaths(shape.geometry), shape.trim);
+      const ourLength = ours.reduce((sum, path) => sum + pathLength(path), 0);
+      const lottieSegments = parseLottiePathData(probe!.pathDataOf(id, 'stroke')).flat();
+      const lottieLength = lottieSegments.reduce(
+        (sum, [p0, c1, c2, p3]) => sum + pathLength({ vertices: [p0, p3], inTangents: [[0, 0], [c2[0] - p3[0], c2[1] - p3[1]]], outTangents: [[c1[0] - p0[0], c1[1] - p0[1]], [0, 0]], closed: false }),
+        0,
+      );
+      expect(Math.abs(lottieLength - ourLength), `${shape.name} frame ${frame}: lottie=${lottieLength} motor=${ourLength}`).toBeLessThan(Math.max(0.5, ourLength * 0.01));
+      if (ours.length === 0 || ourLength < 0.5) continue;
+      // El punto inicial también debe coincidir: mismo arranque y mismo sentido.
+      const ourStart = pathSegments(ours[0])[0][0];
+      const lottieStart = lottieSegments[0][0];
+      expect(Math.hypot(ourStart[0] - lottieStart[0], ourStart[1] - lottieStart[1]), `${shape.name} inicio frame ${frame}`).toBeLessThan(1);
+    }
+  }
+}
+
+/** Color y alfa del relleno sólido animado: motor propio contra lottie-web. */
+function expectFillMatches(artboard: Artboard, animation: Animation, shapeId: string, frames: number[]): void {
+  for (const frame of frames) {
+    probe!.goTo(frame);
+    const shape = locateNode(resolveArtboard(artboard, animation, sourceFrame(animation, frame)), shapeId)!.node as ShapeNode;
+    if (shape.fill.paint.kind !== 'solid') throw new Error('se esperaba relleno sólido');
+    const color = shape.fill.paint.color;
+    const lottie = probe!.paintOf(shapeId, 'fill');
+    lottie.rgb.forEach((channel, i) => expect(Math.abs(channel - color[i] * 255), `frame ${frame} canal ${i}`).toBeLessThanOrEqual(1.5));
+    expect(lottie.opacity, `frame ${frame} alfa`).toBeCloseTo(color[3], 2);
+  }
+}
+
 describe('Lottie exportado contra lottie-web', () => {
   it('posición, escala, rotación y opacidad con Linear, Cubic, Hold y Back', async () => {
     const artboard = createArtboard('Prueba', 300, 300);
@@ -220,21 +257,7 @@ describe('Lottie exportado contra lottie-web', () => {
       );
     }
     probe = await probeLottie(exportLottie(artboard, animation));
-    for (const frame of [3, 10, 15, 22, 29]) {
-      probe.goTo(frame);
-      const resolved = resolveArtboard(artboard, animation, frame);
-      for (const shape of resolved.children as ShapeNode[]) {
-        const ours = trimPaths(geometryToPaths(shape.geometry), shape.trim);
-        const ourLength = ours.reduce((sum, path) => sum + pathLength(path), 0);
-        const lottieSegments = parseLottiePathData(probe.pathDataOf(shape.id, 'stroke')).flat();
-        const lottieLength = lottieSegments.reduce((sum, segment) => sum + pathLength({ vertices: [segment[0], segment[3]], inTangents: [[0, 0], [segment[2][0] - segment[3][0], segment[2][1] - segment[3][1]]], outTangents: [[segment[1][0] - segment[0][0], segment[1][1] - segment[0][1]], [0, 0]], closed: false }), 0);
-        expect(Math.abs(lottieLength - ourLength), `${shape.name} frame ${frame}`).toBeLessThan(Math.max(0.5, ourLength * 0.01));
-        // El punto inicial también debe coincidir: mismo arranque y mismo sentido.
-        const ourStart = pathSegments(ours[0])[0][0];
-        const lottieStart = lottieSegments[0][0];
-        expect(Math.hypot(ourStart[0] - lottieStart[0], ourStart[1] - lottieStart[1]), `${shape.name} inicio frame ${frame}`).toBeLessThan(1);
-      }
-    }
+    expectTrimMatches(artboard, animation, shapes.map((shape) => shape.id), [3, 10, 15, 22, 29]);
   });
 
   it('las primitivas tienen la misma geometría que en lottie-web', async () => {
@@ -266,5 +289,12 @@ describe('Lottie exportado contra lottie-web', () => {
     const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId, target: 'new', playheadFrame: 0 });
     const animation = artboard.animations.find((a) => a.id === animationId)!;
     await compareTransforms(artboard, animation, [shape.id]);
+    // Los presets que tocan Trim Path o el color también se comparan en eso, no solo en transformaciones.
+    const animated = new Set(animation.tracks.map((track) => track.property));
+    const frames = sampleFrames(animation);
+    if (animated.has('trimStart') || animated.has('trimEnd') || animated.has('trimOffset')) {
+      expectTrimMatches(artboard, animation, [shape.id], frames);
+    }
+    if (animated.has('fillColor')) expectFillMatches(artboard, animation, shape.id, frames);
   });
 });
