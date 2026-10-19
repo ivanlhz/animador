@@ -47,6 +47,31 @@ export function collectNodeIds(nodes: SceneNode[]): Set<string> {
   return ids;
 }
 
+/**
+ * Ids de las filas de Hierarchy tal y como se ven, de arriba abajo: lo que se
+ * pinta encima va primero y los hijos de un grupo plegado no cuentan.
+ */
+export function visibleNodeIds(artboard: Artboard, collapsed: ReadonlySet<string>): string[] {
+  const ids: string[] = [];
+  const visit = (nodes: SceneNode[]) => {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const node = nodes[i];
+      ids.push(node.id);
+      if (node.type === 'group' && !collapsed.has(node.id)) visit(node.children);
+    }
+  };
+  visit(artboard.children);
+  return ids;
+}
+
+/** Filas entre dos ids (ambos incluidos, en el orden de la lista); null si alguno no está en ella. */
+export function rangeBetween(order: readonly string[], from: string, to: string): string[] | null {
+  const a = order.indexOf(from);
+  const b = order.indexOf(to);
+  if (a < 0 || b < 0) return null;
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
 /** Ids de los nodos bloqueados, por sí mismos o porque algún grupo ancestro lo está. */
 export function lockedNodeIds(artboard: Artboard): Set<string> {
   const ids = new Set<string>();

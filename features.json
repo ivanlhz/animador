@@ -178,13 +178,14 @@
       "name": "Hierarchy como árbol de capas",
       "acceptance": [
         "Filas planas con guías de sangría, triángulo de plegado, ojo y candado que aparecen al hover",
-        "Selección múltiple con Shift y Ctrl, y indicador de arrastre superpuesto (línea entre filas, contorno sobre un grupo) con imagen de arrastre limpia",
+        "Selección múltiple: Ctrl+clic añade o quita una fila, Shift+clic selecciona el rango visible desde el ancla (la última fila pulsada, que fija el clic simple) siguiendo el orden de la lista y saltando las filas de grupos plegados, y Ctrl+Shift+clic suma el rango. La lógica vive en el store (clickLayer) y en el hook useHierarchySelection; el componente solo pinta",
+        "Indicador de arrastre superpuesto (línea entre filas, contorno sobre un grupo) con imagen de arrastre limpia",
         "Una capa oculta se distingue por el icono de ojo tachado y un nombre atenuado con el color del tema (>= 4.5:1 en claro y oscuro, sin opacity)",
         "El candado de un hijo bloqueado por su grupo está desactivado y su title explica que lo bloquea el grupo: no guarda un locked propio invisible",
         "Esc en el menú contextual lo cierra sin ejecutar Seleccionar padre"
       ],
       "status": "done",
-      "evidence": "src/features/sidebar/HierarchyContextMenu.test.tsx; src/store/editorStore.test.ts (candado heredado); check-interactions.mjs; node scripts/capture-hierarchy.mjs (sale con código 1 si falla); evidence/24-jerarquia-*.png (reposo, hover, selección múltiple y arrastre, en los dos temas)"
+      "evidence": "src/features/sidebar/HierarchyContextMenu.test.tsx; src/store/editorStore.test.ts (candado heredado y selección por rango: hacia arriba, hacia abajo, cruzando grupos y con plegados); check-interactions.mjs; node scripts/capture-hierarchy.mjs (sale con código 1 si falla); evidence/24-jerarquia-*.png (reposo, hover, selección múltiple y arrastre, en los dos temas)"
     },
     {
       "id": "F17",

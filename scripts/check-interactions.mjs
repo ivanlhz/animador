@@ -369,7 +369,7 @@ await page.screenshot({ path: path.join(OUT, '19-candado-oscuro.png') });
 // Grupo bloqueado: sus hijos quedan bloqueados.
 await medioRow.getByRole('button', { name: 'Desbloquear' }).click();
 await rowNamed('Izq').click();
-await rowNamed('Der').click({ modifiers: ['Shift'] });
+await rowNamed('Der').click({ modifiers: ['Control'] });
 await page.keyboard.press('Control+KeyG');
 const lockedGroupRow = page.locator('.tree__row', { hasText: 'Group' });
 await lockedGroupRow.getByRole('button', { name: 'Bloquear' }).click();
@@ -657,6 +657,38 @@ for (const theme of ['dark', 'light']) {
   check(`Nombre de capa oculta en tema ${theme}: contraste >= 4.5:1 sin opacity`, ratio >= 4.5 && opacity === '1', `${ratio.toFixed(2)}:1, opacity=${opacity}`);
 }
 await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+
+// ---------------- 4d. Selección por rango en Hierarchy ----------------
+await fresh();
+s = await stageBox();
+for (const [i, name] of ['A', 'B', 'C', 'D'].entries()) {
+  await place(i % 2 ? 'KeyO' : 'KeyR', -150 + i * 100);
+  await renameFirstRow(name);
+}
+const selectedRows = async () => (await page.locator('.tree__row--selected:not(.tree__row--artboard) .tree__name').allTextContents()).map((t) => t.trim()).sort().join('');
+await rowNamed('D').click();
+await rowNamed('B').click({ modifiers: ['Shift'] });
+check('Shift+clic selecciona el rango visible hacia abajo (D..B)', (await selectedRows()) === 'BCD', await selectedRows());
+await rowNamed('A').click({ modifiers: ['Control'] });
+check('Ctrl+clic añade una fila a la selección', (await selectedRows()) === 'ABCD', await selectedRows());
+await rowNamed('B').click({ modifiers: ['Control'] });
+check('Ctrl+clic sobre una seleccionada la quita', (await selectedRows()) === 'ACD', await selectedRows());
+await rowNamed('A').click();
+await rowNamed('C').click({ modifiers: ['Shift'] });
+check('Shift+clic hacia arriba (A..C) y el clic simple fijó el ancla', (await selectedRows()) === 'ABC', await selectedRows());
+await rowNamed('D').click({ modifiers: ['Shift'] });
+check('Un segundo Shift+clic parte del mismo ancla (A..D)', (await selectedRows()) === 'ABCD', await selectedRows());
+// Con un grupo plegado, el rango salta sus hijos.
+await rowNamed('B').click();
+await rowNamed('C').click({ modifiers: ['Shift'] });
+await page.keyboard.press('Control+KeyG');
+await rowNamed('A').click();
+const rangeGroupRow = page.locator('.tree__row', { hasText: 'Group' });
+await rangeGroupRow.getByRole('button', { name: 'Contraer' }).click();
+await rowNamed('D').click();
+await rowNamed('A').click({ modifiers: ['Shift'] });
+check('Con el grupo plegado el rango no incluye a sus hijos (D, Group, A)', (await selectedRows()) === 'ADGroup', await selectedRows());
+await rangeGroupRow.getByRole('button', { name: 'Expandir' }).click();
 
 // ---------------- 5. Tema ----------------
 await fresh();

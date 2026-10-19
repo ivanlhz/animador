@@ -7,7 +7,7 @@ import { createAnimation, createArtboard, createDocument, createId, createShape 
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
-import { findNode, locateNode, lockedNodeIds, moveNodeTo, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
+import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
@@ -50,6 +50,8 @@ export interface EditorState {
   history: History<AnimDocument>;
   activeArtboardId: string;
   selection: string[];
+  /** Última fila de Hierarchy pulsada: origen del rango con Shift+clic. */
+  selectionAnchor: string | null;
   mode: EditorMode;
   tool: ToolId;
   activeAnimationId: string | null;
@@ -85,6 +87,7 @@ export class EditorStore {
       history: createHistory(document),
       activeArtboardId: artboard.id,
       selection: [],
+      selectionAnchor: null,
       mode: 'design',
       tool: 'select',
       activeAnimationId: artboard.animations[0]?.id ?? null,
@@ -233,11 +236,26 @@ export class EditorStore {
   }
 
   select(ids: string[]): void {
-    this.set({ selection: ids });
+    this.set({ selection: ids, selectionAnchor: ids[ids.length - 1] ?? null });
   }
 
   toggleSelection(id: string): void {
     const selection = this.state.selection.includes(id) ? this.state.selection.filter((s) => s !== id) : [...this.state.selection, id];
+    this.set({ selection, selectionAnchor: id });
+  }
+
+  /**
+   * Clic en una fila de Hierarchy. `visibleIds` es el orden en pantalla (sin las
+   * filas plegadas). replace: clic simple, fija el ancla. toggle: Ctrl+clic.
+   * range: Shift+clic, del ancla a la fila (con `add` se suma a la selección
+   * en vez de sustituirla). Sin ancla visible, un rango se comporta como clic simple.
+   */
+  clickLayer(id: string, mode: 'replace' | 'toggle' | 'range', visibleIds: readonly string[], add = false): void {
+    if (mode === 'toggle') return this.toggleSelection(id);
+    const anchor = this.state.selectionAnchor;
+    const range = mode === 'range' && anchor ? rangeBetween(visibleIds, anchor, id) : null;
+    if (!range) return this.select([id]);
+    const selection = add ? [...this.state.selection, ...range.filter((r) => !this.state.selection.includes(r))] : range;
     this.set({ selection });
   }
 

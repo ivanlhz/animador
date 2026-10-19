@@ -5,6 +5,7 @@ import type { SceneNode } from '../../model/types';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { Icon } from '../common/icons';
 import { TAIL_DROP, useHierarchyDrag } from './useHierarchyDrag';
+import { useHierarchySelection } from './useHierarchySelection';
 
 const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', path: 'pen' } as const;
 
@@ -56,10 +57,7 @@ export function HierarchyPanel() {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const drag = useHierarchyDrag();
 
-  const onSelect = (event: MouseEvent, nodeId: string) => {
-    if (event.shiftKey || event.ctrlKey || event.metaKey) editorStore.toggleSelection(nodeId);
-    else editorStore.select([nodeId]);
-  };
+  const onSelect = useHierarchySelection(collapsed);
 
   const onContextMenu = (event: MouseEvent, nodeId: string) => {
     event.preventDefault();

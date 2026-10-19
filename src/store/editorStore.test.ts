@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyToPoint } from '../geometry/matrix';
-import { findNode, lockedNodeIds } from '../model/tree';
+import { findNode, lockedNodeIds, visibleNodeIds } from '../model/tree';
 import { parseProject, serializeProject } from '../persistence/projectFile';
 import { worldMatrixOf } from '../render/scene';
 import { SHORTCUTS } from '../ui/shortcuts';
@@ -464,5 +464,93 @@ describe('candado heredado', () => {
     expect(lockedNodeIds(store.artboard).size).toBe(0);
     store.toggleLock(a);
     expect(findNode(store.artboard, a)!.locked).toBe(true);
+  });
+});
+
+describe('selección por rango en Hierarchy', () => {
+  /** Arriba abajo en Hierarchy: E, D, G{C, B}, A (G agrupa B y C). */
+  function scene() {
+    const store = new EditorStore();
+    const add = (name: string) => {
+      const id = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {});
+      store.renameNode(id, name);
+      return id;
+    };
+    const A = add('A');
+    const B = add('B');
+    const C = add('C');
+    store.select([B, C]);
+    store.groupSelection();
+    const G = store.getState().selection[0];
+    store.renameNode(G, 'G');
+    const D = add('D');
+    const E = add('E');
+    const visible = (collapsed: string[] = []) => visibleNodeIds(store.artboard, new Set(collapsed));
+    return { store, ids: { A, B, C, G, D, E }, visible };
+  }
+  const names = (store: EditorStore) => store.getState().selection.map((id) => findNode(store.artboard, id)!.name).sort().join('');
+
+  it('el orden visible es de arriba abajo y salta los hijos de un grupo plegado', () => {
+    const { ids, visible, store } = scene();
+    expect(visible().map((id) => findNode(store.artboard, id)!.name).join('')).toBe('EDGCBA');
+    expect(visible([ids.G]).map((id) => findNode(store.artboard, id)!.name).join('')).toBe('EDGA');
+  });
+
+  it('Shift+clic hacia abajo selecciona del ancla a la fila', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.E, 'replace', []);
+    store.clickLayer(ids.G, 'range', visible());
+    expect(names(store)).toBe('DEG');
+  });
+
+  it('Shift+clic hacia arriba selecciona el mismo rango al revés', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.A, 'replace', []);
+    store.clickLayer(ids.D, 'range', visible());
+    expect(names(store)).toBe('ABCDG');
+  });
+
+  it('cruza grupos: incluye el grupo y sus hijos visibles', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.D, 'replace', []);
+    store.clickLayer(ids.B, 'range', visible());
+    expect(names(store)).toBe('BCDG');
+  });
+
+  it('con el grupo plegado el rango no cuenta sus hijos', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.E, 'replace', []);
+    store.clickLayer(ids.A, 'range', visible([ids.G]));
+    expect(names(store)).toBe('ADEG');
+    expect(store.getState().selection).not.toContain(ids.B);
+  });
+
+  it('un rango no mueve el ancla: el siguiente rango parte del mismo clic', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.E, 'replace', []);
+    store.clickLayer(ids.G, 'range', visible());
+    store.clickLayer(ids.D, 'range', visible());
+    expect(names(store)).toBe('DE');
+  });
+
+  it('Ctrl+clic añade o quita y fija el ancla; Ctrl+Shift suma el rango', () => {
+    const { store, ids, visible } = scene();
+    store.clickLayer(ids.E, 'replace', []);
+    store.clickLayer(ids.A, 'toggle', []);
+    store.clickLayer(ids.E, 'toggle', []);
+    expect(names(store)).toBe('A');
+    store.clickLayer(ids.D, 'toggle', []);
+    store.clickLayer(ids.E, 'range', visible(), true);
+    expect(names(store)).toBe('ADE');
+  });
+
+  it('sin ancla, o con el ancla plegada, el rango es un clic simple', () => {
+    const { store, ids, visible } = scene();
+    store.select([]);
+    store.clickLayer(ids.D, 'range', visible());
+    expect(names(store)).toBe('D');
+    store.clickLayer(ids.B, 'replace', []);
+    store.clickLayer(ids.E, 'range', visible([ids.G]));
+    expect(names(store)).toBe('E');
   });
 });
