@@ -6,11 +6,9 @@ import { lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import type { EditorMode, ToolId, Viewport } from '../../store/editorStore';
 import { computeGizmo, viewMatrix } from './stageGeometry';
+import { canvasPalette } from '../../ui/theme';
 import type { PenDraft } from './usePenTool';
 
-const ACCENT = '#2563eb';
-const ANIMATE_ACCENT = '#ef4444';
-const LOCKED = '#9ca3af';
 
 export interface OverlayInput {
   artboard: Artboard;
@@ -30,11 +28,11 @@ function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string
   ctx.strokeRect(x - 4, y - 4, 8, 8);
 }
 
-function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix): void {
+function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, accent: string): void {
   if (pen.vertices.length === 0) return;
   const toScreen = (p: Vec2) => applyToPoint(view, p);
   const path = { vertices: pen.vertices, inTangents: pen.inTangents, outTangents: pen.outTangents, closed: false };
-  ctx.strokeStyle = ACCENT;
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   const first = toScreen(pen.vertices[0]);
@@ -66,19 +64,20 @@ function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix): vo
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(to[0], to[1], 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = ACCENT;
+    ctx.fillStyle = accent;
     ctx.fill();
   }
-  pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : ACCENT));
+  pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : accent));
 }
 
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput): void {
   const { artboard, viewport, selection, mode } = input;
   const view = viewMatrix(viewport);
-  const color = mode === 'animate' ? ANIMATE_ACCENT : ACCENT;
+  const palette = canvasPalette();
+  const color = mode === 'animate' ? palette.animate : palette.accent;
 
   // Nombre del artboard encima, como en el Stage de Rive.
-  ctx.fillStyle = '#4b5563';
+  ctx.fillStyle = palette.inkSoft;
   ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
   ctx.fillText(`${artboard.name}  ${artboard.width}×${artboard.height}`, viewport.panX, viewport.panY - 10);
 
@@ -89,7 +88,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     const isPrimary = index === selection.length - 1;
     const isLocked = locked.has(id);
     if (gizmo.outline.length) {
-      ctx.strokeStyle = isLocked ? LOCKED : color;
+      ctx.strokeStyle = isLocked ? palette.inkFaint : color;
       ctx.setLineDash(isLocked ? [5, 4] : []);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -121,26 +120,28 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
         handleSquare(ctx, handle.point, color);
       }
     }
-    // Origen: círculo con cruz.
+    // Origen: círculo con cruz, con halo blanco para que se vea sobre cualquier color de forma y de tema.
     const [ox, oy] = gizmo.origin;
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(ox, oy, 6, 0, Math.PI * 2);
-    ctx.moveTo(ox - 10, oy);
-    ctx.lineTo(ox + 10, oy);
-    ctx.moveTo(ox, oy - 10);
-    ctx.lineTo(ox, oy + 10);
-    ctx.stroke();
+    for (const [stroke, width] of [['#ffffff', 4], ['#111827', 1.5]] as const) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+      ctx.moveTo(ox - 10, oy);
+      ctx.lineTo(ox + 10, oy);
+      ctx.moveTo(ox, oy - 10);
+      ctx.lineTo(ox, oy + 10);
+      ctx.stroke();
+    }
   });
 
-  drawPen(ctx, input.pen, view);
+  drawPen(ctx, input.pen, view, palette.accent);
 
   if (input.artboardDraft) {
     const a = applyToPoint(view, input.artboardDraft.start);
     const b = applyToPoint(view, input.artboardDraft.current);
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = ACCENT;
+    ctx.strokeStyle = palette.accent;
     ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
     ctx.setLineDash([]);
   }

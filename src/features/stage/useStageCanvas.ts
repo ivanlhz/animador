@@ -6,6 +6,7 @@ import type { Artboard } from '../../model/types';
 import { drawArtboard } from '../../render/canvasRenderer';
 import { worldMatrixOf } from '../../render/scene';
 import { editorStore, useEditor } from '../../store/useEditor';
+import { canvasPalette, useResolvedTheme } from '../../ui/theme';
 import { drawOverlay, type OverlayInput } from './drawOverlay';
 import { fitViewport, viewMatrix } from './stageGeometry';
 
@@ -16,6 +17,8 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
   const viewport = useEditor((s) => s.viewport);
   const frameRequest = useEditor((s) => s.frameRequest);
   const artboardId = useEditor((s) => s.activeArtboardId);
+  // Re-pinta el canvas al cambiar de tema: sus colores salen de las variables CSS.
+  useResolvedTheme();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,7 +85,7 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
     const view = viewMatrix(viewport);
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.shadowColor = 'rgba(17, 24, 39, 0.12)';
+    ctx.shadowColor = canvasPalette().shadow;
     ctx.shadowBlur = 24;
     ctx.fillStyle = '#fff';
     ctx.fillRect(view[4], view[5], overlay.artboard.width * view[0], overlay.artboard.height * view[3]);

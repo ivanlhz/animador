@@ -24,18 +24,18 @@ function CurveEditor({ curve }: { curve: Cubic }) {
   const [, top] = p(0, 1);
   return (
     <svg ref={svgRef} className="curve-editor" width={SIZE} height={SIZE} role="img" aria-label="Curva de interpolación">
-      <rect x={sx} y={top} width={ex - sx} height={sy - top} fill="#fff" stroke="#e5e7eb" />
-      <text x={PADDING} y={12} fontSize="10" fill="#9ca3af">
+      <rect x={sx} y={top} width={ex - sx} height={sy - top} style={{ fill: 'var(--paper)', stroke: 'var(--line-strong)' }} />
+      <text x={PADDING} y={12} fontSize="10" style={{ fill: 'var(--ink-faint)' }}>
         {CURVE_Y_MAX}
       </text>
-      <text x={PADDING} y={SIZE - 4} fontSize="10" fill="#9ca3af">
+      <text x={PADDING} y={SIZE - 4} fontSize="10" style={{ fill: 'var(--ink-faint)' }}>
         {CURVE_Y_MIN}
       </text>
-      <line x1={sx} y1={sy} x2={c1x} y2={c1y} stroke="#93c5fd" strokeWidth="1.5" />
-      <line x1={ex} y1={ey} x2={c2x} y2={c2y} stroke="#93c5fd" strokeWidth="1.5" />
-      <path d={`M${sx},${sy} C${c1x},${c1y} ${c2x},${c2y} ${ex},${ey}`} fill="none" stroke="#111827" strokeWidth="2.5" />
-      <circle cx={c1x} cy={c1y} r="7" fill="#2563eb" style={{ cursor: 'grab' }} onPointerDown={onHandlePointerDown(1)} />
-      <circle cx={c2x} cy={c2y} r="7" fill="#2563eb" style={{ cursor: 'grab' }} onPointerDown={onHandlePointerDown(2)} />
+      <line x1={sx} y1={sy} x2={c1x} y2={c1y} style={{ stroke: 'var(--keyed-border)' }} strokeWidth="1.5" />
+      <line x1={ex} y1={ey} x2={c2x} y2={c2y} style={{ stroke: 'var(--keyed-border)' }} strokeWidth="1.5" />
+      <path d={`M${sx},${sy} C${c1x},${c1y} ${c2x},${c2y} ${ex},${ey}`} fill="none" style={{ stroke: 'var(--ink)' }} strokeWidth="2.5" />
+      <circle cx={c1x} cy={c1y} r="7" style={{ fill: 'var(--accent)', cursor: 'grab' }} onPointerDown={onHandlePointerDown(1)} />
+      <circle cx={c2x} cy={c2y} r="7" style={{ fill: 'var(--accent)', cursor: 'grab' }} onPointerDown={onHandlePointerDown(2)} />
     </svg>
   );
 }

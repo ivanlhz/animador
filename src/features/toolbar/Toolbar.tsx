@@ -4,6 +4,7 @@ import type { ToolId } from '../../store/editorStore';
 import { LABELS, type LabelId } from '../../ui/labels';
 import { FileMenu } from './FileMenu';
 import { PresetsMenu } from './PresetsMenu';
+import { ThemeMenu } from './ThemeMenu';
 
 const TOOLS: { id: ToolId; icon: IconName; label: LabelId }[] = [
   { id: 'select', icon: 'select', label: 'select' },
@@ -54,6 +55,7 @@ export function Toolbar() {
       </nav>
 
       <div className="toolbar__group">
+        <ThemeMenu />
         <PresetsMenu />
         <button className="btn" title={LABELS.preview.hint} onClick={() => editorStore.openDialog('preview')}>
           {LABELS.preview.text}
