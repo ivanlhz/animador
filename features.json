@@ -1,6 +1,6 @@
 {
   "project": "animador",
-  "phase": "2c",
+  "phase": "2d",
   "features": [
     {
       "id": "F01",
@@ -25,7 +25,7 @@
       ],
       "status": "done",
       "evidence": "src/geometry, src/importers (svgImport.test.ts); evidence/07-pluma.png, 08-svg-importado.png, 15-degradado.png",
-      "notes": "Text (herramienta T) queda para la fase 2 según docs/rive-flujo.md §8"
+      "notes": "Text (herramienta T) llegó en la fase 2d: F34 a F38"
     },
     {
       "id": "F03",
@@ -396,7 +396,7 @@
       ],
       "status": "done",
       "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/33-boton-en-play-hover-oscuro.png, 33-boton-en-play-hover-claro.png, 33-boton-en-play-click.png; evidence/tutorial-boton.log; src/store/editorStore.test.ts (extendKeySelection: el resumen solo añade) y check-tutorial-button.mjs (Shift+clic en todas las keys y en los rombos resumen deja '12 keys')",
-      "notes": "Sin texto en el botón (no hay herramienta Text) y sin selección múltiple de transiciones: la condición trig se pone en las tres una a una"
+      "notes": "El texto \"button\" llegó con F38. Sin selección múltiple de transiciones: la condición trig se pone en las tres una a una"
     },
     {
       "id": "F33",
@@ -419,7 +419,9 @@
         "La caja del texto (ancho del layout por número de líneas por interlineado) es la que usan el gizmo, Align, Hierarchy, la cadena de proporción de Scale y el hit-test",
         "El .anim.json guarda el texto y las fuentes embebidas y los valida al abrir; los archivos sin texto ni fuentes siguen abriendo igual"
       ],
-      "status": "in_progress"
+      "status": "done",
+      "evidence": "src/text/layout.test.ts (ancho = avances + kerning medidos con opentype.js, interlineado Auto y fijo, letterSpacing, alineación, ajuste por palabras y palabra partida, texto vacío, contornos cerrados por la línea base, cuadráticas a cúbicas, caret, indexAtPoint y selección); src/text/textNode.test.ts (createText, caja local = layout, propiedades animables sin Trim Path, hit-test de la caja en un grupo girado, Align centra la caja, ida y vuelta del .anim.json con fuentes, archivo sin fonts igual que antes, 6 textos no válidos y fuente no válida rechazados); src/store/textStore.test.ts (color del texto con key, trimEnd ignorado)",
+      "notes": "Un estilo por texto (Rive admite runs con estilos distintos). Sin ligaduras ni shaping: un glifo por carácter con el kerning de pares de la fuente (opentype.js 2.0.0 revienta con el GSUB de Inter en stringToGlyphs, por eso se usa charToGlyph). Sin RTL ni emojis en color: salen como .notdef"
     },
     {
       "id": "F35",
@@ -430,7 +432,8 @@
         "Una fuente que no se puede leer da un error legible y no cambia el documento",
         "Un peso que la familia no tiene se resuelve al más cercano; una familia que ya no está cae en Inter"
       ],
-      "status": "in_progress"
+      "status": "done",
+      "evidence": "src/text/fonts/ (Inter 400/500/600/700 y Space Grotesk 400/500/700 en .woff de Fontsource 5.3.0, OFL-Inter.txt y OFL-SpaceGrotesk.txt); src/text/fonts.test.ts (fuentes incluidas sin red, licencia OFL, peso más cercano, familia desconocida en Inter, readFontFile con familia de estilo sin nameID 16, error legible y WOFF2 rechazado, las del documento ganan y se olvidan al quitarlas); src/store/textStore.test.ts (addFontAsset embebe, aplica en el mismo paso, avisa del tamaño y de más de 1 MB, deshacer la quita, archivo ilegible no cambia el documento, removeFontAsset); check-interactions.mjs (Load font… con un .otf generado con opentype.js, aviso con KB, Assets la lista, Ctrl+Z la quita, File > Save la guarda con format otf)"
     },
     {
       "id": "F36",
@@ -442,7 +445,8 @@
         "Hierarchy muestra el texto con su propio icono",
         "T sale de MISSING_SHORTCUTS y docs/rive-flujo.md lo recoge"
       ],
-      "status": "in_progress"
+      "status": "done",
+      "evidence": "node scripts/check-interactions.mjs con ANIMADOR_URL=http://127.0.0.1:5284/, código 0: T activa la herramienta, clic crea un texto en edición con 'Text' seleccionado, Enter y escritura al lienzo, Esc y clic fuera terminan, ancho Auto con clic y Fixed con arrastre (W = lo arrastrado), Ctrl+Z / Ctrl+Y de crear y escribir, doble clic edita con todo seleccionado sin mover el texto, Shift+flechas seleccionan, Font Space Grotesk con pesos 400/500/700, deshacer y rehacer fuente y peso, icono propio en Hierarchy; src/store/textStore.test.ts (un paso de deshacer, texto vacío desaparece, no edita formas ni capas bloqueadas, Ctrl+Z durante la edición la termina, setTextStyle y peso más cercano al cambiar de familia, T en SHORTCUTS y fuera de MISSING_SHORTCUTS); evidence/34-texto-lienzo-*.png, 34-texto-edicion-*.png, 34-texto-edicion-caret-oscuro.png, 34-texto-inspector-*.png; docs/rive-flujo.md §2, §4 y §8"
     },
     {
       "id": "F37",
@@ -453,7 +457,8 @@
         "Lottie: el texto sale como un grupo con shapes 'sh' (uno por contorno de glifo), su fill y su stroke y las mismas transformaciones; los vértices coinciden con lo que pinta lottie-web",
         "Export .riv: el texto se omite con el aviso '<nombre>: el texto todavía no se exporta al .riv (en Lottie va como trazados)' y check-riv sigue en verde"
       ],
-      "status": "in_progress"
+      "status": "done",
+      "evidence": "src/export/lottie.verify.test.ts (texto de dos líneas en Space Grotesk 700 con trazo, girado y escalado: mismo número de contornos y todos los vértices a menos de 0.01 px de lo que pinta lottie-web, en el relleno y en el trazo; texto animado en transform, opacidad y color de relleno contra lottie-web); src/text/textNode.test.ts (grupo con un sh por contorno, st, fl y tr; aviso .riv); src/geometry/hitTest.ts hitArea (caja del texto en el Stage y en los listeners); scripts/check-tutorial-button.mjs (el listener del botón, con el texto encima, responde al ratón real); pnpm check:riv código 0 con el aviso 'Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)'"
     },
     {
       "id": "F38",
@@ -463,7 +468,8 @@
         "scripts/check-tutorial-button.mjs crea el texto con T, lo escribe, lo centra y comprueba que queda dentro del botón; examples/boton-rive101.anim.json regenerado con UPDATE_EXAMPLES=1",
         "examples/ trae un ejemplo con texto animado y su Lottie, verificado contra lottie-web como el resto de ejemplos"
       ],
-      "status": "in_progress"
+      "status": "done",
+      "evidence": "docs/tutorial-boton.md (00:04 y 00:33 con el texto); node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5284/ y UPDATE_EXAMPLES=1: 55 comprobaciones OK, código 0 (tinta del texto a -0.2 / -0.4 px del centro del botón medida en píxeles, jerarquía hover > click > Text > button, archivo guardado con el texto blanco en click); examples/boton-rive101.anim.json regenerado; examples/texto-animado.anim.json y texto-animado-entrada.lottie.json (src/examples/examples.verify.test.ts contra lottie-web en 40 fotogramas; scripts/screenshots.mjs: 'Coinciden las 18 muestras' en Test Lottie, evidence/11-ejemplo-texto-animado.png)"
     },
     {
       "id": "F10",

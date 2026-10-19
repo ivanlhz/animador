@@ -69,6 +69,12 @@ describe('fuente local', () => {
     expect(resolveFont('Mi Display', 700).family).toBe('Inter');
   });
 
+  it('una fuente local de una familia incluida suma su peso sin tapar los demás', () => {
+    syncDocumentFonts([asset({ id: 'font_inter', family: 'Inter', weight: 600 })]);
+    expect(resolveFont('Inter', 600).key).toBe('asset:font_inter');
+    expect(resolveFont('Inter', 400).key).toBe('bundled:inter-latin-400-normal.woff');
+  });
+
   it('fontFamilies junta las incluidas y las del documento con sus pesos', () => {
     const families = fontFamilies([asset(), asset({ id: 'font_b', weight: 400 })]);
     expect(families.map((f) => f.family)).toEqual(['Inter', 'Space Grotesk', 'Mi Display']);

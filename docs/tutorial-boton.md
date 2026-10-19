@@ -10,8 +10,8 @@ El botón tiene un grupo dentro de otro: `hover` (fuera) escala al 110 % y cambi
 
 | Minuto | En el vídeo (Rive) | En animador | ¿Igual? |
 |---|---|---|---|
-| 00:04 | Rectángulo (herramienta Shape), relleno negro, esquinas redondeadas con el asa del vértice, centrado en el artboard. Texto "button" encima | Tecla **R** y arrastrar en el Stage. En el Inspector: **Size** W 240 / H 80, **Corner** R 24 y **Fill**: clic en la muestra, HEX `#000000`. Centrar con **Shift+H** y **Shift+V** (Align Center y Middle). Renombrar a `button` con doble clic en Hierarchy | Sí, salvo el texto. animador no tiene herramienta Text (T): el botón queda sin rótulo. Las esquinas se cambian con el campo Corner, no arrastrando un asa en el Stage |
-| 00:33 | Seleccionar las capas, **Cmd+G**, y otra vez **Cmd+G** para meter el grupo en otro. Renombrar el de fuera `hover` y el de dentro `click` | Con `button` seleccionado, **Ctrl+G** dos veces. Doble clic en cada fila de Hierarchy: la de arriba es `hover` y la de dentro `click` | Sí (Ctrl en Windows). El grupo nace con el origen en el centro de lo que agrupa, así que escala en su sitio |
+| 00:04 | Rectángulo (herramienta Shape), relleno negro, esquinas redondeadas con el asa del vértice, centrado en el artboard. Texto "button" encima | Tecla **R** y arrastrar en el Stage. En el Inspector: **Size** W 240 / H 80, **Corner** R 24 y **Fill**: clic en la muestra, HEX `#000000`. Centrar con **Shift+H** y **Shift+V** (Align Center y Middle). Renombrar a `button` con doble clic en Hierarchy. Después el texto: tecla **T** y clic sobre el botón. Sale `Text` seleccionado: escribe `button` (sustituye a `Text`) y pulsa **Esc**. En el Inspector, **Fill** `#FFFFFF` y, en la sección **Text**, **Size** 24. Con el texto seleccionado, **Shift+H** y **Shift+V** lo centran en el artboard, es decir, en el botón | Sí. Las esquinas se cambian con el campo Corner, no arrastrando un asa en el Stage. Para corregir el texto, doble clic sobre él |
+| 00:33 | Seleccionar las capas, **Cmd+G**, y otra vez **Cmd+G** para meter el grupo en otro. Renombrar el de fuera `hover` y el de dentro `click` | Clic en `button` en Hierarchy y **Ctrl+clic** en `Text`. **Ctrl+G** dos veces. Doble clic en cada fila de Hierarchy: la de arriba es `hover` y la de dentro `click` | Sí (Ctrl en Windows). El grupo nace con el origen en el centro de lo que agrupa, así que escala en su sitio |
 | 01:18 | **Tab** para Animate y tres timelines: `no hover`, `hover` y `click` | **Tab**. En **Animations**, **+ Timeline** tres veces y doble clic para renombrar | Sí |
 | 01:36 | `no hover`: key de escala al 100 % del grupo y key del relleno negro. `hover`: escala al 110 % y relleno azul | Clic en `no hover`. En Hierarchy, `hover` y los rombos de **Scale** X e Y (key con el valor actual). Luego `button` y el rombo de **Fill**. Clic en `hover`: grupo `hover`, Scale X 1.1 e Y 1.1 (crea las keys), y `button` con Fill `#2563EB` (crea la key de color) | Sí. Si activas la cadena de Scale, con X basta: Y cambia en la misma proporción |
 | 02:13 | `click`: grupo `click`, **U** para ver las keys, y la escala 90 % → 105 % → 98 % → 101 % → 100 %. Seleccionar todas las keys y Cubic | Clic en `click`. Grupo `click`, **One-Shot** en la barra del Timeline y rombos de Scale X e Y en el frame 0. Después, para cada frame (6, 14, 22, 30, 38) escribes el frame en **Current** y pones Scale X e Y a 0.9, 1.05, 0.98, 1.01 y 1. Clic en la primera key, **Shift+clic** en las demás y **F8** (Cubic Ease In Out). Que son Cubic se ve en el panel **Interpolation**, a la derecha del Timeline: dice "12 keys" y tiene marcado **Cubic**. Shift+clic en un rombo de la fila resumen (la del grupo) solo añade sus keys, nunca las quita | Casi. **U** no existe porque el Timeline ya enseña las keys de todo lo animado. Los valores del vídeo son orientativos: el script usa estos frames |
@@ -28,7 +28,8 @@ El botón tiene un grupo dentro de otro: `hover` (fuera) escala al 110 % y cambi
 
 Lo que el script da por bueno se puede repetir a mano:
 
-- La jerarquía queda `hover > click > button`. Las tres timelines tienen sus keys (12 en `click`, todas Cubic). Shift+clic en todas las keys y después en los rombos resumen deja "12 keys" en el panel Interpolation.
+- **T** y un clic crean un texto en edición. Lo que se escribe va al lienzo y **Esc** termina. Blanco, a 24 px y centrado con Shift+H y Shift+V, la tinta del texto queda en el centro del botón, medida en los píxeles del Stage.
+- La jerarquía queda `hover > click > Text > button`. Las tres timelines tienen sus keys (12 en `click`, todas Cubic). Shift+clic en todas las keys y después en los rombos resumen deja "12 keys" en el panel Interpolation.
 - La máquina nueva trae `no hover` unida a Entry. El segundo **+ State** de la layer `click` queda a 80 px o más del primero.
 - El Graph vacío enseña "Arrastra una animación aquí o usa +".
 - Al acercar el cursor al borde de un estado sale un círculo de 16 px.
@@ -37,11 +38,11 @@ Lo que el script da por bueno se puede repetir a mano:
 - `+ Condition` propone `bool == true`. Las dos transiciones de la layer `hover` duran 500 ms con Ease In Out.
 - Durante Play, la casilla de `bool` en Data mueve la máquina. Al parar no ha cambiado el valor guardado.
 - Con el ratón real:
-  - En reposo el botón es negro.
+  - En reposo el botón es negro. El ancho y el color se miden en una fila de píxeles bajo el texto.
   - Al entrar, `hover` se activa y Data marca `bool = true`. A los 500 ms el botón es azul y un 10 % más ancho (medido en los píxeles del Stage).
   - Al pulsar, la layer `click` pasa de Entry a `click`. El botón encoge más de un 4 % mientras `hover` sigue al 110 %. Un segundo clic va a `click 2` y un tercero vuelve a `click`.
   - Al salir, el botón vuelve a negro y a su ancho.
-- File > Save guarda ViewModel1 con `bool` y `trig`, las layers `hover` y `click` y los tres listeners con View Model Change.
+- File > Save guarda el texto `button` en blanco dentro del grupo `click`, ViewModel1 con `bool` y `trig`, las layers `hover` y `click` y los tres listeners con View Model Change.
 
 Capturas en `evidence\`:
 
@@ -55,7 +56,6 @@ Cada una está en tema oscuro y claro (sufijos `-oscuro` y `-claro`), salvo la d
 
 ## Lo que no tiene equivalente
 
-- **Texto**: no hay herramienta Text, así que el botón no lleva rótulo.
 - **U** para revelar keys: no hace falta, porque el Timeline enseña siempre las keys de lo animado.
 - **Seleccionar varias transiciones** para editarlas a la vez: se editan una a una.
-- **Exportar el botón a una app**: la State Machine se prueba dentro del editor. El .riv beta todavía no soporta Data Binding: File > Export .riv avisa "La State Machine State Machine 1 usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones" y el .riv lleva las tres animaciones sin la máquina (ver `docs\rive-flujo.md` §5.4). Lottie no lleva State Machines.
+- **Exportar el botón a una app**: la State Machine se prueba dentro del editor. El .riv beta todavía no soporta Data Binding: File > Export .riv avisa "La State Machine State Machine 1 usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones" y el .riv lleva las tres animaciones sin la máquina (ver `docs\rive-flujo.md` §5.4). El texto tampoco va al .riv todavía: avisa "Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)". Lottie no lleva State Machines.

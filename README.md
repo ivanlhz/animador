@@ -25,11 +25,11 @@ Otros comandos:
 | `node scripts\capture-hierarchy.mjs` | Capturas de Hierarchy (reposo, hover, selección múltiple y arrastre) en los dos temas en `evidence\`; sale con código 1 si algo falla |
 | `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas 26 y 27 en `evidence\` y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
 | `node scripts\check-tutorial-button.mjs` | Reproduce por la interfaz el botón de "Rive 101 - Build a simple button" (grupos, timelines, View Model, dos layers y listeners). Lo prueba con el ratón real, midiendo color y tamaño en los píxeles del Stage, y comprueba lo que descarga File > Save. Con `$env:UPDATE_EXAMPLES='1'` lo copia además a `examples\boton-rive101.anim.json`. Deja las capturas 29 a 33 en `evidence\` y sale con código 1 si algo falla. Paso a paso en `docs\tutorial-boton.md` |
-| `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align y tema con contraste medido; sale con código 1 si alguna falla |
+| `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align, tema con contraste medido y texto (T, edición en el lienzo, fuente y peso, deshacer y fuente local); capturas 34 en `evidence\`; sale con código 1 si alguna falla |
 
 ## Cómo se usa
 
-1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella, o importa un SVG desde File. Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
+1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella, escribe con T (Text), o importa un SVG desde File. Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
 2. **Animate**: elige o crea una animación en la pestaña Animations (+ Timeline). Con una animación seleccionada, cualquier cambio en el Stage o en el Inspector crea una key en el playhead. El rombo junto a cada propiedad añade o quita la key (gris: sin animar, contorno azul: animada, relleno azul: key en el playhead).
 3. **Interpolation**: selecciona keys en el timeline. A la derecha aparece el panel con Linear, Cubic (curva editable y 4 números) y Hold, más presets (Ease In, Ease Out, Back, Bounce). Atajos: F6 Hold, F7 Linear, F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out.
 4. **Presets**: el botón Presets aplica a la capa seleccionada Fade + Slide In, Pop, Pulse, Shake, Loading Spin, Like Heartbeat o Draw Stroke. Crean keys normales, editables después.
@@ -52,7 +52,15 @@ Otros comandos:
     - **Play SM** (o Shift+Space; Space con el Graph abierto) ejecuta la máquina en el Stage: el ratón dispara los listeners, Data e Inputs cambian valores y disparan triggers en vivo, y el Graph marca el estado activo (borde verde y barra de progreso), el que se abandona (discontinuo) y la transición en curso.
     - Semántica del runtime de Rive: Any State se evalúa primero, gana la primera transición permitida de la lista, los triggers se apagan al final de cada frame y, mientras dura una mezcla, no se sale del estado salvo con Allow Exit During Transition. El ejemplo `examples\boton.anim.json` (Idle, Hover, Press con hover y press) lo usa en las mezclas de hover para que un clic rápido no se pierda.
 
-13. **Data** (Data Binding, como en Rive; Ctrl+2):
+13. **Text** (T, como en Rive):
+    - Con **T**, un clic crea un texto de ancho Auto y arrastrar uno de ancho fijo con ajuste de línea. Nace en edición con `Text` seleccionado: lo que escribes lo sustituye. Enter mete un salto de línea y **Esc** o un clic fuera terminan. Crear y escribir es un solo paso de deshacer.
+    - **Doble clic** sobre un texto lo edita en el lienzo, con caret y selección (Shift+flechas, doble clic para una palabra), sin tocar su posición, giro ni escala.
+    - En el Inspector, la sección **Text**: Font, Weight, Size, Line Height (Auto o px), Letter Spacing, Align y Width (Auto o Fixed). Debajo, Fill y Stroke como en cualquier forma. Se anima como una forma: posición, escala, rotación, opacidad y colores.
+    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio (`src	extonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente local (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB puede no caber en el autoguardado del navegador. Assets la lista y la papelera la quita.
+    - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al .riv beta todavía no va (se omite con aviso).
+    - Limitaciones: un estilo por texto, sin ligaduras ni shaping (un glifo por carácter, con el kerning de la fuente), sin texto de derecha a izquierda y sin emojis en color.
+
+14. **Data** (Data Binding, como en Rive; Ctrl+2):
     - Un archivo nuevo trae **ViewModel1** con su instancia **Instance**, asignado al artboard. El Inspector del artboard (sin nada seleccionado) enseña **View Model** e **Instance**.
     - **+ > View Model** crea otro.
     - El **+** junto a su nombre (Add View Model Property) añade Boolean, Number, String, Trigger o Enum; las opciones del Enum se escriben separadas por comas.
@@ -135,7 +143,8 @@ LottieView(animation: .named("me-gusta-like"))
 ## Estructura
 
 ```
-src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine, View Models), árbol y orden de capas, Align
+src/model        Documento propio (Artboard, Shape, Text, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine, View Models, fuentes embebidas), árbol y orden de capas, Align
+src/text         Fuentes (incluidas y embebidas, leídas con opentype.js) y layout del texto: medida, ajuste de línea, contornos de los glifos, caret y selección
 src/engine       Evaluación de keys en el tiempo, easings, modos de bucle y motor de la State Machine (sin React)
 src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path y hit-testing sin canvas (listeners)
 src/render       Pintado Canvas2D

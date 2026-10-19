@@ -4,8 +4,8 @@
 // 2. Carga el .riv en el runtime y compara nombres, valores de la animación en
 //    varios tiempos, la State Machine con el input y con eventos de puntero.
 // x se lee del Node del runtime; la opacidad, del píxel pintado en el canvas.
-// 3. Exporta examples/boton-rive101.anim.json (con View Models), lo carga y lo avanza 30 veces:
-//    la State Machine con Data Binding se queda fuera con aviso y no hay errores ni "max iterations".
+// 3. Exporta examples/boton-rive101.anim.json (con View Models y texto), lo carga y lo avanza 30 veces:
+//    la State Machine con Data Binding y el texto se quedan fuera con aviso y no hay errores ni "max iterations".
 // Sale con código 1 si algo falla. No necesita servidor de desarrollo.
 // Uso: node scripts/check-riv.mjs
 import { chromium } from 'playwright-core';
@@ -201,6 +201,11 @@ try {
   check(
     'boton-rive101: el exportador avisa de que la State Machine con Data Binding se queda fuera',
     dataBinding.warnings.some((w) => w.includes(`La State Machine ${machineName} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`)),
+    dataBinding.warnings.join(' | '),
+  );
+  check(
+    'boton-rive101: el texto "button" se omite con su aviso (el .riv beta aún no lleva texto)',
+    dataBinding.warnings.some((w) => w.includes('Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)')),
     dataBinding.warnings.join(' | '),
   );
   const consoleBefore = consoleMessages.length;

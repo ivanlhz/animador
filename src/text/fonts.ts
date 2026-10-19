@@ -146,13 +146,16 @@ function nearest(faces: FontFace[], weight: number): FontFace {
   return faces.reduce((best, face) => (Math.abs(face.weight - weight) < Math.abs(best.weight - weight) ? face : best));
 }
 
-/** Fuente para una familia y un peso: primero las del documento, luego las incluidas y, si no está, Inter. */
+/**
+ * Fuente para una familia y un peso: el peso más cercano entre las del documento y las
+ * incluidas de esa familia (a igual distancia gana la del documento); si la familia no está, Inter.
+ */
 export function resolveFont(family: string, weight: number): FontFace {
-  const embedded = documentFaces.filter((face) => face.family === family);
-  if (embedded.length) return nearest(embedded, weight);
-  const bundled = BUNDLED_FONTS.filter((entry) => entry.family === family);
-  const candidates = (bundled.length ? bundled : BUNDLED_FONTS.filter((entry) => entry.family === DEFAULT_FONT_FAMILY)).map(bundledFace);
-  return nearest(candidates, weight);
+  const candidates = [
+    ...documentFaces.filter((face) => face.family === family),
+    ...BUNDLED_FONTS.filter((entry) => entry.family === family).map(bundledFace),
+  ];
+  return nearest(candidates.length ? candidates : BUNDLED_FONTS.filter((entry) => entry.family === DEFAULT_FONT_FAMILY).map(bundledFace), weight);
 }
 
 /** Familias disponibles para el Inspector: las incluidas y las embebidas en el documento. */

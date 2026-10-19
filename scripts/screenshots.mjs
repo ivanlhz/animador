@@ -187,7 +187,7 @@ await shot('10-tras-recargar');
 
 // Ejemplos: abrir cada .anim.json y comprobarlo en Test Lottie
 const exampleStatuses = [];
-for (const [file, animationName] of [['exito', 'Success'], ['cargando', 'Spin'], ['me-gusta', 'Like']]) {
+for (const [file, animationName] of [['exito', 'Success'], ['cargando', 'Spin'], ['me-gusta', 'Like'], ['texto-animado', 'Entrada']]) {
   await page.getByRole('button', { name: 'File' }).click();
   const chooserPromise = page.waitForEvent('filechooser');
   await page.locator('.menu__item', { hasText: 'Open' }).click();

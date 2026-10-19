@@ -24,6 +24,7 @@ Todo lo siguiente está [OK] en https://rive.app/docs/editor/keyboard-shortcuts.
 
 Tools:
 - V Select, Q Translate, W Rotate, E Scale, R Rectangle, O Ellipse, P Pen, T Text.
+  - animador tiene T desde la fase 2d (F36): clic crea un texto de ancho Auto, arrastrar uno de ancho fijo, y un clic con T sobre un texto lo edita. Con cualquier herramienta, doble clic sobre un texto lo edita en el lienzo; Enter mete un salto de línea y Esc o un clic fuera terminan.
 - A Artboards, N Components, G Groups, B Bones, Shift+B Weight.
 - Shift+U Bucket, Shift+M Shape Builder, I Color Picker.
 - L Layouts, Shift+R Row, Shift+C Column, S Solos, J Joysticks, Shift+E Events, Y Freeze/Origin.
@@ -122,6 +123,12 @@ Fuentes: https://rive.app/docs/editor/fundamentals/artboards, fill-and-stroke, h
   - Lo mismo que Fill, más Cap (Butt, Round, Square), Join (Round, Bevel, Miter) y Apply Transformations.
   - Stroke Type: Solid, Trim o Dashed.
   - El grosor numérico (thickness) no aparece en la página [?], aunque existe en el editor.
+- Text [?] (no se ha podido contrastar página por página con la doc de Rive; es lo que enseñan los tutoriales):
+  - Rive separa el Text (contenido en runs, alineación, Sizing Auto Width / Auto Height / Fixed, Overflow y Wrap) del Text Style (fuente, tamaño, line height y letter spacing), y las fuentes van en Assets.
+  - animador (F34 a F38) lo simplifica a un estilo por texto. Sección **Text**: Font (Inter y Space Grotesk incluidas, más las locales embebidas, con el botón + para cargar .ttf, .otf o .woff), Weight, Size, Line Height (Auto o px), Letter Spacing, Align (Left, Center, Right) y Width (Auto o Fixed con ajuste por palabras). Debajo, Fill y Stroke como en cualquier forma (sólido o degradado). Sin Trim Path.
+  - Se anima como una forma: posición, escala, rotación, opacidad y colores de Fill y Stroke. El contenido y el estilo no se animan.
+  - Se pinta, se prueba con el ratón (toda su caja) y se exporta a Lottie con los contornos de la fuente leídos con opentype.js, así el Stage y el Lottie coinciden. Al .riv beta todavía no va: se omite con aviso.
+  - Sin ligaduras ni shaping (un glifo por carácter, con el kerning de la fuente), sin texto de derecha a izquierda y sin emojis en color: un carácter que la fuente no tiene sale como su glifo .notdef. Las fuentes incluidas son el subconjunto latino (español completo).
 - Trim Path [OK]: modos Sequential y Synced. Propiedades Start (0 %), End (100 %) y Offset, todas animables. Dashed: Dash (px o %, se pueden añadir varios) y Offset.
 
 ## 5. State Machine (para la fase 2)
@@ -285,11 +292,12 @@ Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactiv
 | MVP | Keys, botón de key, playhead, Space, loop One-Shot/Loop/Ping-Pong, Duration | Animar |
 | MVP | Interpolación Linear/Hold/Cubic, Interpolation panel | Easing de los tutoriales |
 | MVP | Animations list, varias animaciones por artboard, Work Area, Show Only Selected | Organizar |
-| MVP | Atajos: V Q W E R O P A G (T llega con Text en fase 2), Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
+| MVP | Atajos: V Q W E R O P A G (T llegó con Text en la fase 2d), Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
 | Fase 2a (hecho) | State Machine: layers, Entry/Any/Exit, Single Animation, transitions con condiciones, Inputs Boolean/Number/Trigger, Listeners Pointer, editable y reproducible en el editor | Los tutoriales 2 y 4 la piden |
 | Fase 2b | Exportar la State Machine (.riv o dotLottie con state machines) | Llevarla a las apps |
 | Fase 2 | Graph Editor (Shift+F3), Cubic Value, Elastic | Easing avanzado |
-| Fase 2 | Trim Path y Dashed, Draw Order, Text, Pen/Edit Vertices avanzado | Efectos típicos |
+| Fase 2d (hecho) | Text: herramienta T, edición en el lienzo, fuentes incluidas y locales, export a Lottie como trazados | El botón de Rive 101 lleva texto |
+| Fase 2 | Trim Path y Dashed, Draw Order, Pen/Edit Vertices avanzado | Efectos típicos |
 | Después | Bones, Weights, Meshes, IK y demás constraints, Joysticks | Rigging |
 | Fase 2c (hecho) | Data Binding: View Models (Boolean, Number, String, Trigger, Enum) e instancias, condiciones y View Model Change; Graph con asa por proximidad | Los tutoriales actuales (Rive 101) usan View Models en vez de Inputs |
 | Después | 1D/Additive Blend, Data Binding de propiedades de los elementos, Layouts, Components, Events, Scripting | Avanzado |

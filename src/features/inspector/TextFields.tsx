@@ -15,7 +15,7 @@ export function TextFields({ nodeId, geometry }: { nodeId: string; geometry: Tex
             {text.missingFamily && <option value={geometry.fontFamily}>{geometry.fontFamily} (no disponible: Inter)</option>}
             {text.families.map((family) => (
               <option key={`${family.family}-${family.embedded}`} value={family.family}>
-                {family.embedded ? `${family.family} (embebida)` : family.family}
+                {family.embedded ? `${family.family} (local)` : family.family}
               </option>
             ))}
           </select>

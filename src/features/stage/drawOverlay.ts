@@ -74,6 +74,9 @@ function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, acc
   pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : accent));
 }
 
+/** Separación (px de pantalla) entre la caja del texto y el marco de edición. */
+const EDIT_FRAME_PAD = 4;
+
 /** Selección y caret del texto en edición, con la transformación del texto (girado o escalado incluido). */
 function drawTextEdit(ctx: CanvasRenderingContext2D, artboard: Artboard, edit: TextEditState, view: Matrix, color: string): void {
   const node = findNode(artboard, edit.nodeId);
@@ -87,6 +90,14 @@ function drawTextEdit(ctx: CanvasRenderingContext2D, artboard: Artboard, edit: T
     corners.map((p) => applyToPoint(toScreen, p)).forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
     ctx.closePath();
   };
+  // Marco de edición discontinuo y algo separado de la caja, para que el caret del borde se vea.
+  const pad = EDIT_FRAME_PAD / (Math.hypot(toScreen[0], toScreen[1]) || 1);
+  quad(-pad, -pad, layout.width + pad * 2, layout.height + pad * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
   const [start, end] = edit.selection;
   ctx.fillStyle = color;
   ctx.globalAlpha = 0.28;
@@ -124,7 +135,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     if (!gizmo) return;
     const isPrimary = index === selection.length - 1;
     const isLocked = locked.has(id);
-    if (gizmo.outline.length) {
+    const editing = input.textEdit?.nodeId === id;
+    if (gizmo.outline.length && !editing) {
       ctx.strokeStyle = isLocked ? palette.inkFaint : color;
       ctx.setLineDash(isLocked ? [5, 4] : []);
       ctx.lineWidth = 1.5;
@@ -134,8 +146,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Bloqueada o texto en edición: solo el contorno, sin manejadores ni origen.
-    if (isLocked || !isPrimary || input.tool === 'pen' || input.textEdit?.nodeId === id) return;
+    // Bloqueada: solo el contorno. Texto en edición: su marco (drawTextEdit). Ninguno lleva manejadores ni origen.
+    if (isLocked || !isPrimary || input.tool === 'pen' || editing) return;
     const showScale = input.tool !== 'translate' && input.tool !== 'rotate';
     const showRotate = input.tool !== 'translate' && input.tool !== 'scale';
     for (const handle of gizmo.handles) {
