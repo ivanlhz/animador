@@ -4,7 +4,7 @@ import { applyToPoint, applyToVector, decompose, multiply, rotationDeg, scaling,
 import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
 import { createGroup, createId } from './factory';
-import { collectNodeIds, locateNode } from './tree';
+import { locateNode } from './tree';
 import type { Artboard, SceneNode, Transform, Vec2 } from './types';
 
 /** Límites del contenido de un nodo en sus coordenadas locales. */
@@ -130,9 +130,4 @@ export function setOriginKeepingPosition(transform: Transform, origin: Vec2): vo
   transform.y += delta[1];
   transform.originX = origin[0];
   transform.originY = origin[1];
-}
-
-export function nodeIdsInSubtree(artboard: Artboard, nodeId: string): Set<string> {
-  const location = locateNode(artboard, nodeId);
-  return location ? collectNodeIds([location.node]) : new Set();
 }

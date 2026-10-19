@@ -1,7 +1,7 @@
 // Operaciones puras de consulta y edición del árbol de nodos.
 // Las funciones de edición mutan el borrador que reciben: el store clona el
-// documento antes de llamarlas (ver store/history.ts).
-import type { Artboard, GroupNode, SceneNode, ShapeNode } from './types';
+// documento antes de llamarlas (EditorStore.updateDocument).
+import type { Artboard, GroupNode, SceneNode } from './types';
 
 export interface NodeLocation {
   node: SceneNode;
@@ -32,11 +32,6 @@ export function locateNode(artboard: Artboard, nodeId: string): NodeLocation | n
 
 export function findNode(artboard: Artboard, nodeId: string): SceneNode | null {
   return locateNode(artboard, nodeId)?.node ?? null;
-}
-
-export function findShape(artboard: Artboard, nodeId: string): ShapeNode | null {
-  const node = findNode(artboard, nodeId);
-  return node?.type === 'shape' ? node : null;
 }
 
 export function walkNodes(nodes: SceneNode[], visit: (node: SceneNode) => void): void {

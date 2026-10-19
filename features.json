@@ -10,7 +10,9 @@
         "Presets de tamaño: iPhone 390x844, Android 360x800, Icono 512x512",
         "Se pueden crear varios artboards (atajo A) y elegir el activo desde Hierarchy"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/model/factory.ts ARTBOARD_PRESETS; evidence/14-artboard-nuevo.png; interacciones.log",
+      "notes": "El Stage muestra solo el artboard activo (Rive los muestra todos a la vez)"
     },
     {
       "id": "F02",
@@ -21,7 +23,8 @@
         "Importación de SVG con path, rect, circle, ellipse y g con transform",
         "Fill y Stroke sólidos o con degradado lineal"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/geometry, src/importers (svgImport.test.ts); evidence/07-pluma.png, 08-svg-importado.png, 15-degradado.png"
     },
     {
       "id": "F03",
@@ -31,7 +34,8 @@
         "Mover, escalar y rotar con manejadores en el lienzo",
         "Punto de origen editable sin desplazar la forma"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/model/editing.ts, editorStore.test.ts; evidence/12-origen-movido.png; interacciones.log"
     },
     {
       "id": "F04",
@@ -42,7 +46,8 @@
         "Añadir, mover y borrar keyframes; playhead con play, pausa y scrub",
         "En modo Animate, cambiar una propiedad crea o actualiza el keyframe en el playhead"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/engine/evaluate.test.ts, editorStore.test.ts; evidence/03-preset-pop-timeline.png; interacciones.log"
     },
     {
       "id": "F05",
@@ -51,7 +56,9 @@
         "Linear, Hold y Cubic con editor visual de curva",
         "Presets: ease-in, ease-out, ease-in-out, back y bounce aproximados con béziers"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/engine/easing.test.ts; evidence/04-interpolation-panel.png, 13-curva-editada.png",
+      "notes": "Back y Bounce son aproximaciones con una sola cúbica; el rebote real está en el preset Pop con varias keys"
     },
     {
       "id": "F06",
@@ -60,7 +67,8 @@
         "Fade + slide in, pop con rebote, pulso, sacudida, giro de carga infinito, latido de me gusta y dibujado del trazo",
         "Se aplican a la capa seleccionada en una animación nueva o en la actual desde el playhead"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/presets/animationPresets.ts; lottie.verify.test.ts (cada preset contra lottie-web); evidence/03, 06"
     },
     {
       "id": "F07",
@@ -69,7 +77,8 @@
         "Preview reproduce la animación en un marco de móvil",
         "Ctrl+Z / Ctrl+Shift+Z (y Ctrl+Y) deshacen y rehacen cualquier cambio de documento; los arrastres cuentan como un solo paso"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "evidence/09-preview-movil.png; editorStore.test.ts (un arrastre = un paso); recorrido.log"
     },
     {
       "id": "F08",
@@ -78,7 +87,8 @@
         "Guardar y abrir .anim.json con validación",
         "Autoguardado en localStorage protegido con try/catch"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/persistence/projectFile.test.ts; recorrido.log (recarga con autoguardado)"
     },
     {
       "id": "F09",
@@ -89,7 +99,8 @@
         "Tests que comparan fotogramas del motor propio contra lottie-web evaluando el JSON exportado",
         "3 ejemplos en examples/ con su Lottie exportado"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/export/lottie.test.ts, lottie.verify.test.ts, src/examples/examples.verify.test.ts; evidence/05-test-lottie.png, 11-ejemplo-*.png; examples/"
     },
     {
       "id": "F10",
@@ -97,7 +108,8 @@
       "acceptance": [
         "Cómo arrancar y cómo usar el Lottie en React Native, Android e iOS"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "README.md"
     }
   ]
 }

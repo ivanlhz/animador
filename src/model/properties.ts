@@ -1,6 +1,5 @@
 import type { AnimatableProperty, KeyframeValue, Rgba, SceneNode } from './types';
 
-export const COLOR_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['fillColor', 'strokeColor']);
 export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
   'fillColor',
   'strokeColor',
@@ -8,10 +7,6 @@ export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
   'trimEnd',
   'trimOffset',
 ]);
-
-export function isColorProperty(property: AnimatableProperty): property is 'fillColor' | 'strokeColor' {
-  return COLOR_PROPERTIES.has(property);
-}
 
 export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
   return node.type === 'shape' || !SHAPE_ONLY_PROPERTIES.has(property);

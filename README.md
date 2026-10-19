@@ -1,0 +1,121 @@
+# Animador
+
+Editor web de animaciones vectoriales con el flujo de trabajo de Rive (Design / Animate, Hierarchy, Inspector, Timeline, keys e Interpolation) que exporta a Lottie para usarlas en apps móviles. Desarrollo independiente: no usa código ni formatos internos de Rive.
+
+## Arrancar
+
+Requisitos: Node 22 y pnpm.
+
+```powershell
+cd C:\Users\ivanl\develop\2026\animador
+pnpm install
+pnpm dev
+```
+
+Abre http://localhost:5190. El proyecto se autoguarda en el navegador (localStorage); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
+
+Otros comandos:
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm test` | Tests (motor, easings, geometría, SVG, exportador Lottie verificado contra lottie-web, store, ejemplos) |
+| `pnpm build` | Type-check y build de producción en `dist\` |
+| `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
+| `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado) |
+| `node scripts\check-interactions.mjs` | Comprobaciones de manejadores, Hierarchy, keys e Interpolation en Chrome |
+
+## Cómo se usa
+
+1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella, o importa un SVG desde File. Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
+2. **Animate**: elige o crea una animación en la pestaña Animations (+ Timeline). Con una animación seleccionada, cualquier cambio en el Stage o en el Inspector crea una key en el playhead. El rombo junto a cada propiedad añade o quita la key (gris: sin animar, contorno azul: animada, relleno azul: key en el playhead).
+3. **Interpolation**: selecciona keys en el timeline. A la derecha aparece el panel con Linear, Cubic (curva editable y 4 números) y Hold, más presets (Ease In, Ease Out, Back, Bounce). Atajos: F6 Hold, F7 Linear, F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out.
+4. **Presets**: el botón Presets aplica a la capa seleccionada Fade + Slide In, Pop, Pulse, Shake, Loading Spin, Like Heartbeat o Draw Stroke. Crean keys normales, editables después.
+5. **Preview** la enseña en un marco de móvil y **Test Lottie** reproduce el Lottie exportado con lottie-web al lado del editor y compara fotogramas.
+6. **File > Export for Runtime (Lottie)** descarga la animación seleccionada como JSON.
+
+La lista completa de atajos está en File > Shortcuts (Shift+/).
+
+## Usar el Lottie en una app
+
+Cada animación se exporta en un JSON. El modo de bucle viaja en `meta.loop` y lo aplica el reproductor: `oneShot` es `loop = false`; `loop` y `pingPong` son `loop = true` (Ping-Pong ya va horneado en el JSON, ida y vuelta).
+
+### React Native (lottie-react-native)
+
+```bash
+pnpm add lottie-react-native
+cd ios && pod install
+```
+
+```tsx
+import LottieView from 'lottie-react-native';
+
+export function LikeButton() {
+  return (
+    <LottieView
+      source={require('./assets/me-gusta-like.lottie.json')}
+      autoPlay
+      loop={false}
+      style={{ width: 120, height: 120 }}
+    />
+  );
+}
+```
+
+Para controlarla desde código: `const ref = useRef<LottieView>(null)` y `ref.current?.play()` / `reset()`.
+
+### Android (lottie-android)
+
+En `build.gradle` del módulo: `implementation("com.airbnb.android:lottie:6.6.0")` (o la versión actual). Copia el JSON a `res/raw/` con un nombre válido de recurso (minúsculas y guiones bajos, p. ej. `me_gusta_like.json`).
+
+Vistas XML:
+
+```xml
+<com.airbnb.lottie.LottieAnimationView
+    android:layout_width="120dp"
+    android:layout_height="120dp"
+    app:lottie_rawRes="@raw/me_gusta_like"
+    app:lottie_autoPlay="true"
+    app:lottie_loop="false" />
+```
+
+Jetpack Compose (`com.airbnb.android:lottie-compose`):
+
+```kotlin
+val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.cargando_spin))
+LottieAnimation(composition, iterations = LottieConstants.IterateForever)
+```
+
+### iOS (lottie-ios)
+
+Añade el paquete con Swift Package Manager: `https://github.com/airbnb/lottie-spm`. Arrastra el JSON al proyecto (por ejemplo `cargando-spin.json`, sin el `.lottie` intermedio para que `named:` lo encuentre).
+
+UIKit:
+
+```swift
+let view = LottieAnimationView(name: "cargando-spin")
+view.loopMode = .loop
+view.play()
+```
+
+SwiftUI:
+
+```swift
+LottieView(animation: .named("me-gusta-like"))
+  .playing(loopMode: .playOnce)
+```
+
+## Estructura
+
+```
+src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe)
+src/engine       Evaluación de keys en el tiempo, easings y modos de bucle
+src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path
+src/render       Pintado Canvas2D
+src/export       Exportador Lottie y la sonda que lee lo que pinta lottie-web
+src/importers    Importador de SVG
+src/presets      Presets de un clic
+src/store        Estado del editor con deshacer/rehacer
+src/features     Interfaz por zonas (toolbar, sidebar, stage, inspector, timeline, dialogs), con la lógica en hooks
+src/ui           Textos (labels.ts), atajos (shortcuts.ts) y medidas (layout.ts) en un solo sitio
+docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
+```

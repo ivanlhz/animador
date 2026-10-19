@@ -47,7 +47,3 @@ export function moveKeyframes(animation: Animation, keyIds: ReadonlySet<string>,
     sortKeyframes(track);
   }
 }
-
-export function allKeyframes(animation: Animation): Keyframe[] {
-  return animation.tracks.flatMap((t) => t.keyframes);
-}

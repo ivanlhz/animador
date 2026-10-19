@@ -9,7 +9,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "examples": "vite-node scripts/build-examples.ts",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "check:ui": "node scripts/check-interactions.mjs"
   },
   "dependencies": {
     "lottie-web": "^5.13.0",

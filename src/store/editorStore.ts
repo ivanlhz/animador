@@ -172,14 +172,6 @@ export class EditorStore {
     this.sanitizeSelection();
   };
 
-  get canUndo(): boolean {
-    return this.state.history.past.length > 0;
-  }
-
-  get canRedo(): boolean {
-    return this.state.history.future.length > 0;
-  }
-
   /** Quita de la selección lo que ya no existe tras deshacer o borrar. */
   private sanitizeSelection(): void {
     const document = this.document;
@@ -214,7 +206,6 @@ export class EditorStore {
     if (mode === 'animate' && !this.animation) {
       patch.activeAnimationId = this.artboard.animations[0]?.id ?? null;
     }
-    if (mode === 'animate') patch.sidebarTab = this.state.sidebarTab === 'hierarchy' ? 'hierarchy' : this.state.sidebarTab;
     this.set(patch);
   }
 
