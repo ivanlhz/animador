@@ -50,8 +50,8 @@ export const SHORTCUTS: Shortcut[] = [
   { combo: 'Ctrl + D', description: 'Duplicar la selección', match: code('KeyD', { ctrl: true, shift: false }), run: (s) => s.duplicateSelection() },
   { combo: 'Ctrl + G', description: 'Agrupar', match: code('KeyG', { ctrl: true, shift: false }), run: (s) => s.groupSelection() },
   { combo: 'Ctrl + Shift + G', description: 'Desagrupar', match: code('KeyG', { ctrl: true, shift: true }), run: (s) => s.ungroupSelection() },
-  { combo: 'Ctrl + ]  /  [', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && !e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 1 : -1) },
-  { combo: 'Ctrl + Alt + ]  /  [', description: 'Al tope / al fondo', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 9999 : -9999) },
+  { combo: 'Ctrl + ]  /  [', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && !e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'forward' : 'backward') },
+  { combo: 'Ctrl + Alt + ]  /  [', description: 'Al tope / al fondo', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'front' : 'back') },
   {
     combo: 'Flechas  (Shift: 10)',
     description: 'Empujar la selección',

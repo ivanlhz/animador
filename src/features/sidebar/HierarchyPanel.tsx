@@ -1,8 +1,9 @@
 import { useState, type MouseEvent } from 'react';
+import { HierarchyContextMenu, type ContextMenuState } from './HierarchyContextMenu';
 import type { SceneNode } from '../../model/types';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { Icon } from '../common/icons';
-import { useHierarchyDrag } from './useHierarchyDrag';
+import { TAIL_DROP, useHierarchyDrag } from './useHierarchyDrag';
 
 const TYPE_ICONS: Record<string, string> = {
   group: '▣',
@@ -23,11 +24,19 @@ export function HierarchyPanel() {
   const selection = useEditor((s) => s.selection);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const drag = useHierarchyDrag();
 
   const onSelect = (event: MouseEvent, nodeId: string) => {
     if (event.shiftKey || event.ctrlKey || event.metaKey) editorStore.toggleSelection(nodeId);
     else editorStore.select([nodeId]);
+  };
+
+  const onContextMenu = (event: MouseEvent, nodeId: string) => {
+    event.preventDefault();
+    // Como en Rive: el menú actúa sobre la selección; si la fila no está en ella, pasa a ser la selección.
+    if (!selection.includes(nodeId)) editorStore.select([nodeId]);
+    setMenu({ x: event.clientX, y: event.clientY, nodeId });
   };
 
   const toggleCollapsed = (id: string) =>
@@ -42,8 +51,8 @@ export function HierarchyPanel() {
     // Arriba lo que se pinta encima, como en Rive.
     [...nodes].reverse().map((node) => {
       const isGroup = node.type === 'group';
-      const dropClass =
-        drag.target?.nodeId === node.id ? (drag.target.position === 'inside' ? 'tree__row--drop-inside' : 'tree__row--drop-before') : '';
+      const expanded = isGroup && !collapsed.has(node.id) && node.children.length > 0;
+      const dropClass = drag.target?.nodeId === node.id ? `tree__row--drop-${drag.target.position}` : '';
       return (
         <li key={node.id}>
           <div
@@ -51,8 +60,9 @@ export function HierarchyPanel() {
             style={{ paddingLeft: 8 + depth * 16 }}
             onClick={(event) => onSelect(event, node.id)}
             onDoubleClick={() => setRenaming(node.id)}
+            onContextMenu={(event) => onContextMenu(event, node.id)}
             title="Doble clic para renombrar. Arrastra para reordenar o meter en un grupo"
-            {...drag.rowProps(node.id, isGroup)}
+            {...drag.rowProps(node.id, isGroup, expanded)}
           >
             {isGroup ? (
               <button
@@ -125,13 +135,17 @@ export function HierarchyPanel() {
             </div>
             {board.id === artboard.id &&
               (board.children.length ? (
-                <ul className="tree">{renderNodes(board.children, 1)}</ul>
+                <>
+                  <ul className="tree">{renderNodes(board.children, 1)}</ul>
+                  <div className={`tree__tail ${drag.target?.nodeId === TAIL_DROP ? 'tree__tail--drop' : ''}`} {...drag.tailProps} />
+                </>
               ) : (
                 <p className="empty">Vacío. Dibuja con R (Rectangle), O (Ellipse) o P (Pen), o importa un SVG desde File.</p>
               ))}
           </li>
         ))}
       </ul>
+      {menu && <HierarchyContextMenu menu={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }

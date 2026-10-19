@@ -58,14 +58,49 @@ export function removeNode(artboard: Artboard, nodeId: string): SceneNode | null
   return location.node;
 }
 
-/** Mueve un nodo dentro de su lista de hermanos. delta > 0 lo sube (se pinta encima). */
-export function shiftNode(artboard: Artboard, nodeId: string, delta: number): void {
-  const location = locateNode(artboard, nodeId);
-  if (!location) return;
-  const target = Math.max(0, Math.min(location.siblings.length - 1, location.index + delta));
-  if (target === location.index) return;
-  location.siblings.splice(location.index, 1);
-  location.siblings.splice(target, 0, location.node);
+export type ReorderMode = 'front' | 'forward' | 'backward' | 'back';
+
+/**
+ * Nuevo orden de una lista de hermanos (el último se pinta encima). Los
+ * seleccionados conservan su orden relativo; los que ya están en el extremo
+ * no se mueven más.
+ */
+export function reorderList<T>(items: T[], isSelected: (item: T) => boolean, mode: ReorderMode): T[] {
+  const result = [...items];
+  const swap = (a: number, b: number) => {
+    [result[a], result[b]] = [result[b], result[a]];
+  };
+  switch (mode) {
+    case 'front':
+      return [...items.filter((item) => !isSelected(item)), ...items.filter(isSelected)];
+    case 'back':
+      return [...items.filter(isSelected), ...items.filter((item) => !isSelected(item))];
+    case 'forward':
+      for (let i = result.length - 2; i >= 0; i--) if (isSelected(result[i]) && !isSelected(result[i + 1])) swap(i, i + 1);
+      return result;
+    case 'backward':
+      for (let i = 1; i < result.length; i++) if (isSelected(result[i]) && !isSelected(result[i - 1])) swap(i, i - 1);
+      return result;
+  }
+}
+
+/** Cambia el orden de pintado de los nodos indicados dentro de cada lista de hermanos. Devuelve true si algo cambió. */
+export function reorderNodes(artboard: Artboard, nodeIds: string[], mode: ReorderMode): boolean {
+  const selected = new Set(nodeIds);
+  const lists = new Set<SceneNode[]>();
+  for (const id of nodeIds) {
+    const location = locateNode(artboard, id);
+    if (location) lists.add(location.siblings);
+  }
+  let changed = false;
+  for (const list of lists) {
+    const next = reorderList(list, (node) => selected.has(node.id), mode);
+    if (next.some((node, i) => node !== list[i])) {
+      list.splice(0, list.length, ...next);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyToPoint } from '../geometry/matrix';
 import { findNode } from '../model/tree';
 import { worldMatrixOf } from '../render/scene';
+import { SHORTCUTS } from '../ui/shortcuts';
 import { EditorStore } from './editorStore';
 
 function storeWithRectangle() {
@@ -120,5 +121,107 @@ describe('presets', () => {
     store.applyPreset('shake', 'current');
     expect(store.animation!.tracks[0].keyframes[0].frame).toBe(30);
     expect(store.animation!.durationFrames).toBe(66);
+  });
+});
+
+describe('orden de capas', () => {
+  /** Tres formas A, B, C: A al fondo, C encima. */
+  function stack() {
+    const store = new EditorStore();
+    const ids = ['A', 'B', 'C'].map((name) => {
+      const id = store.addShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {});
+      store.renameNode(id, name);
+      return id;
+    });
+    const order = () => store.artboard.children.map((n) => n.name).join('');
+    return { store, ids, order };
+  }
+
+  it('Bring Forward sube un puesto y Send Backward lo baja', () => {
+    const { store, ids, order } = stack();
+    store.select([ids[0]]);
+    store.reorderSelection('forward');
+    expect(order()).toBe('BAC');
+    store.reorderSelection('backward');
+    expect(order()).toBe('ABC');
+    store.select([ids[2]]);
+    store.reorderSelection('backward');
+    expect(order()).toBe('ACB');
+  });
+
+  it('Bring to Front y Send to Back llevan la capa al tope y al fondo', () => {
+    const { store, ids, order } = stack();
+    store.select([ids[1]]);
+    store.reorderSelection('front');
+    expect(order()).toBe('ACB');
+    store.reorderSelection('back');
+    expect(order()).toBe('BAC');
+  });
+
+  it('en los extremos no hace nada ni añade pasos de deshacer', () => {
+    const { store, ids, order } = stack();
+    const steps = store.getState().history.past.length;
+    store.select([ids[2]]);
+    store.reorderSelection('forward');
+    store.reorderSelection('front');
+    store.select([ids[0]]);
+    store.reorderSelection('backward');
+    store.reorderSelection('back');
+    expect(order()).toBe('ABC');
+    expect(store.getState().history.past.length).toBe(steps);
+  });
+
+  it('con varias capas seleccionadas conservan su orden relativo', () => {
+    const { store, ids, order } = stack();
+    store.select([ids[2], ids[0]]);
+    store.reorderSelection('back');
+    expect(order()).toBe('ACB');
+    store.reorderSelection('front');
+    expect(order()).toBe('BAC');
+    store.select([ids[0], ids[1]]);
+    store.reorderSelection('forward');
+    expect(order()).toBe('CBA');
+  });
+
+  it('actúa dentro del grupo y respeta sus hermanos', () => {
+    const { store, ids } = stack();
+    store.select([ids[0], ids[1]]);
+    store.groupSelection();
+    const group = store.artboard.children.find((n) => n.type === 'group')!;
+    expect(group.type === 'group' && group.children.map((n) => n.name).join('')).toBe('AB');
+    store.select([ids[0]]);
+    store.reorderSelection('front');
+    const after = store.artboard.children.find((n) => n.type === 'group')!;
+    expect(after.type === 'group' && after.children.map((n) => n.name).join('')).toBe('BA');
+    expect(store.artboard.children.map((n) => n.name).join('')).toBe('GroupC');
+  });
+
+  it('arrastrar a la última posición y a la primera, en las dos direcciones', () => {
+    const { store, ids, order } = stack();
+    store.moveNode(ids[2], null, 0);
+    expect(order()).toBe('CAB');
+    store.moveNode(ids[2], null, 3);
+    expect(order()).toBe('ABC');
+    store.moveNode(ids[0], null, 3);
+    expect(order()).toBe('BCA');
+    store.moveNode(ids[0], null, 0);
+    expect(order()).toBe('ABC');
+  });
+
+  it('los atajos Ctrl+[ y Ctrl+] y Ctrl+Alt+[ y ] llaman a las cuatro acciones', () => {
+    const { store, ids, order } = stack();
+    store.select([ids[1]]);
+    const press = (code: string, alt = false) => {
+      const event = new KeyboardEvent('keydown', { code, ctrlKey: true, altKey: alt });
+      SHORTCUTS.find((s) => s.match(event))!.run(store, event);
+    };
+    press('BracketRight');
+    expect(order()).toBe('ACB');
+    press('BracketLeft');
+    expect(order()).toBe('ABC');
+    press('BracketRight', true);
+    expect(order()).toBe('ACB');
+    press('BracketLeft', true);
+    expect(order()).toBe('BAC');
   });
 });

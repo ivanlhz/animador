@@ -6,7 +6,7 @@ import { createAnimation, createArtboard, createDocument, createId, createShape 
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
-import { findNode, locateNode, removeNode, shiftNode, moveNodeTo } from '../model/tree';
+import { findNode, locateNode, moveNodeTo, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
@@ -132,20 +132,20 @@ export class EditorStore {
   }
 
   // ---- documento e historial ----
-  /** Aplica una receta sobre una copia del documento. */
-  updateDocument(recipe: (draft: AnimDocument) => void, options: { transient?: boolean } = {}): void {
+  /** Aplica una receta sobre una copia del documento. Si devuelve false no hay cambio y no se crea paso de deshacer. */
+  updateDocument(recipe: (draft: AnimDocument) => unknown, options: { transient?: boolean } = {}): void {
     const draft = structuredClone(this.document);
-    recipe(draft);
+    if (recipe(draft) === false) return;
     const transient = options.transient || this.transactionBase !== null;
     const history = transient ? replaceState(this.state.history, draft) : pushState(this.state.history, draft);
     this.set({ history });
   }
 
-  private updateArtboard(recipe: (artboard: Artboard, draft: AnimDocument) => void, options?: { transient?: boolean }): void {
+  private updateArtboard(recipe: (artboard: Artboard, draft: AnimDocument) => unknown, options?: { transient?: boolean }): void {
     const artboardId = this.artboard.id;
     this.updateDocument((draft) => {
       const artboard = draft.artboards.find((a) => a.id === artboardId);
-      if (artboard) recipe(artboard, draft);
+      return artboard ? recipe(artboard, draft) : false;
     }, options);
   }
 
@@ -388,16 +388,18 @@ export class EditorStore {
     });
   }
 
-  /** Ctrl+] / Ctrl+[: sube o baja en el orden de pintado. */
-  reorderSelection(delta: number): void {
-    const ids = this.state.selection;
-    this.updateArtboard((artboard) => ids.forEach((id) => shiftNode(artboard, id, delta)));
+  /**
+   * Orden de pintado de la selección (o de los ids dados): forward / backward
+   * un puesto, front / back hasta el extremo. No crea paso de deshacer si ya
+   * está en el extremo.
+   */
+  reorderSelection(mode: ReorderMode, ids: string[] = this.state.selection): void {
+    if (ids.length === 0) return;
+    this.updateArtboard((artboard) => reorderNodes(artboard, ids, mode));
   }
 
   moveNode(nodeId: string, parentId: string | null, index: number): void {
-    this.updateArtboard((artboard) => {
-      moveNodeTo(artboard, nodeId, parentId, index);
-    });
+    this.updateArtboard((artboard) => moveNodeTo(artboard, nodeId, parentId, index));
   }
 
   /** Flechas: empuja la selección (crea keys de x/y en Animate). */
