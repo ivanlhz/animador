@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5190/';
+const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,

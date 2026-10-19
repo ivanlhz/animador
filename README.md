@@ -12,7 +12,7 @@ pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5190. El proyecto se autoguarda en el navegador (localStorage); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
+Abre http://localhost:5280. El proyecto se autoguarda en el navegador (localStorage); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
 
 Otros comandos:
 
