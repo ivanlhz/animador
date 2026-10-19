@@ -67,12 +67,15 @@ for (const theme of ['oscuro', 'claro']) {
   await shot(theme, 'hover');
 
   await rowNamed('Botón').click();
-  await rowNamed('Sombra').click({ modifiers: ['Shift'] });
-  await rowNamed('Cara').click({ modifiers: ['Shift'] });
+  await rowNamed('Sombra').click({ modifiers: ['Control'] });
+  await rowNamed('Cara').click({ modifiers: ['Control'] });
   await page.mouse.move(900, 900);
   await shot(theme, 'seleccion-multiple');
   await page.locator('.tree__row--artboard').click();
 
+  const orderOf = async () => (await page.locator('.tree__row:not(.tree__row--artboard) .tree__name').allTextContents()).join('|');
+  const lockedBefore = await page.locator('.tree__lock--on').count();
+  const orderBefore = await orderOf();
   // Arrastre a medias: Botón entre Sombra y Personaje (línea) y sobre Personaje (contorno).
   const src = await rowNamed('Botón').boundingBox();
   const sombra = await rowNamed('Sombra').boundingBox();
@@ -91,7 +94,10 @@ for (const theme of ['oscuro', 'claro']) {
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await page.waitForTimeout(150);
-  await page.keyboard.press('Control+KeyZ');
+  // Escape cancela el arrastre: solo se deshace si aun así cambió el orden; si no, Ctrl+Z desharía el último cambio real (el candado de Fondo).
+  if ((await orderOf()) !== orderBefore) await page.keyboard.press('Control+KeyZ');
+  if ((await orderOf()) !== orderBefore) throw new Error('El arrastre cancelado dejó la jerarquía en otro orden');
+  if ((await page.locator('.tree__lock--on').count()) !== lockedBefore) throw new Error('Se perdió el candado de Fondo al restaurar el orden');
 }
 if (pageErrors.length) throw new Error(`Errores de página: ${pageErrors.join(' | ')}`);
 const empty = written.filter((file) => !existsSync(file) || statSync(file).size === 0);
