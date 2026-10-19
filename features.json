@@ -410,6 +410,62 @@
       "evidence": "docs/rive-flujo.md §5.4 (claves de rive-runtime 47d1cd54 y el fallo de 'max iterations'); src/export/riv/serialize.test.ts (condición o acción de View Model: sin StateMachine en el .riv, con todas las animaciones y el aviso); pnpm check:riv con código 0 (boton-rive101: carga, animaciones no hover / hover / click, 0 State Machines, 30 advances sin mensajes en consola)"
     },
     {
+      "id": "F34",
+      "name": "Text: modelo, layout con los contornos de la fuente y persistencia",
+      "acceptance": [
+        "Un texto es una forma con geometría 'text': contenido de varias líneas, familia, peso, tamaño, interlineado (Auto o en px), espaciado entre letras, alineación izquierda / centro / derecha y ancho Auto o fijo con ajuste de línea por palabras (una palabra más larga que el ancho se parte)",
+        "Usa el mismo transform y origen que el resto de capas, y sus propiedades animables son x, y, scaleX, scaleY, rotation, opacity, fillColor y strokeColor (Trim Path no)",
+        "La medición, el ajuste de línea y los trazados salen de los contornos y avances de la fuente (opentype.js con versión exacta, kerning de la fuente), no del DOM: el editor, el motor y el exportador usan la misma función",
+        "La caja del texto (ancho del layout por número de líneas por interlineado) es la que usan el gizmo, Align, Hierarchy, la cadena de proporción de Scale y el hit-test",
+        "El .anim.json guarda el texto y las fuentes embebidas y los valida al abrir; los archivos sin texto ni fuentes siguen abriendo igual"
+      ],
+      "status": "in_progress"
+    },
+    {
+      "id": "F35",
+      "name": "Fuentes sin conexión y fuente local embebida",
+      "acceptance": [
+        "El repositorio trae Inter (400, 500, 600 y 700) y Space Grotesk (400, 500 y 700) en .woff con su licencia OFL al lado; funcionan sin red",
+        "Desde el Inspector o desde Assets se carga una fuente local .ttf, .otf o .woff: se lee su familia y su peso, se guarda en el documento en base64 y se avisa de su tamaño (más de 1 MB: aviso de que el autoguardado puede no caber)",
+        "Una fuente que no se puede leer da un error legible y no cambia el documento",
+        "Un peso que la familia no tiene se resuelve al más cercano; una familia que ya no está cae en Inter"
+      ],
+      "status": "in_progress"
+    },
+    {
+      "id": "F36",
+      "name": "Herramienta Text como en Rive: T, edición en el lienzo, Inspector y Hierarchy",
+      "acceptance": [
+        "T selecciona la herramienta Text (también en la toolbar); clic crea un texto de ancho Auto y arrastrar uno de ancho fijo, los dos en edición con el contenido seleccionado",
+        "Doble clic sobre un texto lo edita en el lienzo: caret y selección pintados con el layout de la fuente, Enter nueva línea, Esc o clic fuera terminan; el transform no cambia y toda la edición es un paso de deshacer",
+        "Inspector: sección Text con Font, Weight, Size, Line Height, Letter Spacing, Align y Width, más Fill y Stroke (sólido o degradado, con keys de color en Animate)",
+        "Hierarchy muestra el texto con su propio icono",
+        "T sale de MISSING_SHORTCUTS y docs/rive-flujo.md lo recoge"
+      ],
+      "status": "in_progress"
+    },
+    {
+      "id": "F37",
+      "name": "Text en el render, la State Machine y la exportación",
+      "acceptance": [
+        "El Stage pinta el texto con los trazados de los glifos (Canvas2D), igual que lo exportado",
+        "Un texto puede ser target de un listener: el hit-test usa su caja; también funciona dentro de grupos, con Align, la cadena de proporción y el candado",
+        "Lottie: el texto sale como un grupo con shapes 'sh' (uno por contorno de glifo), su fill y su stroke y las mismas transformaciones; los vértices coinciden con lo que pinta lottie-web",
+        "Export .riv: el texto se omite con el aviso '<nombre>: el texto todavía no se exporta al .riv (en Lottie va como trazados)' y check-riv sigue en verde"
+      ],
+      "status": "in_progress"
+    },
+    {
+      "id": "F38",
+      "name": "Texto en el tutorial Rive 101 y ejemplo de texto animado",
+      "acceptance": [
+        "docs/tutorial-boton.md: el paso 00:04 incluye el texto 'button' con T, escrito en el lienzo y centrado con Align",
+        "scripts/check-tutorial-button.mjs crea el texto con T, lo escribe, lo centra y comprueba que queda dentro del botón; examples/boton-rive101.anim.json regenerado con UPDATE_EXAMPLES=1",
+        "examples/ trae un ejemplo con texto animado y su Lottie, verificado contra lottie-web como el resto de ejemplos"
+      ],
+      "status": "in_progress"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

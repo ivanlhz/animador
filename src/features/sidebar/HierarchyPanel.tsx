@@ -7,7 +7,7 @@ import { Icon } from '../common/icons';
 import { TAIL_DROP, useHierarchyDrag } from './useHierarchyDrag';
 import { useHierarchySelection } from './useHierarchySelection';
 
-const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', path: 'pen' } as const;
+const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', path: 'pen', text: 'text' } as const;
 
 function nodeIcon(node: SceneNode) {
   return node.type === 'group' ? 'group' : GEOMETRY_ICONS[node.geometry.kind];

@@ -1,6 +1,7 @@
 // Hit-testing sin canvas (lo usa el motor de la State Machine, que corre fuera del DOM).
 import { collectNodeIds, findNode } from '../model/tree';
-import type { Artboard, BezierPath, Vec2 } from '../model/types';
+import type { Artboard, BezierPath, ShapeNode, Vec2 } from '../model/types';
+import { textBoxPath } from '../text/layout';
 import { buildRenderList } from '../render/scene';
 import { applyToPoint, invert } from './matrix';
 import { pathSegments, pointOnSegment } from './pathOps';
@@ -56,6 +57,16 @@ function nearPolylines(polylines: Vec2[][], closed: boolean[], point: Vec2, radi
 }
 
 /**
+ * Zona de impacto de una forma. Un texto se pulsa en toda su caja, como en Rive
+ * (si no, el hueco entre letras no respondería). solid: en el Stage se pulsa el interior
+ * (una forma sin relleno solo por el trazo); los listeners cuentan siempre el interior.
+ */
+export function hitArea(shape: ShapeNode): { paths: BezierPath[]; solid: boolean } {
+  if (shape.geometry.kind === 'text') return { paths: [textBoxPath(shape.geometry)], solid: true };
+  return { paths: geometryToPaths(shape.geometry), solid: shape.fill.enabled };
+}
+
+/**
  * ¿Cae el punto (coordenadas de artboard) sobre la forma del nodo o, si es un
  * grupo, sobre la de alguno de sus hijos? Se mira la geometría completa (sin
  * Trim Path) con la transformación acumulada; un trazo cuenta con su grosor.
@@ -67,7 +78,7 @@ export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): bo
   for (const item of buildRenderList(artboard)) {
     if (!ids.has(item.shape.id)) continue;
     const local = applyToPoint(invert(item.matrix), point);
-    const paths = geometryToPaths(item.shape.geometry);
+    const { paths } = hitArea(item.shape);
     const polygons = flattenPaths(paths);
     if (pointInPolygons(polygons, local)) return true;
     const stroke = item.shape.stroke;

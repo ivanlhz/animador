@@ -3,10 +3,12 @@
 // en el motor propio (los null layers de Lottie no propagan opacidad).
 import { reverseInterpolation } from '../engine/easing';
 import { readProperty } from '../model/properties';
+import { textPaths } from '../text/layout';
 import type {
   AnimatableProperty,
   Animation,
   Artboard,
+  BezierPath,
   GradientPaint,
   Interpolation,
   KeyframeValue,
@@ -252,6 +254,23 @@ function transformChain(node: SceneNode, props: PropertyBuilder): LottieTransfor
   return chain;
 }
 
+function pathItems(paths: BezierPath[]): LottieShapeItem[] {
+  return paths.map((path, index) => ({
+    ty: 'sh' as const,
+    nm: `Path ${index + 1}`,
+    d: 1 as const,
+    ks: {
+      a: 0 as const,
+      k: {
+        i: path.inTangents.map(([x, y]) => [x, y]),
+        o: path.outTangents.map(([x, y]) => [x, y]),
+        v: path.vertices.map(([x, y]) => [x, y]),
+        c: path.closed,
+      },
+    },
+  }));
+}
+
 function geometryItems(shape: ShapeNode): LottieShapeItem[] {
   const g = shape.geometry;
   const center = staticProperty([0, 0], false);
@@ -291,20 +310,10 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
         },
       ];
     case 'path':
-      return g.paths.map((path, index) => ({
-        ty: 'sh' as const,
-        nm: `Path ${index + 1}`,
-        d: 1 as const,
-        ks: {
-          a: 0 as const,
-          k: {
-            i: path.inTangents.map(([x, y]) => [x, y]),
-            o: path.outTangents.map(([x, y]) => [x, y]),
-            v: path.vertices.map(([x, y]) => [x, y]),
-            c: path.closed,
-          },
-        },
-      }));
+      return pathItems(g.paths);
+    case 'text':
+      // Lottie tiene capas de texto, pero dependen de las fuentes del dispositivo: se exportan los contornos.
+      return pathItems(textPaths(g));
   }
 }
 

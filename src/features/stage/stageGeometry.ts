@@ -1,4 +1,5 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
+import { hitArea } from '../../geometry/hitTest';
 import { applyToPoint, applyToVector, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
@@ -103,14 +104,15 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
     const item = items[i];
     if (item.opacity <= 0.01 || item.paths.length === 0) continue;
     const local = applyToPoint(invert(item.matrix), point);
+    const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
     const path = new Path2D();
-    tracePaths(path, item.paths);
+    tracePaths(path, area.paths);
     const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
     ctx.lineWidth = Math.max(item.shape.stroke.enabled ? item.shape.stroke.width : 0, 8 / (zoom * scale));
     // Mismos remates que al pintar: con butt, el extremo de un trazado abierto no se podría pulsar.
     ctx.lineCap = item.shape.stroke.cap;
     ctx.lineJoin = item.shape.stroke.join;
-    if ((item.shape.fill.enabled && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
+    if ((area.solid && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
       return item.shape.id;
     }
   }

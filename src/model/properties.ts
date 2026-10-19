@@ -8,8 +8,12 @@ export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
   'trimOffset',
 ]);
 
+const TRIM_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['trimStart', 'trimEnd', 'trimOffset']);
+
+/** Los grupos solo animan transform y opacidad; el texto, además, los colores (Trim Path no, como en Rive). */
 export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
-  return node.type === 'shape' || !SHAPE_ONLY_PROPERTIES.has(property);
+  if (node.type === 'group') return !SHAPE_ONLY_PROPERTIES.has(property);
+  return node.geometry.kind !== 'text' || !TRIM_PROPERTIES.has(property);
 }
 
 export function readProperty(node: SceneNode, property: AnimatableProperty): KeyframeValue {
@@ -45,6 +49,7 @@ export function readProperty(node: SceneNode, property: AnimatableProperty): Key
 
 /** Escribe el valor en el nodo (muta). Los colores solo se aplican a pinturas sólidas. */
 export function writeProperty(node: SceneNode, property: AnimatableProperty, value: KeyframeValue): void {
+  if (!supportsProperty(node, property)) return;
   const t = node.transform;
   if (typeof value === 'number') {
     switch (property) {

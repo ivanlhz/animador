@@ -18,7 +18,7 @@ import {
   removeNodeReferences,
   removeState,
 } from '../model/stateMachine';
-import { createAnimation, createArtboard, createDocument, createId, createShape, createViewModel } from '../model/factory';
+import { createAnimation, createArtboard, createDocument, createId, createShape, createText, createViewModel } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
@@ -42,6 +42,7 @@ import type {
   StateMachineLayer,
   StateMachineListener,
   StateTransition,
+  TextGeometry,
   Transform,
   Vec2,
   ViewModel,
@@ -62,10 +63,11 @@ import {
   setEnumOptions,
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
+import { bytesToBase64, fontFamilies, readFontFile, syncDocumentFonts } from '../text/fonts';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
 
 export type EditorMode = 'design' | 'animate';
-export type ToolId = 'select' | 'translate' | 'rotate' | 'scale' | 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'pen' | 'artboard' | 'group';
+export type ToolId = 'select' | 'translate' | 'rotate' | 'scale' | 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'pen' | 'text' | 'artboard' | 'group';
 export type SidebarTab = 'hierarchy' | 'data' | 'assets' | 'animations';
 export type DialogId = 'preview' | 'lottie' | 'shortcuts' | null;
 
@@ -89,6 +91,20 @@ export interface Viewport {
 
 /** Lo seleccionado en el State Machine Graph o en el panel de Listeners; el Inspector lo muestra. */
 export type GraphSelection = { kind: 'state' | 'transition' | 'listener'; id: string } | null;
+
+/** Texto en edición en el lienzo. created: nació con la herramienta T en esta edición (si se queda vacío, desaparece). */
+export interface TextEditState {
+  nodeId: string;
+  /** Selección [inicio, fin) en unidades UTF-16, como la de un textarea; inicio = fin es el caret. */
+  selection: [number, number];
+  created: boolean;
+}
+
+/** Estilo del texto que cambia el Inspector (el contenido se edita en el lienzo). */
+export type TextStylePatch = Partial<Omit<TextGeometry, 'kind' | 'text'>>;
+
+/** Por encima de este tamaño una fuente embebida puede no caber en el autoguardado (localStorage, unos 5 MB). */
+const LARGE_FONT_BYTES = 1024 * 1024;
 
 /** Máquina en reproducción: la instancia vive en el store y la interfaz solo ve esta foto. */
 export interface StateMachinePlayback {
@@ -123,6 +139,7 @@ export interface EditorState {
   activeLayerId: string | null;
   graphSelection: GraphSelection;
   smPlayback: StateMachinePlayback | null;
+  textEdit: TextEditState | null;
 }
 
 type Listener = () => void;
@@ -158,6 +175,7 @@ export class EditorStore {
 
   constructor(document: AnimDocument = createDocument()) {
     this.state = EditorStore.initialState(document);
+    syncDocumentFonts(document.fonts);
   }
 
   private static initialState(document: AnimDocument): EditorState {
@@ -184,6 +202,7 @@ export class EditorStore {
       activeLayerId: null,
       graphSelection: null,
       smPlayback: null,
+      textEdit: null,
     };
   }
 
@@ -196,7 +215,10 @@ export class EditorStore {
   getState = () => this.state;
 
   private set(patch: Partial<EditorState>): void {
+    const fonts = this.document.fonts;
     this.state = { ...this.state, ...patch };
+    // Las fuentes embebidas se registran para el layout en cuanto cambian (también al deshacer).
+    if (this.document.fonts !== fonts) syncDocumentFonts(this.document.fonts);
     this.listeners.forEach((listener) => listener());
   }
 
@@ -275,12 +297,14 @@ export class EditorStore {
   }
 
   undo = () => {
+    this.endTextEdit();
     this.stopStateMachine();
     this.set({ history: undo(this.state.history) });
     this.sanitizeSelection();
   };
 
   redo = () => {
+    this.endTextEdit();
     this.stopStateMachine();
     this.set({ history: redo(this.state.history) });
     this.sanitizeSelection();
@@ -323,6 +347,7 @@ export class EditorStore {
     this.transactionBase = null;
     this.aspectBaseline = null;
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
+    syncDocumentFonts(document.fonts);
     this.listeners.forEach((listener) => listener());
   }
 
@@ -678,6 +703,121 @@ export class EditorStore {
   /** Teclas 1..0: opacidad en pasos del 10 %. */
   setSelectionOpacity(opacity: number): void {
     for (const id of this.state.selection) this.setProperty(id, 'opacity', opacity);
+  }
+
+  // ---- texto ----
+  /**
+   * Herramienta T: clic (width null, Auto) o arrastre (ancho fijo). El texto
+   * entra en edición con todo seleccionado; crear y escribir es un solo paso de deshacer.
+   */
+  addText(at: Vec2, width: number | null = null, text = 'Text'): string {
+    this.endTextEdit();
+    this.beginTransaction();
+    const node = createText(text, { x: at[0], y: at[1] }, width === null ? null : Math.max(1, width));
+    this.updateArtboard((artboard) => artboard.children.push(node));
+    this.set({ selection: [node.id], selectionAnchor: node.id, tool: 'select', textEdit: { nodeId: node.id, selection: [0, text.length], created: true } });
+    return node.id;
+  }
+
+  /** Doble clic: edita el texto en el lienzo. No vale para otras formas ni para capas bloqueadas. */
+  startTextEdit(nodeId: string): boolean {
+    const node = findNode(this.artboard, nodeId);
+    if (node?.type !== 'shape' || node.geometry.kind !== 'text' || lockedNodeIds(this.artboard).has(nodeId)) return false;
+    this.endTextEdit();
+    this.stopStateMachine();
+    this.beginTransaction();
+    this.set({ selection: [nodeId], selectionAnchor: nodeId, playing: false, textEdit: { nodeId, selection: [0, node.geometry.text.length], created: false } });
+    return true;
+  }
+
+  /** Contenido y selección que llegan del campo de edición. */
+  editText(text: string, selection: [number, number]): void {
+    const edit = this.state.textEdit;
+    if (!edit) return;
+    this.updateNode(edit.nodeId, (node) => {
+      if (node.type === 'shape' && node.geometry.kind === 'text') node.geometry.text = text;
+    });
+    this.set({ textEdit: { ...edit, selection } });
+  }
+
+  setTextSelection(selection: [number, number]): void {
+    const edit = this.state.textEdit;
+    if (edit && (edit.selection[0] !== selection[0] || edit.selection[1] !== selection[1])) this.set({ textEdit: { ...edit, selection } });
+  }
+
+  /** Esc o clic fuera. Un texto que se queda vacío se borra (si acababa de nacer, como si no hubiera existido). */
+  endTextEdit(): void {
+    const edit = this.state.textEdit;
+    if (!edit) return;
+    const node = findNode(this.artboard, edit.nodeId);
+    const empty = node?.type === 'shape' && node.geometry.kind === 'text' && node.geometry.text === '';
+    this.set({ textEdit: null });
+    if (empty && edit.created && this.transactionBase) {
+      this.set({ history: replaceState(this.state.history, this.transactionBase), selection: [] });
+    } else if (empty) {
+      this.updateArtboard((artboard) => {
+        removeNode(artboard, edit.nodeId);
+        removeNodeReferences(artboard);
+      });
+      this.set({ selection: [] });
+    }
+    this.endTransaction();
+  }
+
+  /** Estilo del texto (no animable). Al cambiar de familia, el peso pasa al más cercano que tenga. */
+  setTextStyle(nodeId: string, patch: TextStylePatch, options?: { transient?: boolean }): void {
+    const families = fontFamilies(this.document.fonts);
+    this.updateNode(
+      nodeId,
+      (node) => {
+        if (node.type !== 'shape' || node.geometry.kind !== 'text') return;
+        const geometry = { ...node.geometry, ...patch };
+        const weights = families.find((f) => f.family === geometry.fontFamily)?.weights;
+        if (patch.fontFamily !== undefined && patch.fontWeight === undefined && weights?.length) {
+          geometry.fontWeight = weights.reduce((best, w) => (Math.abs(w - geometry.fontWeight) < Math.abs(best - geometry.fontWeight) ? w : best));
+        }
+        node.geometry = geometry;
+      },
+      options,
+    );
+  }
+
+  /**
+   * Fuente local (.ttf, .otf, .woff): se lee, se embebe en base64 y, si se indica, se
+   * aplica a ese texto en el mismo paso. Devuelve el id del asset o null si no se puede leer.
+   */
+  addFontAsset(name: string, bytes: ArrayBuffer, applyTo?: string): string | null {
+    let info: ReturnType<typeof readFontFile>;
+    try {
+      info = readFontFile(bytes);
+    } catch (error) {
+      this.notify(error instanceof Error ? error.message : String(error), 'error');
+      return null;
+    }
+    const asset = { id: createId('font'), name, ...info, data: bytesToBase64(bytes) };
+    const artboardId = this.artboard.id;
+    this.updateDocument((draft) => {
+      draft.fonts = [...(draft.fonts ?? []), asset];
+      const artboard = draft.artboards.find((a) => a.id === artboardId);
+      const node = applyTo && artboard ? findNode(artboard, applyTo) : null;
+      if (node?.type === 'shape' && node.geometry.kind === 'text') {
+        node.geometry.fontFamily = info.family;
+        node.geometry.fontWeight = info.weight;
+      }
+    });
+    const size = Math.round(bytes.byteLength / 1024);
+    const large = bytes.byteLength > LARGE_FONT_BYTES;
+    const warning = large ? '. Pesa más de 1 MB: el autoguardado del navegador puede no caber, guarda con File > Save' : '';
+    this.notify(`Fuente ${info.family} ${info.weight} embebida en el documento (${size} KB)${warning}`, large ? 'error' : 'info');
+    return asset.id;
+  }
+
+  /** Quita una fuente embebida; los textos que la usaban se ven con la incluida de esa familia o con Inter. */
+  removeFontAsset(assetId: string): void {
+    this.updateDocument((draft) => {
+      if (!draft.fonts?.some((f) => f.id === assetId)) return false;
+      draft.fonts = draft.fonts.filter((f) => f.id !== assetId);
+    });
   }
 
   // ---- artboards ----
