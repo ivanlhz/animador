@@ -18,6 +18,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@rive-app/canvas-advanced':
+        specifier: 2.45.0
+        version: 2.45.0
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
@@ -117,6 +120,9 @@ packages:
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
+
+  '@rive-app/canvas-advanced@2.45.0':
+    resolution: {integrity: sha512-5SxYoL1jJEIOUMnGNssiVRbcZOQw2BWJZ/3PJE3zCl3CN5Tr0AYmgjkTkDsFH7T2qQhccIMnQROCV9aHAto9tA==}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     resolution: {integrity: sha512-aWR+XKH9+rW7m5fWq/5360J3mHycrx/o6xZM2DQFdJnTMdyP7/WzxPjhtLbVWdKo2y612/4U1bWqb3HQhiF7vg==}
@@ -829,6 +835,8 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@oxc-project/types@0.154.0': {}
+
+  '@rive-app/canvas-advanced@2.45.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     optional: true

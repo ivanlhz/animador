@@ -33,6 +33,7 @@ export function FileMenu() {
           {item('importSvg', () => void actions.importSvgFile())}
           {item('exportLottie', actions.exportLottieFile)}
           {item('testLottie', () => editorStore.openDialog('lottie'))}
+          {item('exportRiv', actions.exportRivFile)}
           <div className="menu__separator" />
           {item('shortcuts', () => editorStore.openDialog('shortcuts'))}
         </div>

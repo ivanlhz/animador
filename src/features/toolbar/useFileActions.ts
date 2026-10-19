@@ -1,12 +1,13 @@
 import { useCallback, useEffect } from 'react';
 import { exportLottie, exportWarnings } from '../../export/lottie';
+import { exportRiv } from '../../export/riv/serialize';
 import { importSvg } from '../../importers/svgImport';
 import { createDocument } from '../../model/factory';
 import { parseProject, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
 import { editorStore } from '../../store/useEditor';
 
-function download(filename: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+function download(filename: string, content: string | Uint8Array<ArrayBuffer>, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -80,7 +81,14 @@ export function useFileActions() {
     else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
   }, []);
 
-  return { newFile, save, open, importSvgFile, exportLottieFile };
+  const exportRivFile = useCallback(() => {
+    const { bytes, warnings } = exportRiv(editorStore.document);
+    download(`${safeName(editorStore.artboard.name)}.riv`, bytes, 'application/octet-stream');
+    if (warnings.length) editorStore.notify(`.riv (beta) exportado con avisos. ${warnings.join(' ')}`, 'error');
+    else editorStore.notify('.riv (beta) exportado');
+  }, []);
+
+  return { newFile, save, open, importSvgFile, exportLottieFile, exportRivFile };
 }
 
 /** Ctrl+S guarda y Ctrl+O abre. Se monta una sola vez (en App). */

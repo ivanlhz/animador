@@ -1,6 +1,6 @@
 {
   "project": "animador",
-  "phase": "2a",
+  "phase": "2b",
   "features": [
     {
       "id": "F01",
@@ -305,6 +305,19 @@
       ],
       "status": "done",
       "evidence": "node scripts/check-state-machine.mjs con ANIMADOR_URL=http://127.0.0.1:5281/: 47 comprobaciones, código 0 (y check-interactions.mjs sigue en 168 OK, screenshots.mjs y capture-hierarchy.mjs a 0); evidence/26-*.png, 27-*.png y 28-sm-menu-1366.png"
+    },
+    {
+      "id": "F26",
+      "name": "Spike de exportación .riv (fase 2b)",
+      "acceptance": [
+        "src/export/riv sin React: writer binario (varuint LEB128, zigzag, string, float32 LE, color uint32, bytes), tabla de clases y propiedades generada de rive-runtime y serializador del subconjunto del spike",
+        "examples/spike.riv: artboard con un rectángulo de relleno sólido, animación que anima x y opacidad con una key cúbica, State Machine Entry -> Idle <-> Hover con el Boolean hover y listeners Pointer Enter / Exit sobre el rectángulo",
+        "scripts/check-riv.mjs carga el .riv en el runtime oficial (versión fijada) en Chrome: carga sin error, nombres de artboard, animaciones, máquina e input, x y opacidad en varios tiempos iguales al motor con tolerancia, hover = true lleva a Hover y el puntero sobre el rectángulo también; sale con código 1 si algo falla",
+        "Tests de vitest del writer (ida y vuelta de los primitivos) y de la estructura del fichero; File > Export .riv (beta) descarga el .riv del documento"
+      ],
+      "status": "done",
+      "evidence": "node scripts/check-riv.mjs (pnpm check:riv): 81 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0; src/export/riv/binary.test.ts y serialize.test.ts; examples/spike.riv (651 bytes) y spike.expected.json; prueba de mutación: sin interpolatorId en la key cúbica, check-riv falla en x; File > Export .riv (beta) probado en Chrome (descarga que empieza por RIVE 7.0)",
+      "notes": "Spike, no exportador completo: solo rectángulos con relleno sólido, grupos, pistas x/y/scale/rotation/opacity/fillColor, interpolación Hold/Linear/Cubic, inputs, transiciones con condiciones, duración y exit time, y listeners Pointer Enter/Exit/Down/Up/Click con Input Change; lo demás se omite con aviso. Contra el runtime solo está verificado lo que usa examples/spike.riv. Ver docs/rive-flujo.md §5.2"
     },
     {
       "id": "F10",

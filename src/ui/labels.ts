@@ -63,6 +63,7 @@ export const LABELS = {
   save: label('Save', 'Descargar el proyecto como .anim.json (Ctrl+S)'),
   importSvg: label('Import SVG…', 'Importar un SVG sencillo (path, rect, circle, ellipse, g)'),
   exportLottie: label('Export for Runtime (Lottie)', 'Descargar la animación seleccionada como Lottie JSON'),
+  exportRiv: label('Export .riv (beta)', 'Descargar el archivo como .riv de Rive. Beta: solo rectángulos con relleno sólido, animaciones de transformación y color de relleno, y State Machines'),
   testLottie: label('Test Lottie', 'Reproducir el Lottie exportado con lottie-web y compararlo con el editor'),
   preview: label('Preview', 'Ver la animación dentro de un marco de móvil'),
   shortcuts: label('Shortcuts', 'Lista de atajos (Shift+/)'),
