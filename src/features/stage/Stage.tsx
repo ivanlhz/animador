@@ -70,7 +70,7 @@ export function Stage() {
             : 'Clic para seleccionar. Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
-    <main className="stage" aria-label="Stage">
+    <main className="stage" aria-label="Stage" onScroll={textInput.onStageScroll}>
       <canvas
         ref={canvasRef}
         data-sm-playing={smPlaying || undefined}
@@ -78,7 +78,7 @@ export function Stage() {
         style={{ cursor: smPlaying ? 'default' : textEdit ? 'text' : CURSORS[tool] ?? 'default' }}
         {...interaction.handlers}
       />
-      {textEdit && <textarea ref={textInput.ref} className="stage__text-input" aria-label="Texto en edición" wrap="off" spellCheck={false} style={textInput.style} {...textInput.handlers} />}
+      {textEdit && <textarea ref={textInput.ref} className="stage__text-input" aria-label="Texto en edición" wrap="off" spellCheck={false} {...textInput.handlers} />}
       <div className="stage__hint">{hint}</div>
       <div className="stage__zoom">{Math.round(viewport.zoom * 100)} %</div>
     </main>

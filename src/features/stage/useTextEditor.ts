@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type SyntheticEvent, type UIEvent } from 'react';
 import { applyToPoint, multiply } from '../../geometry/matrix';
 import { findNode } from '../../model/tree';
 import type { Artboard } from '../../model/types';
@@ -50,18 +50,29 @@ export function useTextEditor(artboard: Artboard, viewport: Viewport) {
     }
   };
 
-  // El textarea va junto al caret para que la ventana del IME salga en su sitio.
-  let style: CSSProperties = {};
+  // El textarea va junto al caret para que la ventana del IME salga en su sitio, pero
+  // siempre dentro del Stage: fuera de él el navegador desplaza .stage y el lienzo se va.
   const world = edit ? worldMatrixOf(artboard, edit.nodeId) : null;
-  if (edit && geometry && world) {
-    const caret = caretBox(layoutText(geometry), edit.selection[1]);
-    const [left, top] = applyToPoint(multiply(viewMatrix(viewport), world), [caret.x, caret.top]);
-    style = { left, top };
-  }
+  const caret = edit && geometry ? caretBox(layoutText(geometry), edit.selection[1]) : null;
+  const caretAt = caret && world ? applyToPoint(multiply(viewMatrix(viewport), world), [caret.x, caret.top]) : null;
+  useLayoutEffect(() => {
+    const input = ref.current;
+    const stage = input?.parentElement;
+    if (!input || !stage || !caretAt) return;
+    const clamp = (value: number, max: number) => Math.min(Math.max(0, value), Math.max(0, max));
+    input.style.left = `${clamp(caretAt[0], stage.clientWidth - input.offsetWidth)}px`;
+    input.style.top = `${clamp(caretAt[1], stage.clientHeight - input.offsetHeight)}px`;
+    stage.scrollLeft = 0;
+    stage.scrollTop = 0;
+  });
 
   return {
     ref,
-    style,
+    /** El Stage no se desplaza nunca: si el navegador lo hace para enseñar el caret, se deshace. */
+    onStageScroll: (event: UIEvent<HTMLElement>) => {
+      event.currentTarget.scrollLeft = 0;
+      event.currentTarget.scrollTop = 0;
+    },
     handlers: {
       defaultValue: text,
       onInput: (event: SyntheticEvent<HTMLTextAreaElement>) => editorStore.editText(event.currentTarget.value, range(event.currentTarget)),

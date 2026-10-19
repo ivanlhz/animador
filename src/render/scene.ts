@@ -24,7 +24,16 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
       if (node.type === 'group') {
         visit(node.children, matrix, opacity);
       } else {
-        items.push({ shape: node, matrix, opacity, paths: trimPaths(geometryToPaths(node.geometry), node.trim) });
+        // Los trazados se calculan al pedirlos: el Stage pinta un texto sin ellos.
+        let paths: BezierPath[] | null = null;
+        items.push({
+          shape: node,
+          matrix,
+          opacity,
+          get paths() {
+            return (paths ??= trimPaths(geometryToPaths(node.geometry), node.trim));
+          },
+        });
       }
     }
   };

@@ -103,9 +103,10 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
   const items = buildRenderList(artboard).filter((item) => !locked.has(item.shape.id));
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (item.opacity <= 0.01 || item.paths.length === 0) continue;
-    const local = applyToPoint(invert(item.matrix), point);
+    // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
     const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
+    if (item.opacity <= 0.01 || area.paths.length === 0) continue;
+    const local = applyToPoint(invert(item.matrix), point);
     const path = new Path2D();
     tracePaths(path, area.paths);
     const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;

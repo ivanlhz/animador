@@ -1,8 +1,9 @@
 // Fuentes: las incluidas en el repositorio (OFL, en src/text/fonts) y las que el
 // usuario embebe en el documento. Todo se lee con opentype.js de forma síncrona,
 // así el Stage, el hit-test y el exportador miden con los mismos datos y sin red.
-import { parse, type Font } from 'opentype.js/dist/opentype.mjs';
+import { parse, type Font, type Glyph } from 'opentype.js/dist/opentype.mjs';
 import type { FontAsset, FontFormat } from '../model/types';
+import { gposKerning } from './kerning';
 
 export interface FontFace {
   /** Identifica la fuente concreta en las cachés de layout. */
@@ -10,6 +11,8 @@ export interface FontFace {
   family: string;
   weight: number;
   font: Font;
+  /** Kerning del par en unidades de la fuente (GPOS, también por clases y en Extension). */
+  kerning: (left: Glyph, right: Glyph) => number;
 }
 
 export interface FontFamily {
@@ -21,9 +24,10 @@ export interface FontFamily {
 
 export const DEFAULT_FONT_FAMILY = 'Inter';
 
-// Subconjunto latino de Fontsource 5.3.0 (español completo). ?inline las mete en el
-// bundle como data URL: disponibles al instante en el navegador, en Vitest y en vite-node.
-const BUNDLED_FILES = import.meta.glob<string>('./fonts/*.woff', { query: '?inline', import: 'default', eager: true });
+// Subconjunto latino de Fontsource 5.3.0 (español completo). Van como archivos aparte
+// (no en el JS): el navegador las descarga con loadBundledFonts antes del primer
+// layout; en Node (Vitest, vite-node) las registra scripts/register-fonts-node.ts.
+const BUNDLED_URLS = import.meta.glob<string>('./fonts/*.woff', { query: '?url', import: 'default', eager: true });
 
 export const BUNDLED_FONTS = [
   { family: 'Inter', weight: 400, file: 'inter-latin-400-normal.woff' },
@@ -98,11 +102,33 @@ export function readFontFile(buffer: ArrayBuffer): { family: string; weight: num
 
 // ---- registro ----
 
-/** Bytes de una de las fuentes incluidas (por nombre de archivo). */
+const bundledBytes = new Map<string, ArrayBuffer>();
+
+export function registerBundledFont(file: string, bytes: ArrayBuffer): void {
+  bundledBytes.set(file, bytes);
+}
+
+/** Descarga las fuentes incluidas (mismo origen, sin red externa). La app la espera antes de pintar. */
+export async function loadBundledFonts(): Promise<void> {
+  await Promise.all(
+    BUNDLED_FONTS.filter((entry) => !bundledBytes.has(entry.file)).map(async (entry) => {
+      const response = await fetch(BUNDLED_URLS[`./fonts/${entry.file}`]);
+      if (!response.ok) throw new Error(`No se pudo cargar la fuente ${entry.file}: ${response.status}`);
+      registerBundledFont(entry.file, await response.arrayBuffer());
+    }),
+  );
+}
+
+/** Bytes de una de las fuentes incluidas (por nombre de archivo), ya cargada. */
 export function bundledFontBytes(file: string): ArrayBuffer {
-  const dataUrl = BUNDLED_FILES[`./fonts/${file}`];
-  if (!dataUrl) throw new Error(`Fuente incluida desconocida: ${file}`);
-  return base64ToBytes(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  const bytes = bundledBytes.get(file);
+  if (!bytes) throw new Error(`La fuente incluida ${file} no está cargada: falta loadBundledFonts (o registerBundledFont en Node)`);
+  return bytes;
+}
+
+function createFace(key: string, family: string, weight: number, bytes: ArrayBuffer, font: Font = parse(bytes)): FontFace {
+  const gpos = gposKerning(bytes);
+  return { key, family, weight, font, kerning: gpos ? (left, right) => gpos(left.index, right.index) : (left, right) => font.getKerningValue(left, right) };
 }
 
 const bundledFaces = new Map<string, FontFace>();
@@ -111,7 +137,7 @@ function bundledFace(entry: (typeof BUNDLED_FONTS)[number]): FontFace {
   const key = `bundled:${entry.file}`;
   let face = bundledFaces.get(key);
   if (!face) {
-    face = { key, family: entry.family, weight: entry.weight, font: parse(bundledFontBytes(entry.file)) };
+    face = createFace(key, entry.family, entry.weight, bundledFontBytes(entry.file));
     bundledFaces.set(key, face);
   }
   return face;
@@ -131,7 +157,8 @@ export function syncDocumentFonts(assets: readonly FontAsset[] | undefined): voi
     let cached = assetCache.get(asset.id);
     if (!cached || cached.data !== asset.data) {
       try {
-        cached = { data: asset.data, face: { key: `asset:${asset.id}`, family: asset.family, weight: asset.weight, font: parseFont(base64ToBytes(asset.data)) } };
+        const bytes = base64ToBytes(asset.data);
+        cached = { data: asset.data, face: createFace(`asset:${asset.id}`, asset.family, asset.weight, bytes, parseFont(bytes)) };
       } catch {
         continue;
       }

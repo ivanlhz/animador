@@ -52,7 +52,8 @@ const ALIGN_FACTOR = { left: 0, center: 0.5, right: 1 } as const;
 /** Cachés pequeñas por contenido: el documento se clona en cada cambio, así que no sirve cachear por objeto. */
 const CACHE_LIMIT = 300;
 const layoutCache = new Map<string, TextLayout>();
-const pathCache = new Map<string, BezierPath[]>();
+const glyphPathCache = new Map<string, BezierPath[][]>();
+const flatPaths = new WeakMap<BezierPath[][], BezierPath[]>();
 
 function remember<T>(cache: Map<string, T>, key: string, compute: () => T): T {
   const hit = cache.get(key);
@@ -71,20 +72,18 @@ interface Measured {
   glyph: Glyph;
   advance: number;
   space: boolean;
+  /** Distancia desde el glifo anterior del párrafo: su avance, el kerning del par y el letterSpacing. */
+  gap: number;
 }
 
-/**
- * Coloca los glifos de [from, to) del párrafo desde x = 0: avance, kerning con el
- * anterior y letterSpacing entre letras. Devuelve las posiciones y el ancho sin
- * los espacios finales.
- */
-function place(items: Measured[], from: number, to: number, face: FontFace, scale: number, letterSpacing: number) {
+/** Coloca los glifos de [from, to) desde x = 0. Devuelve las posiciones y el ancho sin los espacios finales. */
+function place(items: Measured[], from: number, to: number) {
   const glyphs: GlyphPlacement[] = [];
   let x = 0;
   let width = 0;
   for (let k = from; k < to; k++) {
     const item = items[k];
-    if (k > from) x += items[k - 1].advance + letterSpacing + face.font.getKerningValue(items[k - 1].glyph, item.glyph) * scale;
+    if (k > from) x += item.gap;
     glyphs.push({ index: item.index, x, advance: item.advance, glyph: item.glyph, space: item.space });
     if (!item.space) width = x + item.advance;
   }
@@ -92,16 +91,18 @@ function place(items: Measured[], from: number, to: number, face: FontFace, scal
 }
 
 /** Parte un párrafo en líneas [desde, hasta) de items: por palabras y, si una no cabe, por letras. */
-function wrap(items: Measured[], maxWidth: number | null, measure: (from: number, to: number) => number): [number, number][] {
+function wrap(items: Measured[], maxWidth: number | null): [number, number][] {
   if (maxWidth === null || items.length === 0) return [[0, items.length]];
   const ranges: [number, number][] = [];
   let start = 0;
   while (start < items.length) {
     let end = start + 1;
     let lastBreak = -1;
+    let x = 0;
     while (end < items.length) {
+      x += items[end].gap;
       if (items[end - 1].space && !items[end].space) lastBreak = end;
-      if (!items[end].space && measure(start, end + 1) > maxWidth) break;
+      if (!items[end].space && x + items[end].advance > maxWidth) break;
       end++;
     }
     if (end < items.length && lastBreak > start) end = lastBreak;
@@ -129,12 +130,13 @@ export function layoutText(g: TextGeometry): TextLayout {
       let offset = paragraphStart;
       for (const char of paragraph) {
         const glyph = font.charToGlyph(char);
-        items.push({ index: offset, glyph, advance: (glyph.advanceWidth ?? 0) * scale, space: /\s/.test(char) });
+        const previous = items[items.length - 1];
+        const gap = previous ? previous.advance + g.letterSpacing + face.kerning(previous.glyph, glyph) * scale : 0;
+        items.push({ index: offset, glyph, advance: (glyph.advanceWidth ?? 0) * scale, space: /\s/.test(char), gap });
         offset += char.length;
       }
-      const measure = (from: number, to: number) => place(items, from, to, face, scale, g.letterSpacing).width;
-      for (const [from, to] of wrap(items, g.width, measure)) {
-        const { glyphs, width } = place(items, from, to, face, scale, g.letterSpacing);
+      for (const [from, to] of wrap(items, g.width)) {
+        const { glyphs, width } = place(items, from, to);
         rows.push({ start: items[from]?.index ?? paragraphStart, end: to < items.length ? items[to].index : offset, width, glyphs });
       }
       paragraphStart = offset + 1;
@@ -233,28 +235,52 @@ export function commandsToPaths(commands: PathCommand[]): BezierPath[] {
   return paths;
 }
 
-/** Trazados del texto en coordenadas locales: lo que se pinta, se prueba y se exporta. */
-export function textPaths(g: TextGeometry): BezierPath[] {
-  const layout = layoutText(g);
-  return remember(pathCache, cacheKey(g, layout.face), () => {
-    const { scale } = layout;
-    const paths: BezierPath[] = [];
-    for (const line of layout.lines) {
-      for (const placed of line.glyphs) {
-        if (placed.space) continue;
-        const dx = line.x + placed.x;
-        for (const outline of outlinesOf(layout.face, placed.glyph)) {
-          paths.push({
-            vertices: outline.vertices.map(([x, y]) => [dx + x * scale, line.baseline + y * scale]),
-            inTangents: outline.inTangents.map(([x, y]) => [x * scale, y * scale]),
-            outTangents: outline.outTangents.map(([x, y]) => [x * scale, y * scale]),
-            closed: true,
-          });
-        }
-      }
+/** Un glifo con contorno ya colocado: sus contornos en unidades de la fuente, la escala y la posición de su origen. */
+export interface PlacedGlyph {
+  /** Igual mientras el glifo no cambie de fuente, tamaño ni sitio: el Stage reutiliza su Path2D. */
+  key: string;
+  outlines: BezierPath[];
+  scale: number;
+  x: number;
+  baseline: number;
+}
+
+export function placedGlyphs(layout: TextLayout): PlacedGlyph[] {
+  const { face, scale } = layout;
+  const placed: PlacedGlyph[] = [];
+  for (const line of layout.lines) {
+    for (const glyph of line.glyphs) {
+      if (glyph.space) continue;
+      const outlines = outlinesOf(face, glyph.glyph);
+      if (!outlines.length) continue;
+      const x = line.x + glyph.x;
+      placed.push({ key: `${face.key}|${glyph.glyph.index}|${scale}|${x}|${line.baseline}`, outlines, scale, x, baseline: line.baseline });
     }
-    return paths;
-  });
+  }
+  return placed;
+}
+
+/** Contornos del texto agrupados por glifo, en coordenadas locales. */
+export function textGlyphPaths(g: TextGeometry): BezierPath[][] {
+  const layout = layoutText(g);
+  return remember(glyphPathCache, cacheKey(g, layout.face), () =>
+    placedGlyphs(layout).map(({ outlines, scale, x: dx, baseline }) =>
+      outlines.map((outline) => ({
+        vertices: outline.vertices.map(([x, y]): Vec2 => [dx + x * scale, baseline + y * scale]),
+        inTangents: outline.inTangents.map(([x, y]): Vec2 => [x * scale, y * scale]),
+        outTangents: outline.outTangents.map(([x, y]): Vec2 => [x * scale, y * scale]),
+        closed: true,
+      })),
+    ),
+  );
+}
+
+/** Todos los contornos seguidos: lo que se prueba y se exporta (un sh por contorno en Lottie). */
+export function textPaths(g: TextGeometry): BezierPath[] {
+  const glyphs = textGlyphPaths(g);
+  let paths = flatPaths.get(glyphs);
+  if (!paths) flatPaths.set(glyphs, (paths = glyphs.flat()));
+  return paths;
 }
 
 // ---- caret y selección (edición en el lienzo) ----

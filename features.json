@@ -415,19 +415,20 @@
       "acceptance": [
         "Un texto es una forma con geometría 'text': contenido de varias líneas, familia, peso, tamaño, interlineado (Auto o en px), espaciado entre letras, alineación izquierda / centro / derecha y ancho Auto o fijo con ajuste de línea por palabras (una palabra más larga que el ancho se parte)",
         "Usa el mismo transform y origen que el resto de capas, y sus propiedades animables son x, y, scaleX, scaleY, rotation, opacity, fillColor y strokeColor (Trim Path no)",
-        "La medición, el ajuste de línea y los trazados salen de los contornos y avances de la fuente (opentype.js con versión exacta, kerning de la fuente), no del DOM: el editor, el motor y el exportador usan la misma función",
+        "La medición, el ajuste de línea y los trazados salen de los contornos y avances de la fuente (opentype.js con versión exacta) y del kerning de pares de su GPOS (formato 1 y por clases, también dentro de Extension), no del DOM: el editor, el motor y el exportador usan la misma función",
         "La caja del texto (ancho del layout por número de líneas por interlineado) es la que usan el gizmo, Align, Hierarchy, la cadena de proporción de Scale y el hit-test",
-        "El .anim.json guarda el texto y las fuentes embebidas y los valida al abrir; los archivos sin texto ni fuentes siguen abriendo igual"
+        "El .anim.json guarda el texto y las fuentes embebidas y los valida al abrir; los archivos sin texto ni fuentes siguen abriendo igual",
+        "Repintar un texto de 1600 caracteres recién editado cuesta menos de 16 ms y pegar 3300 caracteres en el lienzo es fluido"
       ],
       "status": "done",
-      "evidence": "src/text/layout.test.ts (ancho = avances + kerning medidos con opentype.js, interlineado Auto y fijo, letterSpacing, alineación, ajuste por palabras y palabra partida, texto vacío, contornos cerrados por la línea base, cuadráticas a cúbicas, caret, indexAtPoint y selección); src/text/textNode.test.ts (createText, caja local = layout, propiedades animables sin Trim Path, hit-test de la caja en un grupo girado, Align centra la caja, ida y vuelta del .anim.json con fuentes, archivo sin fonts igual que antes, 6 textos no válidos y fuente no válida rechazados); src/store/textStore.test.ts (color del texto con key, trimEnd ignorado)",
-      "notes": "Un estilo por texto (Rive admite runs con estilos distintos). Sin ligaduras ni shaping: un glifo por carácter con el kerning de pares de la fuente (opentype.js 2.0.0 revienta con el GSUB de Inter en stringToGlyphs, por eso se usa charToGlyph). Sin RTL ni emojis en color: salen como .notdef"
+      "evidence": "src/text/layout.test.ts (ancho = avances + kerning GPOS, AV y To más estrechos en Inter y Space Grotesk, interlineado Auto y fijo, letterSpacing, alineación, ajuste por palabras y palabra partida, texto vacío, contornos cerrados por la línea base, cuadráticas a cúbicas, caret, indexAtPoint y selección); src/text/textNode.test.ts (createText, caja local = layout, propiedades animables sin Trim Path, hit-test de la caja en un grupo girado, Align centra la caja, ida y vuelta del .anim.json con fuentes, archivo sin fonts igual que antes, 6 textos no válidos y fuente no válida rechazados); src/store/textStore.test.ts (color del texto con key, trimEnd ignorado); src/text/kerning.test.ts (GPOS de un .woff con zlib, AV, To, Yo y Wa de Inter por clases en Extension, donde opentype.js da 0; Space Grotesk igual que opentype.js); check-interactions.mjs: repintado de 1600 caracteres 7.1 ms (antes 300.8 ms), pegar 3300 caracteres 94 ms y una tecla 51 ms (antes 3667 y 3721 ms)",
+      "notes": "Un estilo por texto (Rive admite runs con estilos distintos). Sin ligaduras ni shaping: un glifo por carácter (opentype.js 2.0.0 revienta con el GSUB de Inter en stringToGlyphs, por eso se usa charToGlyph). El kerning de pares se lee del GPOS con src/text/kerning.ts (tiny-inflate 1.0.3 para las tablas del .woff), porque opentype.js no lee los lookups Extension. Sin RTL ni emojis en color: salen como .notdef"
     },
     {
       "id": "F35",
       "name": "Fuentes sin conexión y fuente local embebida",
       "acceptance": [
-        "El repositorio trae Inter (400, 500, 600 y 700) y Space Grotesk (400, 500 y 700) en .woff con su licencia OFL al lado; funcionan sin red",
+        "El repositorio trae Inter (400, 500, 600 y 700) y Space Grotesk (400, 500 y 700) en .woff con su licencia OFL al lado; van como archivos aparte del JS, la app los carga del mismo origen antes de pintar y funcionan sin red",
         "Desde el Inspector o desde Assets se carga una fuente local .ttf, .otf o .woff: se lee su familia y su peso, se guarda en el documento en base64 y se avisa de su tamaño (más de 1 MB: aviso de que el autoguardado puede no caber)",
         "Una fuente que no se puede leer da un error legible y no cambia el documento",
         "Un peso que la familia no tiene se resuelve al más cercano; una familia que ya no está cae en Inter"
@@ -443,10 +444,11 @@
         "Doble clic sobre un texto lo edita en el lienzo: caret y selección pintados con el layout de la fuente, Enter nueva línea, Esc o clic fuera terminan; el transform no cambia y toda la edición es un paso de deshacer",
         "Inspector: sección Text con Font, Weight, Size, Line Height, Letter Spacing, Align y Width, más Fill y Stroke (sólido o degradado, con keys de color en Animate)",
         "Hierarchy muestra el texto con su propio icono",
-        "T sale de MISSING_SHORTCUTS y docs/rive-flujo.md lo recoge"
+        "T sale de MISSING_SHORTCUTS y docs/rive-flujo.md lo recoge",
+        "Escribir una línea muy ancha no desplaza el Stage: el campo de edición se queda dentro y el lienzo se sigue viendo"
       ],
       "status": "done",
-      "evidence": "node scripts/check-interactions.mjs con ANIMADOR_URL=http://127.0.0.1:5284/, código 0: T activa la herramienta, clic crea un texto en edición con 'Text' seleccionado, Enter y escritura al lienzo, Esc y clic fuera terminan, ancho Auto con clic y Fixed con arrastre (W = lo arrastrado), Ctrl+Z / Ctrl+Y de crear y escribir, doble clic edita con todo seleccionado sin mover el texto, Shift+flechas seleccionan, Font Space Grotesk con pesos 400/500/700, deshacer y rehacer fuente y peso, icono propio en Hierarchy; src/store/textStore.test.ts (un paso de deshacer, texto vacío desaparece, no edita formas ni capas bloqueadas, Ctrl+Z durante la edición la termina, setTextStyle y peso más cercano al cambiar de familia, T en SHORTCUTS y fuera de MISSING_SHORTCUTS); evidence/34-texto-lienzo-*.png, 34-texto-edicion-*.png, 34-texto-edicion-caret-oscuro.png, 34-texto-inspector-*.png; docs/rive-flujo.md §2, §4 y §8"
+      "evidence": "node scripts/check-interactions.mjs con ANIMADOR_URL=http://127.0.0.1:5284/, código 0: T activa la herramienta, clic crea un texto en edición con 'Text' seleccionado, Enter y escritura al lienzo, Esc y clic fuera terminan, ancho Auto con clic y Fixed con arrastre (W = lo arrastrado), Ctrl+Z / Ctrl+Y de crear y escribir, doble clic edita con todo seleccionado sin mover el texto, Shift+flechas seleccionan, Font Space Grotesk con pesos 400/500/700, deshacer y rehacer fuente y peso, icono propio en Hierarchy; src/store/textStore.test.ts (un paso de deshacer, texto vacío desaparece, no edita formas ni capas bloqueadas, Ctrl+Z durante la edición la termina, setTextStyle y peso más cercano al cambiar de familia, T en SHORTCUTS y fuera de MISSING_SHORTCUTS); evidence/34-texto-lienzo-*.png, 34-texto-edicion-*.png, 34-texto-edicion-caret-oscuro.png, 34-texto-inspector-*.png; docs/rive-flujo.md §2, §4 y §8; check-interactions.mjs (línea muy ancha: scroll 0,0 y lienzo en su sitio; con la corrección quitada el Stage se desplazaba 8756 px y la comprobación falla)"
     },
     {
       "id": "F37",
@@ -458,7 +460,7 @@
         "Export .riv: el texto se omite con el aviso '<nombre>: el texto todavía no se exporta al .riv (en Lottie va como trazados)' y check-riv sigue en verde"
       ],
       "status": "done",
-      "evidence": "src/export/lottie.verify.test.ts (texto de dos líneas en Space Grotesk 700 con trazo, girado y escalado: mismo número de contornos y todos los vértices a menos de 0.01 px de lo que pinta lottie-web, en el relleno y en el trazo; texto animado en transform, opacidad y color de relleno contra lottie-web); src/text/textNode.test.ts (grupo con un sh por contorno, st, fl y tr; aviso .riv); src/geometry/hitTest.ts hitArea (caja del texto en el Stage y en los listeners); scripts/check-tutorial-button.mjs (el listener del botón, con el texto encima, responde al ratón real); pnpm check:riv código 0 con el aviso 'Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)'"
+      "evidence": "src/export/lottie.verify.test.ts (texto de dos líneas en Space Grotesk 700 con trazo, girado y escalado: mismo número de contornos y todos los segmentos (vértices y los dos puntos de control) a menos de 0.01 px de lo que pinta lottie-web, en el relleno y en el trazo; texto animado en transform, opacidad y color de relleno contra lottie-web); src/text/textNode.test.ts (grupo con un sh por contorno, st, fl y tr; aviso .riv); src/geometry/hitTest.ts hitArea (caja del texto en el Stage y en los listeners); scripts/check-tutorial-button.mjs (el listener del botón, con el texto encima, responde al ratón real); pnpm check:riv código 0 con el aviso 'Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)'; con las tangentes in/out intercambiadas en el exportador la comprobación falla"
     },
     {
       "id": "F38",

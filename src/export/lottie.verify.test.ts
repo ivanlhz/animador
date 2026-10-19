@@ -296,13 +296,16 @@ describe('Lottie exportado contra lottie-web', () => {
       // lottie-web junta los sh de un grupo en un solo <path>, del último al primero.
       const lottie = parseLottiePathData(probe.pathDataOf(label.id, kind)).reverse();
       expect(lottie, kind).toHaveLength(ours.length);
+      // Cada segmento entero: vértices y los dos puntos de control (así unas tangentes in/out cambiadas fallan).
       ours.forEach((path, p) => {
-        const vertices = lottie[p].map((segment) => segment[0]);
-        expect(vertices, `${kind} contorno ${p}`).toHaveLength(path.vertices.length);
-        path.vertices.forEach((vertex, v) => {
-          expect(Math.abs(vertices[v][0] - vertex[0]), `${kind} contorno ${p} vértice ${v}`).toBeLessThan(0.01);
-          expect(Math.abs(vertices[v][1] - vertex[1]), `${kind} contorno ${p} vértice ${v}`).toBeLessThan(0.01);
-        });
+        const segments = pathSegments(path);
+        expect(lottie[p], `${kind} contorno ${p}`).toHaveLength(segments.length);
+        segments.forEach((segment, s) =>
+          segment.forEach((point, k) => {
+            const theirs = lottie[p][s][k];
+            expect(Math.hypot(theirs[0] - point[0], theirs[1] - point[1]), `${kind} contorno ${p} segmento ${s} punto ${k}`).toBeLessThan(0.01);
+          }),
+        );
       });
     }
     expectMatrixClose(probe.matrixOf(label.id), worldMatrixOf(artboard, label.id)!, 'texto');

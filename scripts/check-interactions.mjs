@@ -1052,6 +1052,63 @@ check(
   JSON.stringify(savedTexts.map((t) => [t.text, t.fontFamily, t.fontWeight, t.width])),
 );
 
+// Una línea muy ancha: el campo de edición no desplaza el Stage y el lienzo se sigue pintando.
+const nextFrame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+await page.keyboard.press('KeyT');
+await page.mouse.click(stageCenter.x + 100, stageCenter.y + 300);
+await page.keyboard.insertText('Una línea muy ancha que sale del artboard y sigue, '.repeat(12));
+await page.keyboard.type(' fin');
+await nextFrame();
+const wide = await page.evaluate(() => {
+  const stage = document.querySelector('.stage');
+  const canvas = stage.querySelector('canvas');
+  const scale = canvas.width / canvas.getBoundingClientRect().width;
+  // Un píxel del artboard (blanco) a la izquierda del texto.
+  const pixel = canvas.getContext('2d').getImageData(Math.round(canvas.width / 2 - 100 * scale), Math.round(canvas.height / 2), 1, 1).data;
+  // Que se vea: el lienzo sigue encajado en el Stage (con el Stage desplazado se queda fuera y se ve negro).
+  const shift = Math.abs(canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left) + Math.abs(canvas.getBoundingClientRect().top - stage.getBoundingClientRect().top);
+  return { scrollLeft: stage.scrollLeft, scrollTop: stage.scrollTop, pixel: [...pixel], shift };
+});
+check(
+  'Escribir una línea muy ancha no desplaza el Stage y el lienzo se sigue pintando',
+  wide.scrollLeft === 0 && wide.scrollTop === 0 && wide.shift === 0 && wide.pixel[0] > 200 && wide.pixel[3] === 255,
+  `scroll ${wide.scrollLeft},${wide.scrollTop}; lienzo desplazado ${wide.shift} px; píxel del artboard rgba(${wide.pixel.join(',')})`,
+);
+await page.keyboard.press('Escape');
+
+// Rendimiento: repintar un texto de 1600 caracteres recién editado (layout y glifos incluidos) y pegar 3300 en el lienzo.
+const repaint = await page.evaluate(async () => {
+  const { editorStore } = await import('/src/store/useEditor.ts');
+  const { drawArtboard } = await import('/src/render/canvasRenderer.ts');
+  const id = editorStore.addText([10, 10], 360, 'x');
+  editorStore.endTextEdit();
+  const base = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(29).slice(0, 1600);
+  const ctx = Object.assign(document.createElement('canvas'), { width: 800, height: 1600 }).getContext('2d');
+  const times = [];
+  for (let i = 0; i < 9; i++) {
+    editorStore.updateNode(id, (node) => (node.geometry.text = base + 'abcdefghi'.slice(0, i)));
+    const start = performance.now();
+    drawArtboard(ctx, editorStore.artboard, [1, 0, 0, 1, 0, 0]);
+    ctx.getImageData(0, 0, 1, 1);
+    times.push(performance.now() - start);
+  }
+  editorStore.undo();
+  return times.sort((a, b) => a - b)[4];
+});
+check('Repintar un texto de 1600 caracteres recién editado cuesta menos de 16 ms', repaint < 16, `${repaint.toFixed(1)} ms (mediana de 9)`);
+await page.keyboard.press('KeyT');
+await page.mouse.click(stageCenter.x - 150, stageCenter.y + 330);
+const pasteStart = Date.now();
+await page.keyboard.insertText('Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(58).slice(0, 3300));
+await nextFrame();
+const pasteMs = Date.now() - pasteStart;
+const keyStart = Date.now();
+await page.keyboard.type('x');
+await nextFrame();
+const keyMs = Date.now() - keyStart;
+check('Pegar 3300 caracteres en el lienzo es fluido (y teclear después también)', pasteMs < 300 && keyMs < 100, `pegar ${pasteMs} ms, una tecla ${keyMs} ms`);
+await page.keyboard.press('Escape');
+
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await writeFile(path.join(OUT, 'interacciones.log'), [...results, failed ? `FALLOS: ${failed}` : 'TODO OK'].join('\n'));
 await browser.close();

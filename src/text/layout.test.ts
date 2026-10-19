@@ -6,12 +6,12 @@ import { caretBox, createTextGeometry, indexAtPoint, layoutText, selectionBoxes,
 
 const text = (overrides: Partial<TextGeometry> = {}): TextGeometry => ({ ...createTextGeometry('Hola'), fontSize: 100, ...overrides });
 
-/** Avance de una cadena medido a mano con opentype.js (avances + kerning, sin letterSpacing). */
+/** Avance de una cadena medido a mano: avances de opentype.js y kerning GPOS, sin letterSpacing. */
 function measure(content: string, family = 'Inter', weight = 400, size = 100): number {
-  const { font } = resolveFont(family, weight);
-  const scale = size / font.unitsPerEm;
-  const glyphs = Array.from(content).map((c) => font.charToGlyph(c));
-  return glyphs.reduce((sum, glyph, i) => sum + (glyph.advanceWidth ?? 0) * scale + (i > 0 ? font.getKerningValue(glyphs[i - 1], glyph) * scale : 0), 0);
+  const face = resolveFont(family, weight);
+  const scale = size / face.font.unitsPerEm;
+  const glyphs = Array.from(content).map((c) => face.font.charToGlyph(c));
+  return glyphs.reduce((sum, glyph, i) => sum + (glyph.advanceWidth ?? 0) * scale + (i > 0 ? face.kerning(glyphs[i - 1], glyph) * scale : 0), 0);
 }
 
 describe('layoutText', () => {
@@ -27,10 +27,12 @@ describe('layoutText', () => {
     expect(layout.lines[0].baseline).toBeCloseTo((font.ascender * 100) / font.unitsPerEm, 6);
   });
 
-  it('el kerning de la fuente cuenta: AV es más estrecho que A + V', () => {
-    const together = layoutText(text({ text: 'AV', fontFamily: 'Space Grotesk' })).width;
-    const apart = layoutText(text({ text: 'A', fontFamily: 'Space Grotesk' })).width + layoutText(text({ text: 'V', fontFamily: 'Space Grotesk' })).width;
-    expect(together).toBeLessThan(apart - 1);
+  it.each(['Inter', 'Space Grotesk'])('el kerning de %s cuenta: AV y To son más estrechos que sus letras sueltas', (fontFamily) => {
+    for (const [a, b] of [['A', 'V'], ['T', 'o']]) {
+      const together = layoutText(text({ text: a + b, fontFamily })).width;
+      const apart = layoutText(text({ text: a, fontFamily })).width + layoutText(text({ text: b, fontFamily })).width;
+      expect(together, a + b).toBeLessThan(apart - 1);
+    }
   });
 
   it('varias líneas, interlineado fijo y espaciado entre letras', () => {

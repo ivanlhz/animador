@@ -1,13 +1,13 @@
 {
   "format": "animador",
   "version": 1,
-  "savedAt": "2026-10-19T16:07:50.907Z",
+  "savedAt": "2026-10-19T17:17:37.023Z",
   "document": {
     "version": 1,
     "viewModels": [],
     "artboards": [
       {
-        "id": "artboard_pm8jey6y",
+        "id": "artboard_efemx07b",
         "name": "Bienvenida",
         "width": 390,
         "height": 320,
@@ -19,7 +19,7 @@
         ],
         "children": [
           {
-            "id": "shape_n6p0odq4",
+            "id": "shape_ton4egn0",
             "type": "shape",
             "name": "Título",
             "visible": true,
@@ -79,7 +79,7 @@
             }
           },
           {
-            "id": "shape_dc18c7gl",
+            "id": "shape_z9qjo8di",
             "type": "shape",
             "name": "Barra",
             "visible": true,
@@ -134,7 +134,7 @@
             }
           },
           {
-            "id": "shape_vcq145g4",
+            "id": "shape_yyk418me",
             "type": "shape",
             "name": "Subtítulo",
             "visible": true,
@@ -218,7 +218,7 @@
         ],
         "animations": [
           {
-            "id": "anim_215nnal2",
+            "id": "anim_2fn4xaga",
             "name": "Entrada",
             "fps": 60,
             "durationFrames": 60,
@@ -231,11 +231,11 @@
             },
             "tracks": [
               {
-                "nodeId": "shape_n6p0odq4",
+                "nodeId": "shape_ton4egn0",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_e26k1h5f",
+                    "id": "key_t2zg8kb1",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -247,7 +247,7 @@
                     }
                   },
                   {
-                    "id": "key_apf2lqfu",
+                    "id": "key_tdjt9he0",
                     "frame": 18,
                     "value": 1,
                     "interpolation": {
@@ -257,11 +257,11 @@
                 ]
               },
               {
-                "nodeId": "shape_n6p0odq4",
+                "nodeId": "shape_ton4egn0",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_1ovz12ss",
+                    "id": "key_bp89l09j",
                     "frame": 0,
                     "value": 134,
                     "interpolation": {
@@ -273,7 +273,7 @@
                     }
                   },
                   {
-                    "id": "key_8vnbqk2p",
+                    "id": "key_179x5z6w",
                     "frame": 24,
                     "value": 110,
                     "interpolation": {
@@ -283,11 +283,11 @@
                 ]
               },
               {
-                "nodeId": "shape_n6p0odq4",
+                "nodeId": "shape_ton4egn0",
                 "property": "scaleX",
                 "keyframes": [
                   {
-                    "id": "key_sexifwkj",
+                    "id": "key_clhih4kv",
                     "frame": 0,
                     "value": 0.9,
                     "interpolation": {
@@ -299,7 +299,7 @@
                     }
                   },
                   {
-                    "id": "key_c391ceeq",
+                    "id": "key_4yo826h4",
                     "frame": 24,
                     "value": 1,
                     "interpolation": {
@@ -309,11 +309,11 @@
                 ]
               },
               {
-                "nodeId": "shape_n6p0odq4",
+                "nodeId": "shape_ton4egn0",
                 "property": "scaleY",
                 "keyframes": [
                   {
-                    "id": "key_4wsvzgfv",
+                    "id": "key_djxafmue",
                     "frame": 0,
                     "value": 0.9,
                     "interpolation": {
@@ -325,7 +325,7 @@
                     }
                   },
                   {
-                    "id": "key_k8616e48",
+                    "id": "key_dgk8x5nm",
                     "frame": 24,
                     "value": 1,
                     "interpolation": {
@@ -335,11 +335,11 @@
                 ]
               },
               {
-                "nodeId": "shape_n6p0odq4",
+                "nodeId": "shape_ton4egn0",
                 "property": "fillColor",
                 "keyframes": [
                   {
-                    "id": "key_e6dj6skn",
+                    "id": "key_cqwrhbl4",
                     "frame": 24,
                     "value": [
                       0.07,
@@ -356,7 +356,7 @@
                     }
                   },
                   {
-                    "id": "key_wfdazkah",
+                    "id": "key_anrqfgw2",
                     "frame": 36,
                     "value": [
                       0.15,
@@ -373,7 +373,7 @@
                     }
                   },
                   {
-                    "id": "key_cruw5nch",
+                    "id": "key_u7sk7pzc",
                     "frame": 56,
                     "value": [
                       0.07,
@@ -388,11 +388,11 @@
                 ]
               },
               {
-                "nodeId": "shape_dc18c7gl",
+                "nodeId": "shape_z9qjo8di",
                 "property": "scaleX",
                 "keyframes": [
                   {
-                    "id": "key_f8a6sx7t",
+                    "id": "key_ob7ir8qg",
                     "frame": 20,
                     "value": 0,
                     "interpolation": {
@@ -404,7 +404,7 @@
                     }
                   },
                   {
-                    "id": "key_qiusnaow",
+                    "id": "key_zme90q7w",
                     "frame": 40,
                     "value": 1,
                     "interpolation": {
@@ -414,11 +414,11 @@
                 ]
               },
               {
-                "nodeId": "shape_vcq145g4",
+                "nodeId": "shape_yyk418me",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_em8zz6zv",
+                    "id": "key_t9vnl477",
                     "frame": 14,
                     "value": 0,
                     "interpolation": {
@@ -430,7 +430,7 @@
                     }
                   },
                   {
-                    "id": "key_yiyhi4nd",
+                    "id": "key_anpbclqv",
                     "frame": 34,
                     "value": 1,
                     "interpolation": {
@@ -440,11 +440,11 @@
                 ]
               },
               {
-                "nodeId": "shape_vcq145g4",
+                "nodeId": "shape_yyk418me",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_bu0p2v1u",
+                    "id": "key_11eal49b",
                     "frame": 14,
                     "value": 230,
                     "interpolation": {
@@ -456,7 +456,7 @@
                     }
                   },
                   {
-                    "id": "key_y8nauyw5",
+                    "id": "key_gdo6l1af",
                     "frame": 34,
                     "value": 214,
                     "interpolation": {

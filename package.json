@@ -20,7 +20,8 @@
     "lottie-web": "^5.13.0",
     "opentype.js": "2.0.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tiny-inflate": "1.0.3"
   },
   "devDependencies": {
     "@rive-app/canvas-advanced": "2.45.0",
