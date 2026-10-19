@@ -2,6 +2,7 @@
 import { createId } from './factory';
 import { findNode } from './tree';
 import type {
+  Animation,
   AnimationLayerState,
   Artboard,
   ConditionOperator,
@@ -38,8 +39,18 @@ export function createLayer(name: string): StateMachineLayer {
   };
 }
 
-export function createStateMachine(name: string): StateMachine {
-  return { id: createId('sm'), name, layers: [createLayer('Layer 1')], inputs: [], listeners: [] };
+/** Posición del estado que Rive une a Entry al crear la máquina: a la derecha de Entry. */
+const START_STATE_POSITION: Vec2 = [260, 60];
+
+/** Con `startAnimation`, como en Rive, la máquina nace con esa animación unida a Entry. */
+export function createStateMachine(name: string, startAnimation?: Animation): StateMachine {
+  const layer = createLayer('Layer 1');
+  if (startAnimation) {
+    const state = createAnimationState(startAnimation.id, startAnimation.name, START_STATE_POSITION);
+    layer.states.push(state);
+    addTransition(layer, fixedState(layer, 'entry').id, state.id);
+  }
+  return { id: createId('sm'), name, layers: [layer], inputs: [], listeners: [] };
 }
 
 export function createAnimationState(animationId: string | null, name: string, position: Vec2): AnimationLayerState {

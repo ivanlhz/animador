@@ -603,3 +603,19 @@ describe('cadena que cruza 0', () => {
     expect(() => (store.setLockAspect as (n: null, l: boolean, f: string) => void)(null, true, 'lockScale')).toThrow(/artboard/);
   });
 });
+
+describe('Shift+clic en las keys del Timeline', () => {
+  it('una key suelta se añade o se quita; un rombo de la fila resumen solo añade sus keys', () => {
+    const store = new EditorStore();
+    store.extendKeySelection(['x0', 'y0'], 'summary');
+    expect(store.getState().selectedKeyIds).toEqual(['x0', 'y0']);
+    store.extendKeySelection(['x0'], 'key');
+    expect(store.getState().selectedKeyIds).toEqual(['y0']);
+    store.extendKeySelection(['x0'], 'key');
+    store.extendKeySelection(['x6'], 'key');
+    store.extendKeySelection(['y6'], 'key');
+    // Con las keys de un frame ya marcadas, pulsar su rombo resumen no las desmarca.
+    store.extendKeySelection(['x6', 'y6'], 'summary');
+    expect([...store.getState().selectedKeyIds].sort()).toEqual(['x0', 'x6', 'y0', 'y6']);
+  });
+});

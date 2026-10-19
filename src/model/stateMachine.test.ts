@@ -26,6 +26,15 @@ describe('createStateMachine', () => {
     expect(machine.inputs).toEqual([]);
     expect(machine.listeners).toEqual([]);
   });
+
+  it('con una animación de arranque, como en Rive, Entry ya lleva a su estado', () => {
+    const animation = createAnimation('no hover');
+    const machine = createStateMachine('State Machine 1', animation);
+    const layer = machine.layers[0];
+    const state = layer.states.find((s) => s.kind === 'animation');
+    expect(state).toMatchObject({ name: 'no hover', animationId: animation.id });
+    expect(layer.transitions).toMatchObject([{ fromId: fixedState(layer, 'entry').id, toId: state!.id, conditions: [] }]);
+  });
 });
 
 describe('transiciones', () => {

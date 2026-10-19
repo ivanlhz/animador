@@ -777,6 +777,18 @@ export class EditorStore {
     this.set({ selectedKeyIds: keyIds });
   }
 
+  /**
+   * Shift+clic en el Timeline. Una key suelta se añade o se quita. Un rombo de la
+   * fila resumen representa varias keys: solo las añade, para que recorrer todos
+   * los rombos con Shift no desmarque las que ya estaban.
+   */
+  extendKeySelection(keyIds: string[], source: 'key' | 'summary'): void {
+    const current = this.state.selectedKeyIds;
+    const allSelected = keyIds.every((id) => current.includes(id));
+    if (source === 'key' && allSelected) this.selectKeys(current.filter((id) => !keyIds.includes(id)));
+    else this.selectKeys([...new Set([...current, ...keyIds])]);
+  }
+
   moveSelectedKeys(delta: number, options?: { transient?: boolean }): void {
     const ids = new Set(this.state.selectedKeyIds);
     const animationId = this.state.activeAnimationId;
@@ -869,7 +881,7 @@ export class EditorStore {
 
   /** "+" de la lista Animations. Como en Rive, el Graph sustituye al Timeline. */
   addStateMachine(): string {
-    const machine = createStateMachine(`State Machine ${this.artboard.stateMachines.length + 1}`);
+    const machine = createStateMachine(`State Machine ${this.artboard.stateMachines.length + 1}`, this.artboard.animations[0]);
     this.updateArtboard((artboard) => artboard.stateMachines.push(machine));
     this.selectStateMachine(machine.id);
     return machine.id;

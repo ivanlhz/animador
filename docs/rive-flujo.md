@@ -219,7 +219,8 @@ Lo que implementa animador:
   - Icono de listeners junto a cada State Machine en Animations.
   - Pestaña "Inputs (legacy)" junto al Graph.
   - Asa por proximidad de 16 px, flecha provisional que se engancha al borde del destino y destino resaltado.
-  - "+ State" en la barra del Graph.
+  - "+ State" en la barra del Graph, en una casilla libre con al menos 80 px de hueco con los demás estados.
+  - Al crear la máquina, la primera animación del artboard ya viene unida a Entry, como en Rive.
   - Flechas de ida y vuelta separadas 28 px, con indicador de dirección y área de clic de 18 px.
   - Pista "Arrastra una animación aquí o usa +".
 - No implementado:
@@ -230,7 +231,6 @@ Lo que implementa animador:
   - Comparar contra otra propiedad (valor con data bind).
   - "Listen to: View Model Change".
   - Selección múltiple de transiciones.
-  - Animación unida a Entry al crear la máquina.
 
 ### 5.4 Riesgo para la exportación .riv del Data Binding (no implementado)
 Fuente [OK, código]: cabeceras `_base.hpp` de rive-runtime 47d1cd54 (2026-10-17), en `include/rive/generated/viewmodel/`, `data_bind/` y `animation/`. Las claves son `typeKey` de la clase y, entre paréntesis, la clave de cada propiedad.
@@ -252,7 +252,7 @@ Riesgos que habrá que verificar con el runtime [?, deducido de las clases, sin 
 - `ListenerViewModelChange` tampoco lleva el id de la propiedad. Lo más probable es que vaya con un `BindableProperty*` y su `DataBindContext`.
 - El Enum de animador vive dentro de la propiedad. En el .riv es un `DataEnumCustom` aparte con sus `DataEnumValue`, que la propiedad referencia con `enumId`.
 - El Trigger del View Model es un contador en el runtime (`ViewModelInstanceTrigger.propertyValue`, más `fire`), no un booleano. La comparación `TransitionValueTriggerComparator` lleva valor.
-- El exportador actual omite con aviso las condiciones y acciones de View Model (`src/export/riv/serialize.ts`, test en `serialize.test.ts`).
+- Omitir solo la condición de View Model deja la transición incondicional: con el runtime 2.45.0 la layer gira sin parar y avisa "StateMachine exceeded max iterations" en cada advance. Por eso el exportador deja fuera la State Machine entera si usa Data Binding (condición o acción), con el aviso "La State Machine X usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones" (`src/export/riv/serialize.ts`, test en `serialize.test.ts`). `node scripts/check-riv.mjs` exporta `examples/boton-rive101.anim.json`, lo carga en el runtime y lo avanza 30 veces sin mensajes en consola.
 
 ## 6. Bones, meshes y constraints
 Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.

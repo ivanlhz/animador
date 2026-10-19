@@ -23,7 +23,7 @@ export function PropertyValueField({ property, value, label, onChange, booleanAs
         </select>
       );
     case 'number':
-      return <NumberField value={Number(value ?? 0)} decimals={2} title={label} onChange={(number, transient) => onChange(number, transient)} />;
+      return <NumberField value={Number(value ?? 0)} decimals={2} title={label} label={label} onChange={(number, transient) => onChange(number, transient)} />;
     case 'string':
       return (
         <input

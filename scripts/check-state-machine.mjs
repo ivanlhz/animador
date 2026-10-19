@@ -89,7 +89,7 @@ check('El ejemplo abre con Idle, Hover, Press y la State Machine Botón en Anima
 // ---------- 2. Crear una State Machine por la interfaz ----------
 await page.getByRole('button', { name: '+ State Machine' }).click();
 check('+ State Machine abre el Graph en lugar del Timeline', (await graph.count()) === 1 && (await page.locator('.timeline__ruler').count()) === 0);
-check('La máquina nueva tiene Entry, Any State y Exit', (await graph.locator('.sm-node').count()) === 3 && (await node('Entry').count()) === 1 && (await node('Any State').count()) === 1 && (await node('Exit').count()) === 1);
+check('La máquina nueva tiene Entry, Any State, Exit e Idle (la primera animación) unida a Entry, como en Rive', (await graph.locator('.sm-node').count()) === 4 && (await node('Entry').count()) === 1 && (await node('Any State').count()) === 1 && (await node('Exit').count()) === 1 && (await edges('Entry', 'Idle')) === 1);
 check('La fila nueva aparece seleccionada en la lista', (await page.locator('.list-row--selected .list-row__name').textContent()) === 'State Machine 2');
 
 // Input Boolean renombrado a "hover"
@@ -101,10 +101,10 @@ await page.getByLabel('Nombre del input').fill('hover');
 await page.getByLabel('Nombre del input').press('Enter');
 check('+ Input > Boolean crea un input y se renombra con doble clic', (await page.locator('.sm-input[data-input-name="hover"]').count()) === 1);
 
-// Estado Idle arrastrando la animación al Graph
+// Estado Press arrastrando la animación al Graph
 const graphBox = await graph.boundingBox();
-await page.locator('.list-row[data-kind="animation"]', { hasText: 'Idle' }).dragTo(graph, { targetPosition: { x: 330, y: 80 } });
-check('Arrastrar Idle de la lista al Graph crea el estado', (await node('Idle').count()) === 1);
+await page.locator('.list-row[data-kind="animation"]', { hasText: 'Press' }).dragTo(graph, { targetPosition: { x: 330, y: 200 } });
+check('Arrastrar Press de la lista al Graph crea el estado', (await node('Press').count()) === 1);
 
 // Estado Hover con clic derecho en el Graph
 await page.mouse.click(graphBox.x + 500, graphBox.y + 80, { button: 'right' });
@@ -121,12 +121,10 @@ const after = await node('Hover').boundingBox();
 check('Los nodos se arrastran', Math.abs(after.x - before.x - 30) < 2 && Math.abs(after.y - before.y - 30) < 2, `${Math.round(after.x - before.x)}, ${Math.round(after.y - before.y)}`);
 
 // Transiciones arrastrando desde el asa
-await connect('Entry', 'Idle');
-check('Asa de Entry hasta Idle crea la transición', (await edges('Entry', 'Idle')) === 1);
 await connect('Idle', 'Hover');
 check('Asa de Idle hasta Hover crea la transición y el Inspector la muestra', (await edges('Idle', 'Hover')) === 1 && (await page.locator('.sm-transition-title').textContent()).includes('Idle → Hover'));
 await page.getByRole('button', { name: '+ Condition' }).click();
-const conditionInput = await page.getByLabel('Fuente de la condición').inputValue();
+const conditionInput = await page.getByLabel('Source', { exact: true }).inputValue();
 const conditionOp = await page.getByLabel('Operador', { exact: true }).inputValue();
 const conditionValue = await page.getByLabel('Valor', { exact: true }).inputValue();
 check('+ Condition añade hover == true (el archivo antiguo no tiene View Model: usa el Input)', conditionOp === '==' && conditionValue === 'true' && conditionInput.startsWith('i:'), `${conditionInput} ${conditionOp} ${conditionValue}`);

@@ -144,6 +144,19 @@ describe('freeStatePosition', () => {
     expect([...fixed, first].some((p) => overlaps(p, second))).toBe(false);
     expect(first[0]).toBeGreaterThan(40 + NODE_WIDTH);
   });
+
+  it('deja hueco de sobra entre estados para que la ida y la vuelta se lean (dos + State seguidos)', () => {
+    const placed: [number, number][] = [
+      [40, 60],
+      [40, 200],
+      [640, 60],
+    ];
+    for (let i = 0; i < 6; i++) placed.push(freeStatePosition(placed));
+    const gap = (a: [number, number], b: [number, number]) => Math.max(Math.abs(a[0] - b[0]) - NODE_WIDTH, Math.abs(a[1] - b[1]) - NODE_HEIGHT);
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) expect(gap(placed[i], placed[j])).toBeGreaterThanOrEqual(80);
+    }
+  });
 });
 
 describe('graphExtent', () => {

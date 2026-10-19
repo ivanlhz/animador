@@ -3,8 +3,8 @@
 // hover > click, timelines no hover / hover / click, View Model con bool y trig,
 // layers hover y click con transiciones de 500 ms y listeners con View Model
 // Change. Después lo prueba en Play con el ratón real (estado activo, valores en
-// vivo y píxeles del botón), lo guarda con File > Save en
-// examples/boton-rive101.anim.json y deja capturas en evidence/.
+// vivo y píxeles del botón), lo guarda con File > Save (y, con UPDATE_EXAMPLES=1,
+// lo copia a examples/boton-rive101.anim.json) y deja capturas en evidence/.
 // Sale con código 1 si algo falla.
 // Uso: pnpm dev (en otra terminal) y node scripts/check-tutorial-button.mjs
 // (ANIMADOR_URL cambia la dirección, p. ej. http://127.0.0.1:5283/).
@@ -128,10 +128,10 @@ const selectTransition = async (from, to) => {
   await tick();
 };
 const setTransitionTiming = async () => {
-  const duration = page.locator('.inspector .field-row', { hasText: 'Duration' }).locator('input').first();
+  const duration = page.getByLabel('Duration', { exact: true });
   await duration.fill('500');
   await duration.press('Enter');
-  await page.getByLabel('Interpolación de la transición').selectOption('easeInOut');
+  await page.getByLabel('Interpolation', { exact: true }).selectOption('easeInOut');
   await tick();
 };
 const waitActive = async (name, timeout = 2500) => {
@@ -293,8 +293,13 @@ try {
   const keys = page.locator('.keyframe:not(.keyframe--summary)');
   const keyCount = await keys.count();
   check('click tiene 12 keys (6 de Scale X y 6 de Scale Y)', keyCount === 12, `${keyCount}`);
+  // Como un principiante: Shift+clic en todas las keys y luego también en los rombos de la fila resumen.
+  const summaries = page.locator('.keyframe--summary');
   await keys.first().click();
   for (let i = 1; i < keyCount; i++) await keys.nth(i).click({ modifiers: ['Shift'] });
+  for (let i = 0; i < (await summaries.count()); i++) await summaries.nth(i).click({ modifiers: ['Shift'] });
+  const counter = (await page.locator('.interpolation .eyebrow').textContent()).trim();
+  check('Shift+clic en todos los rombos (también los del resumen) deja las 12 keys reales seleccionadas', counter.startsWith('12 keys'), counter);
   await page.keyboard.press('F8');
   await tick();
   check('Todas las keys seleccionadas y F8 les pone Cubic', (await page.locator('.keyframe--selected:not(.keyframe--summary)').count()) === 12 && (await page.locator('.interpolation [aria-pressed="true"]').textContent()) === 'Cubic');
@@ -304,32 +309,25 @@ try {
   await sidebarTab('Animations');
   await page.getByRole('button', { name: '+ State Machine' }).click();
   await tick();
-  await bothThemes('29-graph-vacio');
-  check('El Graph vacío enseña la pista "Arrastra una animación aquí o usa +"', (await graph.locator('.sm-graph__hint').textContent()) === 'Arrastra una animación aquí o usa +');
+  check('Como en Rive, la máquina nueva ya trae no hover (la primera animación) unida a Entry', (await node('no hover').count()) === 1 && (await (await edge('Entry', 'no hover')).count()) === 1);
   await page.locator('.sm-layers [role="tab"][aria-selected="true"]').dblclick();
   await page.getByLabel('Nombre de la layer').fill('hover');
   await page.getByLabel('Nombre de la layer').press('Enter');
-  await page.getByRole('button', { name: 'Añadir estado' }).click();
-  await page.getByRole('menuitem', { name: 'no hover' }).click();
-  await tick();
-  check('+ State > no hover crea el estado sin cambiar de pestaña', (await node('no hover').count()) === 1);
   await listRow('animation', 'hover').dragTo(graph, { targetPosition: { x: 520, y: 150 } });
   check('Arrastrar hover desde Animations al Graph sigue creando el estado', (await node('hover').count()) === 1);
   check('Un estado sin salidas y sin seleccionar enseña el asa a media opacidad', (await node('no hover').locator('.sm-node__handle--idle').count()) === 1);
-  await approachHandle('Entry');
+  await approachHandle('no hover');
   const handleBox = await graph.locator('.sm-graph__handle').boundingBox();
   check('Al acercar el cursor al borde aparece un círculo de 14 px o más', handleBox !== null && handleBox.width >= 14, handleBox ? `${handleBox.width} px` : 'sin asa');
   await bothThemes('30-asa-al-acercar-el-cursor');
   let draftSeen = false;
   let dropTargetSeen = false;
-  await connect('Entry', 'no hover', async () => {
+  await connect('no hover', 'hover', async () => {
     draftSeen = (await graph.locator('.sm-edge__draft').count()) === 1;
-    dropTargetSeen = (await node('no hover').getAttribute('class')).includes('sm-node--drop-target');
+    dropTargetSeen = (await node('hover').getAttribute('class')).includes('sm-node--drop-target');
     await bothThemes('31-flecha-provisional');
   });
   check('Mientras se arrastra se ve la flecha provisional y el destino se resalta', draftSeen && dropTargetSeen);
-  check('Entry > no hover', (await (await edge('Entry', 'no hover')).count()) === 1);
-  await connect('no hover', 'hover');
   await connect('hover', 'no hover');
   check('no hover > hover y hover > no hover (unidireccionales, una de ida y otra de vuelta)', (await (await edge('no hover', 'hover')).count()) === 1 && (await (await edge('hover', 'no hover')).count()) === 1);
   const indicators = await Promise.all([edge('no hover', 'hover'), edge('hover', 'no hover')].map(async (e) => center((await e).locator('.sm-edge__indicator circle'))));
@@ -360,13 +358,13 @@ try {
   await selectTransition('no hover', 'hover');
   await page.getByRole('button', { name: '+ Condition' }).click();
   await setTransitionTiming();
-  const source = await page.getByLabel('Fuente de la condición').evaluate((el) => el.options[el.selectedIndex].text);
+  const source = await page.getByLabel('Source', { exact: true }).evaluate((el) => el.options[el.selectedIndex].text);
   check('+ Condition usa la propiedad bool del View Model con == true', source === 'bool' && (await page.getByLabel('Valor', { exact: true }).inputValue()) === 'true', source);
   await selectTransition('hover', 'no hover');
   await page.getByRole('button', { name: '+ Condition' }).click();
   await page.getByLabel('Valor', { exact: true }).selectOption('false');
   await setTransitionTiming();
-  check('hover > no hover: bool == false, 500 ms, Ease In Out', (await page.getByLabel('Valor', { exact: true }).inputValue()) === 'false' && (await page.locator('.inspector .field-row', { hasText: 'Duration' }).locator('input').first().inputValue()) === '500');
+  check('hover > no hover: bool == false, 500 ms, Ease In Out', (await page.getByLabel('Valor', { exact: true }).inputValue()) === 'false' && (await page.getByLabel('Duration', { exact: true }).inputValue()) === '500');
   // "verify using the data check toggles": la casilla de bool en Data mueve la máquina.
   await sidebarTab('Data');
   await page.mouse.move(5, 500);
@@ -395,11 +393,18 @@ try {
   await page.locator('.sm-layers [role="tab"][aria-selected="true"]').dblclick();
   await page.getByLabel('Nombre de la layer').fill('click');
   await page.getByLabel('Nombre de la layer').press('Enter');
+  await tick();
+  await bothThemes('29-graph-vacio');
+  check('La layer nueva, vacía, enseña la pista "Arrastra una animación aquí o usa +"', (await graph.locator('.sm-graph__hint').textContent()) === 'Arrastra una animación aquí o usa +');
   for (let i = 0; i < 2; i++) {
     await page.getByRole('button', { name: 'Añadir estado' }).click();
     await page.getByRole('menuitem', { name: 'click', exact: true }).click();
     await tick();
   }
+  check('+ State crea los estados sin cambiar de pestaña', (await graph.locator('.sm-node[data-state-kind="animation"]').count()) === 2);
+  const [firstBox, secondBox] = await Promise.all([0, 1].map((i) => graph.locator('.sm-node[data-state-kind="animation"]').nth(i).boundingBox()));
+  const stateGap = Math.max(Math.abs(firstBox.x - secondBox.x) - firstBox.width, Math.abs(firstBox.y - secondBox.y) - firstBox.height);
+  check('El segundo + State queda separado del primero (sitio para la ida y la vuelta)', stateGap >= 80, `${Math.round(stateGap)} px de hueco`);
   const second = graph.locator('.sm-node[data-state-kind="animation"]').nth(1);
   await second.click();
   await page.getByLabel('Nombre del estado').fill('click 2');
@@ -419,7 +424,7 @@ try {
   ]) {
     await selectTransition(from, to);
     await page.getByRole('button', { name: '+ Condition' }).click();
-    await page.getByLabel('Fuente de la condición').selectOption({ label: 'trig' });
+    await page.getByLabel('Source', { exact: true }).selectOption({ label: 'trig' });
     await tick();
   }
   check('La última condición es trig, sin operador ("se dispara")', (await page.locator('.sm-condition__trigger').first().textContent()) === 'se dispara');
@@ -486,13 +491,15 @@ try {
   await page.getByRole('button', { name: 'Stop SM' }).click();
 
   // ---------- Guardar ----------
-  step('File > Save guarda examples/boton-rive101.anim.json');
+  step('File > Save descarga el .anim.json (UPDATE_EXAMPLES=1 lo copia a examples/boton-rive101.anim.json)');
   await page.getByRole('button', { name: 'File' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Save/ }).click();
   const file = await download;
-  await copyFile(await file.path(), EXAMPLE);
-  const saved = JSON.parse(await readFile(EXAMPLE, 'utf8')).document;
+  const savedPath = await file.path();
+  // El ejemplo del repositorio solo se reescribe a propósito: UPDATE_EXAMPLES=1.
+  if (process.env.UPDATE_EXAMPLES === '1') await copyFile(savedPath, EXAMPLE);
+  const saved = JSON.parse(await readFile(savedPath, 'utf8')).document;
   const viewModel = saved.viewModels[0];
   const machine = saved.artboards[0].stateMachines[0];
   check(

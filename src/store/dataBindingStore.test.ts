@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { fixedState } from '../model/stateMachine';
 import { SHORTCUTS } from '../ui/shortcuts';
 import { EditorStore } from './editorStore';
 
@@ -17,10 +16,10 @@ function setup() {
   store.setProperty(shapeId, 'x', 300);
   store.selectAnimation(idle);
   store.setProperty(shapeId, 'x', 100);
+  // + State Machine ya une Entry a la primera animación (Idle), como en Rive.
   store.addStateMachine();
-  const idleState = store.addState(idle, [200, 60]);
+  const idleState = store.layer!.states.find((s) => s.kind === 'animation')!.id;
   const hoverState = store.addState(hover, [400, 60]);
-  store.connectStates(fixedState(store.layer!, 'entry').id, idleState);
   const toHover = store.connectStates(idleState, hoverState)!;
   const viewModelId = store.document.viewModels[0].id;
   return { store, shapeId, idle, hover, idleState, hoverState, toHover, viewModelId };

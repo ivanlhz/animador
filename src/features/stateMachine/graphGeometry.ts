@@ -137,19 +137,25 @@ export function stateAtPoint(states: PlacedState[], [px, py]: Vec2): string | nu
   return null;
 }
 
-const SLOT_GAP: Vec2 = [64, 40];
-const SLOT_ORIGIN: Vec2 = [240, 60];
-const SLOT_ROWS = 6;
+/** Hueco mínimo entre cajas para que una transición de ida y otra de vuelta se lean con su indicador. */
+const SLOT_GAP = 80;
+const SLOT_STEP: Vec2 = [NODE_WIDTH + 100, NODE_HEIGHT + 100];
+const SLOT_ORIGIN: Vec2 = [260, 60];
+const SLOT_GRID = 8;
 
-/** Hueco para un estado nuevo creado con el botón +: columnas a la derecha de Entry, de arriba abajo. */
+/**
+ * Hueco para un estado nuevo creado con el botón +: la casilla libre más cercana a la
+ * derecha de Entry en una rejilla que deja al menos SLOT_GAP con cualquier otro estado.
+ */
 export function freeStatePosition(positions: Vec2[]): Vec2 {
-  const free = (candidate: Vec2) => positions.every((p) => Math.abs(p[0] - candidate[0]) >= NODE_WIDTH + SLOT_GAP[0] / 2 || Math.abs(p[1] - candidate[1]) >= NODE_HEIGHT + SLOT_GAP[1] / 2);
-  for (let column = 0; ; column++) {
-    for (let row = 0; row < SLOT_ROWS; row++) {
-      const candidate: Vec2 = [SLOT_ORIGIN[0] + column * (NODE_WIDTH + SLOT_GAP[0]), SLOT_ORIGIN[1] + row * (NODE_HEIGHT + SLOT_GAP[1])];
-      if (free(candidate)) return candidate;
-    }
+  const gap = (a: Vec2, b: Vec2) => Math.max(Math.abs(a[0] - b[0]) - NODE_WIDTH, Math.abs(a[1] - b[1]) - NODE_HEIGHT);
+  const candidates: Vec2[] = [];
+  for (let row = 0; row < SLOT_GRID; row++) {
+    for (let column = 0; column < SLOT_GRID; column++) candidates.push([SLOT_ORIGIN[0] + column * SLOT_STEP[0], SLOT_ORIGIN[1] + row * SLOT_STEP[1]]);
   }
+  const distance = (c: Vec2) => Math.hypot(c[0] - SLOT_ORIGIN[0], c[1] - SLOT_ORIGIN[1]);
+  candidates.sort((a, b) => distance(a) - distance(b));
+  return candidates.find((c) => positions.every((p) => gap(p, c) >= SLOT_GAP)) ?? [SLOT_ORIGIN[0], Math.max(0, ...positions.map((p) => p[1])) + SLOT_STEP[1]];
 }
 
 const MENU_MARGIN = 8;

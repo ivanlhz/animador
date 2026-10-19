@@ -40,7 +40,7 @@ const stateName = (layer: StateMachineLayer, stateId: string) => {
 function TimeAmountField({ amount, onChange, label }: { amount: TimeAmount; onChange: (amount: TimeAmount) => void; label: string }) {
   return (
     <div className="sm-amount">
-      <NumberField value={amount.value} decimals={0} min={0} title={label} onChange={(value, transient) => !transient && onChange({ ...amount, value: Math.max(0, Math.round(value)) })} />
+      <NumberField value={amount.value} decimals={0} min={0} title={label} label={label} onChange={(value, transient) => !transient && onChange({ ...amount, value: Math.max(0, Math.round(value)) })} />
       <Segmented<TimeAmount['unit']>
         value={amount.unit}
         options={[
@@ -150,7 +150,7 @@ function ConditionRow({ machine, transition, conditionId }: { machine: StateMach
     <div className="sm-condition" data-condition-id={condition.id}>
       <select
         className="select"
-        aria-label="Fuente de la condición"
+        aria-label="Source"
         value={sourceKey(condition)}
         onChange={(event) => {
           const [kind, id] = [event.target.value.slice(0, 1), event.target.value.slice(2)];
@@ -252,7 +252,7 @@ function TransitionInspector({ machine, layer, transitionId }: { machine: StateM
         <FieldRow label={LABELS.transitionInterpolation}>
           <select
             className="select"
-            aria-label="Interpolación de la transición"
+            aria-label="Interpolation"
             value={easing}
             onChange={(event) => {
               const preset = EASING_PRESETS.find((p) => p.id === event.target.value);

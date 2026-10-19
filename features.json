@@ -378,33 +378,36 @@
         "El asa se ve también en el estado seleccionado y, a media opacidad, en los estados sin transiciones de salida",
         "Botón + en la barra del Graph con Empty State y la lista de animaciones; el clic derecho y el arrastre desde Animations siguen funcionando",
         "Las flechas de ida y vuelta se dibujan separadas, con un indicador de dirección en el centro y un área de clic generosa",
-        "Con solo Entry, Any State y Exit el Graph muestra la pista 'Arrastra una animación aquí o usa +'"
+        "Con solo Entry, Any State y Exit el Graph muestra la pista 'Arrastra una animación aquí o usa +'",
+        "Al crear una State Machine con animaciones, la primera ya viene unida a Entry (como en Rive); + State deja al menos 80 px de hueco con los demás estados"
       ],
       "status": "done",
-      "evidence": "src/features/stateMachine/graphGeometry.test.ts (handleNear, HANDLE_SIZE 16, stateAtPoint, draftEnd, freeStatePosition, flechas en el borde real y separadas, ángulo del indicador); scripts/check-tutorial-button.mjs (asa de 16 px al acercar el cursor, flecha provisional y destino resaltado, asa a media opacidad sin salidas, + State, arrastre desde Animations, ida y vuelta a 28 px, pista del Graph vacío); scripts/check-state-machine.mjs (transiciones con el asa por proximidad, clic derecho, menú dentro de la ventana); evidence/29-graph-vacio-*.png, 30-asa-al-acercar-el-cursor-*.png, 31-flecha-provisional-*.png"
+      "evidence": "src/features/stateMachine/graphGeometry.test.ts (handleNear, HANDLE_SIZE 16, stateAtPoint, draftEnd, freeStatePosition, flechas en el borde real y separadas, ángulo del indicador); scripts/check-tutorial-button.mjs (asa de 16 px al acercar el cursor, flecha provisional y destino resaltado, asa a media opacidad sin salidas, + State, arrastre desde Animations, ida y vuelta a 28 px, pista del Graph vacío); scripts/check-state-machine.mjs (transiciones con el asa por proximidad, clic derecho, menú dentro de la ventana); evidence/29-graph-vacio-*.png, 30-asa-al-acercar-el-cursor-*.png, 31-flecha-provisional-*.png; src/model/stateMachine.test.ts y src/store/stateMachineStore.test.ts (Entry unida a la primera animación); graphGeometry.test.ts (80 px de hueco entre seis + State seguidos); check-tutorial-button.mjs (no hover unida a Entry al crear la máquina, click 2 a 80 px o más de click)"
     },
     {
       "id": "F32",
       "name": "Tutorial Rive 101 Build a simple button reproducido en animador",
       "acceptance": [
         "scripts/check-tutorial-button.mjs construye por la interfaz en Chrome el botón del vídeo (grupos hover > click, timelines no hover, hover al 110 % en azul y click con rebote, ViewModel con bool y trig, layers hover y click con transiciones de 500 ms y condiciones, listeners Pointer Enter / Exit / Down con View Model Change) y lo prueba en Play con el ratón real; sale con código distinto de 0 si algo falla",
-        "examples/boton-rive101.anim.json guardado con File > Save desde ese recorrido",
+        "examples/boton-rive101.anim.json guardado con File > Save desde ese recorrido; el script solo lo reescribe con UPDATE_EXAMPLES=1",
         "docs/tutorial-boton.md: cada paso del vídeo con su equivalente en animador y los que no lo tienen",
-        "Capturas en evidence/ del panel Data, del asa al acercar el cursor, de la flecha provisional y del botón en Play, en tema claro y oscuro"
+        "Capturas en evidence/ del panel Data, del asa al acercar el cursor, de la flecha provisional y del botón en Play, en tema claro y oscuro",
+        "Shift+clic en un rombo de la fila resumen del Timeline solo añade sus keys; el panel Interpolation cuenta solo keys reales"
       ],
       "status": "done",
-      "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/33-boton-en-play-hover-oscuro.png, 33-boton-en-play-hover-claro.png, 33-boton-en-play-click.png; evidence/tutorial-boton.log",
-      "notes": "Sin texto en el botón (no hay herramienta Text) y sin selección múltiple de transiciones: la condición trig se pone en las tres una a una. Entry no se une sola a la primera animación"
+      "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/33-boton-en-play-hover-oscuro.png, 33-boton-en-play-hover-claro.png, 33-boton-en-play-click.png; evidence/tutorial-boton.log; src/store/editorStore.test.ts (extendKeySelection: el resumen solo añade) y check-tutorial-button.mjs (Shift+clic en todas las keys y en los rombos resumen deja '12 keys')",
+      "notes": "Sin texto en el botón (no hay herramienta Text) y sin selección múltiple de transiciones: la condición trig se pone en las tres una a una"
     },
     {
       "id": "F33",
       "name": "Riesgo para la exportación .riv del Data Binding",
       "acceptance": [
         "docs/rive-flujo.md anota las claves de ViewModel, ViewModelProperty*, ViewModelInstance*, DataBind y las condiciones y acciones de View Model del formato .riv según rive-runtime, sin implementarlas",
-        "El exportador .riv omite con aviso las condiciones y acciones de View Model"
+        "Una State Machine que usa Data Binding (condición sobre una propiedad o View Model Change) no se exporta al .riv: el aviso dice 'La State Machine X usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones' y las animaciones sí se exportan (omitir solo la condición dejaba la transición incondicional y el runtime en 'max iterations')",
+        "scripts/check-riv.mjs exporta examples/boton-rive101.anim.json, lo carga en el runtime oficial y lo avanza 30 veces sin errores ni mensajes en consola"
       ],
       "status": "done",
-      "evidence": "docs/rive-flujo.md §5.4 (claves de rive-runtime 47d1cd54); src/export/riv/serialize.test.ts (las condiciones y acciones de View Model se omiten con aviso y el resto del .riv no cambia)"
+      "evidence": "docs/rive-flujo.md §5.4 (claves de rive-runtime 47d1cd54 y el fallo de 'max iterations'); src/export/riv/serialize.test.ts (condición o acción de View Model: sin StateMachine en el .riv, con todas las animaciones y el aviso); pnpm check:riv con código 0 (boton-rive101: carga, animaciones no hover / hover / click, 0 State Machines, 30 advances sin mensajes en consola)"
     },
     {
       "id": "F10",

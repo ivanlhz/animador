@@ -21,6 +21,14 @@ function setup() {
   return { store, shapeId, idle, hover };
 }
 
+/** Máquina sin estados de animación: + State Machine une Entry a la primera animación y aquí se quita para partir de cero. */
+function addEmptyMachine(store: EditorStore): void {
+  store.addStateMachine();
+  const start = store.layer!.states.find((s) => s.kind === 'animation')!;
+  store.selectGraph({ kind: 'state', id: start.id });
+  store.deleteGraphSelection();
+}
+
 const press = (store: EditorStore, init: KeyboardEventInit) => {
   const event = new KeyboardEvent('keydown', init);
   const shortcut = SHORTCUTS.find((s) => s.match(event));
@@ -37,6 +45,15 @@ describe('State Machines en la lista de Animations', () => {
     expect(store.stateMachine!.name).toBe('State Machine 1');
     expect(store.getState().mode).toBe('animate');
     expect(store.layer!.id).toBe(store.stateMachine!.layers[0].id);
+  });
+
+  it('como en Rive, la máquina nueva ya tiene la primera animación unida a Entry', () => {
+    const { store, idle } = setup();
+    store.addStateMachine();
+    const layer = store.layer!;
+    const start = layer.states.find((s) => s.kind === 'animation')!;
+    expect(start).toMatchObject({ name: 'Idle', animationId: idle });
+    expect(layer.transitions).toMatchObject([{ fromId: fixedState(layer, 'entry').id, toId: start.id }]);
   });
 
   it('seleccionar una animación deja de mostrar el Graph y al revés', () => {
@@ -86,7 +103,7 @@ describe('Layers', () => {
 describe('estados y transiciones en el Graph', () => {
   it('soltar una animación crea un estado con su nombre y lo selecciona', () => {
     const { store, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const id = store.addState(hover, [300, 80]);
     const state = store.layer!.states.find((s) => s.id === id)!;
     expect(state).toMatchObject({ kind: 'animation', name: 'Hover', animationId: hover, speed: 1, position: [300, 80] });
@@ -97,7 +114,7 @@ describe('estados y transiciones en el Graph', () => {
 
   it('arrastrar un nodo es un solo paso de deshacer', () => {
     const { store, idle } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const id = store.addState(idle, [0, 0]);
     store.beginTransaction();
     store.moveState(id, [10, 10]);
@@ -110,7 +127,7 @@ describe('estados y transiciones en el Graph', () => {
 
   it('conectar crea la transición y la selecciona; una conexión prohibida avisa y no cambia nada', () => {
     const { store, idle } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const a = store.addState(idle, [0, 0]);
     const entry = fixedState(store.layer!, 'entry').id;
     const transitionId = store.connectStates(entry, a);
@@ -124,7 +141,7 @@ describe('estados y transiciones en el Graph', () => {
 
   it('borrar con Backspace quita el estado o la transición seleccionados, pero no Entry', () => {
     const { store, idle } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const a = store.addState(idle, [0, 0]);
     store.connectStates(fixedState(store.layer!, 'entry').id, a);
     press(store, { code: 'Backspace' });
@@ -139,7 +156,7 @@ describe('estados y transiciones en el Graph', () => {
 
   it('la prioridad de una transición se cambia con moveTransition', () => {
     const { store, idle, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const a = store.addState(idle, [0, 0]);
     const b = store.addState(hover, [0, 0]);
     const first = store.connectStates(a, b)!;
@@ -150,7 +167,7 @@ describe('estados y transiciones en el Graph', () => {
 
   it('borrar una animación deja sin animación sus estados', () => {
     const { store, idle } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const a = store.addState(idle, [0, 0]);
     store.deleteAnimation(idle);
     expect(store.layer!.states.find((s) => s.id === a)).toMatchObject({ animationId: null });
@@ -160,7 +177,7 @@ describe('estados y transiciones en el Graph', () => {
 describe('inputs y condiciones', () => {
   it('añadir inputs de los tres tipos con nombres de Rive, renombrar y cambiar el valor por defecto', () => {
     const { store } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const bool = store.addInput('boolean');
     const num = store.addInput('number');
     const trig = store.addInput('trigger');
@@ -179,7 +196,7 @@ describe('inputs y condiciones', () => {
 
   it('una condición nueva usa el primer input; sin inputs avisa', () => {
     const { store, idle, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const transition = store.connectStates(store.addState(idle, [0, 0]), store.addState(hover, [0, 0]))!;
     store.addCondition(transition);
     expect(store.getState().notice?.tone).toBe('error');
@@ -190,7 +207,7 @@ describe('inputs y condiciones', () => {
 
   it('cambiar el input de una condición la adapta al tipo nuevo', () => {
     const { store, idle, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const transition = store.connectStates(store.addState(idle, [0, 0]), store.addState(hover, [0, 0]))!;
     store.addInput('boolean');
     const level = store.addInput('number');
@@ -209,7 +226,7 @@ describe('inputs y condiciones', () => {
 
   it('borrar un input borra las condiciones que lo usan', () => {
     const { store, idle, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const transition = store.connectStates(store.addState(idle, [0, 0]), store.addState(hover, [0, 0]))!;
     const bool = store.addInput('boolean');
     store.addCondition(transition);
@@ -219,7 +236,7 @@ describe('inputs y condiciones', () => {
 
   it('updateTransition cambia duration, exit time e interpolación', () => {
     const { store, idle, hover } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const transition = store.connectStates(store.addState(idle, [0, 0]), store.addState(hover, [0, 0]))!;
     store.updateTransition(transition, { duration: { value: 50, unit: 'percent' }, exitTime: { value: 300, unit: 'ms' }, interpolation: { type: 'hold' } });
     expect(store.layer!.transitions[0]).toMatchObject({ duration: { value: 50, unit: 'percent' }, exitTime: { value: 300, unit: 'ms' }, interpolation: { type: 'hold' } });
@@ -231,7 +248,7 @@ describe('inputs y condiciones', () => {
 describe('listeners', () => {
   it('+ Listener usa la selección de Hierarchy o del Stage como target', () => {
     const { store, shapeId } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     store.select([shapeId]);
     const id = store.addListener();
     expect(store.stateMachine!.listeners[0]).toMatchObject({ id, targetId: shapeId, event: 'pointerDown', actions: [] });
@@ -248,7 +265,7 @@ describe('listeners', () => {
 
   it('una acción nueva depende del tipo del input y se puede cambiar', () => {
     const { store } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     const trig = store.addInput('trigger');
     const listener = store.addListener();
     store.addListenerAction(listener);
@@ -265,7 +282,7 @@ describe('listeners', () => {
 
   it('borrar la forma deja al listener sin target', () => {
     const { store, shapeId } = setup();
-    store.addStateMachine();
+    addEmptyMachine(store);
     store.select([shapeId]);
     store.addListener();
     store.select([shapeId]);
@@ -279,7 +296,7 @@ describe('reproducción de la State Machine', () => {
   function playable() {
     const ctx = setup();
     const { store, idle, hover, shapeId } = ctx;
-    store.addStateMachine();
+    addEmptyMachine(store);
     const idleState = store.addState(idle, [200, 60]);
     const hoverState = store.addState(hover, [400, 60]);
     store.connectStates(fixedState(store.layer!, 'entry').id, idleState);
