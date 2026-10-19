@@ -1,0 +1,193 @@
+# Rive: flujo de trabajo del editor (referencia para el editor "animador")
+
+Fecha: 2026-10-19. Marcas: [OK] = confirmado en doc oficial (URL al final de cada sección). [?] = no confirmado en doc, inferido o de otra fuente.
+
+## 1. Disposición de la interfaz
+Áreas del editor [OK] (https://rive.app/docs/editor/interface-overview/overview.md):
+- Toolbar: arriba. Contiene, de forma confirmada, el Editor menu (Revision History, Export for Runtime, Export for Backup, Share and Embed, Render to Video or Image), las Tools, Invite, Publish, el toggle "Preview bound values" y el Mode Toggle. La posición exacta de cada sección en pantalla NO está documentada [?]. Lo habitual es: menú a la izquierda, tools al centro, Invite, Publish y Mode a la derecha.
+- Sidebar: a la izquierda. Sus 4 paneles son Hierarchy (Ctrl+1), Data (Ctrl+2), Assets (Ctrl+3) y Animations (Ctrl+4). Hay un quinto panel, Agent (Ctrl+5), que se puede ignorar (https://rive.app/docs/editor/interface-overview/sidebar).
+- Viewport / Stage: en el centro. Es el lienzo donde se crean los artboards. También puede mostrar scripts.
+- Inspector: a la derecha. Muestra las propiedades de la selección.
+- Timeline: abajo, solo en Animate mode. Lleva los controles de reproducción, los ajustes y los keyframes, y permite cambiar de timeline.
+- State Machine graph: sustituye al Timeline cuando se selecciona una State Machine.
+- Interpolation panel: aparece a la derecha del Timeline al seleccionar keys.
+
+Por modo (https://rive.app/docs/editor/fundamentals/design-vs-animate-mode):
+- Tab y el Mode Toggle alternan entre Design y Animate.
+- Design mode: crear, editar, importar y rigear (mover, redimensionar, colorear, bones, constraints, assets). Sidebar + Stage + Inspector, y sin Timeline.
+- Animate mode: Timeline o State Machine graph abajo, lista de Animations, keys, transitions y listeners. Editar propiedades animables con un timeline seleccionado CREA KEYS. La doc recomienda pasar a Design o deseleccionar el timeline antes de hacer cambios de diseño.
+- Sin selección, el Inspector muestra las propiedades del archivo: colores de fondo del Stage para Design y Animate, Default interpolation, Tags y otras.
+- Cada artboard tiene su propia jerarquía.
+
+## 2. Herramientas y atajos
+Todo lo siguiente está [OK] en https://rive.app/docs/editor/keyboard-shortcuts.md.
+
+Tools:
+- V Select, Q Translate, W Rotate, E Scale, R Rectangle, O Ellipse, P Pen, T Text.
+- A Artboards, N Components, G Groups, B Bones, Shift+B Weight.
+- Shift+U Bucket, Shift+M Shape Builder, I Color Picker.
+- L Layouts, Shift+R Row, Shift+C Column, S Solos, J Joysticks, Shift+E Events, Y Freeze/Origin.
+- D Dependency Graph, H (mantener) Help.
+
+Editor:
+- Tab cambia de modo.
+- Shift restringe ángulo o proporción. Shift+clic multiselecciona. Ctrl+clic hace Deep Select. Alt selecciona lo de detrás.
+- Flechas empujan 1 unidad y Shift+flechas 10.
+- Enter edita vértices de un path. Ctrl+G agrupa. Ctrl+Shift+G desagrupa.
+- Ctrl+D duplica. Shift+X intercambia Fill y Stroke. 1 a 0 fija la opacidad en pasos del 10 %.
+- Ctrl+] y Ctrl+[ cambian el orden de capa. Con Alt van al tope o al fondo.
+- Ctrl+Z / Ctrl+Shift+Z deshacen y rehacen. Ctrl+C / V / X copian, pegan y cortan. Ctrl+Alt+C / V copian y pegan estilo.
+- Alt arrastrando duplica. Alt crea o redimensiona desde el centro u origen.
+- Ctrl+K o Ctrl+F abre Search. Ctrl+A selecciona todo.
+- U revela las keys de la selección.
+- T / P / S / R / O filtran propiedades de transform / position / scale / rotation / opacity.
+
+Playback y general:
+- Space reproduce. Shift+Space reproduce la State Machine por defecto.
+- Backspace borra. ` cambia el display mode. ; muestra u oculta rulers y guides. Shift+/ abre el panel de atajos.
+
+Timeline:
+- , y . mueven el playhead 1 frame. Con Shift, 10 frames.
+- Ctrl+Shift+, o . lleva el playhead al inicio o al final.
+- Alt+, o . mueve las keys seleccionadas.
+- Ctrl+, o . salta de key en key.
+- Shift+K keya todos los vértices.
+- Alt+arrastrar redimensiona la selección de keys. Mantener Ctrl+Alt escalona (stagger) las keys.
+- PageUp / PageDown pasan a la animación anterior o siguiente.
+- Ctrl+M desactiva una layer de State Machine.
+
+Interpolación (sobre keys seleccionadas):
+- F6 Hold, F7 Linear.
+- F8 Ease In Out (Cubic), Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out.
+- F9 / Shift+F9 / Ctrl+Shift+F9 son las variantes Cubic Value.
+- F10 Elastic.
+
+Vista:
+- F encuadra la selección. + y - hacen zoom. Ctrl+0 pone el zoom a 100 %. Z mantenido hace zoom por marquee.
+- Pan con clic derecho + arrastrar o con Space + arrastrar.
+- Shift+F3 abre o cierra el Graph Editor. Shift+G cambia el tipo de gráfica. Shift+F auto-zoom de altura.
+
+Hierarchy:
+- Esc selecciona el padre. Enter selecciona el primer hijo. X hace scroll hasta la selección. Ctrl+R renombra.
+
+Align (Shift+W/S/A/D/H/V) y Origin (Alt+W/S/A/D/H/V): también [OK] en la misma página.
+
+NO confirmados [?]: atajos de los menús contextuales y de los gizmos. Tampoco hay una tecla confirmada para "Set key" ni para "Autokey".
+
+## 3. Keyframes, interpolación, loop, work area, autokey
+Fuentes [OK]: .../animate-mode/keys.md, interpolation-easing.md, timeline.md.
+- Crear una key, de tres maneras: (a) manipular el objeto en el Stage con un timeline seleccionado, (b) cambiar el valor en el Inspector, (c) pulsar el botón de key junto a una propiedad animable.
+- Estados del botón de key: trazo gris = sin key, trazo azul = propiedad animada, relleno azul = hay key en la posición del playhead.
+- Editar keys: las keys azules (una propiedad) y las grises (fila colapsada, todas las propiedades) se arrastran. Alt+arrastrar redimensiona la selección. Se pueden copiar keys de un objeto a otro. Una key admite Data Bind.
+- Autokey: en el editor actual no es un interruptor. Con un timeline seleccionado en Animate, tocar una propiedad la keya. En Design mode, o sin timeline seleccionado, no. El manual antiguo (Flare) hablaba de un AutoKey activado por defecto [?, fuente obsoleta].
+- Tipos de interpolación [OK]:
+  - Linear (por defecto).
+  - Cubic: dos handles y una Interpolation field con 4 números (0 a 1, y con Y libre).
+  - Cubic Value: handles directos en el Graph Editor, que pueden pasarse de los valores.
+  - Hold.
+  - Elastic: parámetros Amplitude y Period.
+- Interpolation panel: aparece a la derecha del Timeline al seleccionar keys. Se puede fijar la Default interpolation con "Set as default" o con nada seleccionado.
+- Curve editor = Graph Editor (Shift+F3). Sustituye al timeline y solo muestra los objetos seleccionados.
+- Loop modes [OK]: One-Shot (el playhead se detiene al final), Loop, Ping-Pong.
+- Work Area: limita la reproducción a un tramo.
+- Playback Speed: 1x por defecto, y negativo reproduce al revés.
+- Duration y Current: duración total y posición del playhead.
+- Snap Keys: por defecto 1/60 s. Un ajuste de FPS NO está documentado en esa página [?].
+- Show Only Selected: muestra solo las keys de lo seleccionado.
+- Scroll y zoom con la barra horizontal arriba del timeline.
+- Animating Draw Order existe como página propia (animate-mode/animating-draw-order.md).
+
+## 4. Inspector por tipo de objeto
+Fuentes: https://rive.app/docs/editor/fundamentals/artboards, fill-and-stroke, https://rive.app/docs/editor/manipulating-shapes/trim-path, https://rive.app/docs/editor/fundamentals/procedural-shapes.
+- Artboard [OK]: Transform (position, size, scale, rotation, origin), Layout, Fill (color de fondo), Model (view model), Clip (recorta lo que sale del artboard). Se crea con la tool A y arrastrando. Ctrl+D lo duplica con contenido. Las dimensiones son unidades, no píxeles.
+- Shape (capa de estilo) [OK]: define fill y stroke. Un shape contiene 1 o más paths. En el Inspector: Transform y un panel "Fill and Stroke" con botón "+". El resto, incluida Opacity, no está documentado en una página [?].
+- Path / procedural shape [OK]:
+  - Size (W/H) y Origin en todos.
+  - Corner (radio) en rectángulos.
+  - Radius y Points en polígonos y estrellas. Angle en estrellas.
+  - Enter lo convierte a path editable y pierde esas propiedades y sus animaciones.
+  - Pen tool y Edit Vertices: no confirmado el detalle [?].
+- Group [OK]: Style = Group (por defecto) o Target (icono seleccionable en el Stage, útil con constraints). Se crea con G + clic, con Ctrl+G, o arrastrando en la Hierarchy.
+- Fill [OK]:
+  - Name, Blend (hereda del shape), Fill Rule (Non-Zero, Even-Odd, Clockwise) y Feather.
+  - Tipo: Solid, Linear Gradient o Radial Gradient. Cada gradiente empieza con 2 stops, que se añaden con clic y se borran con Delete.
+  - Orden de render por arrastre.
+- Stroke [OK]:
+  - Lo mismo que Fill, más Cap (Butt, Round, Square), Join (Round, Bevel, Miter) y Apply Transformations.
+  - Stroke Type: Solid, Trim o Dashed.
+  - El grosor numérico (thickness) no aparece en la página [?], aunque existe en el editor.
+- Trim Path [OK]: modos Sequential y Synced. Propiedades Start (0 %), End (100 %) y Offset, todas animables. Dashed: Dash (px o %, se pueden añadir varios) y Offset.
+
+## 5. State Machine (para la fase 2)
+Fuentes [OK]: .../state-machine/state-machine.md, states.md, transitions.md, layers.md, listeners.md, inputs.md.
+- Cada artboard empieza con al menos una State Machine. Se añade con el "+" de la lista Animations. El Graph sustituye al Timeline.
+- Layers:
+  - Cada layer reproduce UN estado a la vez. Para varias cosas simultáneas se usan varias layers.
+  - Se añaden con "+" en la pestaña Layers.
+  - La prioridad la da el orden: las layers de abajo ganan al animar la misma propiedad.
+  - Menú "...": Delete, Duplicate, Disable, Snapping.
+- Estados por defecto:
+  - Entry: el punto de arranque. Admite varias salidas.
+  - Any State: sus conexiones se pueden activar desde cualquier estado.
+  - Exit: detiene la layer.
+- Estados de animación:
+  - Se crean arrastrando una animación desde Animations List al Graph, o con clic derecho sobre el Graph para uno vacío.
+  - Single Animation: puede ser one-shot, loop o ping-pong según la animación.
+  - 1D Blend: una propiedad Number con un rango (ej. 0 a 100).
+  - Additive/Direct Blend: Blend by Value (pose base) y Blend by Property (una Number por timeline).
+- Opciones del estado: Name, Caption (solo editor), Type, Timeline, Speed (negativo = al revés), lista de Transitions (ojo para deshabilitar, menos para borrar).
+- Actions de estado y transición, en Start o End: set property value, report event, align target, focus, scripted action.
+- Transiciones:
+  - Se crean arrastrando desde el círculo que aparece junto al estado origen hasta el destino. Son unidireccionales.
+  - Varias transiciones entre los mismos dos estados dan lógica "OR". Varias condiciones en una sola dan lógica AND.
+  - Condición = fuente + operador + valor. Operadores: ==, !=, >, >=, <, <=. Sin condiciones, la transición se dispara al llegar.
+  - Opciones: Duration (0 por defecto), Exit Time (off por defecto; en tiempo o %), Pause Source When Exiting, Allow Exit During Transition, Interpolation (Linear por defecto), Randomize Exit con pesos, y Disable.
+- Inputs [OK]: Boolean, Number (la doc dice "integer value") y Trigger. Se crean con "+" en la sección Inputs del panel Animations. La doc los marca como LEGACY y recomienda Data Binding (View Models), con condiciones sobre propiedades del View Model, eventos y propiedades del artboard.
+  - Aviso: los tutoriales antiguos de YouTube usan Inputs. Los recientes usan View Models. Para seguirlos hace falta soportar Inputs en la fase 2.
+- Listeners [OK]:
+  - Se crean seleccionando un elemento, abriendo el icono de listeners junto a la State Machine en el panel Animations y pulsando "+".
+  - Tienen Target, Listen to, y opciones como Opaque Target.
+  - Tipos de evento: Pointer Enter, Exit, Move, Down, Up, Drag y Click. También Focus y Blur, Keyboard, Gamepad, Text Input, Semantic Action, View Model Change y Rive Event.
+  - Acciones: View Model Change, Input Change (deprecated), Align Target (Preserve Offset), Focus, Report Event y Scripted Action.
+  - Para el MVP de fase 2 bastan Pointer Enter, Exit, Down, Up y Click, con acción Input Change (Boolean/Number/Trigger).
+
+## 6. Bones, meshes y constraints
+Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.
+- Bones: forman una cadena (cada nuevo bone es hijo del anterior). Solo el bone raíz tiene X/Y; el resto tiene longitud y rotación relativas. Pueden mover un elemento rígidamente (parenting), deformar paths vectoriales o deformar imágenes mediante un mesh.
+- Weights: peso de influencia por vértice (suma 100 %). Herramientas: Edit Weights, Lock weight, Smooth, Auto-Weights (Blend e Influence) y Show Weights.
+- Meshes: para rasters. Los procedural shapes deben convertirse a path antes de enlazar.
+- Constraints: IK, Distance, Transform, Translation, Scale y Rotation. La doc no explica cómo se añaden (cada una tiene su página). Joysticks (J) y Solos (S) son otros objetos de rig.
+
+## 7. Tutoriales para principiantes (camino de aprendizaje)
+CONFIRMADOS (URL abierta, título leído):
+1. Rive Tutorial For Beginners (FULL PROJECT), canal oficial, ~37 min: https://www.youtube.com/watch?v=RWwfriljGeg. Exige: artboard, shapes, Pen, Fill/Stroke, Hierarchy, keys, easing, Timeline, State Machine.
+2. Rive Quick Start Tutorial, Interactive Menu: https://www.youtube.com/watch?v=u2kThOXc3Ek. Exige: lo anterior más State Machine con listeners y estados.
+3. Rive for ABSOLUTE BEGINNERS: https://www.youtube.com/watch?v=7m4dwz8SCKo. La docs lo lista también como "State Machines" con la misma URL (probable error de copia en https://rive.app/docs/tutorials/learn-rive.md).
+4. Rive for Beginners, Make an Interactive Animated Button (tercero, solo visto en buscador): https://www.youtube.com/watch?v=HJDhLQbFzCs. Exige: hover, Inputs Boolean y transiciones.
+
+NO VERIFICADOS COMO VÍDEO [?]:
+- Playlist oficial "Rive 101 Series": https://www.youtube.com/playlist?list=PLujDTZWVDSsFGonP9kzAnvryowW098-p3.
+- Cursos de pago: Rive Academy Vol. 1 (School of Motion) https://www.schoolofmotion.com/courses/rive-academy-volume-1 y Rive: Interactive Motion https://motiondesign.school/courses/rive-interactive-motion/. También Jake In Motion (de pago).
+- Un "Rive Tutorial for Beginners, Interactive Animation in 25 Minutes" aparece en un agregador de baja calidad, sin URL de YouTube comprobada.
+- Con las vistas no hay manera de ordenar por popularidad: no se pudieron leer.
+
+Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactivo) → 4 (botón con hover) → la playlist Rive 101 (pendiente de confirmar en un navegador).
+
+## 8. Prioridad MVP
+| Prioridad | Función | Por qué |
+|---|---|---|
+| MVP | Layout: Sidebar (Hierarchy, Animations), Stage, Inspector, Timeline, Toolbar y Mode Toggle (Tab) | Todos los tutoriales empiezan aquí |
+| MVP | Artboard (A), Rectangle, Ellipse, Pen, Select, Translate, Rotate, Scale, Group | Dibujar y mover |
+| MVP | Fill y Stroke (Solid, y gradientes lineal/radial), Opacity | Estilo básico |
+| MVP | Keys, botón de key, playhead, Space, loop One-Shot/Loop/Ping-Pong, Duration | Animar |
+| MVP | Interpolación Linear/Hold/Cubic, Interpolation panel | Easing de los tutoriales |
+| MVP | Animations list, varias animaciones por artboard, Work Area, Show Only Selected | Organizar |
+| MVP | Atajos: V Q W E R O P T A G, Tab, Space, ,/. , Ctrl+Z, Ctrl+D, Ctrl+G, F6/F7/F8 | Seguir los vídeos sin ratón |
+| Fase 2 | State Machine: layers, Entry/Any/Exit, Single Animation, transitions con condiciones, Inputs Boolean/Number/Trigger, Listeners Pointer | Los tutoriales 2 y 4 la piden |
+| Fase 2 | Graph Editor (Shift+F3), Cubic Value, Elastic | Easing avanzado |
+| Fase 2 | Trim Path y Dashed, Draw Order, Text, Pen/Edit Vertices avanzado | Efectos típicos |
+| Después | Bones, Weights, Meshes, IK y demás constraints, Joysticks | Rigging |
+| Después | 1D/Additive Blend, Data Binding/View Models, Layouts, Components, Events, Scripting | Avanzado |
+| Después | Revision History, Share, Publish, Agent, Marketplace | Fuera del flujo de aprendizaje |
+
+Fuentes: https://rive.app/docs/llms.txt (índice), https://rive.app/docs/editor/keyboard-shortcuts.md, y las demás URLs citadas por sección.

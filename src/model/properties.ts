@@ -1,0 +1,84 @@
+import type { AnimatableProperty, KeyframeValue, Rgba, SceneNode } from './types';
+
+export const COLOR_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['fillColor', 'strokeColor']);
+export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
+  'fillColor',
+  'strokeColor',
+  'trimStart',
+  'trimEnd',
+  'trimOffset',
+]);
+
+export function isColorProperty(property: AnimatableProperty): property is 'fillColor' | 'strokeColor' {
+  return COLOR_PROPERTIES.has(property);
+}
+
+export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
+  return node.type === 'shape' || !SHAPE_ONLY_PROPERTIES.has(property);
+}
+
+export function readProperty(node: SceneNode, property: AnimatableProperty): KeyframeValue {
+  const t = node.transform;
+  switch (property) {
+    case 'x':
+      return t.x;
+    case 'y':
+      return t.y;
+    case 'scaleX':
+      return t.scaleX;
+    case 'scaleY':
+      return t.scaleY;
+    case 'rotation':
+      return t.rotation;
+    case 'opacity':
+      return t.opacity;
+  }
+  if (node.type !== 'shape') return 0;
+  switch (property) {
+    case 'fillColor':
+      return node.fill.paint.kind === 'solid' ? [...node.fill.paint.color] as Rgba : [...node.fill.paint.stops[0].color] as Rgba;
+    case 'strokeColor':
+      return node.stroke.paint.kind === 'solid' ? [...node.stroke.paint.color] as Rgba : [...node.stroke.paint.stops[0].color] as Rgba;
+    case 'trimStart':
+      return node.trim.start;
+    case 'trimEnd':
+      return node.trim.end;
+    case 'trimOffset':
+      return node.trim.offset;
+  }
+}
+
+/** Escribe el valor en el nodo (muta). Los colores solo se aplican a pinturas sólidas. */
+export function writeProperty(node: SceneNode, property: AnimatableProperty, value: KeyframeValue): void {
+  const t = node.transform;
+  if (typeof value === 'number') {
+    switch (property) {
+      case 'x':
+        t.x = value;
+        return;
+      case 'y':
+        t.y = value;
+        return;
+      case 'scaleX':
+        t.scaleX = value;
+        return;
+      case 'scaleY':
+        t.scaleY = value;
+        return;
+      case 'rotation':
+        t.rotation = value;
+        return;
+      case 'opacity':
+        t.opacity = value;
+        return;
+    }
+    if (node.type !== 'shape') return;
+    if (property === 'trimStart') node.trim.start = value;
+    else if (property === 'trimEnd') node.trim.end = value;
+    else if (property === 'trimOffset') node.trim.offset = value;
+    return;
+  }
+  if (node.type !== 'shape') return;
+  const paint = property === 'fillColor' ? node.fill.paint : property === 'strokeColor' ? node.stroke.paint : null;
+  if (paint?.kind === 'solid') paint.color = [...value] as Rgba;
+}

@@ -1,0 +1,214 @@
+// Verificación real: el JSON exportado se reproduce con lottie-web y se compara,
+// fotograma a fotograma, con lo que calcula el motor propio.
+import { afterEach, describe, expect, it } from 'vitest';
+import { EASING_PRESETS } from '../engine/easing';
+import { resolveArtboard } from '../engine/evaluate';
+import { pathLength, pathSegments, trimPaths } from '../geometry/pathOps';
+import { geometryToPaths } from '../geometry/shapes';
+import type { Matrix } from '../geometry/matrix';
+import { createAnimation, createArtboard, createGroup, createShape } from '../model/factory';
+import { locateNode } from '../model/tree';
+import type { Animation, Artboard, Interpolation, Keyframe, KeyframeValue, ShapeNode } from '../model/types';
+import { applyPreset, PRESETS } from '../presets/animationPresets';
+import { worldMatrixOf } from '../render/scene';
+import { exportLottie } from './lottie';
+import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
+
+const easing = (id: string): Interpolation => EASING_PRESETS.find((preset) => preset.id === id)!.interpolation;
+
+let keyCounter = 0;
+const key = (frame: number, value: KeyframeValue, interpolation: Interpolation = { type: 'linear' }): Keyframe => ({
+  id: `k${keyCounter++}`,
+  frame,
+  value,
+  interpolation,
+});
+
+function engineOpacity(artboard: Artboard, nodeId: string): number {
+  const location = locateNode(artboard, nodeId)!;
+  return [...location.ancestors, location.node].reduce((o, node) => o * node.transform.opacity, 1);
+}
+
+/** Fotograma del motor propio que corresponde a un fotograma del Lottie exportado. */
+function sourceFrame(animation: Animation, exportedFrame: number): number {
+  if (animation.loop !== 'pingPong' || exportedFrame <= animation.durationFrames) return exportedFrame;
+  return 2 * animation.durationFrames - exportedFrame;
+}
+
+function sampleFrames(animation: Animation): number[] {
+  const total = animation.loop === 'pingPong' ? animation.durationFrames * 2 : animation.durationFrames;
+  const frames: number[] = [];
+  // lottie-web nunca pinta el frame op (el final es exclusivo): se muestrea hasta justo antes.
+  for (let f = 0; f < total; f += total / 24) frames.push(Math.round(f * 100) / 100);
+  return [...frames, 0.5, 1.25, total - 0.5, total - 0.01];
+}
+
+function expectMatrixClose(actual: Matrix, expected: Matrix, context: string): void {
+  actual.forEach((value, i) => {
+    const tolerance = i >= 4 ? 0.05 : 0.002;
+    expect(Math.abs(value - expected[i]), `${context} componente ${i}: lottie=${value} motor=${expected[i]}`).toBeLessThan(tolerance);
+  });
+}
+
+let probe: LottieProbe | null = null;
+afterEach(() => {
+  probe?.destroy();
+  probe = null;
+});
+
+async function compareTransforms(artboard: Artboard, animation: Animation, nodeIds: string[]): Promise<number> {
+  probe = await probeLottie(exportLottie(artboard, animation));
+  let comparisons = 0;
+  for (const frame of sampleFrames(animation)) {
+    probe.goTo(frame);
+    const resolved = resolveArtboard(artboard, animation, sourceFrame(animation, frame));
+    for (const nodeId of nodeIds) {
+      expectMatrixClose(probe.matrixOf(nodeId), worldMatrixOf(resolved, nodeId)!, `frame ${frame} nodo ${nodeId}`);
+      expect(probe.opacityOf(nodeId)).toBeCloseTo(engineOpacity(resolved, nodeId), 3);
+      comparisons++;
+    }
+  }
+  return comparisons;
+}
+
+function rectangle(overrides: Partial<ShapeNode['transform']> = {}): ShapeNode {
+  return createShape({ kind: 'rectangle', width: 80, height: 40, cornerRadius: 8 }, { x: 100, y: 100, ...overrides });
+}
+
+describe('Lottie exportado contra lottie-web', () => {
+  it('posición, escala, rotación y opacidad con Linear, Cubic, Hold y Back', async () => {
+    const artboard = createArtboard('Prueba', 300, 300);
+    const shape = rectangle();
+    artboard.children.push(shape);
+    const animation = createAnimation('Mover', { fps: 30, durationFrames: 40, loop: 'loop' });
+    animation.tracks.push(
+      { nodeId: shape.id, property: 'x', keyframes: [key(0, 20, easing('easeInOut')), key(20, 200, easing('backOut')), key(40, 120)] },
+      { nodeId: shape.id, property: 'y', keyframes: [key(0, 50, { type: 'hold' }), key(15, 180, easing('easeOut')), key(40, 60)] },
+      { nodeId: shape.id, property: 'rotation', keyframes: [key(5, 0, easing('easeIn')), key(35, 270)] },
+      { nodeId: shape.id, property: 'scaleX', keyframes: [key(0, 0.2, easing('backOut')), key(25, 1.5)] },
+      { nodeId: shape.id, property: 'scaleY', keyframes: [key(10, 1), key(30, 0.4, { type: 'hold' }), key(38, 2)] },
+      { nodeId: shape.id, property: 'opacity', keyframes: [key(0, 0, easing('easeOut')), key(20, 1), key(40, 0.3)] },
+    );
+    const comparisons = await compareTransforms(artboard, animation, [shape.id]);
+    expect(comparisons).toBeGreaterThan(20);
+  });
+
+  it('grupos anidados heredan transformación y opacidad', async () => {
+    const artboard = createArtboard('Grupos', 300, 300);
+    const child = rectangle({ x: 30, y: 0, originX: 10, originY: 5 });
+    const group = createGroup([child], { x: 150, y: 150 });
+    artboard.children.push(group);
+    const animation = createAnimation('Grupo', { fps: 60, durationFrames: 60 });
+    animation.tracks.push(
+      { nodeId: group.id, property: 'rotation', keyframes: [key(0, 0), key(60, 360)] },
+      { nodeId: group.id, property: 'opacity', keyframes: [key(0, 1), key(60, 0.5)] },
+      { nodeId: child.id, property: 'scaleX', keyframes: [key(0, 1, easing('easeInOut')), key(30, 2)] },
+      { nodeId: child.id, property: 'scaleY', keyframes: [key(0, 1, easing('easeIn')), key(30, 0.5)] },
+      { nodeId: child.id, property: 'opacity', keyframes: [key(0, 0.8), key(60, 0.4)] },
+    );
+    await compareTransforms(artboard, animation, [group.id, child.id]);
+  });
+
+  it('Ping-Pong se hornea con la vuelta invertida', async () => {
+    const artboard = createArtboard('PingPong', 300, 300);
+    const shape = rectangle();
+    artboard.children.push(shape);
+    const animation = createAnimation('Ida y vuelta', { fps: 30, durationFrames: 30, loop: 'pingPong' });
+    animation.tracks.push(
+      { nodeId: shape.id, property: 'x', keyframes: [key(0, 0, easing('easeIn')), key(30, 250)] },
+      { nodeId: shape.id, property: 'y', keyframes: [key(0, 0, { type: 'hold' }), key(10, 100), key(30, 200)] },
+    );
+    const json = exportLottie(artboard, animation);
+    expect(json.op).toBe(60);
+    await compareTransforms(artboard, animation, [shape.id]);
+  });
+
+  it('color de relleno y de trazo con su alfa', async () => {
+    const artboard = createArtboard('Color', 200, 200);
+    const shape = rectangle();
+    shape.stroke.enabled = true;
+    artboard.children.push(shape);
+    const animation = createAnimation('Color', { fps: 30, durationFrames: 30 });
+    animation.tracks.push(
+      { nodeId: shape.id, property: 'fillColor', keyframes: [key(0, [1, 0, 0, 1], easing('easeInOut')), key(30, [0, 0, 1, 0.5])] },
+      { nodeId: shape.id, property: 'strokeColor', keyframes: [key(0, [0, 1, 0, 1]), key(30, [0, 0, 0, 1])] },
+    );
+    probe = await probeLottie(exportLottie(artboard, animation));
+    for (const frame of [0, 7.5, 15, 22, 29.99]) {
+      probe.goTo(frame);
+      const resolved = resolveArtboard(artboard, animation, frame).children[0] as ShapeNode;
+      for (const kind of ['fill', 'stroke'] as const) {
+        const paint = (kind === 'fill' ? resolved.fill.paint : resolved.stroke.paint) as { color: number[] };
+        const lottiePaint = probe.paintOf(shape.id, kind);
+        lottiePaint.rgb.forEach((channel, i) => expect(Math.abs(channel - paint.color[i] * 255)).toBeLessThanOrEqual(1.5));
+        expect(lottiePaint.opacity).toBeCloseTo(paint.color[3], 2);
+      }
+    }
+  });
+
+  it('Trim Path: la longitud dibujada coincide en cada fotograma', async () => {
+    const artboard = createArtboard('Trim', 300, 300);
+    const shapes = [
+      createShape({ kind: 'ellipse', width: 120, height: 80 }, { x: 150, y: 150 }),
+      createShape({ kind: 'rectangle', width: 100, height: 60, cornerRadius: 12 }, { x: 100, y: 100 }),
+      createShape({ kind: 'star', points: 5, outerRadius: 60, innerRadius: 25 }, { x: 200, y: 200 }),
+      createShape({ kind: 'polygon', points: 6, radius: 50 }, { x: 80, y: 220 }),
+    ];
+    const animation = createAnimation('Dibujar', { fps: 30, durationFrames: 30 });
+    for (const shape of shapes) {
+      shape.stroke.enabled = true;
+      artboard.children.push(shape);
+      animation.tracks.push(
+        { nodeId: shape.id, property: 'trimEnd', keyframes: [key(0, 0, easing('easeInOut')), key(30, 1)] },
+        { nodeId: shape.id, property: 'trimOffset', keyframes: [key(0, 0), key(30, 0.25)] },
+      );
+    }
+    probe = await probeLottie(exportLottie(artboard, animation));
+    for (const frame of [3, 10, 15, 22, 29]) {
+      probe.goTo(frame);
+      const resolved = resolveArtboard(artboard, animation, frame);
+      for (const shape of resolved.children as ShapeNode[]) {
+        const ours = trimPaths(geometryToPaths(shape.geometry), shape.trim);
+        const ourLength = ours.reduce((sum, path) => sum + pathLength(path), 0);
+        const lottieSegments = parseLottiePathData(probe.pathDataOf(shape.id, 'stroke')).flat();
+        const lottieLength = lottieSegments.reduce((sum, segment) => sum + pathLength({ vertices: [segment[0], segment[3]], inTangents: [[0, 0], [segment[2][0] - segment[3][0], segment[2][1] - segment[3][1]]], outTangents: [[segment[1][0] - segment[0][0], segment[1][1] - segment[0][1]], [0, 0]], closed: false }), 0);
+        expect(Math.abs(lottieLength - ourLength), `${shape.name} frame ${frame}`).toBeLessThan(Math.max(0.5, ourLength * 0.01));
+        // El punto inicial también debe coincidir: mismo arranque y mismo sentido.
+        const ourStart = pathSegments(ours[0])[0][0];
+        const lottieStart = lottieSegments[0][0];
+        expect(Math.hypot(ourStart[0] - lottieStart[0], ourStart[1] - lottieStart[1]), `${shape.name} inicio frame ${frame}`).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('las primitivas tienen la misma geometría que en lottie-web', async () => {
+    const artboard = createArtboard('Formas', 300, 300);
+    artboard.children.push(
+      createShape({ kind: 'rectangle', width: 100, height: 60, cornerRadius: 12 }),
+      createShape({ kind: 'ellipse', width: 90, height: 50 }),
+      createShape({ kind: 'star', points: 6, outerRadius: 50, innerRadius: 20 }),
+      createShape({ kind: 'polygon', points: 5, radius: 40 }),
+      createShape({ kind: 'path', paths: [{ vertices: [[0, 0], [50, 0], [50, 50]], inTangents: [[0, 0], [-10, -10], [0, 0]], outTangents: [[10, 10], [0, 0], [0, 0]], closed: true }] }),
+    );
+    probe = await probeLottie(exportLottie(artboard, null));
+    probe.goTo(0);
+    for (const shape of artboard.children as ShapeNode[]) {
+      const lottieVertices = parseLottiePathData(probe.pathDataOf(shape.id, 'fill'))[0].map((segment) => segment[0]);
+      const ourVertices = geometryToPaths(shape.geometry)[0].vertices;
+      ourVertices.forEach((vertex, i) => {
+        expect(lottieVertices[i][0], `${shape.name} vértice ${i}`).toBeCloseTo(vertex[0], 2);
+        expect(lottieVertices[i][1], `${shape.name} vértice ${i}`).toBeCloseTo(vertex[1], 2);
+      });
+    }
+  });
+
+  it.each(PRESETS.map((preset) => preset.id))('el preset %s se reproduce igual en lottie-web', async (presetId) => {
+    const artboard = createArtboard('Presets', 390, 844);
+    const shape = createShape({ kind: 'ellipse', width: 120, height: 120 }, { x: 195, y: 400 });
+    artboard.children.push(shape);
+    const document = { version: 1 as const, artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
+    const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId, target: 'new', playheadFrame: 0 });
+    const animation = artboard.animations.find((a) => a.id === animationId)!;
+    await compareTransforms(artboard, animation, [shape.id]);
+  });
+});

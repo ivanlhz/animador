@@ -1,0 +1,111 @@
+import type {
+  AnimDocument,
+  Animation,
+  Artboard,
+  Fill,
+  Geometry,
+  GroupNode,
+  Rgba,
+  ShapeNode,
+  Stroke,
+  Transform,
+} from './types';
+
+export function createId(prefix: string): string {
+  const random = Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${random}`;
+}
+
+export const ARTBOARD_PRESETS = [
+  { id: 'iphone', label: 'iPhone', width: 390, height: 844 },
+  { id: 'android', label: 'Android', width: 360, height: 800 },
+  { id: 'icon', label: 'Icon', width: 512, height: 512 },
+] as const;
+
+export const DEFAULT_FILL_COLOR: Rgba = [0.18, 0.47, 0.98, 1];
+export const DEFAULT_STROKE_COLOR: Rgba = [0.07, 0.09, 0.15, 1];
+
+export function createTransform(overrides: Partial<Transform> = {}): Transform {
+  return {
+    x: 0,
+    y: 0,
+    originX: 0,
+    originY: 0,
+    scaleX: 1,
+    scaleY: 1,
+    rotation: 0,
+    opacity: 1,
+    ...overrides,
+  };
+}
+
+export function createFill(color: Rgba = DEFAULT_FILL_COLOR, enabled = true): Fill {
+  return { enabled, paint: { kind: 'solid', color } };
+}
+
+export function createStroke(color: Rgba = DEFAULT_STROKE_COLOR, width = 4, enabled = false): Stroke {
+  return { enabled, paint: { kind: 'solid', color }, width, cap: 'round', join: 'round' };
+}
+
+const GEOMETRY_NAMES: Record<Geometry['kind'], string> = {
+  rectangle: 'Rectangle',
+  ellipse: 'Ellipse',
+  polygon: 'Polygon',
+  star: 'Star',
+  path: 'Path',
+};
+
+export function createShape(geometry: Geometry, transform: Partial<Transform> = {}, name?: string): ShapeNode {
+  return {
+    id: createId('shape'),
+    type: 'shape',
+    name: name ?? GEOMETRY_NAMES[geometry.kind],
+    visible: true,
+    transform: createTransform(transform),
+    geometry,
+    fill: createFill(),
+    stroke: createStroke(),
+    trim: { start: 0, end: 1, offset: 0, mode: 'synced' },
+  };
+}
+
+export function createGroup(children: GroupNode['children'] = [], transform: Partial<Transform> = {}, name = 'Group'): GroupNode {
+  return {
+    id: createId('group'),
+    type: 'group',
+    name,
+    visible: true,
+    transform: createTransform(transform),
+    children,
+  };
+}
+
+export function createAnimation(name = 'Timeline 1', overrides: Partial<Animation> = {}): Animation {
+  return {
+    id: createId('anim'),
+    name,
+    fps: 60,
+    durationFrames: 60,
+    loop: 'loop',
+    speed: 1,
+    workArea: { enabled: false, start: 0, end: 60 },
+    tracks: [],
+    ...overrides,
+  };
+}
+
+export function createArtboard(name = 'Artboard', width = 390, height = 844): Artboard {
+  return {
+    id: createId('artboard'),
+    name,
+    width,
+    height,
+    background: [1, 1, 1, 1],
+    children: [],
+    animations: [],
+  };
+}
+
+export function createDocument(): AnimDocument {
+  return { version: 1, artboards: [createArtboard()], defaultInterpolation: { type: 'linear' } };
+}

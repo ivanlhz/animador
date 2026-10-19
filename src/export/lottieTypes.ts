@@ -1,0 +1,129 @@
+// Subconjunto del formato Lottie (bodymovin) que genera el exportador.
+
+export interface LottieBezierHandle {
+  x: number[];
+  y: number[];
+}
+
+export interface LottieKeyframe {
+  t: number;
+  s: number[];
+  o?: LottieBezierHandle;
+  i?: LottieBezierHandle;
+  h?: 1;
+}
+
+export type LottieProperty = { a: 0; k: number | number[] } | { a: 1; k: LottieKeyframe[] };
+
+export interface LottieShapePathValue {
+  i: number[][];
+  o: number[][];
+  v: number[][];
+  c: boolean;
+}
+
+export interface LottieTransformItem {
+  ty: 'tr';
+  p: LottieProperty;
+  a: LottieProperty;
+  s: LottieProperty;
+  r: LottieProperty;
+  o: LottieProperty;
+  sk: LottieProperty;
+  sa: LottieProperty;
+  nm: string;
+}
+
+export interface LottieGradient {
+  p: number;
+  k: { a: 0; k: number[] };
+}
+
+export type LottieShapeItem =
+  | { ty: 'gr'; nm: string; ln?: string; it: LottieShapeItem[]; np: number; cix: number; bm: 0 }
+  | LottieTransformItem
+  | { ty: 'rc'; nm: string; d: 1; p: LottieProperty; s: LottieProperty; r: LottieProperty }
+  | { ty: 'el'; nm: string; d: 1; p: LottieProperty; s: LottieProperty }
+  | {
+      ty: 'sr';
+      nm: string;
+      d: 1;
+      sy: 1 | 2;
+      pt: LottieProperty;
+      p: LottieProperty;
+      r: LottieProperty;
+      or: LottieProperty;
+      os: LottieProperty;
+      ir?: LottieProperty;
+      is?: LottieProperty;
+    }
+  | { ty: 'sh'; nm: string; d: 1; ks: { a: 0; k: LottieShapePathValue } }
+  | { ty: 'fl'; nm: string; ln?: string; c: LottieProperty; o: LottieProperty; r: 1; bm: 0 }
+  | {
+      ty: 'gf';
+      nm: string;
+      o: LottieProperty;
+      r: 1;
+      bm: 0;
+      t: 1 | 2;
+      s: LottieProperty;
+      e: LottieProperty;
+      g: LottieGradient;
+      h?: LottieProperty;
+      a?: LottieProperty;
+    }
+  | { ty: 'st'; nm: string; ln?: string; c: LottieProperty; o: LottieProperty; w: LottieProperty; lc: 1 | 2 | 3; lj: 1 | 2 | 3; ml: number; bm: 0 }
+  | {
+      ty: 'gs';
+      nm: string;
+      o: LottieProperty;
+      w: LottieProperty;
+      lc: 1 | 2 | 3;
+      lj: 1 | 2 | 3;
+      ml: number;
+      bm: 0;
+      t: 1 | 2;
+      s: LottieProperty;
+      e: LottieProperty;
+      g: LottieGradient;
+      h?: LottieProperty;
+      a?: LottieProperty;
+    }
+  | { ty: 'tm'; nm: string; s: LottieProperty; e: LottieProperty; o: LottieProperty; m: 1 | 2 };
+
+export interface LottieShapeLayer {
+  ddd: 0;
+  ind: number;
+  ty: 4;
+  nm: string;
+  sr: 1;
+  ks: {
+    o: LottieProperty;
+    r: LottieProperty;
+    p: LottieProperty;
+    a: LottieProperty;
+    s: LottieProperty;
+  };
+  ao: 0;
+  shapes: LottieShapeItem[];
+  ip: number;
+  op: number;
+  st: 0;
+  bm: 0;
+}
+
+export interface LottieAnimation {
+  v: string;
+  fr: number;
+  ip: number;
+  op: number;
+  w: number;
+  h: number;
+  nm: string;
+  ddd: 0;
+  assets: [];
+  layers: LottieShapeLayer[];
+  markers: [];
+  /** Metadatos propios: el modo de bucle recomendado para el reproductor. */
+  meta: { g: string; loop: 'oneShot' | 'loop' | 'pingPong' };
+}

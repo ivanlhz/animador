@@ -1,0 +1,103 @@
+{
+  "project": "animador",
+  "phase": 1,
+  "features": [
+    {
+      "id": "F01",
+      "name": "Artboard configurable con presets móviles",
+      "acceptance": [
+        "El artboard tiene ancho, alto y color de fondo editables en el Inspector",
+        "Presets de tamaño: iPhone 390x844, Android 360x800, Icono 512x512",
+        "Se pueden crear varios artboards (atajo A) y elegir el activo desde Hierarchy"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F02",
+      "name": "Formas, relleno y trazo",
+      "acceptance": [
+        "Rectángulo con radio de esquina, elipse, polígono y estrella",
+        "Pluma con béziers (clic = vértice recto, clic y arrastre = vértice curvo, clic en el primero cierra, Enter termina)",
+        "Importación de SVG con path, rect, circle, ellipse y g con transform",
+        "Fill y Stroke sólidos o con degradado lineal"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F03",
+      "name": "Jerarquía, selección y transformaciones",
+      "acceptance": [
+        "Panel Hierarchy: renombrar, ocultar, reordenar y agrupar",
+        "Mover, escalar y rotar con manejadores en el lienzo",
+        "Punto de origen editable sin desplazar la forma"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F04",
+      "name": "Timeline y keyframes",
+      "acceptance": [
+        "Varias animaciones por artboard con nombre, duración, fps y modo One Shot, Loop o Ping-Pong",
+        "Keyframes de x, y, scaleX, scaleY, rotation, opacity, fill color, stroke color, trim start, trim end y trim offset",
+        "Añadir, mover y borrar keyframes; playhead con play, pausa y scrub",
+        "En modo Animate, cambiar una propiedad crea o actualiza el keyframe en el playhead"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F05",
+      "name": "Interpolación por keyframe",
+      "acceptance": [
+        "Linear, Hold y Cubic con editor visual de curva",
+        "Presets: ease-in, ease-out, ease-in-out, back y bounce aproximados con béziers"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F06",
+      "name": "Presets de animación de un clic",
+      "acceptance": [
+        "Fade + slide in, pop con rebote, pulso, sacudida, giro de carga infinito, latido de me gusta y dibujado del trazo",
+        "Se aplican a la capa seleccionada en una animación nueva o en la actual desde el playhead"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F07",
+      "name": "Preview en marco de móvil y deshacer/rehacer",
+      "acceptance": [
+        "Preview reproduce la animación en un marco de móvil",
+        "Ctrl+Z / Ctrl+Shift+Z (y Ctrl+Y) deshacen y rehacen cualquier cambio de documento; los arrastres cuentan como un solo paso"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F08",
+      "name": "Guardar, abrir y autoguardado",
+      "acceptance": [
+        "Guardar y abrir .anim.json con validación",
+        "Autoguardado en localStorage protegido con try/catch"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F09",
+      "name": "Exportación a Lottie verificada",
+      "acceptance": [
+        "Exporta transforms, opacidad, rc, el, sr, sh, fl, st, gf, tm, easing bezier y hold, y duración de bucle",
+        "Ventana Test Lottie que reproduce el JSON con lottie-web",
+        "Tests que comparan fotogramas del motor propio contra lottie-web evaluando el JSON exportado",
+        "3 ejemplos en examples/ con su Lottie exportado"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "F10",
+      "name": "README en español",
+      "acceptance": [
+        "Cómo arrancar y cómo usar el Lottie en React Native, Android e iOS"
+      ],
+      "status": "pending"
+    }
+  ]
+}
