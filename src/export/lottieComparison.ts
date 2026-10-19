@@ -10,6 +10,7 @@ import type { LottieDomProbe } from './lottieDomProbe';
 
 export interface ComparisonRow {
   frame: number;
+  nodeId: string;
   nodeName: string;
   /** Mayor distancia en px entre las esquinas de la caja de la capa según el motor y según lottie-web. */
   positionError: number;
@@ -34,18 +35,25 @@ function probePoints(node: SceneNode): Vec2[] {
   return [origin, [b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]];
 }
 
-export function compareFrames(probe: LottieDomProbe, artboard: Artboard, animation: Animation, frames: number[]): ComparisonRow[] {
+/** Nodos animados y visibles: los que compareFrames compara en cada frame. */
+export function animatedVisibleNodeIds(artboard: Artboard, animation: Animation): string[] {
   const animatedIds = new Set(animation.tracks.map((t) => t.nodeId));
-  const nodes: { id: string; name: string }[] = [];
+  const ids: string[] = [];
   walkNodes(artboard.children, (node) => {
-    if (animatedIds.has(node.id) && node.visible) nodes.push({ id: node.id, name: node.name });
+    if (animatedIds.has(node.id) && node.visible) ids.push(node.id);
   });
+  return ids;
+}
+
+export function compareFrames(probe: LottieDomProbe, artboard: Artboard, animation: Animation, frames: number[]): ComparisonRow[] {
+  const nodes = animatedVisibleNodeIds(artboard, animation).map((id) => ({ id, name: locateNode(artboard, id)!.node.name }));
   const rows: ComparisonRow[] = [];
   for (const frame of frames) {
     probe.goTo(frame);
     const resolved = resolveArtboard(artboard, animation, engineFrame(animation, frame));
     for (const { id, name } of nodes) {
-      if (!probe.has(id)) continue;
+      // Un nodo animado y visible que lottie-web no pinta es un fallo del exportador, no algo que saltar.
+      if (!probe.has(id)) throw new Error(`lottie-web no ha pintado la capa animada "${name}" (${id})`);
       const location = locateNode(resolved, id)!;
       const ourMatrix = worldMatrixOf(resolved, id)!;
       const lottieMatrix = probe.matrixOf(id);
@@ -61,6 +69,7 @@ export function compareFrames(probe: LottieDomProbe, artboard: Artboard, animati
       const opacityLottie = probe.opacityOf(id);
       rows.push({
         frame,
+        nodeId: id,
         nodeName: name,
         positionError,
         opacityEngine,

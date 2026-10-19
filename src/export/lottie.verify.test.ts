@@ -12,6 +12,7 @@ import type { Animation, Artboard, Interpolation, Keyframe, KeyframeValue, Shape
 import { applyPreset, PRESETS } from '../presets/animationPresets';
 import { worldMatrixOf } from '../render/scene';
 import { exportLottie } from './lottie';
+import { compareFrames } from './lottieComparison';
 import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
 
 const easing = (id: string): Interpolation => EASING_PRESETS.find((preset) => preset.id === id)!.interpolation;
@@ -121,6 +122,16 @@ describe('Lottie exportado contra lottie-web', () => {
     const json = exportLottie(artboard, animation);
     expect(json.op).toBe(60);
     await compareTransforms(artboard, animation, [shape.id]);
+  });
+
+  it('compareFrames falla si lottie-web no pinta una capa animada', async () => {
+    const artboard = createArtboard('Falta', 200, 200);
+    const shape = rectangle();
+    artboard.children.push(shape);
+    const animation = createAnimation('a', { durationFrames: 10 });
+    animation.tracks.push({ nodeId: shape.id, property: 'x', keyframes: [key(0, 0), key(10, 50)] });
+    probe = await probeLottie(exportLottie(createArtboard('Vacío', 200, 200), animation));
+    expect(() => compareFrames(probe!, artboard, animation, [0])).toThrow('no ha pintado');
   });
 
   it('One-Shot termina en el estado de la última key', async () => {
