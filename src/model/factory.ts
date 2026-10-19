@@ -103,6 +103,7 @@ export function createArtboard(name = 'Artboard', width = 390, height = 844): Ar
     background: [1, 1, 1, 1],
     children: [],
     animations: [],
+    stateMachines: [],
   };
 }
 

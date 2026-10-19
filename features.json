@@ -1,6 +1,6 @@
 {
   "project": "animador",
-  "phase": 1,
+  "phase": "2a",
   "features": [
     {
       "id": "F01",
@@ -201,6 +201,103 @@
       "status": "done",
       "evidence": "src/store/editorStore.test.ts (cadena de proporción); check-interactions.mjs (sección Cadena de proporción, con ratón real sobre el manejador lateral); evidence/25-cadena-proporcion-oscuro.png",
       "notes": "Scale y Size tienen cadenas independientes (lockScale y lockAspect): con un solo campo, pulsar una movía la otra. La proporción se fija al empezar la edición (valor inicial del otro por nuevo/inicial de este), como sx0 * factor en el Stage: un scrub que pasa por 0 y vuelve recupera la proporción; si el inicial de este eje es 0, el otro no se toca"
+    },
+    {
+      "id": "F18",
+      "name": "Modelo de State Machine y persistencia",
+      "acceptance": [
+        "Cada artboard tiene stateMachines: nombre, layers, inputs y listeners",
+        "Layer con states y transitions; states Entry, Any State, Exit (uno de cada, fijos) y AnimationState (animationId, speed; el loop es el de la animación, como en Rive)",
+        "Transition: from, to, condiciones con AND, duration en ms o en %, exitTime opcional en ms o en %, interpolación Linear / Cubic / Hold; el orden de la lista es la prioridad",
+        "Condition: input + operador (==, !=, >, >=, <, <=) + valor; Boolean solo admite == y !=; Trigger sin operador",
+        "Inputs Boolean, Number y Trigger con valor por defecto (Trigger no tiene)",
+        "Listener: target (nodo), evento Pointer Enter / Exit / Down / Up / Click y acciones Input Change (Boolean true, false o toggle; Number fijo; Trigger fire)",
+        "Se guarda en el .anim.json con validación; un archivo sin stateMachines abre con la lista vacía; borrar una animación, un input o un nodo limpia las referencias"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F19",
+      "name": "Motor puro de la State Machine",
+      "acceptance": [
+        "advance(dt) por layer sin React; Any State se evalúa antes que el estado actual y gana la primera transición permitida de la lista",
+        "Exit Time en ms y en % con la regla de Rive (en bucle se cuenta desde la vuelta en curso); mientras dura una mezcla no se sale del estado salvo que la transición lo permita",
+        "Los triggers se consumen al final del frame aunque nadie los use",
+        "Mezcla lineal (o con la interpolación de la transición) de todas las propiedades animables durante la duración; lo que solo anima el origen vuelve a su valor de diseño",
+        "Varias layers: se aplican en orden y la de abajo gana en conflicto; Exit detiene la layer y deja la pose",
+        "Tests de transiciones con exitTime, triggers, Any State, Exit, mezcla, dos layers y eventos de puntero"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F20",
+      "name": "Listeners con hit-testing",
+      "acceptance": [
+        "Hit-testing puro (sin canvas) contra la geometría transformada del target en la pose actual; un grupo cuenta con todas sus formas",
+        "Pointer Enter / Exit por cambio de hover, Down y Up si el puntero está dentro, Click = Down y Up sobre el mismo target",
+        "Las acciones cambian los inputs al instante y la transición se toma en el siguiente advance"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F21",
+      "name": "State Machine Graph en la interfaz",
+      "acceptance": [
+        "En Animations: + State Machine, renombrar (doble clic) y borrar junto a las animaciones; al seleccionarla el Timeline se sustituye por el Graph",
+        "Graph con nodos arrastrables: Entry, Any State y Exit fijos (no se borran) y los estados de animación",
+        "Un estado se crea arrastrando una animación de la lista al Graph o con clic derecho en el Graph",
+        "Una transición se crea arrastrando desde el asa del estado origen hasta el destino; flechas unidireccionales y contador si hay varias entre los mismos estados",
+        "Pestañas de Layers con +, renombrar, borrar y reordenar",
+        "Tema claro y oscuro con las variables CSS del proyecto, sin tarjetas ni degradados"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F22",
+      "name": "Inputs, Listeners e Inspector de la State Machine",
+      "acceptance": [
+        "Panel de Inputs con + Boolean, Number y Trigger, renombrar y valor por defecto",
+        "Panel de Listeners: + crea uno con la selección de Hierarchy o del Stage como target; en el Inspector se cambia el target (lista o Use selection), el evento y las acciones",
+        "El Inspector muestra el estado seleccionado (nombre, animación, speed y sus transiciones) o la transición (condiciones, duration, exit time, interpolación)"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F23",
+      "name": "Modo de reproducción de la State Machine",
+      "acceptance": [
+        "Shift+Space o el botón Play SM ejecutan la máquina en el Stage",
+        "Los listeners responden al ratón real sobre el Stage",
+        "El panel de Inputs cambia valores y dispara triggers en vivo",
+        "El Graph resalta el estado activo de cada layer y la transición en curso"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F24",
+      "name": "Ejemplo de botón interactivo",
+      "acceptance": [
+        "examples/boton.anim.json con animaciones Idle, Hover y Press, inputs hover (Boolean) y press (Trigger) y listeners Pointer Enter, Exit y Down sobre el botón",
+        "Su Lottie de cada animación coincide con lottie-web y su máquina se prueba en el motor"
+      ],
+      "status": "in_progress",
+      "evidence": ""
+    },
+    {
+      "id": "F25",
+      "name": "Comprobación en Chrome de la State Machine",
+      "acceptance": [
+        "scripts/check-state-machine.mjs crea la máquina por la interfaz, añade estados y una transición con condición, pasa el ratón sobre el botón del ejemplo y comprueba el cambio de estado; sale con código 1 si algo falla",
+        "Capturas del Graph en los dos temas y del modo de reproducción en evidence/"
+      ],
+      "status": "in_progress",
+      "evidence": ""
     },
     {
       "id": "F10",
