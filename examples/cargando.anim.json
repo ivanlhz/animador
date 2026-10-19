@@ -1,12 +1,12 @@
 {
   "format": "animador",
   "version": 1,
-  "savedAt": "2026-10-19T09:14:08.136Z",
+  "savedAt": "2026-10-19T09:33:44.065Z",
   "document": {
     "version": 1,
     "artboards": [
       {
-        "id": "artboard_ptgf2xxq",
+        "id": "artboard_y3jm8q1l",
         "name": "Cargando",
         "width": 360,
         "height": 800,
@@ -18,7 +18,7 @@
         ],
         "children": [
           {
-            "id": "shape_3o09hmbd",
+            "id": "shape_n99s6umw",
             "type": "shape",
             "name": "Arco",
             "visible": true,
@@ -72,7 +72,7 @@
             }
           },
           {
-            "id": "shape_v2mrtq2j",
+            "id": "shape_2jzdphh4",
             "type": "shape",
             "name": "Hexágono",
             "visible": true,
@@ -148,7 +148,7 @@
             }
           },
           {
-            "id": "shape_4mdofb90",
+            "id": "shape_8gi9b945",
             "type": "shape",
             "name": "Punto 1",
             "visible": true,
@@ -202,7 +202,7 @@
             }
           },
           {
-            "id": "shape_386yvmm7",
+            "id": "shape_lm5nchzo",
             "type": "shape",
             "name": "Punto 2",
             "visible": true,
@@ -256,7 +256,7 @@
             }
           },
           {
-            "id": "shape_nyt7v4bb",
+            "id": "shape_46e9p0ub",
             "type": "shape",
             "name": "Punto 3",
             "visible": true,
@@ -312,7 +312,7 @@
         ],
         "animations": [
           {
-            "id": "anim_u9ucguqx",
+            "id": "anim_1w9645gt",
             "name": "Spin",
             "fps": 60,
             "durationFrames": 72,
@@ -325,11 +325,11 @@
             },
             "tracks": [
               {
-                "nodeId": "shape_3o09hmbd",
+                "nodeId": "shape_n99s6umw",
                 "property": "rotation",
                 "keyframes": [
                   {
-                    "id": "key_nigufvj5",
+                    "id": "key_c7jiqygg",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -337,7 +337,7 @@
                     }
                   },
                   {
-                    "id": "key_f8aphf9k",
+                    "id": "key_s5xtmb5n",
                     "frame": 72,
                     "value": 360,
                     "interpolation": {
@@ -347,11 +347,11 @@
                 ]
               },
               {
-                "nodeId": "shape_3o09hmbd",
+                "nodeId": "shape_n99s6umw",
                 "property": "trimEnd",
                 "keyframes": [
                   {
-                    "id": "key_u8jqs8mm",
+                    "id": "key_tr3u4kpd",
                     "frame": 0,
                     "value": 0.15,
                     "interpolation": {
@@ -363,7 +363,7 @@
                     }
                   },
                   {
-                    "id": "key_gq9034fq",
+                    "id": "key_utnld5o9",
                     "frame": 36,
                     "value": 0.75,
                     "interpolation": {
@@ -375,7 +375,7 @@
                     }
                   },
                   {
-                    "id": "key_tkc8gsam",
+                    "id": "key_vybf8h9g",
                     "frame": 72,
                     "value": 0.15,
                     "interpolation": {
@@ -385,11 +385,11 @@
                 ]
               },
               {
-                "nodeId": "shape_v2mrtq2j",
+                "nodeId": "shape_2jzdphh4",
                 "property": "rotation",
                 "keyframes": [
                   {
-                    "id": "key_qvpi5crc",
+                    "id": "key_xh3wwpuq",
                     "frame": 0,
                     "value": 0,
                     "interpolation": {
@@ -401,7 +401,7 @@
                     }
                   },
                   {
-                    "id": "key_i9bi7h7w",
+                    "id": "key_ye652b33",
                     "frame": 72,
                     "value": -120,
                     "interpolation": {
@@ -413,7 +413,7 @@
             ]
           },
           {
-            "id": "anim_qi3wy6zl",
+            "id": "anim_t8b3yeyp",
             "name": "Dots",
             "fps": 60,
             "durationFrames": 30,
@@ -426,11 +426,11 @@
             },
             "tracks": [
               {
-                "nodeId": "shape_4mdofb90",
+                "nodeId": "shape_8gi9b945",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_e4ge0n4m",
+                    "id": "key_0b6cxc97",
                     "frame": 0,
                     "value": 470,
                     "interpolation": {
@@ -442,7 +442,7 @@
                     }
                   },
                   {
-                    "id": "key_lw5l1jrv",
+                    "id": "key_5hbhg2da",
                     "frame": 18,
                     "value": 450,
                     "interpolation": {
@@ -452,11 +452,11 @@
                 ]
               },
               {
-                "nodeId": "shape_4mdofb90",
+                "nodeId": "shape_8gi9b945",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_tmvuj4dp",
+                    "id": "key_w3qkix3p",
                     "frame": 0,
                     "value": 0.35,
                     "interpolation": {
@@ -464,7 +464,7 @@
                     }
                   },
                   {
-                    "id": "key_wq940fyk",
+                    "id": "key_1ico7clj",
                     "frame": 10,
                     "value": 1,
                     "interpolation": {
@@ -474,11 +474,11 @@
                 ]
               },
               {
-                "nodeId": "shape_386yvmm7",
+                "nodeId": "shape_lm5nchzo",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_gp4w05iq",
+                    "id": "key_6z5eu9f6",
                     "frame": 6,
                     "value": 470,
                     "interpolation": {
@@ -490,7 +490,7 @@
                     }
                   },
                   {
-                    "id": "key_t5dw958o",
+                    "id": "key_a554wx4s",
                     "frame": 24,
                     "value": 450,
                     "interpolation": {
@@ -500,11 +500,11 @@
                 ]
               },
               {
-                "nodeId": "shape_386yvmm7",
+                "nodeId": "shape_lm5nchzo",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_hqgglv1m",
+                    "id": "key_gcrrmuia",
                     "frame": 6,
                     "value": 0.35,
                     "interpolation": {
@@ -512,7 +512,7 @@
                     }
                   },
                   {
-                    "id": "key_igctci88",
+                    "id": "key_4qpjcqum",
                     "frame": 16,
                     "value": 1,
                     "interpolation": {
@@ -522,11 +522,11 @@
                 ]
               },
               {
-                "nodeId": "shape_nyt7v4bb",
+                "nodeId": "shape_46e9p0ub",
                 "property": "y",
                 "keyframes": [
                   {
-                    "id": "key_m9cywwpk",
+                    "id": "key_cgfuz62l",
                     "frame": 12,
                     "value": 470,
                     "interpolation": {
@@ -538,7 +538,7 @@
                     }
                   },
                   {
-                    "id": "key_oqhiyz7x",
+                    "id": "key_zsqaiqe9",
                     "frame": 30,
                     "value": 450,
                     "interpolation": {
@@ -548,11 +548,11 @@
                 ]
               },
               {
-                "nodeId": "shape_nyt7v4bb",
+                "nodeId": "shape_46e9p0ub",
                 "property": "opacity",
                 "keyframes": [
                   {
-                    "id": "key_usp904q8",
+                    "id": "key_9k24wfmq",
                     "frame": 12,
                     "value": 0.35,
                     "interpolation": {
@@ -560,7 +560,7 @@
                     }
                   },
                   {
-                    "id": "key_5ndxda0j",
+                    "id": "key_la2n82q5",
                     "frame": 22,
                     "value": 1,
                     "interpolation": {

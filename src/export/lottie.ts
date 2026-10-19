@@ -350,14 +350,14 @@ function shapeContent(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem
   if (stroke.enabled && stroke.width > 0) {
     const common = { w: staticProperty([stroke.width], true), lc: CAPS[stroke.cap], lj: JOINS[stroke.join], ml: 4, bm: 0 as const };
     if (paintIsGradient(stroke.paint)) {
-      items.push({ ty: 'gs', nm: 'Stroke', o: staticProperty([100], true), ...common, ...gradientData(stroke.paint) });
+      items.push({ ty: 'gs', nm: 'Stroke', ln: `${shape.id}-stroke`, o: staticProperty([100], true), ...common, ...gradientData(stroke.paint) });
     } else {
       items.push({ ty: 'st', nm: 'Stroke', ln: `${shape.id}-stroke`, ...props.color('strokeColor'), ...common });
     }
   }
   if (fill.enabled) {
     if (paintIsGradient(fill.paint)) {
-      items.push({ ty: 'gf', nm: 'Fill', o: staticProperty([100], true), r: 1, bm: 0, ...gradientData(fill.paint) });
+      items.push({ ty: 'gf', nm: 'Fill', ln: `${shape.id}-fill`, o: staticProperty([100], true), r: 1, bm: 0, ...gradientData(fill.paint) });
     } else {
       items.push({ ty: 'fl', nm: 'Fill', ln: `${shape.id}-fill`, ...props.color('fillColor'), r: 1, bm: 0 });
     }

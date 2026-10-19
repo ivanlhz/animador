@@ -168,6 +168,40 @@ describe('Lottie exportado contra lottie-web', () => {
     }
   });
 
+  it('degradados lineal y radial: geometría, colores y stops', async () => {
+    const artboard = createArtboard('Degradados', 300, 300);
+    const linearFill = createShape({ kind: 'rectangle', width: 120, height: 60, cornerRadius: 10 }, { x: 100, y: 100 });
+    linearFill.fill.paint = { kind: 'linear', start: [-60, -10], end: [60, 20], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 0.4, color: [1, 0.8, 0, 1] }, { offset: 1, color: [0, 0, 1, 0.5] }] };
+    linearFill.stroke = { enabled: true, width: 6, cap: 'butt', join: 'miter', paint: { kind: 'radial', center: [5, 0], radius: 70, stops: [{ offset: 0, color: [0, 1, 0, 1] }, { offset: 1, color: [0.2, 0.2, 0.2, 1] }] } };
+    const radialFill = createShape({ kind: 'ellipse', width: 100, height: 100 }, { x: 200, y: 200 });
+    radialFill.fill.paint = { kind: 'radial', center: [0, -10], radius: 60, stops: [{ offset: 0, color: [1, 1, 1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
+    radialFill.stroke = { enabled: true, width: 3, cap: 'round', join: 'round', paint: { kind: 'linear', start: [-50, 0], end: [50, 0], stops: [{ offset: 0, color: [0, 0, 0, 1] }, { offset: 1, color: [0.5, 0.5, 1, 1] }] } };
+    artboard.children.push(linearFill, radialFill);
+    probe = await probeLottie(exportLottie(artboard, null));
+    probe.goTo(0);
+    for (const shape of [linearFill, radialFill]) {
+      for (const kind of ['fill', 'stroke'] as const) {
+        const paint = kind === 'fill' ? shape.fill.paint : shape.stroke.paint;
+        if (paint.kind === 'solid') throw new Error('se esperaba un degradado');
+        const gradient = probe.gradientOf(shape.id, kind);
+        const context = `${shape.name} ${kind}`;
+        expect(gradient.type, context).toBe(paint.kind);
+        if (paint.kind === 'linear') {
+          expect(gradient.geometry, context).toEqual({ x1: paint.start[0], y1: paint.start[1], x2: paint.end[0], y2: paint.end[1] });
+        } else {
+          expect(gradient.geometry, context).toEqual({ cx: paint.center[0], cy: paint.center[1], r: paint.radius });
+        }
+        expect(gradient.stops, context).toHaveLength(paint.stops.length);
+        gradient.stops.forEach((stop, i) => {
+          const ours = paint.stops[i];
+          expect(stop.offset, `${context} stop ${i}`).toBeCloseTo(ours.offset, 3);
+          stop.rgb.forEach((channel, c) => expect(Math.abs(channel - ours.color[c] * 255), `${context} stop ${i} canal ${c}`).toBeLessThanOrEqual(1));
+          expect(stop.opacity, `${context} stop ${i} alfa`).toBeCloseTo(ours.color[3], 2);
+        });
+      }
+    }
+  });
+
   it('Trim Path: la longitud dibujada coincide en cada fotograma', async () => {
     const artboard = createArtboard('Trim', 300, 300);
     const shapes = [

@@ -62,6 +62,7 @@ export type LottieShapeItem =
   | {
       ty: 'gf';
       nm: string;
+      ln?: string;
       o: LottieProperty;
       r: 1;
       bm: 0;
@@ -76,6 +77,7 @@ export type LottieShapeItem =
   | {
       ty: 'gs';
       nm: string;
+      ln?: string;
       o: LottieProperty;
       w: LottieProperty;
       lc: 1 | 2 | 3;
