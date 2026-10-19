@@ -1,7 +1,8 @@
 // Estado del editor: documento con historial + estado de interfaz.
 // Las acciones viven aquí para que los componentes solo pinten y los hooks
 // solo traduzcan eventos a acciones.
-import { evaluateProperty } from '../engine/evaluate';
+import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
+import { alignDeltas, type AlignAction } from '../model/align';
 import { createAnimation, createArtboard, createDocument, createId, createShape } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
@@ -420,6 +421,27 @@ export class EditorStore {
       const y = this.displayedValue(node, 'y') as number;
       this.setProperties(id, { x: x + dx, y: y + dy });
     }
+  }
+
+  /**
+   * Align / Distribute de la selección. En Animate mide lo que se ve en el
+   * playhead y crea keys de x o y; todo cuenta como un solo paso de deshacer.
+   */
+  alignSelection(action: AlignAction): void {
+    const view = this.keying ? resolveArtboard(this.artboard, this.animation, this.state.playheadFrame) : this.artboard;
+    const moves = alignDeltas(view, this.state.selection, action);
+    if (moves.length === 0) return;
+    const owner = this.transactionBase === null;
+    this.beginTransaction();
+    for (const { id, dx, dy } of moves) {
+      const node = findNode(view, id);
+      if (!node) continue;
+      this.setProperties(id, {
+        ...(dx !== 0 && { x: node.transform.x + dx }),
+        ...(dy !== 0 && { y: node.transform.y + dy }),
+      });
+    }
+    if (owner) this.endTransaction();
   }
 
   /** Teclas 1..0: opacidad en pasos del 10 %. */

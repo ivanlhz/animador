@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AnimatableProperty, Geometry, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
 import { setOriginKeepingPosition } from '../../model/editing';
 import { LABELS } from '../../ui/labels';
+import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
 import { FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
@@ -90,6 +91,8 @@ export function Inspector() {
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
         {mode === 'animate' && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
+
+      <AlignSection />
 
       <Section title={LABELS.transform.text} hint={LABELS.transform.hint}>
         <FieldRow label={LABELS.position}>

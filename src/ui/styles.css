@@ -1008,3 +1008,19 @@ button {
 .tree__lock--inherited {
   opacity: 0.6;
 }
+
+.align-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.align-grid .icon-btn {
+  width: 100%;
+  border-color: var(--line);
+}
+
+.align-grid .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

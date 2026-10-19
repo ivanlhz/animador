@@ -2,6 +2,7 @@
 // Se usa para el manejador de teclado y para el panel de ayuda (Shift+/).
 // Se comparan por event.code para que funcionen igual con teclado español.
 import { EASING_PRESETS } from '../engine/easing';
+import type { AlignAction } from '../model/align';
 import type { EditorStore, ToolId } from '../store/editorStore';
 
 export interface Shortcut {
@@ -25,6 +26,24 @@ const tool = (key: string, id: ToolId, name: string): Shortcut => ({
   run: (store) => store.setTool(id),
 });
 
+// Align de Rive (docs/rive-flujo.md §2, tabla "Align and origin" de keyboard-shortcuts):
+// Top/Bottom = Shift+W/S, Left/Right = Shift+A/D, Center (horizontal) / Middle (vertical) = Shift+H/V.
+const alignShortcut = (letter: string, action: AlignAction, description: string): Shortcut => ({
+  combo: `Shift + ${letter}`,
+  description,
+  match: (e) => e.code === `Key${letter}` && e.shiftKey && plain(e),
+  run: (store) => store.alignSelection(action),
+});
+
+const ALIGN_SHORTCUTS: Shortcut[] = [
+  alignShortcut('W', 'top', 'Align Top'),
+  alignShortcut('S', 'bottom', 'Align Bottom'),
+  alignShortcut('A', 'left', 'Align Left'),
+  alignShortcut('D', 'right', 'Align Right'),
+  alignShortcut('H', 'centerH', 'Align Center (centra en horizontal)'),
+  alignShortcut('V', 'middleV', 'Align Middle (centra en vertical)'),
+];
+
 export const SHORTCUTS: Shortcut[] = [
   tool('V', 'select', 'Select'),
   tool('Q', 'translate', 'Translate'),
@@ -47,6 +66,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   { combo: 'Ctrl + Z', description: 'Deshacer', match: code('KeyZ', { ctrl: true, shift: false }), run: (s) => s.undo() },
   { combo: 'Ctrl + Shift + Z  /  Ctrl + Y', description: 'Rehacer', match: (e) => code('KeyZ', { ctrl: true, shift: true })(e) || code('KeyY', { ctrl: true, shift: false })(e), run: (s) => s.redo() },
+  ...ALIGN_SHORTCUTS,
   { combo: 'Ctrl + D', description: 'Duplicar la selección', match: code('KeyD', { ctrl: true, shift: false }), run: (s) => s.duplicateSelection() },
   { combo: 'Ctrl + G', description: 'Agrupar', match: code('KeyG', { ctrl: true, shift: false }), run: (s) => s.groupSelection() },
   { combo: 'Ctrl + Shift + G', description: 'Desagrupar', match: code('KeyG', { ctrl: true, shift: true }), run: (s) => s.ungroupSelection() },
@@ -102,6 +122,6 @@ export const MISSING_SHORTCUTS = [
   'Alt+arrastrar para duplicar y Alt+, / . para mover keys',
   'Ctrl+, / . para saltar de key en key y U para revelar keys',
   'Shift+F3 Graph Editor, F9 Cubic Value y F10 Elastic',
-  'Align (Shift+W/S/A/D/H/V) y Origin (Alt+W/S/A/D/H/V)',
+  'Origin (Alt+W/S/A/D/H/V) y Distribute, que en Rive no tiene atajo documentado',
   'Enter para editar vértices de una forma existente',
 ];
