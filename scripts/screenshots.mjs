@@ -30,6 +30,22 @@ const assert = (name, ok, detail = '') => {
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && errors.push(`console: ${message.text()}`));
 
+/**
+ * Al cambiar de modo aparece o desaparece el Timeline y el Stage cambia de tamaño;
+ * el editor recoloca la vista en el siguiente frame. Hay que esperar a que el
+ * canvas deje de cambiar y a que se pinte antes de hacer clic por coordenadas.
+ */
+const waitForStableStage = async () => {
+  let previous = null;
+  for (let i = 0; i < 50; i++) {
+    const current = JSON.stringify(await page.locator('.stage canvas').boundingBox());
+    if (current === previous) break;
+    previous = current;
+    await page.waitForTimeout(50);
+  }
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+};
+
 const shot = async (name) => {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) });
   console.log(`captura ${name}.png`);
@@ -97,6 +113,7 @@ await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
 // Estrella + Draw Stroke en una animación nueva
 await page.getByRole('button', { name: 'Design' }).click();
 await page.keyboard.press('Escape');
+await waitForStableStage();
 await page.getByRole('button', { name: 'Star' }).click();
 await page.mouse.move(center.x + 110, center.y - 160);
 await page.mouse.down();
@@ -113,6 +130,7 @@ await shot('06-draw-stroke-a-mitad');
 
 // Pluma: tres vértices, uno curvo, y Enter
 await page.getByRole('button', { name: 'Design' }).click();
+await waitForStableStage();
 await page.keyboard.press('KeyP');
 await page.mouse.click(center.x - 140, center.y - 220);
 await page.mouse.move(center.x - 60, center.y - 260);
@@ -123,6 +141,11 @@ await page.mouse.click(center.x + 40, center.y - 200);
 await page.keyboard.press('Enter');
 await page.waitForTimeout(150);
 await shot('07-pluma');
+// El primer vértice tiene que estar donde se hizo clic: al pulsarlo con Select se selecciona el Path.
+await page.mouse.click(box.x + 20, box.y + 20);
+await page.mouse.click(center.x - 140, center.y - 220);
+const penSelection = await page.locator('.inspector p').first().textContent();
+assert('La pluma deja el primer vértice donde se hizo clic', penSelection === 'Path', `seleccionado: ${penSelection}`);
 
 // Importar SVG con el selector de archivos
 const svgFile = path.resolve('examples', 'icono-corazon.svg');
