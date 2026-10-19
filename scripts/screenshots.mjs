@@ -2,7 +2,7 @@
 // exportar el Lottie y reproducirlo con lottie-web. Guarda capturas en evidence/.
 // Uso: pnpm dev (en otra terminal) y después pnpm screenshots
 import { chromium } from 'playwright-core';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -21,6 +21,12 @@ await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const errors = [];
+const failures = [];
+/** Aserción del recorrido: si falla, el script termina con código 1. */
+const assert = (name, ok, detail = '') => {
+  console.log(`${ok ? 'OK ' : 'FALLO'}  ${name}${detail ? `  (${detail})` : ''}`);
+  if (!ok) failures.push(`${name}${detail ? ` (${detail})` : ''}`);
+};
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 page.on('console', (message) => message.type() === 'error' && errors.push(`console: ${message.text()}`));
 
@@ -49,12 +55,15 @@ await page.mouse.move(center.x + 80, center.y + 60, { steps: 6 });
 await page.mouse.up();
 await page.waitForTimeout(150);
 await shot('02-rectangulo-dibujado');
+assert('R + arrastrar crea un rectángulo', (await page.locator('.tree__row', { hasText: 'Rectangle' }).count()) === 1);
 
 // Presets > Pop sobre la capa seleccionada
 await page.getByRole('button', { name: 'Presets' }).click();
 await page.locator('.menu__item', { hasText: 'Pop' }).click();
 await page.waitForTimeout(700);
 await shot('03-preset-pop-timeline');
+const popKeys = await page.locator('.keyframe:not(.keyframe--summary)').count();
+assert('El preset Pop crea keys en el Timeline', popKeys > 0, `keys=${popKeys}`);
 
 // Seleccionar una key para ver el Interpolation panel
 await page.keyboard.press('Space');
@@ -70,6 +79,8 @@ const download = await downloadPromise;
 const exportedPath = path.join(OUT, 'exportado-pop.json');
 await download.saveAs(exportedPath);
 console.log(`descargado ${download.suggestedFilename()} -> ${exportedPath}`);
+const exported = JSON.parse(await readFile(exportedPath, 'utf8'));
+assert('El Lottie descargado es bodymovin con capas', Array.isArray(exported.layers) && exported.layers.length > 0 && exported.op > 0, `op=${exported.op}`);
 
 // Test Lottie: lottie-web reproduce el JSON exportado
 await page.getByRole('button', { name: 'Test Lottie' }).first().click();
@@ -78,7 +89,8 @@ await status.waitFor({ timeout: 10000 });
 await page.waitForTimeout(600);
 const lottiePaths = await page.locator('[data-testid="lottie-player"] svg path').count();
 const statusText = await status.textContent();
-console.log(`Test Lottie: ${statusText} · paths pintados por lottie-web: ${lottiePaths}`);
+assert('Test Lottie: el motor y lottie-web coinciden', statusText.startsWith('Coinciden'), statusText);
+assert('lottie-web pinta el Lottie exportado', lottiePaths > 0, `paths=${lottiePaths}`);
 await shot('05-test-lottie');
 await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
@@ -139,14 +151,14 @@ await page.keyboard.press('Control+KeyZ');
 const afterUndo = await page.locator('.tree__row').count();
 await page.keyboard.press('Control+Shift+KeyZ');
 const afterRedo = await page.locator('.tree__row').count();
-console.log(`filas en Hierarchy: ${before} -> deshacer ${afterUndo} -> rehacer ${afterRedo}`);
+assert('Deshacer quita la última importación y rehacer la devuelve', afterUndo < before && afterRedo === before, `${before} -> ${afterUndo} -> ${afterRedo}`);
 
 // Autoguardado: recargar y comprobar que sigue el documento
 await page.waitForTimeout(1200);
 await page.reload();
 await page.waitForSelector('canvas');
 const restored = await page.locator('.tree__row').count();
-console.log(`tras recargar (autoguardado): ${restored} filas`);
+assert('El autoguardado restaura el documento al recargar', restored === before, `${restored} filas`);
 await shot('10-tras-recargar');
 
 // Ejemplos: abrir cada .anim.json y comprobarlo en Test Lottie
@@ -166,11 +178,18 @@ for (const [file, animationName] of [['exito', 'Success'], ['cargando', 'Spin'],
   await page.waitForTimeout(900);
   const text = await exampleStatus.textContent();
   exampleStatuses.push(`${file}/${animationName}: ${text}`);
-  console.log(`ejemplo ${file}/${animationName}: ${text}`);
+  assert(`Ejemplo ${file}/${animationName} coincide en Test Lottie`, text.startsWith('Coinciden'), text);
   await shot(`11-ejemplo-${file}`);
   await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
 }
 
-await writeFile(path.join(OUT, 'recorrido.log'), [`Test Lottie: ${statusText}`, `paths lottie-web: ${lottiePaths}`, `hierarchy ${before}/${afterUndo}/${afterRedo}`, `recargado ${restored}`, ...exampleStatuses, ...errors].join('\n'));
-console.log(errors.length ? `ERRORES:\n${errors.join('\n')}` : 'sin errores de consola');
+assert('Sin errores de página ni de consola', errors.length === 0, errors.join(' | '));
+await writeFile(
+  path.join(OUT, 'recorrido.log'),
+  [`Test Lottie: ${statusText}`, `paths lottie-web: ${lottiePaths}`, `hierarchy ${before}/${afterUndo}/${afterRedo}`, `recargado ${restored}`, ...exampleStatuses, ...errors, failures.length ? `FALLOS: ${failures.join(' | ')}` : 'TODO OK'].join('\n'),
+);
 await browser.close();
+if (failures.length) {
+  console.error(`${failures.length} comprobaciones fallidas`);
+  process.exit(1);
+}

@@ -16,7 +16,9 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const results = [];
+let failed = 0;
 const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
   results.push(`${ok ? 'OK ' : 'FALLO'}  ${name}${detail ? `  (${detail})` : ''}`);
   console.log(results[results.length - 1]);
 };
@@ -152,6 +154,10 @@ await page.locator('.inspector').getByRole('button', { name: 'Linear', exact: tr
 check('Fill pasa a Linear Gradient con dos stops', (await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).count()) === 1);
 await page.screenshot({ path: path.join(OUT, '15-degradado.png') });
 
-await writeFile(path.join(OUT, 'interacciones.log'), [...results, ...errors.map((e) => `pageerror: ${e}`)].join('\n'));
-console.log(errors.length ? `ERRORES: ${errors.join(' | ')}` : 'sin errores de página');
+check('Sin errores de página', errors.length === 0, errors.join(' | '));
+await writeFile(path.join(OUT, 'interacciones.log'), [...results, failed ? `FALLOS: ${failed}` : 'TODO OK'].join('\n'));
 await browser.close();
+if (failed) {
+  console.error(`${failed} comprobaciones fallidas`);
+  process.exit(1);
+}
