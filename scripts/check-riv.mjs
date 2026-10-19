@@ -4,11 +4,14 @@
 // 2. Carga el .riv en el runtime y compara nombres, valores de la animación en
 //    varios tiempos, la State Machine con el input y con eventos de puntero.
 // x se lee del Node del runtime; la opacidad, del píxel pintado en el canvas.
+// 3. Exporta examples/boton-rive101.anim.json (con View Models), lo carga y lo avanza 30 veces:
+//    la State Machine con Data Binding se queda fuera con aviso y no hay errores ni "max iterations".
 // Sale con código 1 si algo falla. No necesita servidor de desarrollo.
 // Uso: node scripts/check-riv.mjs
 import { chromium } from 'playwright-core';
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +22,10 @@ const runtimeVersion = JSON.parse(readFileSync(path.join(RUNTIME_DIR, 'package.j
 execSync('pnpm exec vite-node scripts/build-riv-spike.ts', { cwd: ROOT, stdio: 'inherit' });
 const rivBytes = readFileSync(path.join(ROOT, 'examples', 'spike.riv'));
 const expected = JSON.parse(readFileSync(path.join(ROOT, 'examples', 'spike.expected.json'), 'utf8'));
+const dataBindingRiv = path.join(mkdtempSync(path.join(os.tmpdir(), 'animador-riv-')), 'boton-rive101.riv');
+const dataBindingOutput = execSync(`pnpm exec vite-node scripts/build-riv-databinding.ts "${dataBindingRiv}"`, { cwd: ROOT, encoding: 'utf8' });
+// La última línea de la salida es el JSON del script (antes puede haber mensajes de vite-node).
+const dataBinding = JSON.parse(dataBindingOutput.trim().split('\n').pop());
 
 const X_TOLERANCE = 0.01;
 // La opacidad sale de un canal de 8 bits del píxel mezclado con el fondo.
@@ -37,6 +44,7 @@ const files = {
   '/canvas_advanced.mjs': { body: readFileSync(path.join(RUNTIME_DIR, 'canvas_advanced.mjs')), type: 'text/javascript' },
   '/rive.wasm': { body: readFileSync(path.join(RUNTIME_DIR, 'rive.wasm')), type: 'application/wasm' },
   '/spike.riv': { body: rivBytes, type: 'application/octet-stream' },
+  '/boton-rive101.riv': { body: readFileSync(dataBindingRiv), type: 'application/octet-stream' },
 };
 
 const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].filter(Boolean).find((p) => existsSync(p));
@@ -45,7 +53,11 @@ try {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()));
+  const consoleMessages = [];
+  page.on('console', (m) => {
+    consoleMessages.push(m.text());
+    if (m.type() === 'error') pageErrors.push(m.text());
+  });
   await page.route(`${ORIGIN}/**`, (route) => {
     const file = files[new URL(route.request().url()).pathname];
     return file ? route.fulfill({ status: 200, contentType: file.type, body: file.body }) : route.fulfill({ status: 404, body: '' });
@@ -184,6 +196,43 @@ try {
     compareTrace('Input hover', observed.inputTrace.rows, expected.inputTrace);
     compareTrace('Puntero', observed.pointerTrace.rows, expected.pointerTrace);
   }
+  // ---------- Documento con View Models (botón del tutorial Rive 101) ----------
+  const machineName = 'State Machine 1';
+  check(
+    'boton-rive101: el exportador avisa de que la State Machine con Data Binding se queda fuera',
+    dataBinding.warnings.some((w) => w.includes(`La State Machine ${machineName} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`)),
+    dataBinding.warnings.join(' | '),
+  );
+  const consoleBefore = consoleMessages.length;
+  const tutorial = await page.evaluate(async () => {
+    try {
+      const { default: RiveCanvas } = await import('/canvas_advanced.mjs');
+      const rive = await RiveCanvas({ locateFile: () => '/rive.wasm' });
+      const file = await rive.load(new Uint8Array(await (await fetch('/boton-rive101.riv')).arrayBuffer()));
+      if (!file) return { loaded: false };
+      const artboard = file.artboardByIndex(0);
+      const animations = Array.from({ length: artboard.animationCount() }, (_, i) => artboard.animationByIndex(i).name);
+      const instances = animations.map((name) => new rive.LinearAnimationInstance(artboard.animationByName(name), artboard));
+      for (let i = 0; i < 30; i++) {
+        for (const instance of instances) {
+          instance.advance(1 / 60);
+          instance.apply(1);
+        }
+        artboard.advance(1 / 60);
+      }
+      instances.forEach((instance) => instance.delete());
+      return { loaded: true, animations, stateMachines: artboard.stateMachineCount() };
+    } catch (error) {
+      return { loaded: false, error: String(error) };
+    }
+  });
+  check('boton-rive101: el runtime carga el .riv', tutorial.loaded, tutorial.error);
+  if (tutorial.loaded) {
+    check('boton-rive101: las animaciones no hover, hover y click', JSON.stringify(tutorial.animations) === JSON.stringify(dataBinding.animations), tutorial.animations.join(', '));
+    check('boton-rive101: sin State Machine exportada', tutorial.stateMachines === 0, `${tutorial.stateMachines}`);
+  }
+  const tutorialConsole = consoleMessages.slice(consoleBefore);
+  check('boton-rive101: 30 advances sin "max iterations" ni mensajes en consola', !tutorialConsole.some((m) => /max iterations/i.test(m)) && tutorialConsole.length === 0, tutorialConsole.join(' | '));
   check('Sin errores en la página', pageErrors.length === 0, pageErrors.join(' | '));
 } finally {
   await browser.close();

@@ -120,21 +120,21 @@ describe('exportRiv de lo que aún no se soporta', () => {
     expect(warnings).toEqual(['A: Caja: el trazo todavía no se exporta', 'A: Bola: ellipse todavía no se exporta']);
   });
 
-  it('las condiciones y acciones de View Model (Data Binding) se omiten con aviso; las de Inputs se exportan', () => {
-    const document = rivSpikeExample();
-    const viewModel = createViewModel('ViewModel1');
-    const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
-    document.viewModels.push(viewModel);
-    const machine = document.artboards[0].stateMachines[0];
-    const transition = machine.layers[0].transitions.find((t) => t.conditions.length > 0)!;
-    transition.conditions.push(defaultPropertyCondition(bool));
-    machine.listeners[0].actions.push(defaultPropertyAction(bool));
-    const { bytes, warnings } = exportRiv(document);
-    const plain = decodeRiv(exportRiv(rivSpikeExample()).bytes).objects.length;
-    expect(decodeRiv(bytes).objects).toHaveLength(plain);
-    expect(warnings).toEqual([
-      `${document.artboards[0].name}: ${machine.name}: condición sobre la propiedad isHover del View Model omitida (Data Binding todavía no se exporta)`,
-      `${document.artboards[0].name}: ${machine.name}: acción View Model Change de ${machine.listeners[0].name} omitida (Data Binding todavía no se exporta)`,
-    ]);
+  it('una State Machine que usa Data Binding no se exporta (se avisa) y las animaciones sí', () => {
+    const typeKey = classDef('StateMachine').typeKey;
+    for (const use of ['condition', 'action'] as const) {
+      const document = rivSpikeExample();
+      const viewModel = createViewModel('ViewModel1');
+      const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
+      document.viewModels.push(viewModel);
+      const machine = document.artboards[0].stateMachines[0];
+      if (use === 'condition') machine.layers[0].transitions.find((t) => t.conditions.length > 0)!.conditions.push(defaultPropertyCondition(bool));
+      else machine.listeners[0].actions.push(defaultPropertyAction(bool));
+      const { bytes, warnings } = exportRiv(document);
+      const objects = decodeRiv(bytes).objects;
+      expect(objects.some((o) => o.typeKey === typeKey)).toBe(false);
+      expect(objects.filter((o) => o.typeKey === classDef('LinearAnimation').typeKey)).toHaveLength(document.artboards[0].animations.length);
+      expect(warnings).toEqual([`${document.artboards[0].name}: La State Machine ${machine.name} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`]);
+    }
   });
 });
