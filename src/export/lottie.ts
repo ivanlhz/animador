@@ -19,6 +19,7 @@ import type {
   StrokeCap,
   StrokeJoin,
   Track,
+  Vec2,
 } from '../model/types';
 import type {
   LottieAnimation,
@@ -254,7 +255,10 @@ function transformChain(node: SceneNode, props: PropertyBuilder): LottieTransfor
   return chain;
 }
 
-function pathItems(paths: BezierPath[]): LottieShapeItem[] {
+/** round: decimales de las coordenadas (los contornos de un texto llevan muchos puntos y no necesitan más de 3). */
+function pathItems(paths: BezierPath[], round?: number): LottieShapeItem[] {
+  const factor = round === undefined ? 0 : 10 ** round;
+  const point = ([x, y]: Vec2) => (factor ? [Math.round(x * factor) / factor, Math.round(y * factor) / factor] : [x, y]);
   return paths.map((path, index) => ({
     ty: 'sh' as const,
     nm: `Path ${index + 1}`,
@@ -262,9 +266,9 @@ function pathItems(paths: BezierPath[]): LottieShapeItem[] {
     ks: {
       a: 0 as const,
       k: {
-        i: path.inTangents.map(([x, y]) => [x, y]),
-        o: path.outTangents.map(([x, y]) => [x, y]),
-        v: path.vertices.map(([x, y]) => [x, y]),
+        i: path.inTangents.map(point),
+        o: path.outTangents.map(point),
+        v: path.vertices.map(point),
         c: path.closed,
       },
     },
@@ -313,7 +317,7 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
       return pathItems(g.paths);
     case 'text':
       // Lottie tiene capas de texto, pero dependen de las fuentes del dispositivo: se exportan los contornos.
-      return pathItems(textPaths(g));
+      return pathItems(textPaths(g), 3);
   }
 }
 

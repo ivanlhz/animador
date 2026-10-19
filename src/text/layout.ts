@@ -307,6 +307,16 @@ export function verticalIndex(layout: TextLayout, index: number, direction: -1 |
   return indexAtPoint(layout, [box.x, layout.lines[row].top + layout.lineHeight / 2]);
 }
 
+/** Palabra (letras y números) que contiene el índice: el doble clic durante la edición la selecciona. */
+export function wordRange(text: string, index: number): [number, number] {
+  const isWord = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}_]/u.test(char);
+  let start = index;
+  let end = index;
+  while (isWord(text[start - 1])) start--;
+  while (isWord(text[end])) end++;
+  return start === end ? [index, Math.min(text.length, index + 1)] : [start, end];
+}
+
 /** Rectángulos de la selección [from, to), uno por línea. */
 export function selectionBoxes(layout: TextLayout, from: number, to: number): { x: number; top: number; width: number; height: number }[] {
   const start = Math.min(from, to);

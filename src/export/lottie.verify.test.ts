@@ -6,11 +6,12 @@ import { resolveArtboard } from '../engine/evaluate';
 import { pathLength, pathSegments, trimPaths } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
 import type { Matrix } from '../geometry/matrix';
-import { createAnimation, createArtboard, createGroup, createShape } from '../model/factory';
+import { createAnimation, createArtboard, createGroup, createShape, createText } from '../model/factory';
 import { locateNode } from '../model/tree';
-import type { Animation, Artboard, Interpolation, Keyframe, KeyframeValue, ShapeNode } from '../model/types';
+import type { Animation, Artboard, Interpolation, Keyframe, KeyframeValue, ShapeNode, TextGeometry } from '../model/types';
 import { applyPreset, PRESETS } from '../presets/animationPresets';
 import { worldMatrixOf } from '../render/scene';
+import { textPaths } from '../text/layout';
 import { exportLottie } from './lottie';
 import { compareFrames } from './lottieComparison';
 import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
@@ -279,6 +280,49 @@ describe('Lottie exportado contra lottie-web', () => {
         expect(lottieVertices[i][1], `${shape.name} vértice ${i}`).toBeCloseTo(vertex[1], 2);
       });
     }
+  });
+
+  it('el texto sale como trazados: mismos contornos y vértices en lottie-web, con relleno y trazo', async () => {
+    const artboard = createArtboard('Texto', 500, 300);
+    const label = createText('Hola, ¿qué tal?\nAVATAR',{ x: 30, y: 40, rotation: 8, scaleX: 1.2 }, 300);
+    Object.assign(label.geometry, { fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 40, align: 'center', letterSpacing: 1.5 });
+    label.stroke = { enabled: true, width: 2, cap: 'round', join: 'round', paint: { kind: 'solid', color: [1, 0.3, 0.2, 1] } };
+    artboard.children.push(label);
+    probe = await probeLottie(exportLottie(artboard, null));
+    probe.goTo(0);
+    const ours = textPaths(label.geometry as TextGeometry);
+    expect(ours.length).toBeGreaterThan(10);
+    for (const kind of ['fill', 'stroke'] as const) {
+      // lottie-web junta los sh de un grupo en un solo <path>, del último al primero.
+      const lottie = parseLottiePathData(probe.pathDataOf(label.id, kind)).reverse();
+      expect(lottie, kind).toHaveLength(ours.length);
+      ours.forEach((path, p) => {
+        const vertices = lottie[p].map((segment) => segment[0]);
+        expect(vertices, `${kind} contorno ${p}`).toHaveLength(path.vertices.length);
+        path.vertices.forEach((vertex, v) => {
+          expect(Math.abs(vertices[v][0] - vertex[0]), `${kind} contorno ${p} vértice ${v}`).toBeLessThan(0.01);
+          expect(Math.abs(vertices[v][1] - vertex[1]), `${kind} contorno ${p} vértice ${v}`).toBeLessThan(0.01);
+        });
+      });
+    }
+    expectMatrixClose(probe.matrixOf(label.id), worldMatrixOf(artboard, label.id)!, 'texto');
+  });
+
+  it('un texto animado (transform, opacidad y color de relleno) se reproduce igual en lottie-web', async () => {
+    const artboard = createArtboard('Texto animado', 400, 300);
+    const label = createText('¡Hola!', { x: 200, y: 150, originX: 50, originY: 20 });
+    artboard.children.push(label);
+    const animation = createAnimation('Entrada', { fps: 30, durationFrames: 30, loop: 'oneShot' });
+    animation.tracks.push(
+      { nodeId: label.id, property: 'y', keyframes: [key(0, 190, easing('backOut')), key(20, 150)] },
+      { nodeId: label.id, property: 'scaleX', keyframes: [key(0, 0.6, easing('easeOut')), key(20, 1)] },
+      { nodeId: label.id, property: 'scaleY', keyframes: [key(0, 0.6, easing('easeOut')), key(20, 1)] },
+      { nodeId: label.id, property: 'rotation', keyframes: [key(0, -10), key(30, 0)] },
+      { nodeId: label.id, property: 'opacity', keyframes: [key(0, 0), key(12, 1)] },
+      { nodeId: label.id, property: 'fillColor', keyframes: [key(0, [0.1, 0.1, 0.1, 1]), key(30, [0.15, 0.39, 0.92, 1])] },
+    );
+    await compareTransforms(artboard, animation, [label.id]);
+    expectFillMatches(artboard, animation, label.id, sampleFrames(animation));
   });
 
   it.each(PRESETS.map((preset) => preset.id))('el preset %s se reproduce igual en lottie-web', async (presetId) => {

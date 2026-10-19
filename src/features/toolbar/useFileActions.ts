@@ -88,7 +88,13 @@ export function useFileActions() {
     else editorStore.notify('.riv (beta) exportado');
   }, []);
 
-  return { newFile, save, open, importSvgFile, exportLottieFile, exportRivFile };
+  /** Fuente local embebida en el documento; con applyTo, se aplica a ese texto en el mismo paso. */
+  const loadFontFile = useCallback(async (applyTo?: string) => {
+    const file = await pickFile('.ttf,.otf,.woff,font/ttf,font/otf,font/woff');
+    if (file) editorStore.addFontAsset(file.name, await file.arrayBuffer(), applyTo);
+  }, []);
+
+  return { newFile, save, open, importSvgFile, loadFontFile, exportLottieFile, exportRivFile };
 }
 
 /** Ctrl+S guarda y Ctrl+O abre. Se monta una sola vez (en App). */

@@ -3,6 +3,7 @@ import { useDisplayedArtboard, useEditor } from '../../store/useEditor';
 import type { ToolId } from '../../store/editorStore';
 import { useStageCanvas } from './useStageCanvas';
 import { useStageInteraction } from './useStageInteraction';
+import { useTextEditor } from './useTextEditor';
 
 const TOOL_HINTS: Partial<Record<ToolId, string>> = {
   rectangle: 'Arrastra para dibujar un rectángulo. Shift: cuadrado. Alt: desde el centro',
@@ -10,6 +11,7 @@ const TOOL_HINTS: Partial<Record<ToolId, string>> = {
   polygon: 'Arrastra desde el centro para dibujar un polígono',
   star: 'Arrastra desde el centro para dibujar una estrella',
   pen: 'Clic: vértice. Arrastra: curva. Clic en el primero: cerrar. Enter: terminar. Esc: cancelar',
+  text: 'Clic: texto de ancho Auto. Arrastra: texto de ancho fijo. Clic en un texto: editarlo',
   artboard: 'Arrastra para crear un artboard nuevo',
   group: 'Clic para crear un grupo vacío',
   rotate: 'Arrastra para girar la selección alrededor de su origen. Shift: pasos de 15°',
@@ -23,6 +25,7 @@ const CURSORS: Partial<Record<ToolId, string>> = {
   polygon: 'crosshair',
   star: 'crosshair',
   pen: 'crosshair',
+  text: 'text',
   artboard: 'crosshair',
   group: 'copy',
   translate: 'move',
@@ -39,7 +42,9 @@ export function Stage() {
   const smPlaying = useEditor((s) => s.smPlayback !== null);
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
   const interaction = useStageInteraction(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, artboardDraft: interaction.artboardDraft });
+  const textEdit = useEditor((s) => s.textEdit);
+  const textInput = useTextEditor(artboard, viewport);
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, textEdit });
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -55,16 +60,25 @@ export function Stage() {
 
   const hint = smPlaying
     ? 'State Machine en reproducción: el ratón dispara los listeners. Shift+Space para parar'
-    : (TOOL_HINTS[tool] ??
+    : textEdit
+      ? 'Editando texto: Enter nueva línea. Esc o clic fuera para terminar'
+      : (TOOL_HINTS[tool] ??
       (graphOpen
         ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
         : mode === 'animate'
           ? 'Animate: mover, girar o escalar crea keys en el playhead'
-          : 'Clic para seleccionar. Ctrl+clic: Deep Select. Ctrl+rueda: zoom. Botón derecho: desplazar'));
+          : 'Clic para seleccionar. Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
     <main className="stage" aria-label="Stage">
-      <canvas ref={canvasRef} data-sm-playing={smPlaying || undefined} style={{ cursor: smPlaying ? 'default' : CURSORS[tool] ?? 'default' }} {...interaction.handlers} />
+      <canvas
+        ref={canvasRef}
+        data-sm-playing={smPlaying || undefined}
+        data-text-editing={textEdit ? true : undefined}
+        style={{ cursor: smPlaying ? 'default' : textEdit ? 'text' : CURSORS[tool] ?? 'default' }}
+        {...interaction.handlers}
+      />
+      {textEdit && <textarea ref={textInput.ref} className="stage__text-input" aria-label="Texto en edición" wrap="off" spellCheck={false} style={textInput.style} {...textInput.handlers} />}
       <div className="stage__hint">{hint}</div>
       <div className="stage__zoom">{Math.round(viewport.zoom * 100)} %</div>
     </main>

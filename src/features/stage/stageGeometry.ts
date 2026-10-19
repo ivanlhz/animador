@@ -5,6 +5,7 @@ import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
+import { indexAtPoint, layoutText } from '../../text/layout';
 import { buildRenderList, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 
@@ -117,6 +118,24 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
     }
   }
   return null;
+}
+
+/** Margen (px de pantalla) alrededor de la caja de un texto en edición que aún cuenta como dentro. */
+const TEXT_EDIT_SLOP = 6;
+
+/**
+ * Hueco entre caracteres del texto bajo el punto (coordenadas de artboard), o null si
+ * cae fuera de su caja. clamp: fuera de la caja da el hueco más cercano (arrastrar una selección).
+ */
+export function textIndexAt(artboard: Artboard, nodeId: string, point: Vec2, zoom: number, clamp = false): number | null {
+  const node = findNode(artboard, nodeId);
+  const world = worldMatrixOf(artboard, nodeId);
+  if (node?.type !== 'shape' || node.geometry.kind !== 'text' || !world) return null;
+  const local = applyToPoint(invert(world), point);
+  const layout = layoutText(node.geometry);
+  const slop = TEXT_EDIT_SLOP / (zoom * (Math.hypot(world[0], world[1]) || 1));
+  const inside = local[0] >= -slop && local[0] <= layout.width + slop && local[1] >= -slop && local[1] <= layout.height + slop;
+  return inside || clamp ? indexAtPoint(layout, local) : null;
 }
 
 /**
