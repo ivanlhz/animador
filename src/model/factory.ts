@@ -11,6 +11,7 @@ import type {
   Transform,
   ViewModel,
 } from './types';
+import { createTextGeometry } from '../text/layout';
 
 export function createId(prefix: string): string {
   const random = Math.random().toString(36).slice(2, 10);
@@ -54,6 +55,7 @@ const GEOMETRY_NAMES: Record<Geometry['kind'], string> = {
   polygon: 'Polygon',
   star: 'Star',
   path: 'Path',
+  text: 'Text',
 };
 
 export function createShape(geometry: Geometry, transform: Partial<Transform> = {}, name?: string): ShapeNode {
@@ -68,6 +70,13 @@ export function createShape(geometry: Geometry, transform: Partial<Transform> = 
     stroke: createStroke(),
     trim: { start: 0, end: 1, offset: 0, mode: 'synced' },
   };
+}
+
+/** Texto con el estilo por defecto: Inter 400 de 32 px en tinta oscura, sin trazo. width null = Auto. */
+export function createText(text: string, transform: Partial<Transform> = {}, width: number | null = null): ShapeNode {
+  const node = createShape(createTextGeometry(text, width), transform);
+  node.fill = createFill(DEFAULT_STROKE_COLOR);
+  return node;
 }
 
 export function createGroup(children: GroupNode['children'] = [], transform: Partial<Transform> = {}, name = 'Group'): GroupNode {

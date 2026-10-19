@@ -9,6 +9,7 @@ const PATHS = {
   polygon: 'M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z',
   star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
   pen: 'M4 20l3-1 11-11-2-2L5 17zM14 6l4 4',
+  text: 'M5 7V5h14v2M12 5v14M9 19h6',
   artboard: 'M7 3v18M17 3v18M3 7h18M3 17h18',
   group: 'M4 4h7v7H4zM13 13h7v7h-7zM4 15h5v5H4zM15 4h5v5h-5z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',

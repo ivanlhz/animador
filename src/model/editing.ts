@@ -3,6 +3,7 @@
 import { applyToPoint, applyToVector, decompose, multiply, rotationDeg, scaling, transformToMatrix, translation, type Matrix } from '../geometry/matrix';
 import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
+import { textBox } from '../text/layout';
 import { createGroup, createId } from './factory';
 import { locateNode } from './tree';
 import type { Artboard, SceneNode, Transform, Vec2 } from './types';
@@ -10,7 +11,8 @@ import type { Artboard, SceneNode, Transform, Vec2 } from './types';
 /** Límites del contenido de un nodo en sus coordenadas locales. */
 export function localBounds(node: SceneNode): Bounds {
   if (node.type === 'shape') {
-    const bounds = pathsBounds(geometryToPaths(node.geometry));
+    // Un texto ocupa su caja (con el interlineado), no solo la tinta de los glifos.
+    const bounds = node.geometry.kind === 'text' ? textBox(node.geometry) : pathsBounds(geometryToPaths(node.geometry));
     const pad = node.stroke.enabled ? node.stroke.width / 2 : 0;
     return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
   }

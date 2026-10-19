@@ -2,6 +2,7 @@
 // replican los de lottie-web (dirección 1), para que Trim Path dé el mismo
 // resultado en el editor y en el Lottie exportado.
 import type { BezierPath, Geometry, Vec2 } from '../model/types';
+import { textPaths } from '../text/layout';
 
 /** Constante de lottie-web para aproximar un cuarto de círculo con una cúbica. */
 export const ROUND_CORNER = 0.5519;
@@ -99,5 +100,7 @@ export function geometryToPaths(geometry: Geometry): BezierPath[] {
       return [starPath(geometry.points, geometry.outerRadius, geometry.innerRadius)];
     case 'path':
       return geometry.paths;
+    case 'text':
+      return textPaths(geometry);
   }
 }

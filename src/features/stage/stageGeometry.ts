@@ -1,9 +1,11 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
+import { hitArea } from '../../geometry/hitTest';
 import { applyToPoint, applyToVector, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
+import { indexAtPoint, layoutText } from '../../text/layout';
 import { buildRenderList, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 
@@ -101,20 +103,40 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
   const items = buildRenderList(artboard).filter((item) => !locked.has(item.shape.id));
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (item.opacity <= 0.01 || item.paths.length === 0) continue;
+    // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
+    const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
+    if (item.opacity <= 0.01 || area.paths.length === 0) continue;
     const local = applyToPoint(invert(item.matrix), point);
     const path = new Path2D();
-    tracePaths(path, item.paths);
+    tracePaths(path, area.paths);
     const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
     ctx.lineWidth = Math.max(item.shape.stroke.enabled ? item.shape.stroke.width : 0, 8 / (zoom * scale));
     // Mismos remates que al pintar: con butt, el extremo de un trazado abierto no se podría pulsar.
     ctx.lineCap = item.shape.stroke.cap;
     ctx.lineJoin = item.shape.stroke.join;
-    if ((item.shape.fill.enabled && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
+    if ((area.solid && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
       return item.shape.id;
     }
   }
   return null;
+}
+
+/** Margen (px de pantalla) alrededor de la caja de un texto en edición que aún cuenta como dentro. */
+const TEXT_EDIT_SLOP = 6;
+
+/**
+ * Hueco entre caracteres del texto bajo el punto (coordenadas de artboard), o null si
+ * cae fuera de su caja. clamp: fuera de la caja da el hueco más cercano (arrastrar una selección).
+ */
+export function textIndexAt(artboard: Artboard, nodeId: string, point: Vec2, zoom: number, clamp = false): number | null {
+  const node = findNode(artboard, nodeId);
+  const world = worldMatrixOf(artboard, nodeId);
+  if (node?.type !== 'shape' || node.geometry.kind !== 'text' || !world) return null;
+  const local = applyToPoint(invert(world), point);
+  const layout = layoutText(node.geometry);
+  const slop = TEXT_EDIT_SLOP / (zoom * (Math.hypot(world[0], world[1]) || 1));
+  const inside = local[0] >= -slop && local[0] <= layout.width + slop && local[1] >= -slop && local[1] <= layout.height + slop;
+  return inside || clamp ? indexAtPoint(layout, local) : null;
 }
 
 /**

@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
+import './register-fonts-node';
 import { EXAMPLES } from '../src/examples/exampleDocuments';
 import { exportLottie } from '../src/export/lottie';
 import { serializeProject } from '../src/persistence/projectFile';

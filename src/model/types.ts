@@ -92,12 +92,39 @@ export interface BezierPath {
   closed: boolean;
 }
 
+export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+/**
+ * Texto (Text de Rive). La caja va de (0, 0) a (ancho, líneas × interlineado) en
+ * coordenadas locales; los glifos salen de los contornos de la fuente.
+ */
+export interface TextGeometry {
+  kind: 'text';
+  /** Contenido; '
+' separa párrafos. */
+  text: string;
+  /** Familia: una de las incluidas o la de una fuente embebida en el documento. */
+  fontFamily: string;
+  /** 100..900; si la familia no lo tiene se usa el más cercano. */
+  fontWeight: number;
+  fontSize: number;
+  /** Distancia entre líneas en px; null = Auto (la de la fuente). */
+  lineHeight: number | null;
+  /** px que se añaden entre letras. */
+  letterSpacing: number;
+  align: TextAlign;
+  /** null = Auto (crece con el texto, sin ajuste); número = ancho fijo con ajuste de línea. */
+  width: number | null;
+}
+
 export type Geometry =
   | { kind: 'rectangle'; width: number; height: number; cornerRadius: number }
   | { kind: 'ellipse'; width: number; height: number }
   | { kind: 'polygon'; points: number; radius: number }
   | { kind: 'star'; points: number; outerRadius: number; innerRadius: number }
-  | { kind: 'path'; paths: BezierPath[] };
+  | { kind: 'path'; paths: BezierPath[] }
+  | TextGeometry;
 
 export type GeometryKind = Geometry['kind'];
 
@@ -340,8 +367,26 @@ export interface ViewModel {
   instances: ViewModelInstance[];
 }
 
+export const FONT_FORMATS = ['ttf', 'otf', 'woff'] as const;
+export type FontFormat = (typeof FONT_FORMATS)[number];
+
+/** Fuente local embebida en el documento (Assets de Rive). */
+export interface FontAsset {
+  id: string;
+  /** Nombre del archivo. */
+  name: string;
+  /** Familia y peso leídos de la propia fuente. */
+  family: string;
+  weight: number;
+  format: FontFormat;
+  /** Contenido del archivo en base64. */
+  data: string;
+}
+
 export interface AnimDocument {
   version: 1;
+  /** Fuentes embebidas; ausente en los archivos sin fuentes propias. */
+  fonts?: FontAsset[];
   /** View Models del archivo; cada artboard elige uno y una de sus instancias. */
   viewModels: ViewModel[];
   artboards: Artboard[];

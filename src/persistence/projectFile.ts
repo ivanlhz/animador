@@ -2,7 +2,9 @@
 import { operatorsFor } from '../model/stateMachine';
 import { findNode } from '../model/tree';
 import {
+  FONT_FORMATS,
   LISTENER_EVENTS,
+  TEXT_ALIGNS,
   VIEW_MODEL_PROPERTY_TYPES,
   type AnimDocument,
   type Animation,
@@ -36,6 +38,36 @@ export function serializeProject(document: AnimDocument): string {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+const isPositive = (value: unknown) => isNumber(value) && value > 0;
+
+function assertTextGeometry(geometry: Record<string, unknown>, path: string): void {
+  const valid =
+    typeof geometry.text === 'string' &&
+    typeof geometry.fontFamily === 'string' &&
+    geometry.fontFamily.trim() !== '' &&
+    isNumber(geometry.fontWeight) &&
+    isPositive(geometry.fontSize) &&
+    (geometry.lineHeight === null || isPositive(geometry.lineHeight)) &&
+    isNumber(geometry.letterSpacing) &&
+    (TEXT_ALIGNS as readonly unknown[]).includes(geometry.align) &&
+    (geometry.width === null || isPositive(geometry.width));
+  if (!valid) throw new Error(`Texto no válido en ${path}`);
+}
+
+function assertFont(font: unknown, path: string): void {
+  const valid =
+    isObject(font) &&
+    typeof font.id === 'string' &&
+    typeof font.name === 'string' &&
+    typeof font.family === 'string' &&
+    font.family.trim() !== '' &&
+    isNumber(font.weight) &&
+    (FONT_FORMATS as readonly unknown[]).includes(font.format) &&
+    typeof font.data === 'string' &&
+    /^[A-Za-z0-9+/]*={0,2}$/.test(font.data);
+  if (!valid) throw new Error(`Fuente no válida en ${path}`);
+}
+
 function assertNode(node: unknown, path: string): asserts node is SceneNode {
   if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group')) {
     throw new Error(`Capa no válida en ${path}`);
@@ -53,6 +85,8 @@ function assertNode(node: unknown, path: string): asserts node is SceneNode {
     node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`));
   } else if (!isObject(node.geometry) || !isObject(node.fill) || !isObject(node.stroke) || !isObject(node.trim)) {
     throw new Error(`Forma incompleta en ${path}`);
+  } else if (node.geometry.kind === 'text') {
+    assertTextGeometry(node.geometry, path);
   }
 }
 
@@ -250,6 +284,11 @@ export function parseProject(text: string): AnimDocument {
   const document = data.document;
   if (!isObject(document) || !Array.isArray(document.artboards) || document.artboards.length === 0) {
     throw new Error('El proyecto no tiene artboards');
+  }
+  // Archivos sin fuentes propias no tienen el campo (y así se quedan).
+  if (document.fonts !== undefined) {
+    if (!Array.isArray(document.fonts)) throw new Error('Fuentes no válidas');
+    document.fonts.forEach((font, i) => assertFont(font, `fonts[${i}]`));
   }
   // Archivos anteriores a la fase 2c no tienen View Models.
   document.viewModels ??= [];

@@ -9,6 +9,7 @@ import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
 import { PaintEditor } from './PaintEditor';
+import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -79,6 +80,8 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
       );
     case 'path':
       return <p className="empty">Trazado con {g.paths.reduce((n, p) => n + p.vertices.length, 0)} vértices.</p>;
+    case 'text':
+      return <TextFields nodeId={shape.id} geometry={g} />;
   }
 }
 
@@ -95,7 +98,7 @@ export function Inspector() {
 
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
-      <Section title={node.type === 'group' ? 'Group' : 'Shape'} hint={node.name}>
+      <Section title={node.type === 'group' ? 'Group' : node.geometry.kind === 'text' ? 'Text' : 'Shape'} hint={node.name}>
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
         {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
@@ -175,7 +178,10 @@ function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: S
   const trim = shape.trim;
   return (
     <>
-      <Section title={shape.geometry.kind === 'path' ? 'Path' : shape.geometry.kind[0].toUpperCase() + shape.geometry.kind.slice(1)}>
+      <Section
+        title={shape.geometry.kind === 'path' ? 'Path' : shape.geometry.kind[0].toUpperCase() + shape.geometry.kind.slice(1)}
+        hint={shape.geometry.kind === 'text' ? LABELS.text.hint : undefined}
+      >
         <GeometryFields shape={shape} update={(geometry, transient) => updateShape((s) => (s.geometry = geometry), transient)} />
       </Section>
 
@@ -240,27 +246,30 @@ function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: S
         )}
       </Section>
 
-      <Section title={LABELS.trimPath.text} hint={LABELS.trimPath.hint}>
-        <FieldRow label={LABELS.trimStart} keyButton={keyButton('trimStart')}>
-          <NumberField prefix="%" value={trim.start * 100} decimals={1} min={0} max={100} keyed={keyed('trimStart')} onChange={(v, t) => setProperty('trimStart', v / 100, t)} />
-        </FieldRow>
-        <FieldRow label={LABELS.trimEnd} keyButton={keyButton('trimEnd')}>
-          <NumberField prefix="%" value={trim.end * 100} decimals={1} min={0} max={100} keyed={keyed('trimEnd')} onChange={(v, t) => setProperty('trimEnd', v / 100, t)} />
-        </FieldRow>
-        <FieldRow label={LABELS.trimOffset} keyButton={keyButton('trimOffset')}>
-          <NumberField prefix="%" value={trim.offset * 100} decimals={1} keyed={keyed('trimOffset')} onChange={(v, t) => setProperty('trimOffset', v / 100, t)} />
-        </FieldRow>
-        <FieldRow label={LABELS.trimMode}>
-          <Segmented<TrimMode>
-            value={trim.mode}
-            options={[
-              { id: 'sequential', label: 'Sequential' },
-              { id: 'synced', label: 'Synced' },
-            ]}
-            onChange={(trimMode) => updateShape((s) => (s.trim.mode = trimMode), false)}
-          />
-        </FieldRow>
-      </Section>
+      {/* Como en Rive, el texto no tiene Trim Path. */}
+      {shape.geometry.kind !== 'text' && (
+        <Section title={LABELS.trimPath.text} hint={LABELS.trimPath.hint}>
+          <FieldRow label={LABELS.trimStart} keyButton={keyButton('trimStart')}>
+            <NumberField prefix="%" value={trim.start * 100} decimals={1} min={0} max={100} keyed={keyed('trimStart')} onChange={(v, t) => setProperty('trimStart', v / 100, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.trimEnd} keyButton={keyButton('trimEnd')}>
+            <NumberField prefix="%" value={trim.end * 100} decimals={1} min={0} max={100} keyed={keyed('trimEnd')} onChange={(v, t) => setProperty('trimEnd', v / 100, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.trimOffset} keyButton={keyButton('trimOffset')}>
+            <NumberField prefix="%" value={trim.offset * 100} decimals={1} keyed={keyed('trimOffset')} onChange={(v, t) => setProperty('trimOffset', v / 100, t)} />
+          </FieldRow>
+          <FieldRow label={LABELS.trimMode}>
+            <Segmented<TrimMode>
+              value={trim.mode}
+              options={[
+                { id: 'sequential', label: 'Sequential' },
+                { id: 'synced', label: 'Synced' },
+              ]}
+              onChange={(trimMode) => updateShape((s) => (s.trim.mode = trimMode), false)}
+            />
+          </FieldRow>
+        </Section>
+      )}
     </>
   );
 }

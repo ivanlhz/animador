@@ -1,6 +1,6 @@
 // Reproduce en Chrome real, por la interfaz y paso a paso, el botón de "Rive 101 -
-// Build a simple button" (https://www.youtube.com/watch?v=hlEPcxhc2pI): grupos
-// hover > click, timelines no hover / hover / click, View Model con bool y trig,
+// Build a simple button" (https://www.youtube.com/watch?v=hlEPcxhc2pI): rectángulo
+// con el texto "button" (herramienta T), grupos hover > click, timelines no hover / hover / click, View Model con bool y trig,
 // layers hover y click con transiciones de 500 ms y listeners con View Model
 // Change. Después lo prueba en Play con el ratón real (estado activo, valores en
 // vivo y píxeles del botón), lo guarda con File > Save (y, con UPDATE_EXAMPLES=1,
@@ -179,12 +179,17 @@ const bothThemes = async (base) => {
   await setTheme('dark');
 };
 
+const stageZoom = async () => Number((await page.locator('.stage__zoom').textContent()).replace(/[^\d]/g, '')) / 100;
+/** Fila del botón que se mide: 13 px (de artboard) bajo el centro, entre el texto y las esquinas redondeadas. */
+const BELOW_LABEL = 13;
+
 /**
- * Lee los píxeles del Stage en la fila del centro del botón: ancho del tramo
- * continuo de color del botón (negro o azul) alrededor del punto y color del centro.
+ * Lee los píxeles del Stage en una fila del botón por debajo del texto: ancho del
+ * tramo continuo de color del botón (negro o azul) alrededor del punto y color del centro.
  */
-const measureButton = (point) =>
-  page.evaluate(({ x, y }) => {
+const measureButton = async (point) => {
+  const y = point.y + BELOW_LABEL * (await stageZoom());
+  return page.evaluate(({ x, y }) => {
     const canvas = document.querySelector('.stage canvas');
     const rect = canvas.getBoundingClientRect();
     const scale = canvas.width / rect.width;
@@ -198,8 +203,41 @@ const measureButton = (point) =>
     let right = cx;
     while (left > 0 && isButton(at(left - 1))) left--;
     while (right < canvas.width - 1 && isButton(at(right + 1))) right++;
-    return { width: (right - left + 1) / scale, color: at(cx) };
-  }, point);
+    return { width: (right - left + 1) / scale, center: rect.left + (left + right + 1) / 2 / scale, color: at(cx) };
+  }, { x: point.x, y });
+};
+
+/** Caja (en px de pantalla) de los píxeles claros del texto dentro del botón negro centrado en el punto. */
+const measureLabel = (point, halfWidth, halfHeight) =>
+  page.evaluate(({ x, y, halfWidth, halfHeight }) => {
+    const canvas = document.querySelector('.stage canvas');
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    const x0 = Math.round((x - halfWidth - rect.left) * scale);
+    const y0 = Math.round((y - halfHeight - rect.top) * scale);
+    const w = Math.round(halfWidth * 2 * scale);
+    const h = Math.round(halfHeight * 2 * scale);
+    const data = canvas.getContext('2d').getImageData(x0, y0, w, h).data;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let light = 0;
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const k = (j * w + i) * 4;
+        if (data[k] > 200 && data[k + 1] > 200 && data[k + 2] > 200) {
+          light++;
+          minX = Math.min(minX, i);
+          maxX = Math.max(maxX, i);
+          minY = Math.min(minY, j);
+          maxY = Math.max(maxY, j);
+        }
+      }
+    }
+    if (!light) return { light };
+    return { light, centerX: x - halfWidth + (minX + maxX) / 2 / scale, centerY: y - halfHeight + (minY + maxY) / 2 / scale, width: (maxX - minX + 1) / scale };
+  }, { ...point, halfWidth, halfHeight });
 const isBlue = ([r, g, b]) => b > 150 && r < 120;
 const isBlack = ([r, g, b]) => r < 40 && g < 40 && b < 40;
 
@@ -225,8 +263,36 @@ try {
   check('Rectángulo "button" de 240 x 80, esquinas 24 y relleno negro', (await treeRow('button').count()) === 1 && (await fillHex()) === '#000000', await fillHex());
   check('Align Center y Middle lo centran en el artboard (390 x 844)', (await fieldInput('Position', 'X').inputValue()) === '195' && (await fieldInput('Position', 'Y').inputValue()) === '422', `${await fieldInput('Position', 'X').inputValue()}, ${await fieldInput('Position', 'Y').inputValue()}`);
 
+  step('00:04 Texto "button": T, clic, escribir en el lienzo, blanco a 24 px y centrado');
+  await page.keyboard.press('KeyT');
+  check('T elige la herramienta Text', (await page.getByRole('button', { name: 'Text', exact: true }).getAttribute('aria-pressed')) === 'true');
+  await page.mouse.click(stage.x - 40, stage.y - 10);
+  await tick();
+  check('Clic con T crea un texto y entra en edición en el lienzo', (await page.locator('.stage__text-input').count()) === 1 && (await treeRow('Text').count()) === 1);
+  await page.keyboard.type('button');
+  await page.keyboard.press('Escape');
+  await tick();
+  check('Esc termina la edición', (await page.locator('.stage__text-input').count()) === 0);
+  await setFill('#FFFFFF');
+  await setField('Size', 'px', 24);
+  await page.keyboard.press('Shift+KeyH');
+  await page.keyboard.press('Shift+KeyV');
+  // Sin selección, para que los manejadores blancos no cuenten como texto.
+  await page.keyboard.press('Escape');
+  await tick(200);
+  const zoom = await stageZoom();
+  const buttonCenterX = (await measureButton(stage)).center;
+  const label = await measureLabel(stage, 110 * zoom, 36 * zoom);
+  check(
+    'El texto, blanco, queda centrado dentro del botón (medido en los píxeles del Stage)',
+    label.light > 50 && Math.abs(label.centerX - buttonCenterX) < 1.5 && Math.abs(label.centerY - stage.y) < 1.5 && label.width < 200 * zoom,
+    label.light ? `tinta a ${(label.centerX - buttonCenterX).toFixed(1)} px en x y ${(label.centerY - stage.y).toFixed(1)} px en y del centro del botón; ${(label.width / zoom).toFixed(0)} px de ancho` : 'sin píxeles claros',
+  );
+
   // ---------- 00:33 Grupo dentro de grupo: hover > click > button ----------
-  step('00:33 Ctrl+G dos veces y renombrar los grupos a hover (fuera) y click (dentro)');
+  step('00:33 Seleccionar las dos capas, Ctrl+G dos veces y renombrar los grupos a hover (fuera) y click (dentro)');
+  await treeRow('button').click();
+  await treeRow('Text').click({ modifiers: ['Control'] });
   await page.keyboard.press('Control+KeyG');
   await page.keyboard.press('Control+KeyG');
   await tick();
@@ -235,7 +301,7 @@ try {
   await renameTreeRow(groups.first(), 'hover');
   await renameTreeRow(groups.first(), 'click');
   const rows = await page.locator('.tree__row:not(.tree__row--artboard) .tree__name').allTextContents();
-  check('Jerarquía hover > click > button', rows.join(' > ') === 'hover > click > button', rows.join(' > '));
+  check('Jerarquía hover > click > (Text, button)', rows.join(' > ') === 'hover > click > Text > button', rows.join(' > '));
 
   // ---------- 01:18 Tres timelines ----------
   step('01:18 Animate y tres timelines: no hover, hover y click');
@@ -502,6 +568,13 @@ try {
   const saved = JSON.parse(await readFile(savedPath, 'utf8')).document;
   const viewModel = saved.viewModels[0];
   const machine = saved.artboards[0].stateMachines[0];
+  const clickGroup = saved.artboards[0].children[0].children[0];
+  const savedLabel = clickGroup.children.find((n) => n.geometry?.kind === 'text');
+  check(
+    'El archivo guarda el texto "button" en blanco, dentro del grupo click y encima del rectángulo',
+    savedLabel?.geometry.text === 'button' && savedLabel.fill.paint.color.slice(0, 3).every((c) => c === 1) && clickGroup.children[clickGroup.children.length - 1] === savedLabel,
+    savedLabel ? JSON.stringify(savedLabel.geometry) : 'sin texto',
+  );
   check(
     'El archivo guardado tiene ViewModel1 (bool, trig), las layers hover y click y los listeners enter, exit y click trig',
     viewModel.name === 'ViewModel1' &&

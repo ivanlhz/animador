@@ -139,6 +139,10 @@ class ArtboardBuilder {
       return;
     }
 
+    if (node.geometry.kind === 'text') {
+      this.warn(`${node.name}: el texto todavía no se exporta al .riv (en Lottie va como trazados)`);
+      return;
+    }
     if (node.geometry.kind !== 'rectangle') {
       this.warn(`${node.name}: ${node.geometry.kind} todavía no se exporta`);
       return;

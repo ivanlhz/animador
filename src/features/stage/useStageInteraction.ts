@@ -5,7 +5,8 @@ import type { Artboard, Geometry, Vec2 } from '../../model/types';
 import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
-import { computeGizmo, hitHandle, hitTestShape, screenToArtboard, selectableNode, type HandleId } from './stageGeometry';
+import { wordRange } from '../../text/layout';
+import { computeGizmo, hitHandle, hitTestShape, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
 import { usePenTool } from './usePenTool';
 
 type Drag =
@@ -15,9 +16,13 @@ type Drag =
   | { kind: 'origin'; id: string; worldInverse: Matrix }
   | { kind: 'create'; tool: 'rectangle' | 'ellipse' | 'polygon' | 'star'; start: Vec2; shapeId: string | null }
   | { kind: 'artboard'; start: Vec2; current: Vec2 }
+  | { kind: 'text'; start: Vec2; current: Vec2 }
+  | { kind: 'textSelect'; nodeId: string; anchor: number }
   | { kind: 'pan'; start: Vec2; viewport: Viewport };
 
 const DRAG_THRESHOLD = 2;
+
+const ordered = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
 
 function geometryForDrag(tool: 'rectangle' | 'ellipse' | 'polygon' | 'star', start: Vec2, current: Vec2, shift: boolean, alt: boolean) {
   if (tool === 'polygon' || tool === 'star') {
@@ -51,7 +56,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   /** Con la State Machine en reproducción el ratón es del usuario final: dispara listeners, no edita. */
   const smPlaying = useEditor((s) => s.smPlayback !== null);
   const drag = useRef<Drag | null>(null);
-  const [artboardDraft, setArtboardDraft] = useState<{ start: Vec2; current: Vec2 } | null>(null);
+  /** Rectángulo provisional de la herramienta Artboard o del texto de ancho fijo. */
+  const [draftRect, setDraftRect] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   const pen = usePenTool(tool === 'pen', viewport.zoom);
   const primary = selection[selection.length - 1] ?? null;
 
@@ -118,8 +124,34 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       editorStore.stateMachinePointer('down', point);
       return;
     }
+    const edit = editorStore.getState().textEdit;
+    if (edit) {
+      // En edición, el clic dentro del texto mueve el caret (Shift amplía); fuera, termina la edición.
+      const index = textIndexAt(displayed, edit.nodeId, point, viewport.zoom);
+      if (index !== null) {
+        event.preventDefault();
+        const anchor = event.shiftKey ? edit.selection[0] : index;
+        editorStore.setTextSelection(ordered(anchor, index));
+        drag.current = { kind: 'textSelect', nodeId: edit.nodeId, anchor };
+        return;
+      }
+      editorStore.endTextEdit();
+    }
     if (tool === 'pen') {
       pen.pointerDown(point);
+      return;
+    }
+    if (tool === 'text') {
+      // Con T, un clic en un texto existente lo edita con el caret ahí, como en Rive.
+      const hit = hitTestShape(displayed, point, viewport.zoom);
+      if (hit && editorStore.startTextEdit(hit)) {
+        const index = textIndexAt(displayed, hit, point, viewport.zoom, true)!;
+        editorStore.setTextSelection([index, index]);
+        editorStore.setTool('select');
+        event.preventDefault();
+        return;
+      }
+      drag.current = { kind: 'text', start: point, current: point };
       return;
     }
     if (tool === 'rectangle' || tool === 'ellipse' || tool === 'polygon' || tool === 'star') {
@@ -242,8 +274,17 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
       case 'artboard':
         current.current = point;
-        setArtboardDraft({ start: current.start, current: point });
+        setDraftRect({ start: current.start, current: point });
         break;
+      case 'text':
+        current.current = point;
+        if (Math.abs(point[0] - current.start[0]) * viewport.zoom > DRAG_THRESHOLD) setDraftRect({ start: current.start, current: point });
+        break;
+      case 'textSelect': {
+        const index = textIndexAt(displayed, current.nodeId, point, viewport.zoom, true)!;
+        editorStore.setTextSelection(ordered(current.anchor, index));
+        break;
+      }
     }
   };
 
@@ -259,7 +300,15 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
     const current = drag.current;
     drag.current = null;
-    if (!current) return;
+    if (!current || current.kind === 'textSelect') return;
+    if (current.kind === 'text') {
+      // Clic: ancho Auto en el punto. Arrastre: ancho fijo, la caja empieza en el borde izquierdo.
+      setDraftRect(null);
+      const width = Math.abs(current.current[0] - current.start[0]);
+      const fixed = width * viewport.zoom > DRAG_THRESHOLD;
+      editorStore.addText(fixed ? [Math.min(current.start[0], current.current[0]), Math.min(current.start[1], current.current[1])] : current.start, fixed ? width : null);
+      return;
+    }
     if (current.kind === 'create') {
       if (current.shapeId) editorStore.setTool('select');
       else {
@@ -270,12 +319,28 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
     }
     if (current.kind === 'artboard') {
-      setArtboardDraft(null);
+      setDraftRect(null);
       const width = Math.abs(current.current[0] - current.start[0]);
       const height = Math.abs(current.current[1] - current.start[1]);
       if (width > 4 && height > 4) editorStore.addArtboard({ width, height });
     }
     editorStore.endTransaction();
+  };
+
+  /** Doble clic: edita un texto en el lienzo; si ya se está editando, selecciona la palabra. */
+  const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if (smPlaying || event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const point = screenToArtboard(viewport, [event.clientX - rect.left, event.clientY - rect.top]);
+    const edit = editorStore.getState().textEdit;
+    const index = edit ? textIndexAt(displayed, edit.nodeId, point, viewport.zoom) : null;
+    if (edit && index !== null) {
+      const node = findNode(displayed, edit.nodeId);
+      if (node?.type === 'shape' && node.geometry.kind === 'text') editorStore.setTextSelection(wordRange(node.geometry.text, index));
+      return;
+    }
+    const shapeId = hitTestShape(displayed, point, viewport.zoom);
+    if (shapeId) editorStore.startTextEdit(shapeId);
   };
 
   /** Rueda: desplaza; con Ctrl, zoom hacia el cursor. Se engancha como listener nativo (no pasivo). */
@@ -294,8 +359,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
 
   return {
     pen: pen.draft,
-    artboardDraft,
+    draftRect,
     handleWheel,
-    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };
 }

@@ -1,10 +1,13 @@
 // Comprobaciones de interacción en Chrome real: manejadores del Stage, Hierarchy,
 // keys desde el Inspector, Interpolation panel, herramienta Artboard, selector de color,
-// candado, orden de capas, Align y tema claro/oscuro/sistema.
+// candado, orden de capas, Align, tema claro/oscuro/sistema y texto (T, edición en el lienzo,
+// fuente y peso, deshacer y fuente local).
 // Uso: pnpm dev (en otra terminal) y después node scripts/check-interactions.mjs
 import { chromium } from 'playwright-core';
+import { Font, Glyph, Path } from 'opentype.js/dist/opentype.mjs';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
@@ -13,7 +16,7 @@ const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath, headless: true });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const results = [];
@@ -885,6 +888,226 @@ await hostilePage.getByRole('menuitemradio', { name: 'Light' }).click();
 check('Con localStorage que falla al escribir, el tema cambia igualmente y se avisa', (await hostileTheme()) === 'light' && (await hostilePage.locator('.toast').textContent()).includes('solo para esta sesión'));
 check('Sin excepciones con localStorage bloqueado', hostileErrors.length === 0, hostileErrors.join(' | '));
 await hostile.close();
+
+// ---------- Text (F34-F36): T, edición en el lienzo, fuente, peso, deshacer y fuente local ----------
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForSelector('.stage canvas');
+const setThemeFromMenu = async (name) => {
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('menuitemradio', { name }).click();
+  await page.waitForTimeout(150);
+};
+const textInput = page.locator('.stage__text-input');
+const textRows = () => page.locator('.tree__row:not(.tree__row--artboard)', { has: page.locator('.tree__name', { hasText: /^Text$/ }) });
+const selectValue = (label) => page.locator('.inspector').getByLabel(label, { exact: true }).inputValue();
+const pressedIn = async (row) =>
+  (await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('.segmented [aria-pressed="true"]').textContent()).trim();
+const stageCenter = await page.locator('.stage canvas').boundingBox().then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
+const textZoom = Number((await page.locator('.stage__zoom').textContent()).replace(/[^\d]/g, '')) / 100;
+const firstAt = { x: stageCenter.x - 140, y: stageCenter.y - 160 };
+
+await page.keyboard.press('KeyT');
+check('T elige la herramienta Text (botón activo en la barra)', (await page.getByRole('button', { name: 'Text', exact: true }).getAttribute('aria-pressed')) === 'true');
+await page.mouse.click(firstAt.x, firstAt.y);
+await page.waitForTimeout(100);
+check('Clic con T crea un texto en edición, con foco en el lienzo', (await textInput.count()) === 1 && (await page.evaluate(() => document.activeElement?.classList.contains('stage__text-input'))));
+check('Hierarchy enseña el texto con su propio icono', (await textRows().locator('.tree__icon path').getAttribute('d')) === 'M5 7V5h14v2M12 5v14M9 19h6');
+check('El texto nuevo trae "Text" seleccionado (escribir lo sustituye)', (await textInput.evaluate((el) => [el.value, el.selectionStart, el.selectionEnd].join(','))) === 'Text,0,4');
+await page.keyboard.type('Hola');
+await page.keyboard.press('Enter');
+await page.keyboard.type('animador');
+check('Escribir y Enter van al texto en el lienzo', (await textInput.inputValue()) === 'Hola\nanimador');
+await page.screenshot({ path: path.join(OUT, '34-texto-edicion-caret-oscuro.png') });
+await page.keyboard.press('Escape');
+await page.waitForTimeout(100);
+check('Esc termina la edición', (await textInput.count()) === 0);
+check('Clic con T da ancho Auto', (await pressedIn('Width')) === 'Auto');
+const textX = await field('Position', 'X');
+const textY = await field('Position', 'Y');
+check('El texto queda donde se hizo clic', Math.abs(textX - (firstAt.x - stageCenter.x) / textZoom - 195) < 2, `x=${textX}`);
+
+await page.keyboard.press('Control+KeyZ');
+await page.waitForTimeout(100);
+check('Ctrl+Z deshace crear y escribir de una vez', (await textRows().count()) === 0);
+await page.keyboard.press('Control+KeyY');
+await page.waitForTimeout(100);
+check('Ctrl+Y lo rehace', (await textRows().count()) === 1);
+
+// Doble clic: edición en el lienzo sin tocar el transform; Shift+flechas seleccionan.
+await page.mouse.dblclick(firstAt.x + 12, firstAt.y + 14);
+await page.waitForTimeout(100);
+check('Doble clic sobre el texto lo edita con todo seleccionado', (await textInput.count()) === 1 && (await textInput.evaluate((el) => el.selectionEnd - el.selectionStart)) === 'Hola\nanimador'.length);
+await page.keyboard.press('Control+End');
+for (let i = 0; i < 8; i++) await page.keyboard.press('Shift+ArrowLeft');
+check('Shift+flechas seleccionan dentro del texto', (await textInput.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd))) === 'animador');
+await page.screenshot({ path: path.join(OUT, '34-texto-edicion-oscuro.png') });
+await page.keyboard.type('mundo');
+await page.mouse.click(stageCenter.x + 150, stageCenter.y + 250);
+await page.waitForTimeout(100);
+check('Clic fuera termina la edición', (await textInput.count()) === 0);
+await textRows().first().click();
+check('Editar no mueve el texto', (await field('Position', 'X')) === textX && (await field('Position', 'Y')) === textY, `${await field('Position', 'X')}, ${await field('Position', 'Y')}`);
+await page.keyboard.press('Control+KeyZ');
+await page.keyboard.press('Control+KeyY');
+
+// Arrastrar con T: ancho fijo con ajuste de línea.
+await page.keyboard.press('KeyT');
+await drag({ x: stageCenter.x - 150, y: stageCenter.y + 20 }, { x: stageCenter.x + 30, y: stageCenter.y + 20 });
+await page.keyboard.type('Un texto de ancho fijo que se ajusta solo');
+await page.keyboard.press('Escape');
+const fixedWidth = await field('Width', 'W');
+check('Arrastrar con T crea un texto de ancho fijo (el arrastrado)', (await pressedIn('Width')) === 'Fixed' && Math.abs(fixedWidth - 180 / textZoom) < 2, `W=${fixedWidth}`);
+
+// Fuente y peso, con deshacer, en el primer texto (Hierarchy enseña arriba el último creado).
+await textRows().nth(1).click();
+await page.locator('.inspector').getByLabel('Font', { exact: true }).selectOption('Space Grotesk');
+await page.locator('.inspector').getByLabel('Weight', { exact: true }).selectOption('700');
+const weights = await page.locator('.inspector').getByLabel('Weight', { exact: true }).locator('option').allTextContents();
+check('Font cambia a Space Grotesk y Weight ofrece sus pesos', (await selectValue('Font')) === 'Space Grotesk' && (await selectValue('Weight')) === '700' && weights.join(',') === '400 Regular,500 Medium,700 Bold', weights.join(','));
+await page.keyboard.press('Control+KeyZ');
+check('Ctrl+Z devuelve el peso', (await selectValue('Weight')) === '400');
+await page.keyboard.press('Control+KeyZ');
+check('Ctrl+Z otra vez devuelve la fuente', (await selectValue('Font')) === 'Inter');
+await page.keyboard.press('Control+KeyY');
+await page.keyboard.press('Control+KeyY');
+check('Ctrl+Y rehace fuente y peso', (await selectValue('Font')) === 'Space Grotesk' && (await selectValue('Weight')) === '700');
+await setField('Size', 'px', 44);
+await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Align$/ }) }).getByRole('button', { name: 'Center' }).click();
+await swatchOf('Fill').click();
+await page.locator('.cp__hex').fill('#2563EB');
+await page.locator('.cp__hex').press('Enter');
+await page.keyboard.press('Escape');
+
+// Capturas: el texto en el lienzo, la edición y el Inspector, en los dos temas.
+for (const [themeName, suffix] of [
+  ['Dark', 'oscuro'],
+  ['Light', 'claro'],
+]) {
+  await setThemeFromMenu(themeName);
+  await page.mouse.click(stageCenter.x + 150, stageCenter.y + 250);
+  await page.screenshot({ path: path.join(OUT, `34-texto-lienzo-${suffix}.png`) });
+  await textRows().nth(1).click();
+  // La sección Text arriba del Inspector, con Fill y Stroke debajo.
+  await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Text$/ }) }).last().evaluate((section) => (section.closest('.inspector').scrollTop = section.offsetTop - 8));
+  await page.screenshot({ path: path.join(OUT, `34-texto-inspector-${suffix}.png`) });
+  await page.locator('.inspector').evaluate((inspector) => (inspector.scrollTop = 0));
+  await page.mouse.dblclick(firstAt.x + 12, firstAt.y + 14);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
+  if (suffix === 'claro') await page.screenshot({ path: path.join(OUT, '34-texto-edicion-claro.png') });
+  await page.keyboard.press('Escape');
+}
+await setThemeFromMenu('Dark');
+
+// Fuente local: un .otf generado aquí con opentype.js ("Prueba Local", 600).
+const localFont = path.join(await mkdtemp(path.join(os.tmpdir(), 'animador-font-')), 'PruebaLocal-SemiBold.otf');
+const square = (size) => {
+  const p = new Path();
+  p.moveTo(50, 0);
+  p.lineTo(50 + size, 0);
+  p.lineTo(50 + size, 700);
+  p.lineTo(50, 700);
+  p.close();
+  return p;
+};
+const glyphs = [new Glyph({ name: '.notdef', unicode: 0, advanceWidth: 650, path: square(500) }), new Glyph({ name: 'space', unicode: 32, advanceWidth: 300, path: new Path() })];
+for (const char of 'Holamundo') glyphs.push(new Glyph({ name: char, unicode: char.charCodeAt(0), advanceWidth: 600, path: square(420) }));
+const generated = new Font({ familyName: 'Prueba Local', styleName: 'SemiBold', unitsPerEm: 1000, ascender: 800, descender: -200, weightClass: 600, glyphs });
+await writeFile(localFont, Buffer.from(generated.toArrayBuffer()));
+await textRows().nth(1).click();
+const chooser = page.waitForEvent('filechooser');
+await page.locator('.inspector').getByRole('button', { name: 'Load font…' }).click();
+await (await chooser).setFiles(localFont);
+await page.waitForFunction(() => document.querySelector('.inspector select[aria-label="Font"]')?.value === 'Prueba Local', null, { timeout: 3000 }).catch(() => {});
+const fontToast = (await page.locator('.toast').textContent()) ?? '';
+check('Load font… embebe la fuente local, la aplica al texto y avisa del tamaño', (await selectValue('Font')) === 'Prueba Local' && (await selectValue('Weight')) === '600' && /Prueba Local 600 .*KB/.test(fontToast), fontToast);
+await page.keyboard.press('Control+Digit3');
+check('Assets lista la fuente embebida con su tamaño', /Prueba Local 600\s*\d+ KB/.test(await page.locator('.panel .list-row').last().textContent()));
+await page.keyboard.press('Control+KeyZ');
+check('Ctrl+Z quita la fuente embebida', (await page.locator('.panel .list-row').count()) === 0);
+await page.keyboard.press('Control+KeyY');
+await page.keyboard.press('Control+Digit1');
+await textRows().first().click();
+await page.keyboard.press('Escape');
+
+// Lo que se guarda.
+await page.getByRole('button', { name: 'File' }).click();
+const textDownload = page.waitForEvent('download');
+await page.getByRole('button', { name: /^Save/ }).click();
+const textSaved = JSON.parse(await readFile(await (await textDownload).path(), 'utf8')).document;
+const savedTexts = textSaved.artboards[0].children.filter((n) => n.geometry?.kind === 'text').map((n) => n.geometry);
+check(
+  'File > Save guarda los dos textos (contenido, fuente, peso, ancho) y la fuente embebida',
+  savedTexts.length === 2 &&
+    savedTexts[0].text === 'Hola\nmundo' &&
+    savedTexts[0].width === null &&
+    savedTexts[0].fontFamily === 'Prueba Local' &&
+    savedTexts[0].fontWeight === 600 &&
+    savedTexts[0].fontSize === 44 &&
+    savedTexts[0].align === 'center' &&
+    savedTexts[1].fontFamily === 'Inter' &&
+    savedTexts[1].width > 0 &&
+    textSaved.fonts?.length === 1 &&
+    textSaved.fonts[0].format === 'otf',
+  JSON.stringify(savedTexts.map((t) => [t.text, t.fontFamily, t.fontWeight, t.width])),
+);
+
+// Una línea muy ancha: el campo de edición no desplaza el Stage y el lienzo se sigue pintando.
+const nextFrame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+await page.keyboard.press('KeyT');
+await page.mouse.click(stageCenter.x + 100, stageCenter.y + 300);
+await page.keyboard.insertText('Una línea muy ancha que sale del artboard y sigue, '.repeat(12));
+await page.keyboard.type(' fin');
+await nextFrame();
+const wide = await page.evaluate(() => {
+  const stage = document.querySelector('.stage');
+  const canvas = stage.querySelector('canvas');
+  const scale = canvas.width / canvas.getBoundingClientRect().width;
+  // Un píxel del artboard (blanco) a la izquierda del texto.
+  const pixel = canvas.getContext('2d').getImageData(Math.round(canvas.width / 2 - 100 * scale), Math.round(canvas.height / 2), 1, 1).data;
+  // Que se vea: el lienzo sigue encajado en el Stage (con el Stage desplazado se queda fuera y se ve negro).
+  const shift = Math.abs(canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left) + Math.abs(canvas.getBoundingClientRect().top - stage.getBoundingClientRect().top);
+  return { scrollLeft: stage.scrollLeft, scrollTop: stage.scrollTop, pixel: [...pixel], shift };
+});
+check(
+  'Escribir una línea muy ancha no desplaza el Stage y el lienzo se sigue pintando',
+  wide.scrollLeft === 0 && wide.scrollTop === 0 && wide.shift === 0 && wide.pixel[0] > 200 && wide.pixel[3] === 255,
+  `scroll ${wide.scrollLeft},${wide.scrollTop}; lienzo desplazado ${wide.shift} px; píxel del artboard rgba(${wide.pixel.join(',')})`,
+);
+await page.keyboard.press('Escape');
+
+// Rendimiento: repintar un texto de 1600 caracteres recién editado (layout y glifos incluidos) y pegar 3300 en el lienzo.
+const repaint = await page.evaluate(async () => {
+  const { editorStore } = await import('/src/store/useEditor.ts');
+  const { drawArtboard } = await import('/src/render/canvasRenderer.ts');
+  const id = editorStore.addText([10, 10], 360, 'x');
+  editorStore.endTextEdit();
+  const base = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(29).slice(0, 1600);
+  const ctx = Object.assign(document.createElement('canvas'), { width: 800, height: 1600 }).getContext('2d');
+  const times = [];
+  for (let i = 0; i < 9; i++) {
+    editorStore.updateNode(id, (node) => (node.geometry.text = base + 'abcdefghi'.slice(0, i)));
+    const start = performance.now();
+    drawArtboard(ctx, editorStore.artboard, [1, 0, 0, 1, 0, 0]);
+    ctx.getImageData(0, 0, 1, 1);
+    times.push(performance.now() - start);
+  }
+  editorStore.undo();
+  return times.sort((a, b) => a - b)[4];
+});
+check('Repintar un texto de 1600 caracteres recién editado cuesta menos de 16 ms', repaint < 16, `${repaint.toFixed(1)} ms (mediana de 9)`);
+await page.keyboard.press('KeyT');
+await page.mouse.click(stageCenter.x - 150, stageCenter.y + 330);
+const pasteStart = Date.now();
+await page.keyboard.insertText('Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(58).slice(0, 3300));
+await nextFrame();
+const pasteMs = Date.now() - pasteStart;
+const keyStart = Date.now();
+await page.keyboard.type('x');
+await nextFrame();
+const keyMs = Date.now() - keyStart;
+check('Pegar 3300 caracteres en el lienzo es fluido (y teclear después también)', pasteMs < 300 && keyMs < 100, `pegar ${pasteMs} ms, una tecla ${keyMs} ms`);
+await page.keyboard.press('Escape');
 
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await writeFile(path.join(OUT, 'interacciones.log'), [...results, failed ? `FALLOS: ${failed}` : 'TODO OK'].join('\n'));

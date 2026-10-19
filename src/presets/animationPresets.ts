@@ -2,7 +2,7 @@
 // después se editan en el timeline como cualquier otra animación.
 import { EASING_PRESETS } from '../engine/easing';
 import { createAnimation, createId } from '../model/factory';
-import { readProperty } from '../model/properties';
+import { readProperty, supportsProperty } from '../model/properties';
 import { findNode } from '../model/tree';
 import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, LoopMode, Rgba, SceneNode } from '../model/types';
 import { upsertKeyframe } from '../model/keyframes';
@@ -183,8 +183,10 @@ export interface ApplyPresetOptions {
   playheadFrame: number;
 }
 
+/** Solo si la capa admite todas las propiedades que anima (Draw Stroke usa Trim Path, que un texto no tiene). */
 export function presetAppliesTo(preset: AnimationPreset, node: SceneNode): boolean {
-  return !preset.shapeOnly || node.type === 'shape';
+  if (preset.shapeOnly && node.type !== 'shape') return false;
+  return (Object.keys(preset.build(node)) as AnimatableProperty[]).every((property) => supportsProperty(node, property));
 }
 
 /** Aplica el preset sobre el borrador del documento (muta). Devuelve la animación usada. */
@@ -195,7 +197,7 @@ export function applyPreset(document: AnimDocument, options: ApplyPresetOptions)
   if (!node) throw new Error('Capa no encontrada');
   const preset = PRESETS.find((p) => p.id === options.presetId);
   if (!preset) throw new Error(`Preset desconocido: ${options.presetId}`);
-  if (!presetAppliesTo(preset, node)) throw new Error(`${preset.label} solo funciona con formas`);
+  if (!presetAppliesTo(preset, node)) throw new Error(`${preset.label} no funciona con esta capa`);
 
   let animation: Animation | undefined;
   let start = 0;

@@ -2,10 +2,11 @@
 // scripts/build-examples.ts los guarda en examples/ (.anim.json y Lottie).
 import { EASING_PRESETS } from '../engine/easing';
 import { importSvg } from '../importers/svgImport';
-import { createAnimation, createArtboard, createGroup, createId, createShape } from '../model/factory';
+import { createAnimation, createArtboard, createGroup, createId, createShape, createText } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
 import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
-import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, Rgba, StateTransition, TransitionCondition } from '../model/types';
+import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, Rgba, ShapeNode, StateTransition, TextGeometry, TransitionCondition } from '../model/types';
+import { layoutText } from '../text/layout';
 import { applyPreset } from '../presets/animationPresets';
 
 const ease = (id: string): Interpolation => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
@@ -190,9 +191,63 @@ export function interactiveButtonExample(): AnimDocument {
   return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
+const INK: Rgba = [0.07, 0.09, 0.15, 1];
+
+/** Texto con el origen en el centro de su caja, colocado con ese centro en (x, y): así escala en su sitio. */
+function centeredText(text: string, style: Partial<TextGeometry>, x: number, y: number, name: string): ShapeNode {
+  const node = createText(text, {}, style.width ?? null);
+  Object.assign(node.geometry, style);
+  const { width, height } = layoutText(node.geometry as TextGeometry);
+  node.transform = { ...node.transform, x, y, originX: width / 2, originY: height / 2 };
+  node.name = name;
+  return node;
+}
+
+/** Titular de bienvenida: el título entra con rebote y destello de color, la barra se estira y el subtítulo sube. */
+export function animatedTextExample(): AnimDocument {
+  const artboard = createArtboard('Bienvenida', 390, 320);
+  artboard.background = [0.98, 0.98, 0.99, 1];
+  const title = centeredText('¡Bienvenida!', { fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 44, align: 'center', width: 330 }, 195, 110, 'Título');
+  title.fill.paint = { kind: 'solid', color: INK };
+  const bar = createShape({ kind: 'rectangle', width: 64, height: 6, cornerRadius: 3 }, { x: 195, y: 158 }, 'Barra');
+  bar.fill.paint = { kind: 'solid', color: BLUE };
+  const subtitle = centeredText(
+    'Tu progreso se guarda solo.\nSigue donde lo dejaste.',
+    { fontSize: 18, lineHeight: 26, align: 'center', width: 300 },
+    195,
+    214,
+    'Subtítulo',
+  );
+  subtitle.fill.paint = { kind: 'linear', start: [0, 0], end: [300, 0], stops: [{ offset: 0, color: [0.28, 0.32, 0.4, 1] }, { offset: 1, color: BLUE }] };
+  artboard.children.push(title, bar, subtitle);
+
+  const animation = createAnimation('Entrada', { durationFrames: 60, loop: 'oneShot' });
+  animation.workArea.end = 60;
+  key(animation, title.id, 'opacity', 0, 0, ease('easeOut'));
+  key(animation, title.id, 'opacity', 18, 1);
+  key(animation, title.id, 'y', 0, 134, ease('backOut'));
+  key(animation, title.id, 'y', 24, 110);
+  for (const axis of ['scaleX', 'scaleY'] as const) {
+    key(animation, title.id, axis, 0, 0.9, ease('backOut'));
+    key(animation, title.id, axis, 24, 1);
+  }
+  key(animation, title.id, 'fillColor', 24, INK, ease('easeOut'));
+  key(animation, title.id, 'fillColor', 36, BLUE, ease('easeInOut'));
+  key(animation, title.id, 'fillColor', 56, INK);
+  key(animation, bar.id, 'scaleX', 20, 0, ease('backOut'));
+  key(animation, bar.id, 'scaleX', 40, 1);
+  key(animation, subtitle.id, 'opacity', 14, 0, ease('easeOut'));
+  key(animation, subtitle.id, 'opacity', 34, 1);
+  key(animation, subtitle.id, 'y', 14, 230, ease('easeOut'));
+  key(animation, subtitle.id, 'y', 34, 214);
+  artboard.animations.push(animation);
+  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+}
+
 export const EXAMPLES = [
   { file: 'me-gusta', build: likeButtonExample },
   { file: 'cargando', build: loaderExample },
   { file: 'exito', build: successExample },
   { file: 'boton', build: interactiveButtonExample },
+  { file: 'texto-animado', build: animatedTextExample },
 ] as const;
