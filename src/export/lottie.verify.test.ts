@@ -123,6 +123,17 @@ describe('Lottie exportado contra lottie-web', () => {
     await compareTransforms(artboard, animation, [shape.id]);
   });
 
+  it('One-Shot termina en el estado de la última key', async () => {
+    const artboard = createArtboard('Final', 200, 200);
+    const shape = rectangle();
+    artboard.children.push(shape);
+    const animation = createAnimation('Salida', { fps: 60, durationFrames: 40, loop: 'oneShot' });
+    animation.tracks.push({ nodeId: shape.id, property: 'opacity', keyframes: [key(0, 1), key(40, 0)] });
+    probe = await probeLottie(exportLottie(artboard, animation));
+    probe.goTo(40);
+    expect(probe.opacityOf(shape.id)).toBe(0);
+  });
+
   it('color de relleno y de trazo con su alfa', async () => {
     const artboard = createArtboard('Color', 200, 200);
     const shape = rectangle();

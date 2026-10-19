@@ -436,7 +436,11 @@ export function exportLottie(artboard: Artboard, animation: Animation | null, op
   const duration = Math.max(1, animation?.durationFrames ?? 1);
   const pingPong = animation?.loop === 'pingPong';
   const timeline: ExportTimeline = { duration, pingPong };
-  const op = pingPong ? duration * 2 : duration;
+  // En Lottie op es exclusivo: el reproductor nunca pinta el frame op. En bucle eso
+  // evita repetir el frame 0; en One-Shot hace falta un frame más para que el
+  // estado final (la key del último frame) llegue a verse.
+  const oneShot = !animation || animation.loop === 'oneShot';
+  const op = pingPong ? duration * 2 : oneShot ? duration + 1 : duration;
   const fps = animation?.fps ?? 60;
   const speed = animation && animation.speed > 0 ? animation.speed : 1;
 

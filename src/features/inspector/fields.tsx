@@ -106,7 +106,7 @@ export function ColorField({ value, onChange, keyed }: { value: Rgba; onChange: 
         onChange={(event) => onChange([...hexToRgb(event.target.value), value[3]], editing.current)}
       />
       <span className="color-field__hex">{rgbaToHex(value).toUpperCase()}</span>
-      <div style={{ width: 84 }}>
+      <div style={{ width: 74, flex: 'none' }}>
         <NumberField value={value[3] * 100} decimals={0} min={0} max={100} prefix="A" keyed={keyed} onChange={(alpha, transient) => onChange([value[0], value[1], value[2], alpha / 100], transient)} />
       </div>
     </div>

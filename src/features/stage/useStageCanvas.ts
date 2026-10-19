@@ -27,8 +27,19 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
     return () => observer.disconnect();
   }, []);
 
-  // Encuadra el artboard al cambiar de artboard o al tener tamaño por primera vez.
   const fittedFor = useRef<string | null>(null);
+
+  // Si el Stage cambia de tamaño (p. ej. aparece el Timeline), el contenido se queda centrado.
+  const previousSize = useRef(size);
+  useEffect(() => {
+    const previous = previousSize.current;
+    previousSize.current = size;
+    if (previous.width === 0 || size.width === 0 || fittedFor.current !== artboardId) return;
+    const view = editorStore.getState().viewport;
+    editorStore.setViewport({ ...view, panX: view.panX + (size.width - previous.width) / 2, panY: view.panY + (size.height - previous.height) / 2 });
+  }, [size, artboardId]);
+
+  // Encuadra el artboard al cambiar de artboard o al tener tamaño por primera vez.
   useEffect(() => {
     if (size.width === 0 || fittedFor.current === artboardId) return;
     fittedFor.current = artboardId;

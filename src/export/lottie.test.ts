@@ -20,7 +20,9 @@ describe('exportLottie: estructura', () => {
     const artboard = createArtboard('Icono', 512, 512);
     const animation = createAnimation('Entrada', { fps: 30, durationFrames: 45, loop: 'oneShot' });
     const json = exportLottie(artboard, animation);
-    expect(json).toMatchObject({ fr: 30, ip: 0, op: 45, w: 512, h: 512, meta: { loop: 'oneShot' } });
+    // One-Shot: op exclusivo + 1 para que el último frame (45) se pinte.
+    expect(json).toMatchObject({ fr: 30, ip: 0, op: 46, w: 512, h: 512, meta: { loop: 'oneShot' } });
+    expect(exportLottie(artboard, { ...animation, loop: 'loop' }).op).toBe(45);
   });
 
   it('Playback Speed positivo multiplica fr', () => {

@@ -1,0 +1,123 @@
+// Tres documentos de ejemplo construidos con la API del modelo y los presets.
+// scripts/build-examples.ts los guarda en examples/ (.anim.json y Lottie).
+import { EASING_PRESETS } from '../engine/easing';
+import { importSvg } from '../importers/svgImport';
+import { createAnimation, createArtboard, createId, createShape } from '../model/factory';
+import { upsertKeyframe } from '../model/keyframes';
+import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue } from '../model/types';
+import { applyPreset } from '../presets/animationPresets';
+
+const ease = (id: string): Interpolation => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
+
+function key(animation: Animation, nodeId: string, property: AnimatableProperty, frame: number, value: KeyframeValue, interpolation: Interpolation = { type: 'linear' }) {
+  upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation });
+}
+
+const HEART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -36 80 72">
+  <path d="M0 28 C -30 8 -34 -14 -20 -24 C -10 -31 0 -24 0 -16 C 0 -24 10 -31 20 -24 C 34 -14 30 8 0 28 Z" fill="#9ca3af"/>
+</svg>`;
+
+/** Botón de "me gusta" para un icono de 512×512: latido, cambio a rojo y aro que se dibuja. */
+export function likeButtonExample(): AnimDocument {
+  const artboard = createArtboard('Me gusta', 512, 512);
+  const ring = createShape({ kind: 'ellipse', width: 300, height: 300 }, { x: 256, y: 256 }, 'Aro');
+  ring.fill.enabled = false;
+  ring.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 0.23, 0.36, 1] }, width: 10, cap: 'round', join: 'round' };
+  ring.trim = { start: 0, end: 0, offset: 0, mode: 'synced' };
+  const { group: heart } = importSvg(HEART_SVG, 'Corazón');
+  heart.transform = { ...heart.transform, x: 256, y: 262, scaleX: 3, scaleY: 3 };
+  artboard.children.push(ring, heart);
+  const document: AnimDocument = { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const heartShape = heart.children[0];
+  const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: heartShape.id, presetId: 'like', target: 'new', playheadFrame: 0 });
+  const animation = artboard.animations.find((a) => a.id === animationId)!;
+  animation.name = 'Like';
+  key(animation, ring.id, 'trimEnd', 4, 0, ease('easeOut'));
+  key(animation, ring.id, 'trimEnd', 24, 1);
+  key(animation, ring.id, 'opacity', 0, 1, { type: 'hold' });
+  key(animation, ring.id, 'opacity', 26, 1, ease('easeIn'));
+  key(animation, ring.id, 'opacity', 40, 0);
+  key(animation, ring.id, 'rotation', 4, -90, ease('easeOut'));
+  key(animation, ring.id, 'rotation', 24, 0);
+  return document;
+}
+
+/** Indicador de carga: arco que gira en bucle y tres puntos que laten en Ping-Pong. */
+export function loaderExample(): AnimDocument {
+  const artboard = createArtboard('Cargando', 360, 800);
+  artboard.background = [0.07, 0.09, 0.15, 1];
+  const arc = createShape({ kind: 'ellipse', width: 120, height: 120 }, { x: 180, y: 360 }, 'Arco');
+  arc.fill.enabled = false;
+  arc.stroke = { enabled: true, paint: { kind: 'solid', color: [0.38, 0.65, 0.98, 1] }, width: 12, cap: 'round', join: 'round' };
+  arc.trim = { start: 0, end: 0.3, offset: 0, mode: 'synced' };
+  const hexagon = createShape({ kind: 'polygon', points: 6, radius: 22 }, { x: 180, y: 360 }, 'Hexágono');
+  hexagon.fill.paint = { kind: 'linear', start: [-22, -22], end: [22, 22], stops: [{ offset: 0, color: [0.38, 0.65, 0.98, 1] }, { offset: 1, color: [0.55, 0.36, 0.96, 1] }] };
+  artboard.children.push(arc, hexagon);
+
+  const spin = createAnimation('Spin', { fps: 60, durationFrames: 72, loop: 'loop' });
+  key(spin, arc.id, 'rotation', 0, 0);
+  key(spin, arc.id, 'rotation', 72, 360);
+  key(spin, arc.id, 'trimEnd', 0, 0.15, ease('easeInOut'));
+  key(spin, arc.id, 'trimEnd', 36, 0.75, ease('easeInOut'));
+  key(spin, arc.id, 'trimEnd', 72, 0.15);
+  key(spin, hexagon.id, 'rotation', 0, 0, ease('easeInOut'));
+  key(spin, hexagon.id, 'rotation', 72, -120);
+  artboard.animations.push(spin);
+
+  const dots = createAnimation('Dots', { fps: 60, durationFrames: 30, loop: 'pingPong' });
+  [-40, 0, 40].forEach((dx, index) => {
+    const dot = createShape({ kind: 'ellipse', width: 18, height: 18 }, { x: 180 + dx, y: 470 }, `Punto ${index + 1}`);
+    dot.fill.paint = { kind: 'solid', color: [0.9, 0.93, 0.98, 1] };
+    artboard.children.push(dot);
+    key(dots, dot.id, 'y', index * 6, 470, ease('easeOut'));
+    key(dots, dot.id, 'y', index * 6 + 18, 450);
+    key(dots, dot.id, 'opacity', index * 6, 0.35, { type: 'hold' });
+    key(dots, dot.id, 'opacity', index * 6 + 10, 1);
+  });
+  artboard.animations.push(dots);
+  return { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+}
+
+/** Pantalla de éxito para móvil: círculo con degradado, check dibujado, estrella y texto que entra. */
+export function successExample(): AnimDocument {
+  const artboard = createArtboard('Éxito', 390, 844);
+  const circle = createShape({ kind: 'ellipse', width: 160, height: 160 }, { x: 195, y: 360 }, 'Círculo');
+  circle.fill.paint = { kind: 'radial', center: [0, -20], radius: 100, stops: [{ offset: 0, color: [0.3, 0.87, 0.5, 1] }, { offset: 1, color: [0.09, 0.64, 0.29, 1] }] };
+  const check = createShape(
+    { kind: 'path', paths: [{ vertices: [[-34, 2], [-10, 26], [36, -22]], inTangents: [[0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0]], closed: false }] },
+    { x: 195, y: 360 },
+    'Check',
+  );
+  check.fill.enabled = false;
+  check.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 1, 1, 1] }, width: 12, cap: 'round', join: 'round' };
+  check.trim = { start: 0, end: 0, offset: 0, mode: 'synced' };
+  const star = createShape({ kind: 'star', points: 4, outerRadius: 18, innerRadius: 6 }, { x: 290, y: 270 }, 'Destello');
+  star.fill.paint = { kind: 'solid', color: [0.98, 0.8, 0.2, 1] };
+  const label = createShape({ kind: 'rectangle', width: 220, height: 52, cornerRadius: 26 }, { x: 195, y: 520 }, 'Etiqueta');
+  label.fill.paint = { kind: 'linear', start: [-110, 0], end: [110, 0], stops: [{ offset: 0, color: [0.07, 0.09, 0.15, 1] }, { offset: 1, color: [0.22, 0.25, 0.32, 1] }] };
+  artboard.children.push(circle, check, star, label);
+  const document: AnimDocument = { version: 1, artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+
+  const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: circle.id, presetId: 'pop', target: 'new', playheadFrame: 0 });
+  const animation = artboard.animations.find((a) => a.id === animationId)!;
+  animation.name = 'Success';
+  animation.durationFrames = 90;
+  key(animation, check.id, 'trimEnd', 18, 0, ease('easeOut'));
+  key(animation, check.id, 'trimEnd', 46, 1);
+  key(animation, star.id, 'scaleX', 30, 0, ease('backOut'));
+  key(animation, star.id, 'scaleX', 48, 1);
+  key(animation, star.id, 'scaleY', 30, 0, ease('backOut'));
+  key(animation, star.id, 'scaleY', 48, 1);
+  key(animation, star.id, 'rotation', 30, -45, ease('easeOut'));
+  key(animation, star.id, 'rotation', 60, 45);
+  key(animation, star.id, 'fillColor', 48, [0.98, 0.8, 0.2, 1], { type: 'hold' });
+  key(animation, star.id, 'fillColor', 60, [1, 1, 1, 1]);
+  applyPreset(document, { artboardId: artboard.id, nodeId: label.id, presetId: 'fadeSlideIn', target: 'current', animationId, playheadFrame: 40 });
+  return document;
+}
+
+export const EXAMPLES = [
+  { file: 'me-gusta', build: likeButtonExample },
+  { file: 'cargando', build: loaderExample },
+  { file: 'exito', build: successExample },
+] as const;

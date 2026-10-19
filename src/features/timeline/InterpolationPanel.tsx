@@ -5,8 +5,8 @@ import { LABELS } from '../../ui/labels';
 import { NumberField } from '../inspector/fields';
 import { curveToScreen, CURVE_Y_MAX, CURVE_Y_MIN, useCurveDrag } from './useCurveDrag';
 
-const SIZE = 220;
-const PADDING = 16;
+const SIZE = 180;
+const PADDING = 14;
 const DEFAULT_CUBIC: Extract<Interpolation, { type: 'cubic' }> = { type: 'cubic', x1: 0.42, y1: 0, x2: 0.58, y2: 1 };
 
 type Cubic = Extract<Interpolation, { type: 'cubic' }>;

@@ -1,0 +1,686 @@
+{
+  "format": "animador",
+  "version": 1,
+  "savedAt": "2026-10-19T09:14:08.140Z",
+  "document": {
+    "version": 1,
+    "artboards": [
+      {
+        "id": "artboard_okuao64q",
+        "name": "Éxito",
+        "width": 390,
+        "height": 844,
+        "background": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "children": [
+          {
+            "id": "shape_7rxwjcrs",
+            "type": "shape",
+            "name": "Círculo",
+            "visible": true,
+            "transform": {
+              "x": 195,
+              "y": 360,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 160,
+              "height": 160
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "radial",
+                "center": [
+                  0,
+                  -20
+                ],
+                "radius": 100,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      0.3,
+                      0.87,
+                      0.5,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0.09,
+                      0.64,
+                      0.29,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_uefit8x9",
+            "type": "shape",
+            "name": "Check",
+            "visible": true,
+            "transform": {
+              "x": 195,
+              "y": 360,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "path",
+              "paths": [
+                {
+                  "vertices": [
+                    [
+                      -34,
+                      2
+                    ],
+                    [
+                      -10,
+                      26
+                    ],
+                    [
+                      36,
+                      -22
+                    ]
+                  ],
+                  "inTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "outTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "closed": false
+                }
+              ]
+            },
+            "fill": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "width": 12,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 0,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_kv6sqa9s",
+            "type": "shape",
+            "name": "Destello",
+            "visible": true,
+            "transform": {
+              "x": 290,
+              "y": 270,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "star",
+              "points": 4,
+              "outerRadius": 18,
+              "innerRadius": 6
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.98,
+                  0.8,
+                  0.2,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_y8atenmw",
+            "type": "shape",
+            "name": "Etiqueta",
+            "visible": true,
+            "transform": {
+              "x": 195,
+              "y": 520,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 220,
+              "height": 52,
+              "cornerRadius": 26
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "linear",
+                "start": [
+                  -110,
+                  0
+                ],
+                "end": [
+                  110,
+                  0
+                ],
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0.22,
+                      0.25,
+                      0.32,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          }
+        ],
+        "animations": [
+          {
+            "id": "anim_uy2w5pe4",
+            "name": "Success",
+            "fps": 60,
+            "durationFrames": 90,
+            "loop": "oneShot",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 40
+            },
+            "tracks": [
+              {
+                "nodeId": "shape_7rxwjcrs",
+                "property": "scaleX",
+                "keyframes": [
+                  {
+                    "id": "key_i6qqzqe4",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_kl1yzdht",
+                    "frame": 16,
+                    "value": 1.18,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_oq8rn3va",
+                    "frame": 26,
+                    "value": 0.93,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_k7dkd6yx",
+                    "frame": 34,
+                    "value": 1.03,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_o4sp1ywm",
+                    "frame": 40,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_7rxwjcrs",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_wua74yju",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_70ruz6pj",
+                    "frame": 16,
+                    "value": 1.18,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_pfh59gbq",
+                    "frame": 26,
+                    "value": 0.93,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_10nsafb8",
+                    "frame": 34,
+                    "value": 1.03,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_169gq1ol",
+                    "frame": 40,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_7rxwjcrs",
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "id": "key_pa8gnwcn",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_fpmcckza",
+                    "frame": 8,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_uefit8x9",
+                "property": "trimEnd",
+                "keyframes": [
+                  {
+                    "id": "key_2de0z5d4",
+                    "frame": 18,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_eu4acs0g",
+                    "frame": 46,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_kv6sqa9s",
+                "property": "scaleX",
+                "keyframes": [
+                  {
+                    "id": "key_1wjwaoj0",
+                    "frame": 30,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.34,
+                      "y1": 1.56,
+                      "x2": 0.64,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_gcbwe48h",
+                    "frame": 48,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_kv6sqa9s",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_vmz2zojm",
+                    "frame": 30,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.34,
+                      "y1": 1.56,
+                      "x2": 0.64,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_ijv5976x",
+                    "frame": 48,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_kv6sqa9s",
+                "property": "rotation",
+                "keyframes": [
+                  {
+                    "id": "key_9crtp302",
+                    "frame": 30,
+                    "value": -45,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_4uxraf6a",
+                    "frame": 60,
+                    "value": 45,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_kv6sqa9s",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "key_tlkqbl6r",
+                    "frame": 48,
+                    "value": [
+                      0.98,
+                      0.8,
+                      0.2,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "hold"
+                    }
+                  },
+                  {
+                    "id": "key_6d0l4s8z",
+                    "frame": 60,
+                    "value": [
+                      1,
+                      1,
+                      1,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_y8atenmw",
+                "property": "opacity",
+                "keyframes": [
+                  {
+                    "id": "key_khgogh7t",
+                    "frame": 40,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_yxfla29i",
+                    "frame": 68,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_y8atenmw",
+                "property": "y",
+                "keyframes": [
+                  {
+                    "id": "key_u6hip4fw",
+                    "frame": 40,
+                    "value": 580,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.16,
+                      "y1": 1,
+                      "x2": 0.3,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_anmvulxw",
+                    "frame": 76,
+                    "value": 520,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "defaultInterpolation": {
+      "type": "linear"
+    }
+  }
+}
