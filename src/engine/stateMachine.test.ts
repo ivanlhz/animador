@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createAnimation, createArtboard, createShape } from '../model/factory';
+import { createAnimation, createArtboard, createShape, createViewModel } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
 import { addTransition, createAnimationState, createInput, createLayer, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
 import { findNode } from '../model/tree';
 import type { AnimatableProperty, Animation, Artboard, LoopMode, StateMachine, StateMachineLayer, StateTransition } from '../model/types';
+import { addProperty, createProperty, defaultPropertyCondition } from '../model/viewModel';
 import { StateMachineInstance } from './stateMachine';
 
 /** Animación de 1 s (60 frames a 60 fps) que fija propiedades a un valor constante. */
@@ -586,5 +587,171 @@ describe('StateMachineInstance: listeners y puntero', () => {
     empty.advance(0);
     expect(empty.pointer('down', [100, 50])).toEqual([]);
     expect(instance).toBeDefined();
+  });
+});
+
+describe('StateMachineInstance: Data Binding (propiedades del View Model)', () => {
+  /** Máquina con un View Model (bool, num, label, mode, trig) cuya instancia es la activa. */
+  function bound() {
+    const f = fixture();
+    const viewModel = createViewModel('ViewModel1');
+    const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
+    const num = addProperty(viewModel, createProperty('number', 'num'));
+    const label = addProperty(viewModel, createProperty('string', 'label'));
+    const mode = addProperty(viewModel, createProperty('enum', 'mode'));
+    const trig = addProperty(viewModel, createProperty('trigger', 'trig'));
+    const instance = viewModel.instances[0];
+    const start = () => new StateMachineInstance(f.artboard, f.machine, { viewModel, instance });
+    return { f, viewModel, instance, bool, num, label, mode, trig, start };
+  }
+
+  it('una condición Boolean sobre la propiedad dispara la transición al cambiar el valor', () => {
+    const { f, bool, start } = bound();
+    const idle = f.state('Idle', { x: 100 });
+    const hover = f.state('Hover', { x: 200 });
+    f.connect(f.entry(), idle);
+    f.connect(idle, hover, { conditions: [defaultPropertyCondition(bool)] });
+    f.connect(hover, idle, { conditions: [{ ...defaultPropertyCondition(bool), value: false }] });
+    const machine = start();
+    machine.advance(0.1);
+    expect(current(machine)).toBe(idle);
+    machine.setProperty(bool.id, true);
+    machine.advance(0.1);
+    expect(current(machine)).toBe(hover);
+    expect(x(machine, f)).toBe(200);
+    machine.setProperty(bool.id, false);
+    machine.advance(0.1);
+    expect(current(machine)).toBe(idle);
+  });
+
+  it('arranca con los valores de la instancia activa', () => {
+    const { f, bool, instance, start } = bound();
+    instance.values[bool.id] = true;
+    const idle = f.state('Idle', { x: 100 });
+    const hover = f.state('Hover', { x: 200 });
+    f.connect(f.entry(), idle);
+    f.connect(idle, hover, { conditions: [defaultPropertyCondition(bool)] });
+    const machine = start();
+    machine.advance(0);
+    expect(current(machine)).toBe(hover);
+    expect(machine.getProperty(bool.id)).toBe(true);
+  });
+
+  it('Number compara con los seis operadores; String y Enum con == y !=', () => {
+    const { f, num, label, mode, start } = bound();
+    const a = f.state('A', { x: 100 });
+    const b = f.state('B', { x: 200 });
+    f.connect(f.entry(), a);
+    f.connect(a, b, {
+      conditions: [
+        { id: 'n', propertyId: num.id, op: '>', value: 50 },
+        { id: 's', propertyId: label.id, op: '==', value: 'ok' },
+        { id: 'e', propertyId: mode.id, op: '!=', value: 'Option 1' },
+      ],
+    });
+    const machine = start();
+    machine.advance(0);
+    machine.setProperty(num.id, 51);
+    machine.setProperty(label.id, 'ok');
+    machine.advance(0.1);
+    expect(current(machine)).toBe(a);
+    machine.setProperty(mode.id, 'Option 2');
+    machine.advance(0.1);
+    expect(current(machine)).toBe(b);
+  });
+
+  it('setProperty ajusta el tipo y un Enum solo acepta sus opciones', () => {
+    const { num, mode, bool, trig, start } = bound();
+    const machine = start();
+    machine.setProperty(num.id, '7');
+    machine.setProperty(mode.id, 'no existe');
+    machine.setProperty(bool.id, 1);
+    machine.setProperty(trig.id, true);
+    expect(machine.getProperty(num.id)).toBe(7);
+    expect(machine.getProperty(mode.id)).toBe('Option 1');
+    expect(machine.getProperty(bool.id)).toBe(true);
+    expect(machine.getProperty(trig.id)).toBe(false);
+  });
+
+  it('un Trigger del View Model se consume como el de un Input: una vez por layer y frame, y se apaga al final del advance', () => {
+    const { f, trig, start } = bound();
+    const second = createLayer('click');
+    f.machine.layers.push(second);
+    const a = f.state('A', { x: 100 });
+    const b = f.state('B', { x: 200 });
+    f.connect(f.entry(), a);
+    f.connect(a, b, { conditions: [defaultPropertyCondition(trig)] });
+    f.connect(b, a, { conditions: [defaultPropertyCondition(trig)] });
+    const c = f.state('C', { rotation: 30 }, 'loop', second);
+    f.connect(f.entry(second), c, { conditions: [defaultPropertyCondition(trig)] }, second);
+    const machine = start();
+    machine.advance(0);
+    machine.fireProperty(trig.id);
+    expect(machine.getProperty(trig.id)).toBe(true);
+    machine.advance(0.016);
+    // Las dos layers lo usan en el mismo frame, pero A -> B -> A no: ya se gastó en la primera.
+    expect(machine.snapshot().layers.map((l) => l.stateId)).toEqual([b, c]);
+    expect(machine.getProperty(trig.id)).toBe(false);
+    machine.advance(0.016);
+    expect(current(machine)).toBe(b);
+  });
+
+  it('fireProperty no hace nada sobre una propiedad que no es Trigger', () => {
+    const { bool, start } = bound();
+    const machine = start();
+    machine.fireProperty(bool.id);
+    expect(machine.getProperty(bool.id)).toBe(false);
+  });
+
+  it('una condición con una propiedad ajena al View Model del artboard no se cumple', () => {
+    const { f, start } = bound();
+    const a = f.state('A', { x: 100 });
+    f.connect(f.entry(), a, { conditions: [{ id: 'x', propertyId: 'vmprop_otro', op: '==', value: true }] });
+    const machine = start();
+    machine.advance(0.1);
+    expect(current(machine)).toBe(f.entry());
+    const noData = new StateMachineInstance(f.artboard, f.machine);
+    noData.advance(0.1);
+    expect(current(noData)).toBe(f.entry());
+  });
+
+  it('View Model Change en los listeners: fijar, alternar, poner un número y disparar', () => {
+    const { f, bool, num, trig, start } = bound();
+    f.machine.listeners.push(
+      { id: 'enter', name: 'enter', targetId: f.shapeId, event: 'pointerEnter', actions: [{ id: 'a1', propertyId: bool.id, type: 'setProperty', value: true }] },
+      { id: 'exit', name: 'exit', targetId: f.shapeId, event: 'pointerExit', actions: [{ id: 'a2', propertyId: bool.id, type: 'setProperty', value: false }] },
+      {
+        id: 'down',
+        name: 'click trig',
+        targetId: f.shapeId,
+        event: 'pointerDown',
+        actions: [
+          { id: 'a3', propertyId: trig.id, type: 'fireProperty' },
+          { id: 'a4', propertyId: num.id, type: 'setProperty', value: 9 },
+        ],
+      },
+      { id: 'up', name: 'up', targetId: f.shapeId, event: 'pointerUp', actions: [{ id: 'a5', propertyId: bool.id, type: 'toggleProperty' }] },
+    );
+    const machine = start();
+    machine.advance(0);
+    expect(machine.pointer('move', [50, 50])).toEqual(['enter']);
+    expect(machine.getProperty(bool.id)).toBe(true);
+    expect(machine.pointer('down', [50, 50])).toEqual(['down']);
+    expect(machine.getProperty(trig.id)).toBe(true);
+    expect(machine.getProperty(num.id)).toBe(9);
+    machine.pointer('up', [50, 50]);
+    expect(machine.getProperty(bool.id)).toBe(false);
+    expect(machine.pointer('move', [300, 300])).toEqual(['exit']);
+    expect(machine.getProperty(bool.id)).toBe(false);
+  });
+
+  it('la foto incluye los valores de las propiedades (los Trigger, apagados tras el advance)', () => {
+    const { bool, num, label, mode, trig, start } = bound();
+    const machine = start();
+    machine.setProperty(num.id, 3);
+    machine.fireProperty(trig.id);
+    expect(machine.snapshot().properties).toEqual({ [bool.id]: false, [num.id]: 3, [label.id]: '', [mode.id]: 'Option 1', [trig.id]: true });
+    machine.advance(0.016);
+    expect(machine.snapshot().properties[trig.id]).toBe(false);
   });
 });

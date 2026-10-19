@@ -18,13 +18,15 @@ interface NumberFieldProps {
   max?: number;
   keyed?: boolean;
   title?: string;
+  /** Nombre accesible del campo cuando no tiene prefijo ni etiqueta propia. */
+  label?: string;
 }
 
 /**
  * Campo numérico: se escribe y se confirma con Enter o al salir; arrastrar el
  * prefijo en horizontal cambia el valor (un solo paso de deshacer).
  */
-export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, min, max, keyed, title }: NumberFieldProps) {
+export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, min, max, keyed, title, label }: NumberFieldProps) {
   const [text, setText] = useState(format(value, decimals));
   const inputRef = useRef<HTMLInputElement>(null);
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
@@ -59,6 +61,7 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
       {prefix && <span onPointerDown={startScrub}>{prefix}</span>}
       <input
         ref={inputRef}
+        aria-label={label}
         inputMode="decimal"
         value={text}
         onFocus={(event) => event.target.select()}

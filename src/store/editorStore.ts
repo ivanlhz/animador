@@ -18,7 +18,7 @@ import {
   removeNodeReferences,
   removeState,
 } from '../model/stateMachine';
-import { createAnimation, createArtboard, createDocument, createId, createShape } from '../model/factory';
+import { createAnimation, createArtboard, createDocument, createId, createShape, createViewModel } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
@@ -26,6 +26,7 @@ import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNo
 import type {
   AnimatableProperty,
   AnimDocument,
+  ConditionOperator,
   Animation,
   Artboard,
   Geometry,
@@ -35,21 +36,37 @@ import type {
   KeyframeValue,
   ListenerAction,
   ListenerActionDraft,
+  PropertyValue,
   SceneNode,
   StateMachine,
   StateMachineLayer,
   StateMachineListener,
   StateTransition,
   Transform,
-  TransitionCondition,
   Vec2,
+  ViewModel,
+  ViewModelProperty,
+  ViewModelPropertyType,
 } from '../model/types';
+import {
+  addProperty,
+  artboardDataContext,
+  createInstance,
+  createProperty,
+  defaultPropertyAction,
+  defaultPropertyCondition,
+  findProperty,
+  removeInstance,
+  removeProperty,
+  removeViewModel,
+  setEnumOptions,
+} from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
 
 export type EditorMode = 'design' | 'animate';
 export type ToolId = 'select' | 'translate' | 'rotate' | 'scale' | 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'pen' | 'artboard' | 'group';
-export type SidebarTab = 'hierarchy' | 'animations' | 'assets';
+export type SidebarTab = 'hierarchy' | 'data' | 'assets' | 'animations';
 export type DialogId = 'preview' | 'lottie' | 'shortcuts' | null;
 
 export interface Notice {
@@ -109,6 +126,16 @@ export interface EditorState {
 }
 
 type Listener = () => void;
+
+const PROPERTY_TYPE_NAMES: Record<ViewModelPropertyType, string> = { boolean: 'Boolean', number: 'Number', string: 'String', trigger: 'Trigger', enum: 'Enum' };
+
+/** Cambio de la fuente de una condición (propiedad del View Model o Input legacy), del operador o del valor. */
+export interface ConditionPatch {
+  propertyId?: string;
+  inputId?: string;
+  op?: ConditionOperator;
+  value?: PropertyValue;
+}
 
 /** Acción Input Change por defecto según el tipo del input. */
 function defaultAction(inputId: string, type: InputType): ListenerAction {
@@ -750,6 +777,18 @@ export class EditorStore {
     this.set({ selectedKeyIds: keyIds });
   }
 
+  /**
+   * Shift+clic en el Timeline. Una key suelta se añade o se quita. Un rombo de la
+   * fila resumen representa varias keys: solo las añade, para que recorrer todos
+   * los rombos con Shift no desmarque las que ya estaban.
+   */
+  extendKeySelection(keyIds: string[], source: 'key' | 'summary'): void {
+    const current = this.state.selectedKeyIds;
+    const allSelected = keyIds.every((id) => current.includes(id));
+    if (source === 'key' && allSelected) this.selectKeys(current.filter((id) => !keyIds.includes(id)));
+    else this.selectKeys([...new Set([...current, ...keyIds])]);
+  }
+
   moveSelectedKeys(delta: number, options?: { transient?: boolean }): void {
     const ids = new Set(this.state.selectedKeyIds);
     const animationId = this.state.activeAnimationId;
@@ -842,7 +881,7 @@ export class EditorStore {
 
   /** "+" de la lista Animations. Como en Rive, el Graph sustituye al Timeline. */
   addStateMachine(): string {
-    const machine = createStateMachine(`State Machine ${this.artboard.stateMachines.length + 1}`);
+    const machine = createStateMachine(`State Machine ${this.artboard.stateMachines.length + 1}`, this.artboard.animations[0]);
     this.updateArtboard((artboard) => artboard.stateMachines.push(machine));
     this.selectStateMachine(machine.id);
     return machine.id;
@@ -995,21 +1034,35 @@ export class EditorStore {
   }
 
   // Condiciones
-  addCondition(transitionId: string): void {
-    const input = this.stateMachine?.inputs[0];
-    if (!input) {
-      this.notify('Crea antes un input (Boolean, Number o Trigger) en el panel Inputs', 'error');
-      return;
-    }
-    this.updateTransitionDraft(transitionId, (transition) => transition.conditions.push(defaultCondition(input)));
+  /** Propiedades del View Model asignado al artboard activo (las que ven condiciones y acciones). */
+  get viewModelProperties(): ViewModelProperty[] {
+    return artboardDataContext(this.document, this.artboard)?.viewModel.properties ?? [];
   }
 
-  /** Cambiar el input reinicia operador y valor a los del tipo nuevo. */
-  updateCondition(transitionId: string, conditionId: string, patch: Partial<Omit<TransitionCondition, 'id'>>): void {
+  /** Como en Rive, la fuente por defecto es la primera propiedad del View Model; si no hay, el primer Input (legacy). */
+  addCondition(transitionId: string): void {
+    const property = this.viewModelProperties[0];
+    const input = this.stateMachine?.inputs[0];
+    if (!property && !input) {
+      this.notify('Crea antes una propiedad en Data (Add View Model Property) o un Input', 'error');
+      return;
+    }
+    this.updateTransitionDraft(transitionId, (transition) => transition.conditions.push(property ? defaultPropertyCondition(property) : defaultCondition(input!)));
+  }
+
+  /** Cambiar la fuente (propiedad o Input) reinicia operador y valor a los del tipo nuevo. */
+  updateCondition(transitionId: string, conditionId: string, patch: ConditionPatch): void {
+    const document = this.document;
     this.updateTransitionDraft(transitionId, (transition, machine) => {
       const index = transition.conditions.findIndex((c) => c.id === conditionId);
       if (index < 0) return false;
       const condition = transition.conditions[index];
+      if (patch.propertyId !== undefined && patch.propertyId !== condition.propertyId) {
+        const found = findProperty(document, patch.propertyId);
+        if (!found) return false;
+        transition.conditions[index] = { ...defaultPropertyCondition(found.property), id: conditionId };
+        return;
+      }
       if (patch.inputId !== undefined && patch.inputId !== condition.inputId) {
         const input = machine.inputs.find((i) => i.id === patch.inputId);
         if (!input) return false;
@@ -1058,14 +1111,26 @@ export class EditorStore {
   }
 
   // Listeners
-  /** Como en Rive: con un elemento seleccionado, "+" lo usa de target. */
-  addListener(): string {
+  /** Como en Rive: con un elemento seleccionado, "+" lo usa de target. Con machineId abre antes esa máquina. */
+  addListener(machineId?: string): string {
+    if (machineId && machineId !== this.state.activeStateMachineId) this.selectStateMachine(machineId);
     const machine = this.stateMachine;
     const targetId = this.state.selection[this.state.selection.length - 1] ?? null;
     const listener: StateMachineListener = { id: createId('listener'), name: `Listener ${(machine?.listeners.length ?? 0) + 1}`, targetId, event: 'pointerDown', actions: [] };
     this.updateMachine((draft) => draft.listeners.push(listener));
     this.selectGraph({ kind: 'listener', id: listener.id });
     return listener.id;
+  }
+
+  /** Clic en un listener (en Animations o junto al Graph): abre su máquina y lo lleva al Inspector. */
+  selectListener(machineId: string, listenerId: string): void {
+    if (machineId !== this.state.activeStateMachineId) this.selectStateMachine(machineId);
+    this.selectGraph({ kind: 'listener', id: listenerId });
+  }
+
+  deleteListener(machineId: string, listenerId: string): void {
+    this.selectListener(machineId, listenerId);
+    this.deleteGraphSelection();
   }
 
   updateListener(listenerId: string, patch: Partial<Pick<StateMachineListener, 'name' | 'targetId' | 'event'>>): void {
@@ -1086,13 +1151,23 @@ export class EditorStore {
     this.updateListener(listenerId, { targetId });
   }
 
-  addListenerAction(listenerId: string): void {
+  /**
+   * "+" del panel de acciones: View Model Change (por defecto si el View Model
+   * del artboard tiene propiedades) o Input Change (deprecated en Rive).
+   */
+  addListenerAction(listenerId: string, kind?: 'viewModel' | 'input'): void {
+    const property = this.viewModelProperties[0];
     const input = this.stateMachine?.inputs[0];
-    if (!input) {
+    const useProperty = kind === 'viewModel' || (kind === undefined && property !== undefined);
+    if (useProperty && !property) {
+      this.notify('Crea antes una propiedad en Data (Add View Model Property) para que la acción la cambie', 'error');
+      return;
+    }
+    if (!useProperty && !input) {
       this.notify('Crea antes un input para que la acción lo cambie', 'error');
       return;
     }
-    this.updateListenerDraft(listenerId, (listener) => listener.actions.push(defaultAction(input.id, input.type)));
+    this.updateListenerDraft(listenerId, (listener) => listener.actions.push(useProperty ? defaultPropertyAction(property!) : defaultAction(input!.id, input!.type)));
   }
 
   setListenerAction(listenerId: string, actionId: string, action: ListenerActionDraft): void {
@@ -1100,6 +1175,17 @@ export class EditorStore {
       const index = listener.actions.findIndex((a) => a.id === actionId);
       if (index < 0) return false;
       listener.actions[index] = { ...action, id: actionId } as ListenerAction;
+    });
+  }
+
+  /** Cambiar la propiedad de un View Model Change reinicia la acción a la de su tipo (Boolean = true, Trigger = fire...). */
+  setListenerActionProperty(listenerId: string, actionId: string, propertyId: string): void {
+    const property = findProperty(this.document, propertyId)?.property;
+    if (!property) return;
+    this.updateListenerDraft(listenerId, (listener) => {
+      const index = listener.actions.findIndex((a) => a.id === actionId);
+      if (index < 0) return false;
+      listener.actions[index] = { ...defaultPropertyAction(property), id: actionId };
     });
   }
 
@@ -1118,7 +1204,7 @@ export class EditorStore {
       return;
     }
     if (machine.id !== this.state.activeStateMachineId) this.selectStateMachine(machine.id);
-    this.smInstance = new StateMachineInstance(this.artboard, machine);
+    this.smInstance = new StateMachineInstance(this.artboard, machine, artboardDataContext(this.document, this.artboard));
     this.set({ playing: false, mode: 'animate' });
     this.publishPlayback(machine.id);
   }
@@ -1157,6 +1243,148 @@ export class EditorStore {
   private publishPlayback(machineId: string): void {
     const instance = this.smInstance!;
     this.set({ smPlayback: { machineId, snapshot: instance.snapshot(), pose: instance.pose() } });
+  }
+
+  // ---- Data Binding (panel Data) ----
+  private updateViewModel(viewModelId: string, recipe: (viewModel: ViewModel, draft: AnimDocument) => unknown, options?: { transient?: boolean }): void {
+    this.updateDocument((draft) => {
+      const viewModel = draft.viewModels.find((vm) => vm.id === viewModelId);
+      return viewModel ? recipe(viewModel, draft) : false;
+    }, options);
+  }
+
+  private viewModelOfProperty(propertyId: string): string | null {
+    return findProperty(this.document, propertyId)?.viewModel.id ?? null;
+  }
+
+  /** "+ > View Model" del panel Data. Un artboard sin View Model se queda con este, como el ViewModel1 de Rive. */
+  addViewModel(): string {
+    const viewModel = createViewModel(`ViewModel${this.document.viewModels.length + 1}`);
+    const artboardId = this.artboard.id;
+    this.updateDocument((draft) => {
+      draft.viewModels.push(viewModel);
+      const artboard = draft.artboards.find((a) => a.id === artboardId)!;
+      if (artboard.viewModelId !== null) return;
+      artboard.viewModelId = viewModel.id;
+      artboard.viewModelInstanceId = viewModel.instances[0].id;
+    });
+    return viewModel.id;
+  }
+
+  renameViewModel(viewModelId: string, name: string): void {
+    this.updateViewModel(viewModelId, (viewModel) => {
+      if (!name.trim()) return false;
+      viewModel.name = name.trim();
+    });
+  }
+
+  deleteViewModel(viewModelId: string): void {
+    this.updateDocument((draft) => removeViewModel(draft, viewModelId));
+  }
+
+  /** "Add View Model Property": nombre por tipo (Boolean 1, Trigger 2...) y su valor inicial en todas las instancias. */
+  addViewModelProperty(viewModelId: string, type: ViewModelPropertyType): string {
+    const existing = this.document.viewModels.find((vm) => vm.id === viewModelId)?.properties.filter((p) => p.type === type).length ?? 0;
+    const property = createProperty(type, `${PROPERTY_TYPE_NAMES[type]} ${existing + 1}`);
+    this.updateViewModel(viewModelId, (viewModel) => addProperty(viewModel, property));
+    return property.id;
+  }
+
+  renameViewModelProperty(propertyId: string, name: string): void {
+    const viewModelId = this.viewModelOfProperty(propertyId);
+    if (!viewModelId) return;
+    this.updateViewModel(viewModelId, (viewModel) => {
+      const property = viewModel.properties.find((p) => p.id === propertyId);
+      if (!property || !name.trim()) return false;
+      property.name = name.trim();
+    });
+  }
+
+  /** Borra la propiedad, sus valores y las condiciones y acciones que la usan. */
+  deleteViewModelProperty(propertyId: string): void {
+    this.updateDocument((draft) => removeProperty(draft, propertyId));
+  }
+
+  setEnumOptions(propertyId: string, options: string[]): void {
+    let valid = true;
+    this.updateDocument((draft) => (valid = setEnumOptions(draft, propertyId, options)));
+    if (!valid) this.notify('Un Enum necesita al menos una opción', 'error');
+  }
+
+  /**
+   * Valor de la propiedad en la instancia activa del artboard. Con la máquina en
+   * reproducción cambia el valor en vivo (como los Inputs) y no toca el documento.
+   */
+  setPropertyValue(propertyId: string, value: PropertyValue, options?: { transient?: boolean }): void {
+    if (this.smInstance) {
+      this.smInstance.setProperty(propertyId, value);
+      this.publishPlayback(this.smInstance.machine.id);
+      return;
+    }
+    const context = artboardDataContext(this.document, this.artboard);
+    const property = context?.viewModel.properties.find((p) => p.id === propertyId);
+    if (!context || !property || property.type === 'trigger') return;
+    const instanceId = context.instance.id;
+    this.updateViewModel(context.viewModel.id, (viewModel) => {
+      const instance = viewModel.instances.find((i) => i.id === instanceId)!;
+      instance.values[propertyId] = value;
+    }, options);
+  }
+
+  /** Fire del panel Data: solo tiene efecto con la máquina en reproducción. */
+  firePropertyTrigger(propertyId: string): void {
+    if (!this.smInstance) return;
+    this.smInstance.fireProperty(propertyId);
+    this.publishPlayback(this.smInstance.machine.id);
+  }
+
+  /** Instancia nueva con los valores iniciales; si el View Model es el del artboard, pasa a ser la activa. */
+  addViewModelInstance(viewModelId: string): string {
+    const viewModel = this.document.viewModels.find((vm) => vm.id === viewModelId);
+    if (!viewModel) return '';
+    const instance = createInstance(viewModel, `Instance ${viewModel.instances.length + 1}`);
+    const artboardId = this.artboard.id;
+    this.updateViewModel(viewModelId, (draftViewModel, draft) => {
+      draftViewModel.instances.push(instance);
+      const artboard = draft.artboards.find((a) => a.id === artboardId)!;
+      if (artboard.viewModelId === viewModelId) artboard.viewModelInstanceId = instance.id;
+    });
+    return instance.id;
+  }
+
+  renameViewModelInstance(instanceId: string, name: string): void {
+    this.updateDocument((draft) => {
+      const instance = draft.viewModels.flatMap((vm) => vm.instances).find((i) => i.id === instanceId);
+      if (!instance || !name.trim()) return false;
+      instance.name = name.trim();
+    });
+  }
+
+  deleteViewModelInstance(instanceId: string): void {
+    const viewModel = this.document.viewModels.find((vm) => vm.instances.some((i) => i.id === instanceId));
+    if (!viewModel) return;
+    if (viewModel.instances.length <= 1) {
+      this.notify('Un View Model necesita al menos una instancia', 'error');
+      return;
+    }
+    this.updateDocument((draft) => removeInstance(draft, viewModel.id, instanceId));
+  }
+
+  /** Model del Inspector del artboard: View Model asignado (con su primera instancia) o ninguno. */
+  assignViewModel(viewModelId: string | null): void {
+    const viewModel = this.document.viewModels.find((vm) => vm.id === viewModelId);
+    this.updateArtboard((artboard) => {
+      artboard.viewModelId = viewModel?.id ?? null;
+      artboard.viewModelInstanceId = viewModel?.instances[0].id ?? null;
+    });
+  }
+
+  selectViewModelInstance(instanceId: string): void {
+    this.updateArtboard((artboard, draft) => {
+      const viewModel = draft.viewModels.find((vm) => vm.id === artboard.viewModelId);
+      if (!viewModel?.instances.some((i) => i.id === instanceId) || artboard.viewModelInstanceId === instanceId) return false;
+      artboard.viewModelInstanceId = instanceId;
+    });
   }
 
   // ---- assets ----

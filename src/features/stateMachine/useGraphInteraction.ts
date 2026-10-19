@@ -1,16 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { canConnect } from '../../model/stateMachine';
 import type { StateMachineLayer, Vec2 } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { NODE_HEIGHT, NODE_WIDTH, placeMenu, type MenuPlacement } from './graphGeometry';
+import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, type HandleSpot, type MenuPlacement } from './graphGeometry';
 
 /** Tipo MIME con el que la lista de Animations arrastra una animación al Graph. */
 export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
 
-type Drag = { kind: 'move'; stateId: string; start: Vec2; origin: Vec2; moved: boolean } | { kind: 'connect'; fromId: string };
+type Drag = { kind: 'move'; stateId: string; start: Vec2; origin: Vec2; moved: boolean } | { kind: 'connect'; fromId: string; from: Vec2; moved: boolean };
 
+/** Flecha provisional mientras se arrastra desde un asa. */
 export interface ConnectDraft {
   fromId: string;
+  from: Vec2;
   to: Vec2;
+  /** Estado bajo el cursor y si la transición hasta él está permitida. */
+  targetId: string | null;
+  valid: boolean;
 }
 
 export interface GraphMenu {
@@ -24,13 +30,15 @@ const DRAG_THRESHOLD = 3;
 
 /**
  * Traduce el ratón en el Graph a acciones del store: arrastrar nodos (un solo
- * paso de deshacer), arrastrar desde el asa para crear una transición, soltar
- * una animación para crear un estado y el menú del clic derecho.
+ * paso de deshacer), el asa que aparece al acercarse al borde de un estado y la
+ * flecha provisional hasta el destino, soltar una animación para crear un
+ * estado, el menú del clic derecho y el botón + de la barra.
  */
 export function useGraphInteraction(layer: StateMachineLayer | null) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [connect, setConnect] = useState<ConnectDraft | null>(null);
+  const [handle, setHandle] = useState<HandleSpot | null>(null);
   const [menu, setMenu] = useState<GraphMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   /** null hasta medir el menú: se pinta oculto en el clic y luego se coloca dentro de la ventana. */
@@ -74,36 +82,46 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     return [clientX - rect.left, clientY - rect.top];
   };
 
-  const stateAt = (clientX: number, clientY: number): string | null => {
-    const element = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>('[data-state-id]');
-    return element?.dataset.stateId ?? null;
+  /** Exit no tiene salidas: nunca enseña asa. */
+  const withoutHandle = new Set(layer?.states.filter((s) => s.kind === 'exit').map((s) => s.id) ?? []);
+
+  const startConnect = (event: ReactPointerEvent<HTMLElement>, spot: HandleSpot) => {
+    event.stopPropagation();
+    setMenu(null);
+    canvasRef.current?.setPointerCapture(event.pointerId);
+    drag.current = { kind: 'connect', fromId: spot.stateId, from: spot.at, moved: false };
+    setConnect({ fromId: spot.stateId, from: spot.at, to: toCanvas(event.clientX, event.clientY), targetId: null, valid: false });
   };
 
   const onNodePointerDown = (event: ReactPointerEvent<HTMLElement>, stateId: string) => {
     if (event.button !== 0 || !layer) return;
     event.stopPropagation();
     setMenu(null);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    canvasRef.current?.setPointerCapture(event.pointerId);
     const state = layer.states.find((s) => s.id === stateId);
     if (!state) return;
     editorStore.selectGraph({ kind: 'state', id: stateId });
     drag.current = { kind: 'move', stateId, start: [event.clientX, event.clientY], origin: state.position, moved: false };
   };
 
-  const onHandlePointerDown = (event: ReactPointerEvent<HTMLElement>, stateId: string) => {
+  /** El asa (la que sigue al cursor o la fija del estado seleccionado) empieza una transición. */
+  const onHandlePointerDown = (event: ReactPointerEvent<HTMLElement>, spot: HandleSpot) => {
     if (event.button !== 0) return;
-    event.stopPropagation();
-    setMenu(null);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { kind: 'connect', fromId: stateId };
-    setConnect({ fromId: stateId, to: toCanvas(event.clientX, event.clientY) });
+    startConnect(event, spot);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const current = drag.current;
-    if (!current) return;
+    const point = toCanvas(event.clientX, event.clientY);
+    if (!current) {
+      setHandle(layer ? handleNear(layer.states, point, withoutHandle) : null);
+      return;
+    }
     if (current.kind === 'connect') {
-      setConnect({ fromId: current.fromId, to: toCanvas(event.clientX, event.clientY) });
+      current.moved = true;
+      const targetId = layer ? stateAtPoint(layer.states, point) : null;
+      const valid = targetId !== null && layer !== null && canConnect(layer, current.fromId, targetId);
+      setConnect({ fromId: current.fromId, from: current.from, to: point, targetId: targetId === current.fromId ? null : targetId, valid });
       return;
     }
     const dx = event.clientX - current.start[0];
@@ -119,30 +137,45 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const current = drag.current;
     drag.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (canvasRef.current?.hasPointerCapture(event.pointerId)) canvasRef.current.releasePointerCapture(event.pointerId);
     if (current?.kind === 'move' && current.moved) editorStore.endTransaction();
     if (current?.kind === 'connect') {
       setConnect(null);
-      const toId = stateAt(event.clientX, event.clientY);
-      if (toId) editorStore.connectStates(current.fromId, toId);
+      const toId = layer ? stateAtPoint(layer.states, toCanvas(event.clientX, event.clientY)) : null;
+      if (toId && toId !== current.fromId) editorStore.connectStates(current.fromId, toId);
+      else if (!current.moved) editorStore.selectGraph({ kind: 'state', id: current.fromId });
     }
   };
 
+  const onPointerLeave = () => {
+    if (!drag.current) setHandle(null);
+  };
+
+  /** Pulsar en el hueco junto a un estado, con el asa a la vista, también arrastra una transición. */
   const onBackgroundPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     setMenu(null);
+    if (handle) {
+      startConnect(event, handle);
+      return;
+    }
     editorStore.selectGraph(null);
   };
 
   const onContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
     event.preventDefault();
     const at = toCanvas(event.clientX, event.clientY);
-    setMenu({ at: [Math.round(at[0] - NODE_WIDTH / 2), Math.round(at[1] - NODE_HEIGHT / 2)], client: [event.clientX, event.clientY] });
+    setMenu({ at: [Math.max(0, Math.round(at[0] - NODE_WIDTH / 2)), Math.max(0, Math.round(at[1] - NODE_HEIGHT / 2))], client: [event.clientX, event.clientY] });
   };
 
   const addStateFromMenu = (animationId: string | null) => {
     if (menu) editorStore.addState(animationId, menu.at);
     setMenu(null);
+  };
+
+  /** Botón + de la barra del Graph: el estado va al primer hueco libre. */
+  const addStateInFreeSlot = (animationId: string | null) => {
+    if (layer) editorStore.addState(animationId, freeStatePosition(layer.states.map((s) => s.position)));
   };
 
   const onDragOver = (event: DragEvent<HTMLElement>) => {
@@ -163,11 +196,14 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     canvasRef,
     menuRef,
     connect,
+    /** Asa que sigue al cursor; durante el arrastre se queda donde empezó. */
+    handle: connect ? null : handle,
     menu,
     menuPlacement,
     addStateFromMenu,
+    addStateInFreeSlot,
     onNodePointerDown,
     onHandlePointerDown,
-    canvasHandlers: { onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerDown: onBackgroundPointerDown, onContextMenu, onDragOver, onDrop },
+    canvasHandlers: { onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onPointerDown: onBackgroundPointerDown, onContextMenu, onDragOver, onDrop },
   };
 }

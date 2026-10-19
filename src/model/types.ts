@@ -195,6 +195,9 @@ export interface Artboard {
   children: SceneNode[];
   animations: Animation[];
   stateMachines: StateMachine[];
+  /** View Model asignado (Model en el Inspector de Rive) y su instancia activa; null = sin datos. */
+  viewModelId: string | null;
+  viewModelInstanceId: string | null;
 }
 
 // ---- State Machine (vocabulario y semántica del runtime de Rive) ----
@@ -209,13 +212,21 @@ export type InputValue = boolean | number;
 
 export type ConditionOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
 
-/** Boolean: == / != contra true o false. Number: los seis operadores. Trigger: sin op ni value. */
-export interface TransitionCondition {
+/**
+ * Fuente de la condición: una propiedad del View Model del artboard (Data Binding,
+ * lo actual en Rive) o un Input de la máquina (legacy).
+ */
+export type ConditionSource = { propertyId: string; inputId?: undefined } | { inputId: string; propertyId?: undefined };
+
+/**
+ * Boolean, String y Enum: == / != contra un valor. Number: los seis operadores.
+ * Trigger: sin op ni value.
+ */
+export type TransitionCondition = ConditionSource & {
   id: string;
-  inputId: string;
   op?: ConditionOperator;
-  value?: InputValue;
-}
+  value?: PropertyValue;
+};
 
 /** Duración o exit time: en ms o en % de la animación del estado origen. */
 export interface TimeAmount {
@@ -265,12 +276,20 @@ export interface StateMachineLayer {
 export const LISTENER_EVENTS = ['pointerEnter', 'pointerExit', 'pointerDown', 'pointerUp', 'click'] as const;
 export type ListenerEvent = (typeof LISTENER_EVENTS)[number];
 
-/** Input Change de Rive: Boolean (true, false o toggle), Number (valor fijo) o Trigger (fire). */
-export type ListenerAction =
+/** Input Change de Rive (deprecated): Boolean (true, false o toggle), Number (valor fijo) o Trigger (fire). */
+export type InputChangeAction =
   | { id: string; inputId: string; type: 'setBoolean'; value: boolean }
   | { id: string; inputId: string; type: 'toggleBoolean' }
   | { id: string; inputId: string; type: 'setNumber'; value: number }
   | { id: string; inputId: string; type: 'fireTrigger' };
+
+/** View Model Change de Rive: fija el valor de una propiedad, alterna un Boolean o dispara un Trigger. */
+export type ViewModelChangeAction =
+  | { id: string; propertyId: string; type: 'setProperty'; value: PropertyValue }
+  | { id: string; propertyId: string; type: 'toggleProperty' }
+  | { id: string; propertyId: string; type: 'fireProperty' };
+
+export type ListenerAction = InputChangeAction | ViewModelChangeAction;
 
 /** Una acción sin id (lo conserva quien la sustituye). */
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -294,8 +313,37 @@ export interface StateMachine {
   listeners: StateMachineListener[];
 }
 
+// ---- Data Binding (View Models de Rive) ----
+
+export const VIEW_MODEL_PROPERTY_TYPES = ['boolean', 'number', 'string', 'trigger', 'enum'] as const;
+export type ViewModelPropertyType = (typeof VIEW_MODEL_PROPERTY_TYPES)[number];
+
+/** Enum lleva sus opciones dentro (en Rive los enums se definen aparte y la propiedad los referencia). */
+export type ViewModelProperty =
+  | { id: string; name: string; type: 'boolean' | 'number' | 'string' | 'trigger' }
+  | { id: string; name: string; type: 'enum'; options: string[] };
+
+export type PropertyValue = boolean | number | string;
+
+/** Valores de un View Model: uno por propiedad, salvo los Trigger, que no guardan valor. */
+export interface ViewModelInstance {
+  id: string;
+  name: string;
+  values: Record<string, PropertyValue>;
+}
+
+/** Plano de datos: las propiedades y sus instancias (cada una con sus valores). */
+export interface ViewModel {
+  id: string;
+  name: string;
+  properties: ViewModelProperty[];
+  instances: ViewModelInstance[];
+}
+
 export interface AnimDocument {
   version: 1;
+  /** View Models del archivo; cada artboard elige uno y una de sus instancias. */
+  viewModels: ViewModel[];
   artboards: Artboard[];
   /** Interpolación que reciben las keys nuevas (Linear, como en Rive). */
   defaultInterpolation: Interpolation;

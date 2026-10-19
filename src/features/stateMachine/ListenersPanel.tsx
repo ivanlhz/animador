@@ -4,28 +4,33 @@ import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor
 import { LABELS, LISTENER_EVENT_LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
 
-export function ListenersPanel({ machine }: { machine: StateMachine }) {
+/**
+ * Listeners de una máquina con su "+". Se usa en el panel lateral del Graph y
+ * desplegado bajo la State Machine en Animations (el icono junto a ella, como en Rive).
+ */
+export function ListenerList({ machine }: { machine: StateMachine }) {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.graphSelection);
+  const activeMachineId = useEditor((s) => s.activeStateMachineId);
 
   return (
-    <div className="panel panel--flush sm-side">
+    <div className="sm-listeners" data-machine-id={machine.id}>
       <div className="panel__toolbar">
-        <button className="btn" title={LABELS.addListener.hint} onClick={() => editorStore.addListener()}>
+        <button className="btn" title={LABELS.addListener.hint} onClick={() => editorStore.addListener(machine.id)}>
           {LABELS.addListener.text}
         </button>
       </div>
       {machine.listeners.length === 0 && <p className="empty">Sin listeners. Selecciona una capa en Hierarchy o en el Stage y pulsa + Listener.</p>}
       {machine.listeners.map((listener) => {
         const target = listener.targetId ? findNode(artboard, listener.targetId) : null;
-        const selected = selection?.kind === 'listener' && selection.id === listener.id;
+        const selected = activeMachineId === machine.id && selection?.kind === 'listener' && selection.id === listener.id;
         return (
           <div
             key={listener.id}
             className={`list-row ${selected ? 'list-row--selected' : ''}`}
             data-listener-id={listener.id}
-            onClick={() => editorStore.selectGraph({ kind: 'listener', id: listener.id })}
-            title="Clic para editarlo en el Inspector"
+            onClick={() => editorStore.selectListener(machine.id, listener.id)}
+            title="Clic para editarlo: Target y Listen to en el Inspector, acciones bajo el Graph"
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="list-row__name">{listener.name}</div>
@@ -39,8 +44,7 @@ export function ListenersPanel({ machine }: { machine: StateMachine }) {
               aria-label={`Borrar ${listener.name}`}
               onClick={(event) => {
                 event.stopPropagation();
-                editorStore.selectGraph({ kind: 'listener', id: listener.id });
-                editorStore.deleteGraphSelection();
+                editorStore.deleteListener(machine.id, listener.id);
               }}
             >
               <Icon name="trash" size={13} />
@@ -48,6 +52,14 @@ export function ListenersPanel({ machine }: { machine: StateMachine }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export function ListenersPanel({ machine }: { machine: StateMachine }) {
+  return (
+    <div className="panel panel--flush sm-side">
+      <ListenerList machine={machine} />
     </div>
   );
 }

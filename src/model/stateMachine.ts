@@ -2,6 +2,7 @@
 import { createId } from './factory';
 import { findNode } from './tree';
 import type {
+  Animation,
   AnimationLayerState,
   Artboard,
   ConditionOperator,
@@ -14,13 +15,15 @@ import type {
   StateTransition,
   TransitionCondition,
   Vec2,
+  ViewModelPropertyType,
 } from './types';
 
 export const ALL_OPERATORS: ConditionOperator[] = ['==', '!=', '>', '>=', '<', '<='];
 
-export function operatorsFor(type: InputType): ConditionOperator[] {
+/** Number admite los seis; Boolean, String y Enum solo == y !=; Trigger ninguno. */
+export function operatorsFor(type: InputType | ViewModelPropertyType): ConditionOperator[] {
   if (type === 'trigger') return [];
-  return type === 'boolean' ? ['==', '!='] : ALL_OPERATORS;
+  return type === 'number' ? ALL_OPERATORS : ['==', '!='];
 }
 
 export function createLayer(name: string): StateMachineLayer {
@@ -36,8 +39,18 @@ export function createLayer(name: string): StateMachineLayer {
   };
 }
 
-export function createStateMachine(name: string): StateMachine {
-  return { id: createId('sm'), name, layers: [createLayer('Layer 1')], inputs: [], listeners: [] };
+/** Posición del estado que Rive une a Entry al crear la máquina: a la derecha de Entry. */
+const START_STATE_POSITION: Vec2 = [260, 60];
+
+/** Con `startAnimation`, como en Rive, la máquina nace con esa animación unida a Entry. */
+export function createStateMachine(name: string, startAnimation?: Animation): StateMachine {
+  const layer = createLayer('Layer 1');
+  if (startAnimation) {
+    const state = createAnimationState(startAnimation.id, startAnimation.name, START_STATE_POSITION);
+    layer.states.push(state);
+    addTransition(layer, fixedState(layer, 'entry').id, state.id);
+  }
+  return { id: createId('sm'), name, layers: [layer], inputs: [], listeners: [] };
 }
 
 export function createAnimationState(animationId: string | null, name: string, position: Vec2): AnimationLayerState {
@@ -120,7 +133,7 @@ export function removeInput(machine: StateMachine, inputId: string): void {
   for (const layer of machine.layers) {
     for (const transition of layer.transitions) transition.conditions = transition.conditions.filter((c) => c.inputId !== inputId);
   }
-  for (const listener of machine.listeners) listener.actions = listener.actions.filter((a) => a.inputId !== inputId);
+  for (const listener of machine.listeners) listener.actions = listener.actions.filter((a) => !('inputId' in a) || a.inputId !== inputId);
 }
 
 export function removeAnimationReferences(artboard: Artboard, animationId: string): void {

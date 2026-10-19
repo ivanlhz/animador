@@ -6,6 +6,8 @@
 // - Mientras dura una mezcla no se buscan transiciones salvo que la que mezcla tenga
 //   Allow Exit During Transition. Un trigger que ya usó una layer no vuelve a valer
 //   en esa layer el mismo frame, y todos se apagan al final del advance.
+// - Las condiciones leen un Input (legacy) o una propiedad del View Model del
+//   artboard (Data Binding); los Trigger de las dos clases se consumen igual.
 // - La pose persiste entre frames (como el artboard mutable de Rive): Exit deja la
 //   última pose y lo que solo animaba el estado origen conserva su último valor.
 // - Una transición con duración guarda los valores del momento en que empieza
@@ -14,14 +16,17 @@
 import { hitTestNode } from '../geometry/hitTest';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { walkNodes } from '../model/tree';
+import { coerceValue, propertyValue } from '../model/viewModel';
 import type {
   AnimatableProperty,
   Animation,
   Artboard,
+  InputType,
   InputValue,
   KeyframeValue,
   LayerState,
   ListenerAction,
+  PropertyValue,
   SceneNode,
   StateMachine,
   StateMachineLayer,
@@ -29,6 +34,10 @@ import type {
   TimeAmount,
   TransitionCondition,
   Vec2,
+  ViewModel,
+  ViewModelInstance,
+  ViewModelProperty,
+  ViewModelPropertyType,
 } from '../model/types';
 import { easeProgress } from './easing';
 import { cloneNode, evaluateTrack, frameAtTime, interpolateValue, playbackRange } from './evaluate';
@@ -81,6 +90,21 @@ export interface LayerSnapshot {
 export interface StateMachineSnapshot {
   layers: LayerSnapshot[];
   inputs: Record<string, InputValue>;
+  /** Valores de las propiedades del View Model (un Trigger vale true solo hasta el final del advance). */
+  properties: Record<string, PropertyValue>;
+}
+
+/** View Model del artboard y la instancia de la que la máquina toma los valores al arrancar. */
+export interface DataContext {
+  viewModel: ViewModel;
+  instance: ViewModelInstance;
+}
+
+/** Lo que lee una condición: el input o la propiedad, con su tipo y su valor actual. */
+interface ConditionSourceValue {
+  id: string;
+  type: InputType | ViewModelPropertyType;
+  value: PropertyValue | undefined;
 }
 
 export type PointerKind = 'move' | 'down' | 'up' | 'leave';
@@ -101,6 +125,8 @@ export class StateMachineInstance {
   private readonly designNodes = new Map<string, SceneNode>();
   private readonly animations: Map<string, Animation>;
   private readonly values = new Map<string, InputValue>();
+  private readonly properties = new Map<string, ViewModelProperty>();
+  private readonly propertyValues = new Map<string, PropertyValue>();
   private readonly layers: LayerRun[];
   /** Valores que la máquina ha escrito: nodeId -> propiedad -> valor. */
   private readonly overrides = new Map<string, Map<AnimatableProperty, KeyframeValue>>();
@@ -111,10 +137,15 @@ export class StateMachineInstance {
   constructor(
     private readonly artboard: Artboard,
     readonly machine: StateMachine,
+    data: DataContext | null = null,
   ) {
     walkNodes(artboard.children, (node) => this.designNodes.set(node.id, node));
     this.animations = new Map(artboard.animations.map((a) => [a.id, a]));
     for (const input of machine.inputs) this.values.set(input.id, input.type === 'trigger' ? false : input.defaultValue);
+    for (const property of data?.viewModel.properties ?? []) {
+      this.properties.set(property.id, property);
+      this.propertyValues.set(property.id, property.type === 'trigger' ? false : propertyValue(property, data!.instance)!);
+    }
     this.layers = machine.layers.map((layer) => ({
       layer,
       current: this.makeRun(layer.states.find((s) => s.kind === 'entry') ?? null),
@@ -142,11 +173,36 @@ export class StateMachineInstance {
     if (this.machine.inputs.find((i) => i.id === inputId)?.type === 'trigger') this.values.set(inputId, true);
   }
 
-  conditionHolds(condition: TransitionCondition, used: ReadonlySet<string> = new Set()): boolean {
+  // ---- propiedades del View Model ----
+  getProperty(propertyId: string): PropertyValue | undefined {
+    return this.propertyValues.get(propertyId);
+  }
+
+  /** Cambia el valor ajustándolo al tipo de la propiedad. Un Trigger se dispara con fireProperty. */
+  setProperty(propertyId: string, value: unknown): void {
+    const property = this.properties.get(propertyId);
+    if (!property || property.type === 'trigger') return;
+    this.propertyValues.set(propertyId, coerceValue(property, value)!);
+  }
+
+  fireProperty(propertyId: string): void {
+    if (this.properties.get(propertyId)?.type === 'trigger') this.propertyValues.set(propertyId, true);
+  }
+
+  private conditionSource(condition: TransitionCondition): ConditionSourceValue | null {
+    if (condition.propertyId !== undefined) {
+      const property = this.properties.get(condition.propertyId);
+      return property ? { id: property.id, type: property.type, value: this.propertyValues.get(property.id) } : null;
+    }
     const input = this.machine.inputs.find((i) => i.id === condition.inputId);
-    if (!input) return false;
-    const value = this.values.get(input.id);
-    if (input.type === 'trigger') return value === true && !used.has(input.id);
+    return input ? { id: input.id, type: input.type, value: this.values.get(input.id) } : null;
+  }
+
+  conditionHolds(condition: TransitionCondition, used: ReadonlySet<string> = new Set()): boolean {
+    const source = this.conditionSource(condition);
+    if (!source) return false;
+    const value = source.value;
+    if (source.type === 'trigger') return value === true && !used.has(source.id);
     const expected = condition.value;
     switch (condition.op) {
       case '==':
@@ -177,6 +233,7 @@ export class StateMachineInstance {
       for (let i = 0; i < MAX_ITERATIONS && this.updateState(run); i++);
     }
     for (const input of this.machine.inputs) if (input.type === 'trigger') this.values.set(input.id, false);
+    for (const property of this.properties.values()) if (property.type === 'trigger') this.propertyValues.set(property.id, false);
     this.apply();
   }
 
@@ -226,7 +283,8 @@ export class StateMachineInstance {
     const transition = run.layer.transitions.find((t) => t.fromId === source.state.id && t.toId !== run.current?.state.id && this.allowed(t, source, run));
     if (!transition) return false;
     for (const condition of transition.conditions) {
-      if (this.machine.inputs.find((i) => i.id === condition.inputId)?.type === 'trigger') run.usedTriggers.add(condition.inputId);
+      const source = this.conditionSource(condition);
+      if (source?.type === 'trigger') run.usedTriggers.add(source.id);
     }
     run.from = run.current;
     run.mixFrom = run.mix;
@@ -329,6 +387,7 @@ export class StateMachineInstance {
         time: run.current?.played ?? 0,
       })),
       inputs: Object.fromEntries(this.values),
+      properties: Object.fromEntries(this.propertyValues),
     };
   }
 
@@ -379,6 +438,15 @@ export class StateMachineInstance {
         break;
       case 'fireTrigger':
         this.fireTrigger(action.inputId);
+        break;
+      case 'setProperty':
+        this.setProperty(action.propertyId, action.value);
+        break;
+      case 'toggleProperty':
+        this.setProperty(action.propertyId, !this.propertyValues.get(action.propertyId));
+        break;
+      case 'fireProperty':
+        this.fireProperty(action.propertyId);
         break;
     }
   }

@@ -1,7 +1,21 @@
 // Formato de proyecto .anim.json y autoguardado en localStorage.
 import { operatorsFor } from '../model/stateMachine';
 import { findNode } from '../model/tree';
-import { LISTENER_EVENTS, type AnimDocument, type Animation, type Artboard, type ConditionOperator, type InputType, type LayerState, type ListenerAction, type SceneNode, type StateMachine } from '../model/types';
+import {
+  LISTENER_EVENTS,
+  VIEW_MODEL_PROPERTY_TYPES,
+  type AnimDocument,
+  type Animation,
+  type Artboard,
+  type ConditionOperator,
+  type InputChangeAction,
+  type InputType,
+  type LayerState,
+  type SceneNode,
+  type StateMachine,
+  type ViewModel,
+  type ViewModelProperty,
+} from '../model/types';
 
 export const PROJECT_FORMAT = 'animador';
 export const PROJECT_EXTENSION = '.anim.json';
@@ -50,22 +64,49 @@ function assertAnimation(animation: unknown, path: string): asserts animation is
 
 const isTimeAmount = (value: unknown) => isObject(value) && isNumber(value.value) && value.value >= 0 && (value.unit === 'ms' || value.unit === 'percent');
 
-function assertCondition(condition: unknown, inputs: Map<string, InputType>, path: string): void {
+/** Lo que una condición o una acción puede referenciar: inputs de la máquina y propiedades de los View Models. */
+interface Sources {
+  inputs: Map<string, InputType>;
+  properties: Map<string, ViewModelProperty>;
+}
+
+/** El valor encaja con el tipo (un Enum, además, con sus opciones). */
+function fitsType(type: InputType | ViewModelProperty['type'], value: unknown, property?: ViewModelProperty): boolean {
+  switch (type) {
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'number':
+      return isNumber(value);
+    case 'string':
+      return typeof value === 'string';
+    case 'enum':
+      return typeof value === 'string' && property?.type === 'enum' && property.options.includes(value);
+    case 'trigger':
+      return value === undefined;
+  }
+}
+
+function assertCondition(condition: unknown, sources: Sources, path: string): void {
   const fail = () => {
     throw new Error(`Condición no válida en ${path}`);
   };
-  if (!isObject(condition) || typeof condition.id !== 'string' || typeof condition.inputId !== 'string') return fail();
-  const type = inputs.get(condition.inputId);
+  if (!isObject(condition) || typeof condition.id !== 'string') return fail();
+  const byInput = typeof condition.inputId === 'string';
+  const byProperty = typeof condition.propertyId === 'string';
+  // Una sola fuente: o propiedad del View Model o input.
+  if (byInput === byProperty || (!byInput && condition.inputId !== undefined) || (!byProperty && condition.propertyId !== undefined)) return fail();
+  const property = byProperty ? sources.properties.get(condition.propertyId as string) : undefined;
+  const type = byInput ? sources.inputs.get(condition.inputId as string) : property?.type;
   if (!type) return fail();
   if (type === 'trigger') {
     if (condition.op !== undefined || condition.value !== undefined) fail();
     return;
   }
   if (!operatorsFor(type).includes(condition.op as ConditionOperator)) fail();
-  if (type === 'boolean' ? typeof condition.value !== 'boolean' : !isNumber(condition.value)) fail();
+  if (!fitsType(type, condition.value, property)) fail();
 }
 
-function assertLayer(layer: unknown, inputs: Map<string, InputType>, animationIds: Set<string>, path: string): void {
+function assertLayer(layer: unknown, sources: Sources, animationIds: Set<string>, path: string): void {
   if (!isObject(layer) || typeof layer.id !== 'string' || typeof layer.name !== 'string' || !Array.isArray(layer.states) || !Array.isArray(layer.transitions)) {
     throw new Error(`Layer no válida en ${path}`);
   }
@@ -99,13 +140,30 @@ function assertLayer(layer: unknown, inputs: Map<string, InputType>, animationId
       isObject(transition.interpolation) &&
       Array.isArray(transition.conditions);
     if (!valid) throw new Error(`Transición no válida en ${at}`);
-    (transition.conditions as unknown[]).forEach((condition, j) => assertCondition(condition, inputs, `${at}.conditions[${j}]`));
+    (transition.conditions as unknown[]).forEach((condition, j) => assertCondition(condition, sources, `${at}.conditions[${j}]`));
   });
 }
 
-const ACTION_INPUT: Record<ListenerAction['type'], InputType> = { setBoolean: 'boolean', toggleBoolean: 'boolean', setNumber: 'number', fireTrigger: 'trigger' };
+const ACTION_INPUT: Record<InputChangeAction['type'], InputType> = { setBoolean: 'boolean', toggleBoolean: 'boolean', setNumber: 'number', fireTrigger: 'trigger' };
 
-function assertListener(listener: unknown, inputs: Map<string, InputType>, artboard: Artboard, path: string): void {
+function validAction(action: unknown, sources: Sources): boolean {
+  if (!isObject(action) || typeof action.id !== 'string') return false;
+  if (typeof action.propertyId === 'string') {
+    const property = sources.properties.get(action.propertyId);
+    if (!property || action.inputId !== undefined) return false;
+    if (action.type === 'setProperty') return property.type !== 'trigger' && fitsType(property.type, action.value, property);
+    if (action.type === 'toggleProperty') return property.type === 'boolean';
+    return action.type === 'fireProperty' && property.type === 'trigger';
+  }
+  if (typeof action.inputId !== 'string') return false;
+  const expected = ACTION_INPUT[action.type as InputChangeAction['type']];
+  if (!expected || sources.inputs.get(action.inputId) !== expected) return false;
+  if (action.type === 'setBoolean') return typeof action.value === 'boolean';
+  if (action.type === 'setNumber') return isNumber(action.value);
+  return true;
+}
+
+function assertListener(listener: unknown, sources: Sources, artboard: Artboard, path: string): void {
   const valid =
     isObject(listener) &&
     typeof listener.id === 'string' &&
@@ -113,18 +171,11 @@ function assertListener(listener: unknown, inputs: Map<string, InputType>, artbo
     (listener.targetId === null || (typeof listener.targetId === 'string' && findNode(artboard, listener.targetId) !== null)) &&
     (LISTENER_EVENTS as readonly unknown[]).includes(listener.event) &&
     Array.isArray(listener.actions) &&
-    listener.actions.every((action) => {
-      if (!isObject(action) || typeof action.id !== 'string' || typeof action.inputId !== 'string') return false;
-      const expected = ACTION_INPUT[action.type as ListenerAction['type']];
-      if (!expected || inputs.get(action.inputId) !== expected) return false;
-      if (action.type === 'setBoolean') return typeof action.value === 'boolean';
-      if (action.type === 'setNumber') return isNumber(action.value);
-      return true;
-    });
+    listener.actions.every((action) => validAction(action, sources));
   if (!valid) throw new Error(`Listener no válido en ${path}`);
 }
 
-function assertStateMachine(machine: unknown, artboard: Artboard, path: string): asserts machine is StateMachine {
+function assertStateMachine(machine: unknown, artboard: Artboard, properties: Map<string, ViewModelProperty>, path: string): asserts machine is StateMachine {
   if (!isObject(machine) || typeof machine.id !== 'string' || typeof machine.name !== 'string' || !Array.isArray(machine.layers) || !Array.isArray(machine.inputs) || !Array.isArray(machine.listeners)) {
     throw new Error(`State Machine no válida en ${path}`);
   }
@@ -139,11 +190,32 @@ function assertStateMachine(machine: unknown, artboard: Artboard, path: string):
     inputs.set(input.id as string, input.type as InputType);
   });
   const animationIds = new Set(artboard.animations.map((a) => a.id));
-  machine.layers.forEach((layer, i) => assertLayer(layer, inputs, animationIds, `${path}.layers[${i}]`));
-  machine.listeners.forEach((listener, i) => assertListener(listener, inputs, artboard, `${path}.listeners[${i}]`));
+  const sources = { inputs, properties };
+  machine.layers.forEach((layer, i) => assertLayer(layer, sources, animationIds, `${path}.layers[${i}]`));
+  machine.listeners.forEach((listener, i) => assertListener(listener, sources, artboard, `${path}.listeners[${i}]`));
 }
 
-function assertArtboard(artboard: unknown, path: string): asserts artboard is Artboard {
+function assertViewModel(viewModel: unknown, path: string): asserts viewModel is ViewModel {
+  const fail = () => {
+    throw new Error(`View Model no válido en ${path}`);
+  };
+  if (!isObject(viewModel) || typeof viewModel.id !== 'string' || typeof viewModel.name !== 'string' || !Array.isArray(viewModel.properties) || !Array.isArray(viewModel.instances)) return fail();
+  if (viewModel.instances.length === 0) return fail();
+  for (const property of viewModel.properties) {
+    if (!isObject(property) || typeof property.id !== 'string' || typeof property.name !== 'string' || !(VIEW_MODEL_PROPERTY_TYPES as readonly unknown[]).includes(property.type)) return fail();
+    if (property.type === 'enum' && (!Array.isArray(property.options) || property.options.length === 0 || !property.options.every((o) => typeof o === 'string'))) return fail();
+  }
+  const properties = new Map((viewModel.properties as ViewModelProperty[]).map((p) => [p.id, p]));
+  for (const instance of viewModel.instances) {
+    if (!isObject(instance) || typeof instance.id !== 'string' || typeof instance.name !== 'string' || !isObject(instance.values)) return fail();
+    for (const [propertyId, value] of Object.entries(instance.values)) {
+      const property = properties.get(propertyId);
+      if (!property || property.type === 'trigger' || !fitsType(property.type, value, property)) return fail();
+    }
+  }
+}
+
+function assertArtboard(artboard: unknown, viewModels: ViewModel[], path: string): asserts artboard is Artboard {
   if (!isObject(artboard) || typeof artboard.id !== 'string' || !isNumber(artboard.width) || !isNumber(artboard.height)) {
     throw new Error(`Artboard no válido en ${path}`);
   }
@@ -151,11 +223,18 @@ function assertArtboard(artboard: unknown, path: string): asserts artboard is Ar
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
+  // Archivos anteriores a la fase 2c no tienen View Model asignado.
+  artboard.viewModelId ??= null;
+  artboard.viewModelInstanceId ??= null;
+  const viewModel = viewModels.find((vm) => vm.id === artboard.viewModelId);
+  const instanceValid = artboard.viewModelInstanceId === null || viewModel?.instances.some((i) => i.id === artboard.viewModelInstanceId);
+  if ((artboard.viewModelId !== null && !viewModel) || !instanceValid) throw new Error(`View Model del artboard no válido en ${path}`);
   // Archivos anteriores a la fase 2 no tienen State Machines.
   artboard.stateMachines ??= [];
   if (!Array.isArray(artboard.stateMachines)) throw new Error(`Artboard incompleto en ${path}`);
   const complete = artboard as unknown as Artboard;
-  artboard.stateMachines.forEach((machine, i) => assertStateMachine(machine, complete, `${path}.stateMachines[${i}]`));
+  const properties = new Map(viewModels.flatMap((vm) => vm.properties.map((p) => [p.id, p] as const)));
+  artboard.stateMachines.forEach((machine, i) => assertStateMachine(machine, complete, properties, `${path}.stateMachines[${i}]`));
 }
 
 /** Lee un .anim.json y valida su estructura. Lanza un Error con mensaje legible. */
@@ -172,7 +251,12 @@ export function parseProject(text: string): AnimDocument {
   if (!isObject(document) || !Array.isArray(document.artboards) || document.artboards.length === 0) {
     throw new Error('El proyecto no tiene artboards');
   }
-  document.artboards.forEach((artboard, i) => assertArtboard(artboard, `artboards[${i}]`));
+  // Archivos anteriores a la fase 2c no tienen View Models.
+  document.viewModels ??= [];
+  if (!Array.isArray(document.viewModels)) throw new Error('View Models no válidos');
+  document.viewModels.forEach((viewModel, i) => assertViewModel(viewModel, `viewModels[${i}]`));
+  const viewModels = document.viewModels as ViewModel[];
+  document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, `artboards[${i}]`));
   const parsed = document as unknown as AnimDocument;
   return { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
 }

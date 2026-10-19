@@ -4,19 +4,20 @@ import { operatorsFor } from '../../model/stateMachine';
 import {
   LISTENER_EVENTS,
   type ConditionOperator,
-  type ListenerAction,
-  type ListenerActionDraft,
   type ListenerEvent,
   type SceneNode,
   type StateMachine,
   type StateMachineLayer,
-  type StateMachineListener,
   type StateTransition,
   type TimeAmount,
+  type TransitionCondition,
 } from '../../model/types';
-import { editorStore, useActiveArtboard, useActiveLayer, useActiveStateMachine, useEditor } from '../../store/useEditor';
+import { findProperty } from '../../model/viewModel';
+import type { ConditionPatch } from '../../store/editorStore';
+import { editorStore, useActiveArtboard, useActiveLayer, useActiveStateMachine, useEditor, useViewModelProperties } from '../../store/useEditor';
 import { LABELS, LISTENER_EVENT_LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
+import { PropertyValueField } from '../data/PropertyValueField';
 import { FieldRow, NameField, NumberField, Segmented } from '../inspector/fields';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -39,7 +40,7 @@ const stateName = (layer: StateMachineLayer, stateId: string) => {
 function TimeAmountField({ amount, onChange, label }: { amount: TimeAmount; onChange: (amount: TimeAmount) => void; label: string }) {
   return (
     <div className="sm-amount">
-      <NumberField value={amount.value} decimals={0} min={0} title={label} onChange={(value, transient) => !transient && onChange({ ...amount, value: Math.max(0, Math.round(value)) })} />
+      <NumberField value={amount.value} decimals={0} min={0} title={label} label={label} onChange={(value, transient) => !transient && onChange({ ...amount, value: Math.max(0, Math.round(value)) })} />
       <Segmented<TimeAmount['unit']>
         value={amount.unit}
         options={[
@@ -86,7 +87,7 @@ function StateInspector({ layer, stateId }: { layer: StateMachineLayer; stateId:
       </Section>
       {state.kind !== 'exit' && (
         <Section title="Transitions" hint="Salidas de este estado. Arriba = más prioridad">
-          {outgoing.length === 0 && <p className="empty">Arrastra desde el asa del estado hasta otro para crear una.</p>}
+          {outgoing.length === 0 && <p className="empty">Acerca el cursor al borde del estado y arrastra el círculo que aparece hasta otro estado.</p>}
           {outgoing.map((transition, index) => (
             <div key={transition.id} className="list-row sm-transition-row" onClick={() => editorStore.selectGraph({ kind: 'transition', id: transition.id })} title="Clic para editarla">
               <span className="list-row__name" style={{ flex: 1 }}>
@@ -132,28 +133,60 @@ function StateInspector({ layer, stateId }: { layer: StateMachineLayer; stateId:
   );
 }
 
+/** Valor de la fuente codificado para el desplegable: "p:<propiedad>" o "i:<input>". */
+const sourceKey = (condition: TransitionCondition) => (condition.propertyId !== undefined ? `p:${condition.propertyId}` : `i:${condition.inputId}`);
+
 function ConditionRow({ machine, transition, conditionId }: { machine: StateMachine; transition: StateTransition; conditionId: string }) {
+  const properties = useViewModelProperties();
+  const document = useEditor((s) => s.history.present);
   const condition = transition.conditions.find((c) => c.id === conditionId)!;
-  const input = machine.inputs.find((i) => i.id === condition.inputId);
-  const update = (patch: Parameters<typeof editorStore.updateCondition>[2]) => editorStore.updateCondition(transition.id, condition.id, patch);
+  const property = condition.propertyId !== undefined ? findProperty(document, condition.propertyId)?.property : undefined;
+  const input = condition.inputId !== undefined ? machine.inputs.find((i) => i.id === condition.inputId) : undefined;
+  const type = property?.type ?? input?.type;
+  const update = (patch: ConditionPatch) => editorStore.updateCondition(transition.id, condition.id, patch);
+  // Una propiedad de otro View Model (se cambió el del artboard) sigue en la lista para que se vea qué falla.
+  const foreign = property && !properties.some((p) => p.id === property.id);
   return (
     <div className="sm-condition" data-condition-id={condition.id}>
-      <select className="select" aria-label="Input de la condición" value={condition.inputId} onChange={(event) => update({ inputId: event.target.value })}>
-        {machine.inputs.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
+      <select
+        className="select"
+        aria-label="Source"
+        value={sourceKey(condition)}
+        onChange={(event) => {
+          const [kind, id] = [event.target.value.slice(0, 1), event.target.value.slice(2)];
+          update(kind === 'p' ? { propertyId: id } : { inputId: id });
+        }}
+      >
+        {(properties.length > 0 || foreign) && (
+          <optgroup label="View Model">
+            {properties.map((item) => (
+              <option key={item.id} value={`p:${item.id}`}>
+                {item.name}
+              </option>
+            ))}
+            {foreign && <option value={`p:${property.id}`}>{`${property.name} (otro View Model)`}</option>}
+          </optgroup>
+        )}
+        {machine.inputs.length > 0 && (
+          <optgroup label="Inputs (legacy)">
+            {machine.inputs.map((item) => (
+              <option key={item.id} value={`i:${item.id}`}>
+                {`${item.name} (input)`}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
-      {input && input.type !== 'trigger' && (
+      {type && type !== 'trigger' && (
         <select className="select" aria-label="Operador" value={condition.op} onChange={(event) => update({ op: event.target.value as ConditionOperator })}>
-          {operatorsFor(input.type).map((op) => (
+          {operatorsFor(type).map((op) => (
             <option key={op} value={op}>
               {op}
             </option>
           ))}
         </select>
       )}
+      {property && property.type !== 'trigger' && <PropertyValueField property={property} value={condition.value} label="Valor" onChange={(value, transient) => !transient && update({ value })} />}
       {input?.type === 'boolean' && (
         <select className="select" aria-label="Valor" value={String(condition.value)} onChange={(event) => update({ value: event.target.value === 'true' })}>
           <option value="true">true</option>
@@ -161,7 +194,7 @@ function ConditionRow({ machine, transition, conditionId }: { machine: StateMach
         </select>
       )}
       {input?.type === 'number' && <NumberField value={Number(condition.value)} decimals={2} onChange={(value, transient) => !transient && update({ value })} />}
-      {input?.type === 'trigger' && <span className="sm-condition__trigger">se dispara</span>}
+      {type === 'trigger' && <span className="sm-condition__trigger">se dispara</span>}
       <button className="tree__toggle sm-icon-action" title="Quitar la condición" aria-label="Quitar la condición" onClick={() => editorStore.removeCondition(transition.id, condition.id)}>
         <Icon name="trash" size={13} />
       </button>
@@ -219,7 +252,7 @@ function TransitionInspector({ machine, layer, transitionId }: { machine: StateM
         <FieldRow label={LABELS.transitionInterpolation}>
           <select
             className="select"
-            aria-label="Interpolación de la transición"
+            aria-label="Interpolation"
             value={easing}
             onChange={(event) => {
               const preset = EASING_PRESETS.find((p) => p.id === event.target.value);
@@ -245,57 +278,6 @@ function TransitionInspector({ machine, layer, transitionId }: { machine: StateM
         </button>
       </Section>
     </>
-  );
-}
-
-type ActionKind = 'true' | 'false' | 'toggle' | 'number' | 'fire';
-
-const KIND_LABELS: Record<ActionKind, string> = { true: '= true', false: '= false', toggle: 'Toggle', number: '= valor', fire: 'Fire' };
-
-function actionKind(action: ListenerAction): ActionKind {
-  if (action.type === 'setBoolean') return action.value ? 'true' : 'false';
-  if (action.type === 'toggleBoolean') return 'toggle';
-  return action.type === 'setNumber' ? 'number' : 'fire';
-}
-
-function actionFor(inputId: string, kind: ActionKind, number = 0): ListenerActionDraft {
-  if (kind === 'true' || kind === 'false') return { inputId, type: 'setBoolean', value: kind === 'true' };
-  if (kind === 'toggle') return { inputId, type: 'toggleBoolean' };
-  return kind === 'number' ? { inputId, type: 'setNumber', value: number } : { inputId, type: 'fireTrigger' };
-}
-
-function ActionRow({ machine, listener, action }: { machine: StateMachine; listener: StateMachineListener; action: ListenerAction }) {
-  const set = (draft: ListenerActionDraft) => editorStore.setListenerAction(listener.id, action.id, draft);
-  const kindsFor = (inputId: string): ActionKind[] => {
-    const type = machine.inputs.find((i) => i.id === inputId)?.type;
-    return type === 'boolean' ? ['true', 'false', 'toggle'] : type === 'number' ? ['number'] : ['fire'];
-  };
-  return (
-    <div className="sm-condition" data-action-id={action.id}>
-      <select className="select" aria-label="Input que cambia" value={action.inputId} onChange={(event) => set(actionFor(event.target.value, kindsFor(event.target.value)[0]))}>
-        {machine.inputs.map((input) => (
-          <option key={input.id} value={input.id}>
-            {input.name}
-          </option>
-        ))}
-      </select>
-      {kindsFor(action.inputId).length > 1 ? (
-        <select className="select" aria-label="Cambio" value={actionKind(action)} onChange={(event) => set(actionFor(action.inputId, event.target.value as ActionKind))}>
-          {kindsFor(action.inputId).map((kind) => (
-            <option key={kind} value={kind}>
-              {KIND_LABELS[kind]}
-            </option>
-          ))}
-        </select>
-      ) : action.type === 'setNumber' ? (
-        <NumberField value={action.value} decimals={2} onChange={(value, transient) => !transient && set(actionFor(action.inputId, 'number', value))} />
-      ) : (
-        <span className="sm-condition__trigger">Fire</span>
-      )}
-      <button className="tree__toggle sm-icon-action" title="Quitar la acción" aria-label="Quitar la acción" onClick={() => editorStore.removeListenerAction(listener.id, action.id)}>
-        <Icon name="trash" size={13} />
-      </button>
-    </div>
   );
 }
 
@@ -340,13 +322,9 @@ function ListenerInspector({ machine, listenerId }: { machine: StateMachine; lis
         </FieldRow>
       </Section>
       <Section title={LABELS.actions.text} hint={LABELS.actions.hint}>
-        {listener.actions.length === 0 && <p className="empty">Sin acciones. + Input Change cambia un input al dispararse.</p>}
-        {listener.actions.map((action) => (
-          <ActionRow key={action.id} machine={machine} listener={listener} action={action} />
-        ))}
-        <button className="btn" onClick={() => editorStore.addListenerAction(listener.id)}>
-          + Input Change
-        </button>
+        <p className="empty">
+          {listener.actions.length} {listener.actions.length === 1 ? 'acción' : 'acciones'}. Se editan en el panel bajo el Graph, como en Rive.
+        </p>
       </Section>
       <Section title="Delete">
         <button className="btn" onClick={() => editorStore.deleteGraphSelection()}>

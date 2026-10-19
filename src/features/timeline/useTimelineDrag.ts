@@ -27,12 +27,12 @@ export function useTimelineDrag(pixelsPerFrame: number) {
   };
 
   /** keyIds: las keys que representa el rombo pulsado (una, o todas las del frame en la fila resumen). */
-  const onKeyPointerDown = (event: ReactPointerEvent<HTMLElement>, keyIds: string[]) => {
+  const onKeyPointerDown = (event: ReactPointerEvent<HTMLElement>, keyIds: string[], source: 'key' | 'summary') => {
     event.stopPropagation();
     const current = editorStore.getState().selectedKeyIds;
     const alreadySelected = keyIds.every((id) => current.includes(id));
     if (event.shiftKey) {
-      editorStore.selectKeys(alreadySelected ? current.filter((id) => !keyIds.includes(id)) : [...new Set([...current, ...keyIds])]);
+      editorStore.extendKeySelection(keyIds, source);
       return;
     }
     if (!alreadySelected) editorStore.selectKeys(keyIds);

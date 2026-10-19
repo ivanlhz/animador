@@ -76,7 +76,7 @@ export function InputsPanel({ machine }: { machine: StateMachine }) {
           )}
         </div>
       </div>
-      {machine.inputs.length === 0 && <p className="empty">Sin inputs. Créalos con + Input y úsalos en las condiciones y en los listeners.</p>}
+      {machine.inputs.length === 0 && <p className="empty">Sin inputs. Rive los marca como legacy: para lo nuevo usa la pestaña Data (View Models). + Input sigue sirviendo para los tutoriales antiguos.</p>}
       {machine.inputs.map((input) => (
         <div key={input.id} className="list-row sm-input" data-input-name={input.name}>
           <span className={`sm-input__type sm-input__type--${input.type}`} title={TYPES.find((t) => t.type === input.type)!.label}>

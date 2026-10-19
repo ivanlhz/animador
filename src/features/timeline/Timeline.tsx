@@ -178,7 +178,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
                         className={`keyframe keyframe--summary ${selected ? 'keyframe--selected' : ''}`}
                         style={{ left: x(f) }}
                         title={`Frame ${f}: todas las keys de ${row.node.name}`}
-                        onPointerDown={(e) => onKeyPointerDown(e, ids)}
+                        onPointerDown={(e) => onKeyPointerDown(e, ids, 'summary')}
                       />
                     );
                   })}
@@ -203,7 +203,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
                           style={{ left: x(key.frame) }}
                           title={`Frame ${key.frame} · ${key.interpolation.type === 'cubic' ? 'Cubic' : key.interpolation.type === 'hold' ? 'Hold' : 'Linear'}`}
                           data-keyframe={key.id}
-                          onPointerDown={(e) => onKeyPointerDown(e, [key.id])}
+                          onPointerDown={(e) => onKeyPointerDown(e, [key.id], 'key')}
                         />
                       ))}
                       <div className="timeline__playhead" style={{ left: x(frame) }} />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createDocument, createShape } from '../model/factory';
 import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
+import { addProperty, createInstance, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../model/viewModel';
 import { parseProject, readAutosave, serializeProject, writeAutosave } from './projectFile';
 
 function sampleDocument() {
@@ -114,5 +115,96 @@ describe('State Machines en el .anim.json', () => {
     const badEvent = JSON.parse(serializeProject(documentWithMachine()));
     badEvent.document.artboards[0].stateMachines[0].listeners[0].event = 'hover';
     expect(() => parseProject(JSON.stringify(badEvent))).toThrow('Listener no válido');
+  });
+});
+
+describe('Data Binding en el .anim.json', () => {
+  function documentWithViewModel() {
+    const document = sampleDocument();
+    const artboard = document.artboards[0];
+    const viewModel = document.viewModels[0];
+    const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
+    const trig = addProperty(viewModel, createProperty('trigger', 'trig'));
+    const mode = addProperty(viewModel, createProperty('enum', 'mode'));
+    addProperty(viewModel, createProperty('string', 'label'));
+    addProperty(viewModel, createProperty('number', 'level'));
+    viewModel.instances.push(createInstance(viewModel, 'Instance 2'));
+    const machine = createStateMachine('SM');
+    const layer = machine.layers[0];
+    const state = createAnimationState(null, 'Idle', [200, 60]);
+    layer.states.push(state);
+    const transition = addTransition(layer, fixedState(layer, 'entry').id, state.id)!;
+    transition.conditions.push(defaultPropertyCondition(bool), defaultPropertyCondition(trig), defaultPropertyCondition(mode));
+    machine.listeners.push({
+      id: 'l1',
+      name: 'enter',
+      targetId: artboard.children[0].id,
+      event: 'pointerEnter',
+      actions: [defaultPropertyAction(bool), { id: 'a2', propertyId: bool.id, type: 'toggleProperty' }, defaultPropertyAction(trig)],
+    });
+    artboard.stateMachines.push(machine);
+    return document;
+  }
+  type RawMachine = { layers: { transitions: { conditions: Record<string, unknown>[] }[] }[]; listeners: { actions: Record<string, unknown>[] }[] };
+  const machineOf = (data: { document: { artboards: { stateMachines: RawMachine[] }[] } }) => data.document.artboards[0].stateMachines[0];
+
+  it('ida y vuelta sin pérdida: View Models, instancias, asignación, condiciones y View Model Change', () => {
+    const document = documentWithViewModel();
+    expect(parseProject(serializeProject(document))).toEqual(document);
+  });
+
+  it('un archivo anterior sin viewModels ni viewModelId abre con la lista vacía y el artboard sin View Model', () => {
+    const old = JSON.parse(serializeProject(sampleDocument()));
+    delete old.document.viewModels;
+    delete old.document.artboards[0].viewModelId;
+    delete old.document.artboards[0].viewModelInstanceId;
+    const parsed = parseProject(JSON.stringify(old));
+    expect(parsed.viewModels).toEqual([]);
+    expect(parsed.artboards[0].viewModelId).toBeNull();
+    expect(parsed.artboards[0].viewModelInstanceId).toBeNull();
+  });
+
+  it('rechaza propiedades de tipo desconocido, Enum sin opciones y valores de instancia del tipo equivocado', () => {
+    const badType = JSON.parse(serializeProject(documentWithViewModel()));
+    badType.document.viewModels[0].properties[0].type = 'color';
+    expect(() => parseProject(JSON.stringify(badType))).toThrow('View Model no válido');
+    const noOptions = JSON.parse(serializeProject(documentWithViewModel()));
+    noOptions.document.viewModels[0].properties[2].options = [];
+    expect(() => parseProject(JSON.stringify(noOptions))).toThrow('View Model no válido');
+    const badValue = JSON.parse(serializeProject(documentWithViewModel()));
+    const viewModel = badValue.document.viewModels[0];
+    viewModel.instances[0].values[viewModel.properties[0].id] = 'sí';
+    expect(() => parseProject(JSON.stringify(badValue))).toThrow('View Model no válido');
+  });
+
+  it('rechaza un artboard con un View Model o una instancia que no existen', () => {
+    const missing = JSON.parse(serializeProject(documentWithViewModel()));
+    missing.document.artboards[0].viewModelId = 'nada';
+    expect(() => parseProject(JSON.stringify(missing))).toThrow('View Model del artboard no válido');
+    const foreign = JSON.parse(serializeProject(documentWithViewModel()));
+    foreign.document.artboards[0].viewModelInstanceId = 'ajena';
+    expect(() => parseProject(JSON.stringify(foreign))).toThrow('View Model del artboard no válido');
+  });
+
+  it('rechaza condiciones con una propiedad desconocida, con un operador que el tipo no admite o con las dos fuentes', () => {
+    const unknown = JSON.parse(serializeProject(documentWithViewModel()));
+    machineOf(unknown).layers[0].transitions[0].conditions[0].propertyId = 'nada';
+    expect(() => parseProject(JSON.stringify(unknown))).toThrow('Condición no válida');
+    const operator = JSON.parse(serializeProject(documentWithViewModel()));
+    machineOf(operator).layers[0].transitions[0].conditions[2].op = '>';
+    expect(() => parseProject(JSON.stringify(operator))).toThrow('Condición no válida');
+    const both = JSON.parse(serializeProject(documentWithViewModel()));
+    machineOf(both).layers[0].transitions[0].conditions[0].inputId = 'input_x';
+    expect(() => parseProject(JSON.stringify(both))).toThrow('Condición no válida');
+  });
+
+  it('rechaza View Model Change que no encaja con el tipo de la propiedad', () => {
+    const toggleTrigger = JSON.parse(serializeProject(documentWithViewModel()));
+    const actions = machineOf(toggleTrigger).listeners[0].actions;
+    actions[1].propertyId = actions[2].propertyId;
+    expect(() => parseProject(JSON.stringify(toggleTrigger))).toThrow('Listener no válido');
+    const wrongValue = JSON.parse(serializeProject(documentWithViewModel()));
+    machineOf(wrongValue).listeners[0].actions[0].value = 3;
+    expect(() => parseProject(JSON.stringify(wrongValue))).toThrow('Listener no válido');
   });
 });

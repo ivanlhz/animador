@@ -44,10 +44,15 @@ const center = async (locator) => {
   const box = await locator.boundingBox();
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
-/** Arrastra con el ratón desde el asa del estado `from` hasta el centro del estado `to`. */
+/**
+ * Como en Rive: acerca el cursor al borde derecho del estado `from` hasta que sale
+ * el círculo y lo arrastra hasta el centro del estado `to`.
+ */
 const connect = async (from, to) => {
-  await node(from).hover();
-  const handle = await center(node(from).locator('.sm-node__handle'));
+  const box = await node(from).boundingBox();
+  await page.mouse.move(box.x + box.width + 30, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width + 10, box.y + box.height / 2, { steps: 3 });
+  const handle = await center(graph.locator('.sm-graph__handle'));
   const target = await center(node(to));
   await page.mouse.move(handle.x, handle.y);
   await page.mouse.down();
@@ -84,10 +89,11 @@ check('El ejemplo abre con Idle, Hover, Press y la State Machine Botón en Anima
 // ---------- 2. Crear una State Machine por la interfaz ----------
 await page.getByRole('button', { name: '+ State Machine' }).click();
 check('+ State Machine abre el Graph en lugar del Timeline', (await graph.count()) === 1 && (await page.locator('.timeline__ruler').count()) === 0);
-check('La máquina nueva tiene Entry, Any State y Exit', (await graph.locator('.sm-node').count()) === 3 && (await node('Entry').count()) === 1 && (await node('Any State').count()) === 1 && (await node('Exit').count()) === 1);
+check('La máquina nueva tiene Entry, Any State, Exit e Idle (la primera animación) unida a Entry, como en Rive', (await graph.locator('.sm-node').count()) === 4 && (await node('Entry').count()) === 1 && (await node('Any State').count()) === 1 && (await node('Exit').count()) === 1 && (await edges('Entry', 'Idle')) === 1);
 check('La fila nueva aparece seleccionada en la lista', (await page.locator('.list-row--selected .list-row__name').textContent()) === 'State Machine 2');
 
 // Input Boolean renombrado a "hover"
+await page.getByRole('tab', { name: 'Inputs (legacy)' }).click();
 await page.getByRole('button', { name: '+ Input' }).click();
 await page.getByRole('menuitem', { name: /^Boolean/ }).click();
 await page.locator('.sm-input .sm-input__name').first().dblclick();
@@ -95,10 +101,10 @@ await page.getByLabel('Nombre del input').fill('hover');
 await page.getByLabel('Nombre del input').press('Enter');
 check('+ Input > Boolean crea un input y se renombra con doble clic', (await page.locator('.sm-input[data-input-name="hover"]').count()) === 1);
 
-// Estado Idle arrastrando la animación al Graph
+// Estado Press arrastrando la animación al Graph
 const graphBox = await graph.boundingBox();
-await page.locator('.list-row[data-kind="animation"]', { hasText: 'Idle' }).dragTo(graph, { targetPosition: { x: 330, y: 80 } });
-check('Arrastrar Idle de la lista al Graph crea el estado', (await node('Idle').count()) === 1);
+await page.locator('.list-row[data-kind="animation"]', { hasText: 'Press' }).dragTo(graph, { targetPosition: { x: 330, y: 200 } });
+check('Arrastrar Press de la lista al Graph crea el estado', (await node('Press').count()) === 1);
 
 // Estado Hover con clic derecho en el Graph
 await page.mouse.click(graphBox.x + 500, graphBox.y + 80, { button: 'right' });
@@ -115,15 +121,13 @@ const after = await node('Hover').boundingBox();
 check('Los nodos se arrastran', Math.abs(after.x - before.x - 30) < 2 && Math.abs(after.y - before.y - 30) < 2, `${Math.round(after.x - before.x)}, ${Math.round(after.y - before.y)}`);
 
 // Transiciones arrastrando desde el asa
-await connect('Entry', 'Idle');
-check('Asa de Entry hasta Idle crea la transición', (await edges('Entry', 'Idle')) === 1);
 await connect('Idle', 'Hover');
 check('Asa de Idle hasta Hover crea la transición y el Inspector la muestra', (await edges('Idle', 'Hover')) === 1 && (await page.locator('.sm-transition-title').textContent()).includes('Idle → Hover'));
 await page.getByRole('button', { name: '+ Condition' }).click();
-const conditionInput = await page.getByLabel('Input de la condición').inputValue();
+const conditionInput = await page.getByLabel('Source', { exact: true }).inputValue();
 const conditionOp = await page.getByLabel('Operador', { exact: true }).inputValue();
 const conditionValue = await page.getByLabel('Valor', { exact: true }).inputValue();
-check('+ Condition añade hover == true', conditionOp === '==' && conditionValue === 'true' && conditionInput.length > 0, `${conditionOp} ${conditionValue}`);
+check('+ Condition añade hover == true (el archivo antiguo no tiene View Model: usa el Input)', conditionOp === '==' && conditionValue === 'true' && conditionInput.startsWith('i:'), `${conditionInput} ${conditionOp} ${conditionValue}`);
 const duration = page.locator('.inspector .field-row', { hasText: 'Duration' }).locator('input').first();
 await duration.fill('200');
 await duration.press('Enter');
@@ -131,7 +135,7 @@ check('La duración de la transición se edita en el Inspector', (await duration
 
 // Contador con dos transiciones entre los mismos estados
 await connect('Idle', 'Hover');
-check('Una segunda transición Idle → Hover muestra el contador 2', (await graph.locator('.sm-edge__count text').first().textContent()) === '2');
+check('Una segunda transición Idle → Hover muestra el contador 2', (await graph.locator('.sm-edge__count').first().textContent()) === '2');
 await page.keyboard.press('Delete');
 check('Supr borra la transición seleccionada y el contador desaparece', (await graph.locator('.sm-edge__count').count()) === 0 && (await edges('Idle', 'Hover')) === 1);
 await connect('Hover', 'Entry');
@@ -158,7 +162,8 @@ await page.getByRole('button', { name: '+ Listener' }).click();
 const targetText = await page.getByLabel('Target del listener').evaluate((el) => el.options[el.selectedIndex].text.trim());
 check('+ Listener usa la capa seleccionada en Hierarchy como target', targetText === 'Botón', targetText);
 await page.getByLabel('Evento del listener').selectOption('pointerEnter');
-await page.getByRole('button', { name: '+ Input Change' }).click();
+await page.getByRole('button', { name: 'Añadir acción' }).click();
+await page.getByRole('menuitem', { name: /^Input Change/ }).click();
 check('La acción del listener pone hover a true', (await page.getByLabel('Cambio', { exact: true }).inputValue()) === 'true');
 await page.screenshot({ path: path.join(OUT, '26-sm-listener.png') });
 

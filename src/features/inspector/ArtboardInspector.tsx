@@ -10,6 +10,8 @@ export function ArtboardInspector() {
   const artboard = useActiveArtboard();
   const defaultInterpolation = useEditor((s) => s.history.present.defaultInterpolation);
   const artboardCount = useEditor((s) => s.history.present.artboards.length);
+  const viewModels = useEditor((s) => s.history.present.viewModels);
+  const assigned = viewModels.find((vm) => vm.id === artboard.viewModelId);
   const update = (recipe: Parameters<typeof editorStore.updateActiveArtboard>[0], transient = false) => editorStore.updateActiveArtboard(recipe, { transient });
   const currentPreset = EASING_PRESETS.find((p) => JSON.stringify(p.interpolation) === JSON.stringify(defaultInterpolation))?.id ?? 'custom';
 
@@ -60,6 +62,27 @@ export function ArtboardInspector() {
         <FieldRow label={LABELS.background}>
           <ColorField value={artboard.background} onChange={(color, t) => update((a) => (a.background = color), t)} />
         </FieldRow>
+        <FieldRow label={LABELS.viewModel}>
+          <select className="select" aria-label="View Model del artboard" value={artboard.viewModelId ?? ''} onChange={(event) => editorStore.assignViewModel(event.target.value || null)}>
+            <option value="">Ninguno</option>
+            {viewModels.map((viewModel) => (
+              <option key={viewModel.id} value={viewModel.id}>
+                {viewModel.name}
+              </option>
+            ))}
+          </select>
+        </FieldRow>
+        {assigned && (
+          <FieldRow label={LABELS.viewModelInstance}>
+            <select className="select" aria-label="Instancia del artboard" value={artboard.viewModelInstanceId ?? assigned.instances[0].id} onChange={(event) => editorStore.selectViewModelInstance(event.target.value)}>
+              {assigned.instances.map((instance) => (
+                <option key={instance.id} value={instance.id}>
+                  {instance.name}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+        )}
         <button className="btn" style={{ marginTop: 6 }} onClick={() => editorStore.requestFrameSelection()}>
           Encuadrar (F)
         </button>

@@ -1,0 +1,240 @@
+{
+  "artboard": "Spike",
+  "size": [
+    400,
+    300
+  ],
+  "background": [
+    0.9,
+    0.9,
+    0.9,
+    1
+  ],
+  "shape": {
+    "name": "Rect",
+    "color": [
+      0,
+      0.2,
+      1,
+      1
+    ],
+    "y": 150,
+    "width": 120,
+    "height": 80
+  },
+  "animations": [
+    "Idle",
+    "Hover"
+  ],
+  "stateMachine": "Button",
+  "inputs": [
+    {
+      "name": "hover",
+      "type": "boolean"
+    }
+  ],
+  "animationSamples": [
+    {
+      "animation": "Idle",
+      "seconds": 0,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.1,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.25,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.5,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.6,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.75,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 0.9,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Idle",
+      "seconds": 1,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.1,
+      "x": 103.94448945277112,
+      "opacity": 0.93
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.25,
+      "x": 125.83238011375755,
+      "opacity": 0.825
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.5,
+      "x": 200,
+      "opacity": 0.65
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.6,
+      "x": 233.62322605592163,
+      "opacity": 0.5800000000000001
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.75,
+      "x": 274.1676198862424,
+      "opacity": 0.4750000000000001
+    },
+    {
+      "animation": "Hover",
+      "seconds": 0.9,
+      "x": 296.0555105472289,
+      "opacity": 0.37
+    },
+    {
+      "animation": "Hover",
+      "seconds": 1,
+      "x": 300,
+      "opacity": 0.3
+    }
+  ],
+  "inputTrace": [
+    {
+      "op": "advance",
+      "seconds": 0,
+      "state": "Idle",
+      "hover": false,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "op": "set",
+      "value": true
+    },
+    {
+      "op": "advance",
+      "seconds": 0,
+      "state": "Hover",
+      "hover": true,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "op": "advance",
+      "seconds": 0.25,
+      "state": "Hover",
+      "hover": true,
+      "x": 125.83238011375755,
+      "opacity": 0.825
+    },
+    {
+      "op": "advance",
+      "seconds": 0.25,
+      "state": "Hover",
+      "hover": true,
+      "x": 200,
+      "opacity": 0.65
+    },
+    {
+      "op": "advance",
+      "seconds": 0.25,
+      "state": "Hover",
+      "hover": true,
+      "x": 274.1676198862424,
+      "opacity": 0.4750000000000001
+    },
+    {
+      "op": "set",
+      "value": false
+    },
+    {
+      "op": "advance",
+      "seconds": 0.1,
+      "state": "Idle",
+      "hover": false,
+      "x": 100,
+      "opacity": 1
+    }
+  ],
+  "pointerTrace": [
+    {
+      "op": "advance",
+      "seconds": 0,
+      "state": "Idle",
+      "hover": false,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "op": "pointerMove",
+      "point": [
+        100,
+        150
+      ]
+    },
+    {
+      "op": "advance",
+      "seconds": 0,
+      "state": "Hover",
+      "hover": true,
+      "x": 100,
+      "opacity": 1
+    },
+    {
+      "op": "advance",
+      "seconds": 0.5,
+      "state": "Hover",
+      "hover": true,
+      "x": 200,
+      "opacity": 0.65
+    },
+    {
+      "op": "pointerMove",
+      "point": [
+        380,
+        20
+      ]
+    },
+    {
+      "op": "advance",
+      "seconds": 0.1,
+      "state": "Idle",
+      "hover": false,
+      "x": 100,
+      "opacity": 1
+    }
+  ]
+}
