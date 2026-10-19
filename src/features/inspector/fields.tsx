@@ -26,9 +26,10 @@ interface NumberFieldProps {
  */
 export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, min, max, keyed, title }: NumberFieldProps) {
   const [text, setText] = useState(format(value, decimals));
-  const focused = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
   useEffect(() => {
-    if (!focused.current) setText(format(value, decimals));
+    if (document.activeElement !== inputRef.current) setText(format(value, decimals));
   }, [value, decimals]);
 
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
@@ -57,16 +58,11 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
     <label className={`number-field ${keyed ? 'number-field--keyed' : ''}`} title={title}>
       {prefix && <span onPointerDown={startScrub}>{prefix}</span>}
       <input
+        ref={inputRef}
         inputMode="decimal"
         value={text}
-        onFocus={(event) => {
-          focused.current = true;
-          event.target.select();
-        }}
-        onBlur={() => {
-          focused.current = false;
-          commit();
-        }}
+        onFocus={(event) => event.target.select()}
+        onBlur={commit}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') (event.target as HTMLInputElement).blur();

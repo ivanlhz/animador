@@ -138,6 +138,17 @@ await page.keyboard.press('Backspace');
 const afterDelete = await page.locator('.keyframe:not(.keyframe--summary)').count();
 check('Backspace borra la key seleccionada', afterDelete === beforeDelete - 1, `${beforeDelete} -> ${afterDelete}`);
 
+// Con el foco en un checkbox del Timeline los atajos siguen funcionando
+const showOnly = page.locator('.timeline label.checkbox', { hasText: 'Show Only Selected' }).locator('input');
+await showOnly.click();
+const frameBefore = Number(await current.inputValue());
+await page.keyboard.press('Period');
+// El campo se actualiza en un efecto, un render después del playhead: se espera hasta 1 s.
+await page.waitForFunction((expected) => document.querySelector('.timeline__control input')?.value === String(expected), frameBefore + 1, { timeout: 1000 }).catch(() => {});
+const frameAfter = Number(await current.inputValue());
+check('Con el foco en Show Only Selected, "." avanza el playhead', frameAfter === frameBefore + 1, `${frameBefore} -> ${frameAfter}`);
+await showOnly.click();
+
 // Herramienta Artboard (A)
 await page.keyboard.press('Tab');
 await page.keyboard.press('KeyA');
