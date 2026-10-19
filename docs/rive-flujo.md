@@ -5,7 +5,7 @@ Fecha: 2026-10-19. Marcas: [OK] = confirmado en doc oficial (URL al final de cad
 ## 1. Disposición de la interfaz
 Áreas del editor [OK] (https://rive.app/docs/editor/interface-overview/overview.md):
 - Toolbar: arriba. Contiene, de forma confirmada, el Editor menu (Revision History, Export for Runtime, Export for Backup, Share and Embed, Render to Video or Image), las Tools, Invite, Publish, el toggle "Preview bound values" y el Mode Toggle. La posición exacta de cada sección en pantalla NO está documentada [?]. Lo habitual es: menú a la izquierda, tools al centro, Invite, Publish y Mode a la derecha.
-- Sidebar: a la izquierda. Sus 4 paneles son Hierarchy (Ctrl+1), Data (Ctrl+2), Assets (Ctrl+3) y Animations (Ctrl+4). Hay un quinto panel, Agent (Ctrl+5), que se puede ignorar (https://rive.app/docs/editor/interface-overview/sidebar).
+- Sidebar: a la izquierda. Sus 4 paneles son Hierarchy (Ctrl+1), Data (Ctrl+2), Assets (Ctrl+3) y Animations (Ctrl+4). Hay un quinto panel, Agent (Ctrl+5), que se puede ignorar (https://rive.app/docs/editor/interface-overview/sidebar). animador tiene los cuatro en ese orden y con esos atajos desde la fase 2c.
 - Viewport / Stage: en el centro. Es el lienzo donde se crean los artboards. También puede mostrar scripts.
 - Inspector: a la derecha. Muestra las propiedades de la selección.
 - Timeline: abajo, solo en Animate mode. Lleva los controles de reproducción, los ajustes y los keyframes, y permite cambiar de timeline.
@@ -177,6 +177,83 @@ Fuentes: https://rive.app/docs/runtimes/advanced-topic/format.md y rive-runtime 
 - Transformación: un `Shape` no tiene origen. El origen de animador se resta en el `Rectangle` (x = -originX, y = -originY, origen paramétrico 0.5); un grupo con origen añade un Node interior. La rotación va en radianes.
 - En el runtime web, el valor de un input se lee y escribe en la vista tipada (`input(i).asBool().value`); en el `SMIInput` sin tipar, `value = true` no hace nada.
 
+### 5.3 Data Binding y Graph al estilo de Rive actual (fase 2c, F27 a F33)
+Fuentes [OK], descargadas el 2026-10-19: .../state-machine/transitions.md, listeners.md, states.md, .../data-binding/view-models.md, binding-data.md, y las lecciones 6.6, 6.9 y 6.14 de rive101.com.
+
+Flujo de la documentación, comprobado:
+- Archivo nuevo: trae "ViewModel1" asignado al artboard principal. Al crear un View Model, Rive crea también una instancia llamada "Instance".
+- Panel Data: "+" > View Model (o Global View Model). "Add View Model Property" junto al nombre del View Model.
+  - Tipos de propiedad: Number, String, Boolean, Color, Enum, List, Trigger, Image, Artboard y View Model anidado.
+  - Las instancias se editan en el Inspector, con "+" y "-".
+- Los datos solo actúan con la State Machine en marcha, salvo con el interruptor "Data Binding Preview".
+- Transiciones:
+  - Se crean acercando el cursor al estado hasta que sale el círculo, y arrastrando.
+  - La flecha lleva un círculo con la dirección en el centro.
+  - Condición = fuente + operador + valor. La fuente puede ser una propiedad del View Model, un evento o una propiedad del artboard. El valor de comparación también admite data bind.
+  - Seleccionar varias transiciones edita sus propiedades a la vez.
+- Listeners:
+  - Se crean con el icono junto a la State Machine en el panel Animations y "+".
+  - Target, Listen to y opciones van en la barra derecha.
+  - Las acciones se añaden con "+" en el panel bajo el State Machine Graph: View Model Change, Input Change (deprecated), Align Target, Focus, Report Event y Scripted Action.
+  - "Listen to: View Model Change" solo existe con el artboard como target.
+- Entry: la doc dice que el State Machine ya trae una animación unida a Entry.
+
+Lo que implementa animador:
+- Modelo (`src/model/types.ts`, `src/model/viewModel.ts`):
+  - `AnimDocument.viewModels`: View Model con propiedades e instancias.
+  - Tipos de propiedad: Boolean, Number, String, Trigger y Enum. El Enum guarda sus opciones dentro de la propiedad.
+  - Instancias con un valor por propiedad. Un Trigger no guarda valor.
+  - `Artboard.viewModelId` y `viewModelInstanceId`.
+  - Condición con `propertyId` (View Model) o `inputId` (Input legacy), nunca las dos.
+  - Acciones `setProperty`, `toggleProperty` y `fireProperty` (View Model Change), junto a las de Input Change.
+  - Los archivos anteriores abren con `viewModels: []` y el artboard sin View Model.
+- Motor:
+  - La máquina copia al arrancar los valores de la instancia activa del artboard.
+  - Las condiciones leen el valor de la propiedad. Los Trigger del View Model se gastan como los de los Inputs: una vez por layer y frame, y se apagan al final del advance.
+  - Una propiedad que no es del View Model del artboard no cumple la condición.
+- Interfaz:
+  - Pestaña Data (Ctrl+2).
+  - View Model e Instance en el Inspector del artboard.
+  - Fuente de la condición agrupada en "View Model" e "Inputs (legacy)".
+  - Panel Actions bajo el Graph, con + View Model Change e Input Change (deprecated).
+  - Icono de listeners junto a cada State Machine en Animations.
+  - Pestaña "Inputs (legacy)" junto al Graph.
+  - Asa por proximidad de 16 px, flecha provisional que se engancha al borde del destino y destino resaltado.
+  - "+ State" en la barra del Graph.
+  - Flechas de ida y vuelta separadas 28 px, con indicador de dirección y área de clic de 18 px.
+  - Pista "Arrastra una animación aquí o usa +".
+- No implementado:
+  - Tipos Color, List, Image, Artboard y View Model anidado.
+  - Global View Models.
+  - Enlazar propiedades de los elementos (clic derecho > Data Bind) y convertidores.
+  - Data Binding Preview.
+  - Comparar contra otra propiedad (valor con data bind).
+  - "Listen to: View Model Change".
+  - Selección múltiple de transiciones.
+  - Animación unida a Entry al crear la máquina.
+
+### 5.4 Riesgo para la exportación .riv del Data Binding (no implementado)
+Fuente [OK, código]: cabeceras `_base.hpp` de rive-runtime 47d1cd54 (2026-10-17), en `include/rive/generated/viewmodel/`, `data_bind/` y `animation/`. Las claves son `typeKey` de la clase y, entre paréntesis, la clave de cada propiedad.
+
+| Pieza | Clases (typeKey) y propiedades |
+|---|---|
+| View Model | `ViewModelComponent` 429 (`name` 557) > `ViewModel` 435 (`viewModelType` 981) |
+| Propiedades | `ViewModelProperty` 430 (`symbolTypeValue` 875, `componentProps` 957). Subclases sin campos propios: `ViewModelPropertyNumber` 431, `ViewModelPropertyString` 443, `ViewModelPropertyBoolean` 448, `ViewModelPropertyColor` 440, `ViewModelPropertyTrigger` 502, `ViewModelPropertyList` 434. `ViewModelPropertyEnum` 509 > `ViewModelPropertyEnumCustom` 439 (`enumId` 574) y `ViewModelPropertyEnumSystem` 511 (`enumType` 708). `ViewModelPropertyViewModel` 436 (`viewModelReferenceId` 565) |
+| Enums | `DataEnum` 510 > `DataEnumCustom` 438 (`name` 572), `DataEnumSystem` 512 (`enumType` 709). Valores: `DataEnumValue` 445 (`key` 578, `value` 579) |
+| Instancias | `ViewModelInstance` 437 (`viewModelId` 566). Valores: `ViewModelInstanceValue` 428 (`viewModelPropertyId` 554) > `ViewModelInstanceBoolean` 449 (`propertyValue` 593), `ViewModelInstanceNumber` 442 (575), `ViewModelInstanceString` 433 (561), `ViewModelInstanceEnum` 432 (560), `ViewModelInstanceColor` 426 (555), `ViewModelInstanceTrigger` 501 (`propertyValue` 687, `fire` 1016), `ViewModelInstanceViewModel` 444 (577), `ViewModelInstanceList` 441 (`listSource` 966) y `ViewModelInstanceListItem` 427 (`viewModelId` 549, `viewModelInstanceId` 550) |
+| Asignación | `Artboard.viewModelId` 583. `StateMachineListenerSingle.viewModelPathIds` 868 |
+| Enlaces | `DataBind` 446 (`propertyKey` 586, `flags` 587, `converterId` 660) > `DataBindContext` 447 (`sourcePathIds` 588). `DataBindPath` 643 (`path` 920, `isRelative` 921) |
+| Bindable | `BindableProperty` 9 > `BindablePropertyBoolean` 472 (`propertyValue` 634), `BindablePropertyString` 471 (635), `BindablePropertyNumber` 473 (636), `BindablePropertyEnum` 474 (637), `BindablePropertyColor` 475 (638), `BindablePropertyInteger` 567 (686) > `BindablePropertyTrigger` 503, `BindablePropertyList` 590 (835), `BindablePropertyId` 596 (823) |
+| Condiciones | `TransitionViewModelCondition` 482 (`opValue` 650). Comparadores: `TransitionComparator` 477 > `TransitionPropertyComparator` 478 > `TransitionPropertyViewModelComparator` 479. Valores: `TransitionValueComparator` 480 > `TransitionValueBooleanComparator` 481 (`value` 647), `TransitionValueNumberComparator` 484 (652), `TransitionValueStringComparator` 486 (654), `TransitionValueColorComparator` 483 (651), `TransitionValueTriggerComparator` 505 (689), `TransitionValueIdComparator` 601 (653) > `TransitionValueEnumComparator` 485 |
+| Listener | `ListenerAction` 125 (`flags` 980) > `ListenerViewModelChange` 487 (`inputValue` 453, `inputValueIndex` 454) |
+
+Riesgos que habrá que verificar con el runtime [?, deducido de las clases, sin leer los importadores]:
+- Una condición de View Model no apunta a la propiedad por id. Es probable que sea `TransitionViewModelCondition` seguido de un comparador izquierdo (`TransitionPropertyViewModelComparator`), enlazado con un `DataBindContext` cuyo `sourcePathIds` es la ruta del View Model a la propiedad, y de un comparador derecho con el valor. El orden de los objetos y la forma de la ruta hay que sacarlos de `transition_viewmodel_condition.cpp` y del importador.
+- `ListenerViewModelChange` tampoco lleva el id de la propiedad. Lo más probable es que vaya con un `BindableProperty*` y su `DataBindContext`.
+- El Enum de animador vive dentro de la propiedad. En el .riv es un `DataEnumCustom` aparte con sus `DataEnumValue`, que la propiedad referencia con `enumId`.
+- El Trigger del View Model es un contador en el runtime (`ViewModelInstanceTrigger.propertyValue`, más `fire`), no un booleano. La comparación `TransitionValueTriggerComparator` lleva valor.
+- El exportador actual omite con aviso las condiciones y acciones de View Model (`src/export/riv/serialize.ts`, test en `serialize.test.ts`).
+
 ## 6. Bones, meshes y constraints
 Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.
 - Bones: forman una cadena (cada nuevo bone es hijo del anterior). Solo el bone raíz tiene X/Y; el resto tiene longitud y rotación relativas. Pueden mover un elemento rígidamente (parenting), deformar paths vectoriales o deformar imágenes mediante un mesh.
@@ -214,7 +291,8 @@ Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactiv
 | Fase 2 | Graph Editor (Shift+F3), Cubic Value, Elastic | Easing avanzado |
 | Fase 2 | Trim Path y Dashed, Draw Order, Text, Pen/Edit Vertices avanzado | Efectos típicos |
 | Después | Bones, Weights, Meshes, IK y demás constraints, Joysticks | Rigging |
-| Después | 1D/Additive Blend, Data Binding/View Models, Layouts, Components, Events, Scripting | Avanzado |
+| Fase 2c (hecho) | Data Binding: View Models (Boolean, Number, String, Trigger, Enum) e instancias, condiciones y View Model Change; Graph con asa por proximidad | Los tutoriales actuales (Rive 101) usan View Models en vez de Inputs |
+| Después | 1D/Additive Blend, Data Binding de propiedades de los elementos, Layouts, Components, Events, Scripting | Avanzado |
 | Después | Revision History, Share, Publish, Agent, Marketplace | Fuera del flujo de aprendizaje |
 
 Fuentes: https://rive.app/docs/llms.txt (índice), https://rive.app/docs/editor/keyboard-shortcuts.md, y las demás URLs citadas por sección.

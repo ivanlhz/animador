@@ -30,6 +30,25 @@ function boxBorder(center: Vec2, dx: number, dy: number): Vec2 {
   return [center[0] + dx * scale, center[1] + dy * scale];
 }
 
+/** Tramo [t0, t1] de la recta origin + t·dir dentro de la caja centrada en `center`; null si no la toca. */
+function lineInBox(origin: Vec2, dir: Vec2, center: Vec2): [number, number] | null {
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  const half = [NODE_WIDTH / 2, NODE_HEIGHT / 2];
+  for (const axis of [0, 1]) {
+    const low = center[axis] - half[axis] - origin[axis];
+    const high = center[axis] + half[axis] - origin[axis];
+    if (Math.abs(dir[axis]) < 1e-9) {
+      if (low > 0 || high < 0) return null;
+      continue;
+    }
+    const [enter, exit] = [low / dir[axis], high / dir[axis]].sort((x, y) => x - y);
+    t0 = Math.max(t0, enter);
+    t1 = Math.min(t1, exit);
+  }
+  return t0 <= t1 ? [t0, t1] : null;
+}
+
 /** Flecha entre dos estados (posición = esquina superior izquierda de su caja). */
 export function edgeGeometry(from: Vec2, to: Vec2, bidirectional: boolean): EdgeGeometry {
   const a: Vec2 = [from[0] + NODE_WIDTH / 2, from[1] + NODE_HEIGHT / 2];
@@ -40,8 +59,13 @@ export function edgeGeometry(from: Vec2, to: Vec2, bidirectional: boolean): Edge
   const dy = (b[1] - a[1]) / length;
   // Normal a la derecha del sentido de la flecha: ida y vuelta quedan a lados opuestos.
   const offset: Vec2 = bidirectional ? [-dy * PARALLEL_OFFSET, dx * PARALLEL_OFFSET] : [0, 0];
-  const start = boxBorder([a[0] + offset[0], a[1] + offset[1]], dx, dy);
-  const end = boxBorder([b[0] + offset[0], b[1] + offset[1]], -dx, -dy);
+  const origin: Vec2 = [a[0] + offset[0], a[1] + offset[1]];
+  const at = (t: number): Vec2 => [origin[0] + dx * t, origin[1] + dy * t];
+  // La línea desplazada sale por el borde real de la caja origen y entra por el de la destino.
+  const inA = lineInBox(origin, [dx, dy], a);
+  const inB = lineInBox(origin, [dx, dy], b);
+  const start = inA ? at(inA[1]) : boxBorder(origin, dx, dy);
+  const end = inB ? at(inB[0]) : boxBorder([b[0] + offset[0], b[1] + offset[1]], -dx, -dy);
   return { start, end, mid: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], angle: (Math.atan2(dy, dx) * 180) / Math.PI };
 }
 
@@ -88,6 +112,15 @@ export function handleNear(states: PlacedState[], [px, py]: Vec2, exclude: Reado
     if (!best || distance < best.distance) best = { spot: { stateId: id, at }, distance };
   }
   return best?.spot ?? null;
+}
+
+/** Final de la flecha provisional sobre un destino: el punto de su borde en la línea que viene de `from`. */
+export function draftEnd(from: Vec2, targetPosition: Vec2): Vec2 {
+  const center: Vec2 = [targetPosition[0] + NODE_WIDTH / 2, targetPosition[1] + NODE_HEIGHT / 2];
+  const dx = from[0] - center[0];
+  const dy = from[1] - center[1];
+  if (dx === 0 && dy === 0) return center;
+  return boxBorder(center, dx, dy);
 }
 
 /** Asa fija (estado seleccionado o sin salidas): en el centro del borde derecho. */

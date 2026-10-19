@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint } from './graphGeometry';
+import type { Vec2 } from '../../model/types';
+import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint } from './graphGeometry';
 
 describe('edgeGeometry', () => {
   it('une los bordes de las cajas, no los centros', () => {
@@ -17,6 +18,23 @@ describe('edgeGeometry', () => {
     const back = edgeGeometry([300, 0], [0, 0], true);
     expect(go.start[1]).toBeGreaterThan(NODE_HEIGHT / 2);
     expect(back.start[1]).toBeLessThan(NODE_HEIGHT / 2);
+  });
+
+  it('separadas, las flechas siguen naciendo y acabando en el borde real de cada caja', () => {
+    const onBorder = ([x, y]: Vec2, [left, top]: Vec2) => {
+      const inside = x >= left - 0.01 && x <= left + NODE_WIDTH + 0.01 && y >= top - 0.01 && y <= top + NODE_HEIGHT + 0.01;
+      const touches = [x - left, left + NODE_WIDTH - x, y - top, top + NODE_HEIGHT - y].some((d) => Math.abs(d) < 0.01);
+      return inside && touches;
+    };
+    for (const [from, to] of [
+      [[0, 0], [200, 70]],
+      [[200, 70], [0, 0]],
+      [[0, 0], [0, 300]],
+    ] as [Vec2, Vec2][]) {
+      const edge = edgeGeometry(from, to, true);
+      expect(onBorder(edge.start, from)).toBe(true);
+      expect(onBorder(edge.end, to)).toBe(true);
+    }
   });
 
   it('la ida y la vuelta quedan separadas de sobra para distinguirlas y pulsarlas', () => {
@@ -90,6 +108,13 @@ describe('asa por proximidad', () => {
 
   it('el asa mide al menos 14 px', () => {
     expect(HANDLE_SIZE).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('draftEnd', () => {
+  it('sobre un destino, la flecha provisional acaba en su borde y no debajo de la caja', () => {
+    expect(draftEnd([0, 20], [300, 0])).toEqual([300, 20]);
+    expect(draftEnd([368, -200], [300, 0])).toEqual([368, 0]);
   });
 });
 

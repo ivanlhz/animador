@@ -119,7 +119,7 @@ function InstanceBar({ viewModel, activeInstanceId }: { viewModel: ViewModel; ac
   const active = viewModel.instances.find((i) => i.id === activeInstanceId) ?? viewModel.instances[0];
   return (
     <div className="data-vm__instance" title={LABELS.viewModelInstance.hint}>
-      <span className="eyebrow">{LABELS.viewModelInstance.text}</span>
+      <span className="data-vm__label">{LABELS.viewModelInstance.text}</span>
       {renaming ? (
         <input
           autoFocus

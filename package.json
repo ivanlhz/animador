@@ -12,6 +12,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "check:ui": "node scripts/check-interactions.mjs",
     "check:sm": "node scripts/check-state-machine.mjs",
+    "check:tutorial": "node scripts/check-tutorial-button.mjs",
     "riv:spike": "vite-node scripts/build-riv-spike.ts",
     "check:riv": "node scripts/check-riv.mjs"
   },

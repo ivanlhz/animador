@@ -24,6 +24,7 @@ Otros comandos:
 | `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
 | `node scripts\capture-hierarchy.mjs` | Capturas de Hierarchy (reposo, hover, selección múltiple y arrastre) en los dos temas en `evidence\`; sale con código 1 si algo falla |
 | `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas 26 y 27 en `evidence\` y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
+| `node scripts\check-tutorial-button.mjs` | Reproduce por la interfaz el botón de "Rive 101 - Build a simple button" (grupos, timelines, View Model, dos layers y listeners). Lo prueba con el ratón real, midiendo color y tamaño en los píxeles del Stage, y lo guarda en `examples\boton-rive101.anim.json`. Deja las capturas 29 a 33 en `evidence\` y sale con código 1 si algo falla. Paso a paso en `docs\tutorial-boton.md` |
 | `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align y tema con contraste medido; sale con código 1 si alguna falla |
 
 ## Cómo se usa
@@ -41,14 +42,24 @@ Otros comandos:
 10. **Align**: la sección Align del Inspector alinea a izquierda, centro, derecha, arriba, medio y abajo. Un elemento se alinea al artboard; varios, a la caja que los envuelve. Distribute (horizontal y vertical) reparte espacios iguales y necesita 3 elementos para mover algo. Atajos de Rive: Shift+A / D (izquierda, derecha), Shift+W / S (arriba, abajo), Shift+H (centro horizontal) y Shift+V (medio vertical). En Animate crea keys de posición.
 11. **Tema**: el botón de la barra (sol, luna o monitor) elige Light, Dark o System. El oscuro es el predeterminado y la preferencia se guarda en el navegador.
 12. **State Machine** (como en Rive; de momento se edita y se prueba dentro del editor, todavía no se exporta):
-    - En Animations, **+ State Machine** crea una y el **Graph** sustituye al Timeline. Doble clic renombra; la papelera la borra.
+    - En Animations, **+ State Machine** crea una y el **Graph** sustituye al Timeline. Doble clic renombra y la papelera la borra. El icono de listeners junto a la máquina despliega sus listeners con su +.
     - **Estados**: arrastra una animación de la lista al Graph, o clic derecho en el Graph (Add Empty State o Add State: nombre). Entry, Any State y Exit están siempre (no se borran). Los nodos se arrastran.
-    - **Transiciones**: arrastra desde el asa (el círculo a la derecha del estado) hasta el destino. Son de un solo sentido; si hay varias entre los mismos estados, la flecha lleva un contador y valen como OR. En el Inspector: **Conditions** (AND; Boolean con == / !=, Number con ==, !=, >, >=, <, <=, Trigger sin operador), **Duration** de la mezcla en ms o en %, **Exit Time** opcional en ms o en %, **Interpolation** y **Allow Exit During Transition**. Supr borra el estado o la transición seleccionados.
+    - **Estados sin cambiar de pestaña**: **+ State** en la barra del Graph (Empty State o una animación). Con el Graph vacío, una pista lo recuerda.
+    - **Transiciones**: acerca el cursor al borde del estado hasta que sale el círculo y arrástralo hasta el destino. Mientras arrastras ves la flecha provisional y el destino válido se resalta. El estado seleccionado enseña su asa, y los que no tienen salidas la enseñan a media opacidad. Ida y vuelta se dibujan separadas, con un círculo de dirección en el centro que también sirve para seleccionarlas. Son de un solo sentido; si hay varias entre los mismos estados, la flecha lleva un contador y valen como OR. En el Inspector: **Conditions** (AND; la fuente es una propiedad del View Model o un Input legacy; Boolean, String y Enum con == / !=, Number con ==, !=, >, >=, <, <=, Trigger sin operador), **Duration** de la mezcla en ms o en %, **Exit Time** opcional en ms o en %, **Interpolation** y **Allow Exit During Transition**. Supr borra el estado o la transición seleccionados.
     - **Layers**: pestañas encima del Graph con +, doble clic para renombrar, flechas para reordenar y papelera. Cada layer reproduce un estado a la vez; si dos animan la misma propiedad gana la de la derecha (la de abajo en Rive).
-    - **Inputs** (panel izquierdo): + Input crea Boolean, Number o Trigger; doble clic renombra y el control fija el valor por defecto.
-    - **Listeners**: selecciona la capa en Hierarchy o en el Stage y pulsa + Listener; en el Inspector eliges Target (o Use selection), Listen to (Pointer Enter, Exit, Down, Up o Click) y las acciones Input Change.
-    - **Play SM** (o Shift+Space; Space con el Graph abierto) ejecuta la máquina en el Stage: el ratón dispara los listeners, el panel Inputs cambia valores y dispara triggers en vivo, y el Graph marca el estado activo (borde verde y barra de progreso), el que se abandona (discontinuo) y la transición en curso.
+    - **Inputs (legacy)** (pestaña junto al Graph): + Input crea Boolean, Number o Trigger. Doble clic renombra y el control fija el valor por defecto. Rive los marca como legacy; los tutoriales actuales usan Data.
+    - **Listeners**: selecciona la capa en Hierarchy o en el Stage y pulsa + Listener (junto al Graph o bajo la máquina en Animations). En el Inspector eliges Name, Target (o Use selection) y Listen to (Pointer Enter, Exit, Down, Up o Click). Las acciones van en el panel **Actions** bajo el Graph: + View Model Change (fijar, alternar, poner un número o disparar un Trigger) o + Input Change (deprecated).
+    - **Play SM** (o Shift+Space; Space con el Graph abierto) ejecuta la máquina en el Stage: el ratón dispara los listeners, Data e Inputs cambian valores y disparan triggers en vivo, y el Graph marca el estado activo (borde verde y barra de progreso), el que se abandona (discontinuo) y la transición en curso.
     - Semántica del runtime de Rive: Any State se evalúa primero, gana la primera transición permitida de la lista, los triggers se apagan al final de cada frame y, mientras dura una mezcla, no se sale del estado salvo con Allow Exit During Transition. El ejemplo `examples\boton.anim.json` (Idle, Hover, Press con hover y press) lo usa en las mezclas de hover para que un clic rápido no se pierda.
+
+13. **Data** (Data Binding, como en Rive; Ctrl+2):
+    - Un archivo nuevo trae **ViewModel1** con su instancia **Instance**, asignado al artboard. El Inspector del artboard (sin nada seleccionado) enseña **View Model** e **Instance**.
+    - **+ > View Model** crea otro.
+    - El **+** junto a su nombre (Add View Model Property) añade Boolean, Number, String, Trigger o Enum; las opciones del Enum se escriben separadas por comas.
+    - Doble clic renombra, la papelera borra y borrar una propiedad quita también las condiciones y acciones que la usan.
+    - Los controles editan los valores de la instancia activa. Hay +, renombrar y borrar instancias.
+    - Durante Play SM, los controles muestran y cambian los valores en vivo (Fire dispara un Trigger) sin tocar la instancia guardada.
+    - Tutorial con todo esto: `docs\tutorial-boton.md`.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).
 
@@ -124,7 +135,7 @@ LottieView(animation: .named("me-gusta-like"))
 ## Estructura
 
 ```
-src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine), árbol y orden de capas, Align
+src/model        Documento propio (Artboard, Shape, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine, View Models), árbol y orden de capas, Align
 src/engine       Evaluación de keys en el tiempo, easings, modos de bucle y motor de la State Machine (sin React)
 src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path y hit-testing sin canvas (listeners)
 src/render       Pintado Canvas2D
@@ -132,7 +143,8 @@ src/export       Exportador Lottie y la sonda que lee lo que pinta lottie-web
 src/importers    Importador de SVG
 src/presets      Presets de un clic
 src/store        Estado del editor con deshacer/rehacer
-src/features     Interfaz por zonas (toolbar, sidebar, stage, inspector, timeline, stateMachine, dialogs), con la lógica en hooks
+src/features     Interfaz por zonas (toolbar, sidebar, data, stage, inspector, timeline, stateMachine, dialogs), con la lógica en hooks
 src/ui           Textos (labels.ts), atajos (shortcuts.ts), medidas (layout.ts), color (color.ts) y tema (theme.ts, variables CSS en styles.css) en un solo sitio
 docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
+docs/tutorial-boton.md  El botón de "Rive 101 - Build a simple button" paso a paso en animador
 ```

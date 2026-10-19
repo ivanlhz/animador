@@ -4,7 +4,7 @@ import { graphEdges, isFixedState } from '../../model/stateMachine';
 import type { LayerState, StateMachineLayer } from '../../model/types';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
-import { EDGE_INDICATOR_RADIUS, edgeGeometry, graphExtent, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, restingHandlePoint } from './graphGeometry';
+import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, graphExtent, HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH, restingHandlePoint } from './graphGeometry';
 import type { useGraphInteraction } from './useGraphInteraction';
 
 const FIXED_LABELS = { entry: LABELS.entry, anyState: LABELS.anyState, exit: LABELS.exit } as const;
@@ -26,6 +26,9 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
   const edges = graphEdges(layer);
   const onlyFixed = layer.states.every(isFixedState);
   const withExits = new Set(layer.transitions.map((t) => t.fromId));
+  // Sobre un destino válido la flecha provisional se engancha a su borde.
+  const draftTarget = connect?.valid && connect.targetId ? states.get(connect.targetId) : undefined;
+  const draftTip = connect ? (draftTarget ? draftEnd(connect.from, draftTarget.position) : connect.to) : null;
 
   return (
     <div className="sm-graph" aria-label={LABELS.stateMachineGraph.text} title={LABELS.stateMachineGraph.hint}>
@@ -72,7 +75,7 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
               </g>
             );
           })}
-          {connect && <path className={`sm-edge__draft ${connect.valid ? 'sm-edge__draft--valid' : ''}`} d={`M${connect.from[0]} ${connect.from[1]}L${connect.to[0]} ${connect.to[1]}`} markerEnd="url(#sm-arrow--selected)" />}
+          {connect && draftTip && <path className={`sm-edge__draft ${connect.valid ? 'sm-edge__draft--valid' : ''}`} d={`M${connect.from[0]} ${connect.from[1]}L${draftTip[0]} ${draftTip[1]}`} markerEnd="url(#sm-arrow--selected)" />}
         </svg>
 
         {layer.states.map((state) => {

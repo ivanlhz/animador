@@ -329,7 +329,9 @@
         "Acción de listener View Model Change: fijar un valor (Boolean, Number, String, Enum), alternar un Boolean o disparar un Trigger; Input Change se conserva",
         "Se guarda en el .anim.json con validación; un archivo anterior sin viewModels ni viewModelId abre con la lista vacía y el artboard sin View Model; borrar una propiedad o un View Model limpia instancias, condiciones, acciones y asignaciones"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/model/viewModel.test.ts (13 tests: ViewModel1 en documentos nuevos, valores iniciales por tipo, coerceValue, operadores por tipo, condición y acción por defecto, borrar propiedad / View Model / instancia, opciones de Enum); src/persistence/projectFile.test.ts (6 tests de Data Binding: ida y vuelta, archivo anterior sin viewModels ni viewModelId, tipo desconocido, Enum sin opciones, valor de instancia equivocado, View Model o instancia del artboard inexistentes, condición con propiedad desconocida, operador no admitido o dos fuentes, View Model Change que no encaja)",
+      "notes": "El Enum guarda sus opciones dentro de la propiedad (en Rive es un DataEnum aparte). Sin Color, List, Image, Artboard ni View Model anidado. Un artboard creado después (tool A) nace sin View Model; el primero que se crea en Data se le asigna"
     },
     {
       "id": "F28",
@@ -340,7 +342,9 @@
         "View Model Change en un listener cambia el valor en la instancia en reproducción (set, toggle, fire)",
         "Valores en vivo: cambiar y disparar propiedades desde la interfaz durante Play; la foto (snapshot) incluye los valores de las propiedades"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/engine/stateMachine.test.ts (9 tests de Data Binding: condición Boolean, arranque con la instancia activa, Number / String / Enum, coerción y Enum fuera de opciones, Trigger por layer y frame en dos layers, fireProperty sobre no Trigger, propiedad ajena, View Model Change set / toggle / número / fire desde el puntero, snapshot.properties); src/store/dataBindingStore.test.ts (reproducción: puntero, instancia activa, valores en vivo sin tocar el documento, Fire en vivo)",
+      "notes": "Los Trigger del View Model se tratan como booleanos que se apagan al final del advance (en el runtime de Rive son un contador uint; ver docs/rive-flujo.md §5.4)"
     },
     {
       "id": "F29",
@@ -351,7 +355,8 @@
         "Se editan los valores de la instancia activa del artboard y se crean, renombran, eligen y borran instancias; durante Play los controles muestran y cambian los valores en vivo y Fire dispara el Trigger",
         "En el Inspector del artboard, View Model e Instance asignados"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/store/dataBindingStore.test.ts (View Models, propiedades, valores, Enum, instancias, asignación; Ctrl+1 a Ctrl+4); scripts/check-interactions.mjs (orden de pestañas y Ctrl+2/3/4/1 en Chrome, 169 OK); scripts/check-tutorial-button.mjs (Add View Model Property, renombrar, casilla bool en vivo durante Play y la instancia guardada intacta al parar); evidence/32-panel-data-oscuro.png y 32-panel-data-claro.png"
     },
     {
       "id": "F30",
@@ -361,7 +366,8 @@
         "Las acciones del listener se editan en un panel bajo el Graph con + (View Model Change, o Input Change marcado como deprecated); Target, Listen to y Name siguen en el Inspector",
         "En Animations, el icono junto a cada State Machine despliega sus listeners con +, como en la documentación actual; el panel lateral del Graph mantiene Listeners e Inputs (legacy)"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/store/dataBindingStore.test.ts (+ Condition con propiedad o Input, cambio de fuente, acción por defecto, Input Change aparte, cambio de propiedad de la acción, listeners desde Animations); scripts/check-tutorial-button.mjs (condiciones bool == true / false y trig, View Model Change true / false / Fire, listener exit creado desde el icono de Animations); scripts/check-state-machine.mjs (archivo antiguo: + Condition usa el Input y Input Change (deprecated) desde el panel Actions, 47 OK); evidence/26-sm-listener.png"
     },
     {
       "id": "F31",
@@ -374,7 +380,8 @@
         "Las flechas de ida y vuelta se dibujan separadas, con un indicador de dirección en el centro y un área de clic generosa",
         "Con solo Entry, Any State y Exit el Graph muestra la pista 'Arrastra una animación aquí o usa +'"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "src/features/stateMachine/graphGeometry.test.ts (handleNear, HANDLE_SIZE 16, stateAtPoint, draftEnd, freeStatePosition, flechas en el borde real y separadas, ángulo del indicador); scripts/check-tutorial-button.mjs (asa de 16 px al acercar el cursor, flecha provisional y destino resaltado, asa a media opacidad sin salidas, + State, arrastre desde Animations, ida y vuelta a 28 px, pista del Graph vacío); scripts/check-state-machine.mjs (transiciones con el asa por proximidad, clic derecho, menú dentro de la ventana); evidence/29-graph-vacio-*.png, 30-asa-al-acercar-el-cursor-*.png, 31-flecha-provisional-*.png"
     },
     {
       "id": "F32",
@@ -385,7 +392,9 @@
         "docs/tutorial-boton.md: cada paso del vídeo con su equivalente en animador y los que no lo tienen",
         "Capturas en evidence/ del panel Data, del asa al acercar el cursor, de la flecha provisional y del botón en Play, en tema claro y oscuro"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/33-boton-en-play-hover-oscuro.png, 33-boton-en-play-hover-claro.png, 33-boton-en-play-click.png; evidence/tutorial-boton.log",
+      "notes": "Sin texto en el botón (no hay herramienta Text) y sin selección múltiple de transiciones: la condición trig se pone en las tres una a una. Entry no se une sola a la primera animación"
     },
     {
       "id": "F33",
@@ -394,7 +403,8 @@
         "docs/rive-flujo.md anota las claves de ViewModel, ViewModelProperty*, ViewModelInstance*, DataBind y las condiciones y acciones de View Model del formato .riv según rive-runtime, sin implementarlas",
         "El exportador .riv omite con aviso las condiciones y acciones de View Model"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "docs/rive-flujo.md §5.4 (claves de rive-runtime 47d1cd54); src/export/riv/serialize.test.ts (las condiciones y acciones de View Model se omiten con aviso y el resto del .riv no cambia)"
     },
     {
       "id": "F10",
