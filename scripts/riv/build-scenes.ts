@@ -14,6 +14,8 @@ import type { AnimDocument, Artboard } from '../../src/model/types';
 import { scenesR1 } from './scenes-r1';
 import { scenesR2 } from './scenes-r2';
 import { scenesR2Extra } from './scenes-r2-extra';
+import { scenesR3 } from './scenes-r3';
+import { scenesR3Extra } from './scenes-r3-extra';
 import type { ProbeDef, Scene, Step } from './scene';
 
 /** Lo que se espera de un instante: la pose (para pintarla) y la matriz de mundo de cada nodo, sin su origen (Rive no lo tiene). */
@@ -41,6 +43,8 @@ function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract
   const machine = artboard.stateMachines.find((m) => m.name === probe.machine)!;
   const instance = new StateMachineInstance(artboard, machine, artboardDataContext(document, artboard));
   const inputId = (name: string) => machine.inputs.find((i) => i.name === name)!.id;
+  const viewModel = artboardDataContext(document, artboard)?.viewModel;
+  const propertyId = (name: string) => viewModel!.properties.find((p) => p.name === name)!.id;
   const layer = machine.layers[0];
   const stateName = (id: string | null) => {
     const state = layer.states.find((s) => s.id === id);
@@ -54,6 +58,12 @@ function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract
       case 'fire':
         instance.fireTrigger(inputId(step.input));
         return step;
+      case 'setProp':
+        instance.setProperty(propertyId(step.property), step.value);
+        return step;
+      case 'fireProp':
+        instance.fireProperty(propertyId(step.property));
+        return step;
       case 'pointer':
         instance.pointer(step.kind, step.point);
         return step;
@@ -61,22 +71,25 @@ function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract
         instance.advance(step.seconds);
         const snapshot = instance.snapshot();
         const inputs = Object.fromEntries(machine.inputs.map((i) => [i.name, snapshot.inputs[i.id]]));
+        // Los Trigger no tienen valor que leer en el runtime.
+        const properties = Object.fromEntries((viewModel?.properties ?? []).filter((p) => p.type !== 'trigger').map((p) => [p.name, snapshot.properties[p.id]]));
         const layers = snapshot.layers.map((l, i) => {
           const state = machine.layers[i].states.find((s) => s.id === l.stateId);
           return state?.kind === 'animation' ? state.name : (state?.kind ?? null);
         });
-        return { ...step, expected: { ...expectedAt(artboard, instance.pose()), state: stateName(snapshot.layers[0].stateId), layers, inputs } };
+        return { ...step, expected: { ...expectedAt(artboard, instance.pose()), state: stateName(snapshot.layers[0].stateId), layers, inputs, properties } };
       }
     }
   });
-  return { kind: 'machine' as const, machine: probe.machine, label: probe.label, states: probe.states ?? false, steps };
+  const bound = viewModel ? { name: viewModel.name, properties: viewModel.properties.map((p) => ({ name: p.name, type: p.type })) } : null;
+  return { kind: 'machine' as const, machine: probe.machine, label: probe.label, states: probe.states ?? false, viewModel: bound, steps };
 }
 
 const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra()];
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra()];
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);

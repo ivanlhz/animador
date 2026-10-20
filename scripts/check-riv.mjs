@@ -4,8 +4,8 @@
 // 2. Carga el .riv en el runtime y compara nombres, valores de la animación en
 //    varios tiempos, la State Machine con el input y con eventos de puntero.
 // x se lee del Node del runtime; la opacidad, del píxel pintado en el canvas.
-// 3. Exporta examples/boton-rive101.anim.json (con View Models y texto), lo carga y lo avanza 30 veces:
-//    la State Machine con Data Binding y el texto se quedan fuera con aviso y no hay errores ni "max iterations".
+// 3. Exporta examples/boton-rive101.anim.json (con View Models; el texto aún no se exporta), lo carga con su View Model
+//    enlazado y mide en píxeles el hover (110 %, azul) y el rebote de cada pulsación (scripts/riv/run-tutorial.mjs).
 // 4. Escenas de scripts/riv/ (una por tema de la exportación): cada documento se exporta a .riv, se carga
 //    en el runtime y se compara con nuestro motor a varios tiempos (matrices de mundo, píxeles y, en las
 //    trazas de State Machine, estados e inputs). Ver scripts/riv/run-scenes.mjs. RIV_EVIDENCE=1 deja las
@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { runScenes } from './riv/run-scenes.mjs';
+import { runTutorial } from './riv/run-tutorial.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_DIR = path.join(ROOT, 'node_modules', '@rive-app', 'canvas-advanced');
@@ -217,48 +218,16 @@ try {
     compareTrace('Input hover', observed.inputTrace.rows, expected.inputTrace);
     compareTrace('Puntero', observed.pointerTrace.rows, expected.pointerTrace);
   }
-  // ---------- Documento con View Models (botón del tutorial Rive 101) ----------
-  const machineName = 'State Machine 1';
+  // ---------- Botón del tutorial Rive 101 (View Models), medido en píxeles ----------
   check(
-    'boton-rive101: el exportador avisa de que la State Machine con Data Binding se queda fuera',
-    dataBinding.warnings.some((w) => w.includes(`La State Machine ${machineName} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`)),
-    dataBinding.warnings.join(' | '),
-  );
-  check(
-    'boton-rive101: el texto "button" se omite con su aviso (el .riv beta aún no lleva texto)',
-    dataBinding.warnings.some((w) => w.includes('Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)')),
+    'boton-rive101: el exportador solo avisa del texto, que aún no se exporta',
+    JSON.stringify(dataBinding.warnings) === JSON.stringify(['Artboard: Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)']),
     dataBinding.warnings.join(' | '),
   );
   const consoleBefore = consoleMessages.length;
-  const tutorial = await page.evaluate(async () => {
-    try {
-      const { default: RiveCanvas } = await import('/canvas_advanced.mjs');
-      const rive = await RiveCanvas({ locateFile: () => '/rive.wasm' });
-      const file = await rive.load(new Uint8Array(await (await fetch('/boton-rive101.riv')).arrayBuffer()));
-      if (!file) return { loaded: false };
-      const artboard = file.artboardByIndex(0);
-      const animations = Array.from({ length: artboard.animationCount() }, (_, i) => artboard.animationByIndex(i).name);
-      const instances = animations.map((name) => new rive.LinearAnimationInstance(artboard.animationByName(name), artboard));
-      for (let i = 0; i < 30; i++) {
-        for (const instance of instances) {
-          instance.advance(1 / 60);
-          instance.apply(1);
-        }
-        artboard.advance(1 / 60);
-      }
-      instances.forEach((instance) => instance.delete());
-      return { loaded: true, animations, stateMachines: artboard.stateMachineCount() };
-    } catch (error) {
-      return { loaded: false, error: String(error) };
-    }
-  });
-  check('boton-rive101: el runtime carga el .riv', tutorial.loaded, tutorial.error);
-  if (tutorial.loaded) {
-    check('boton-rive101: las animaciones no hover, hover y click', JSON.stringify(tutorial.animations) === JSON.stringify(dataBinding.animations), tutorial.animations.join(', '));
-    check('boton-rive101: sin State Machine exportada', tutorial.stateMachines === 0, `${tutorial.stateMachines}`);
-  }
+  await runTutorial({ page, check });
   const tutorialConsole = consoleMessages.slice(consoleBefore);
-  check('boton-rive101: 30 advances sin "max iterations" ni mensajes en consola', !tutorialConsole.some((m) => /max iterations/i.test(m)) && tutorialConsole.length === 0, tutorialConsole.join(' | '));
+  check('boton-rive101: sin "max iterations" ni otros mensajes en consola', tutorialConsole.length === 0, tutorialConsole.join(' | '));
   await runScenes({ page, manifest, check, evidenceDir: process.env.RIV_EVIDENCE ? path.join(ROOT, 'evidence') : null });
   check('Sin errores en la página', pageErrors.length === 0, pageErrors.join(' | '));
 } finally {

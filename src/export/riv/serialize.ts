@@ -4,6 +4,7 @@
 import type { AnimatableProperty, AnimDocument, Artboard, SceneNode, StateMachine } from '../../model/types';
 import { rgbaToArgb } from './binary';
 import { exportAnimation } from './animation';
+import { exportViewModels, resolveProperty } from './data';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { addShape, type TransformFields } from './shapes';
@@ -18,17 +19,9 @@ const DEG_TO_RAD = Math.PI / 180;
 
 const TRIM_PROPERTIES: readonly AnimatableProperty[] = ['trimStart', 'trimEnd', 'trimOffset'];
 
-/** Condiciones sobre propiedades del View Model o acciones View Model Change. */
-function usesDataBinding(machine: StateMachine): boolean {
-  return (
-    machine.layers.some((layer) => layer.transitions.some((t) => t.conditions.some((c) => c.propertyId !== undefined))) ||
-    machine.listeners.some((listener) => listener.actions.some((a) => 'propertyId' in a))
-  );
-}
-
-function buildArtboard(artboard: Artboard, warn: (message: string) => void): RivObject[] {
-  const ctx = new RivContext(artboard, warn);
-  ctx.add(rivObject('Artboard', { name: artboard.name, width: artboard.width, height: artboard.height, clip: true, originX: 0, originY: 0 }));
+function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds: Map<string, number>, warn: (message: string) => void): RivObject[] {
+  const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId));
+  ctx.add(rivObject('Artboard', { name: artboard.name, width: artboard.width, height: artboard.height, clip: true, originX: 0, originY: 0, viewModelId: artboard.viewModelId === null ? undefined : viewModelIds.get(artboard.viewModelId) }));
   const background = ctx.add(rivObject('Fill', { parentId: 0, isVisible: true }));
   ctx.add(rivObject('SolidColor', { parentId: background, colorValue: rgbaToArgb(artboard.background) }));
 
@@ -62,12 +55,7 @@ function buildArtboard(artboard: Artboard, warn: (message: string) => void): Riv
   };
   addNodes(artboard.children, 0, false);
 
-  // Omitir solo la condición dejaría la transición incondicional y la layer girando sin parar: la máquina entera se queda fuera.
-  const machines = artboard.stateMachines.filter((machine) => {
-    if (!usesDataBinding(machine)) return true;
-    warn(`La State Machine ${machine.name} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`);
-    return false;
-  });
+  const machines: StateMachine[] = artboard.stateMachines;
   // Los interpoladores ocupan índices del artboard detrás de los componentes: se reservan antes de escribir animaciones y máquinas.
   for (const animation of artboard.animations) for (const track of animation.tracks) for (const key of track.keyframes) ctx.interpolatorFor(key.interpolation);
   for (const machine of machines) for (const layer of machine.layers) for (const t of layer.transitions) ctx.interpolatorFor(t.interpolation);
@@ -80,9 +68,10 @@ function buildArtboard(artboard: Artboard, warn: (message: string) => void): Riv
 
 export function exportRiv(document: AnimDocument): RivExport {
   const warnings: string[] = [];
-  const objects: RivObject[] = [rivObject('Backboard')];
+  const data = exportViewModels(document);
+  const objects: RivObject[] = [rivObject('Backboard'), ...data.objects];
   for (const artboard of document.artboards) {
-    objects.push(...buildArtboard(artboard, (message) => warnings.push(`${artboard.name}: ${message}`)));
+    objects.push(...buildArtboard(document, artboard, data.viewModelIndex, (message) => warnings.push(`${artboard.name}: ${message}`)));
   }
   return { bytes: encodeRiv(objects), warnings };
 }

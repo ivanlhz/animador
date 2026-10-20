@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rivSpikeExample } from '../../examples/rivSpikeExample';
-import { createArtboard, createShape, createText, createViewModel } from '../../model/factory';
-import { addProperty, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../../model/viewModel';
+import { createArtboard, createShape, createText } from '../../model/factory';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv, encodeRiv, rivObject } from './file';
@@ -114,23 +113,5 @@ describe('exportRiv de lo que aún no se soporta', () => {
     artboard.children.push(createText('Hola', {}, null), createShape({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Bola'));
     const { warnings } = exportRiv({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
     expect(warnings).toEqual(['A: Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)']);
-  });
-
-  it('una State Machine que usa Data Binding no se exporta (se avisa) y las animaciones sí', () => {
-    const typeKey = classDef('StateMachine').typeKey;
-    for (const use of ['condition', 'action'] as const) {
-      const document = rivSpikeExample();
-      const viewModel = createViewModel('ViewModel1');
-      const bool = addProperty(viewModel, createProperty('boolean', 'isHover'));
-      document.viewModels.push(viewModel);
-      const machine = document.artboards[0].stateMachines[0];
-      if (use === 'condition') machine.layers[0].transitions.find((t) => t.conditions.length > 0)!.conditions.push(defaultPropertyCondition(bool));
-      else machine.listeners[0].actions.push(defaultPropertyAction(bool));
-      const { bytes, warnings } = exportRiv(document);
-      const objects = decodeRiv(bytes).objects;
-      expect(objects.some((o) => o.typeKey === typeKey)).toBe(false);
-      expect(objects.filter((o) => o.typeKey === classDef('LinearAnimation').typeKey)).toHaveLength(document.artboards[0].animations.length);
-      expect(warnings).toEqual([`${document.artboards[0].name}: La State Machine ${machine.name} usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones`]);
-    }
   });
 });

@@ -18,6 +18,10 @@ const USED = [
   'EntryState', 'AnyState', 'ExitState', 'AnimationState', 'StateTransition',
   'TransitionBoolCondition', 'TransitionNumberCondition', 'TransitionTriggerCondition',
   'StateMachineListenerSingle', 'ListenerBoolChange', 'ListenerNumberChange', 'ListenerTriggerChange',
+  'DataEnumCustom', 'DataEnumValue', 'ViewModel', 'ViewModelPropertyBoolean', 'ViewModelPropertyNumber', 'ViewModelPropertyString', 'ViewModelPropertyTrigger', 'ViewModelPropertyEnumCustom',
+  'ViewModelInstance', 'ViewModelInstanceBoolean', 'ViewModelInstanceNumber', 'ViewModelInstanceString', 'ViewModelInstanceTrigger', 'ViewModelInstanceEnum',
+  'BindablePropertyBoolean', 'BindablePropertyNumber', 'BindablePropertyString', 'BindablePropertyEnum', 'BindablePropertyTrigger', 'DataBindContext',
+  'TransitionViewModelCondition', 'TransitionPropertyViewModelComparator', 'TransitionSelfComparator', 'TransitionValueBooleanComparator', 'TransitionValueNumberComparator', 'TransitionValueStringComparator', 'TransitionValueEnumComparator', 'ListenerViewModelChange', 'DataConverterBooleanNegate',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).
@@ -43,7 +47,7 @@ function* walk(dir) {
 const classes = new Map();
 for (const file of walk(join(root, 'include/rive/generated'))) {
   const source = readFileSync(file, 'utf8');
-  const head = /class (\w+)Base : public (\w+)/.exec(source);
+  const head = /class (\w+)Base\s*:\s*public (\w+)/.exec(source);
   const typeKey = /static const uint16_t typeKey = (\d+);/.exec(source);
   if (!head || !typeKey) continue;
   const keys = new Map();

@@ -634,6 +634,19 @@
       "status": "done",
       "evidence": "pnpm test: 515 pasan (511 antes; 4 nuevos de migración y presets, uno de exportador reescrito); pnpm build sin errores; pnpm check:riv 925 OK con el límite al 0,01 %; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; con STROKE_JOIN miter/bevel cruzados formas falla al 0,058-0,064 %",
       "notes": "Las keys de animación conservan Hold. El motor sigue entendiendo Hold en una transición si llegara uno (el test de mezcla lo cubre), pero ya no se puede crear ni abrir."
+    },
+    {
+      "id": "F51",
+      "name": "Exportador .riv, fase R3: Data Binding",
+      "acceptance": [
+        "View Models, propiedades Boolean, Number, String, Enum y Trigger, instancias (la activa del artboard, la primera) y asignación al artboard se exportan; los Trigger como contador uint",
+        "Condiciones sobre propiedades del View Model (los seis operadores en Number, == y != en Boolean, String y Enum, Trigger) y View Model Change (fijar, alternar con DataConverterBooleanNegate y disparar) funcionan en el runtime oficial; desaparece el aviso de que la State Machine con Data Binding no se exporta",
+        "Una condición o acción sobre una propiedad ajena al View Model del artboard se omite con aviso (la transición entera si es una condición)",
+        "scripts/check-riv.mjs compara motor y runtime en seis escenas nuevas (vm-condiciones, vm-acciones, vm-triggers, vm-instancias, vm-ajenas, boton-tutorial) y mide en píxeles, en el botón del tutorial exportado, el hover (110 %, azul #2563EB), el rebote de cada una de tres pulsaciones (click / click 2 con el Trigger) y que sin enlazar el View Model no hay hover"
+      ],
+      "status": "done",
+      "evidence": "pnpm check:riv: 1411 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (botón: 240 px negro en reposo, 264 px y 37,99,235 con hover, rebote mínimo de 238 px en las tres pulsaciones y vuelta a 264 px); pnpm test: 526 pasan (515 al empezar R3); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: toggle sin conversor, enlaces de condición hacia el origen, enum comparado siempre con el primero, instancia activa que no va primera y ruta con la propiedad desplazada; evidence/riv-vm-*.png y riv-boton-tutorial.png",
+      "notes": "El runtime exige enlazar una instancia (bindViewModelInstance en el artboard y en la máquina). El texto del botón sigue sin exportarse (R4). Sin implementar porque el modelo no lo tiene: DataBind de propiedades de elementos, conversores, Color, List, Image, Artboard y View Model anidado. Corregido en el motor: tiempo derramado al cambiar de estado (m_spilledTime). Ver docs/rive-flujo.md §5.4 y §5.7"
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

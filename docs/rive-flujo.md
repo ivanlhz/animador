@@ -239,8 +239,8 @@ Lo que implementa animador:
   - "Listen to: View Model Change".
   - Selección múltiple de transiciones.
 
-### 5.4 Riesgo para la exportación .riv del Data Binding (no implementado)
-Fuente [OK, código]: cabeceras `_base.hpp` de rive-runtime 47d1cd54 (2026-10-17), en `include/rive/generated/viewmodel/`, `data_bind/` y `animation/`. Las claves son `typeKey` de la clase y, entre paréntesis, la clave de cada propiedad.
+### 5.4 Claves del Data Binding en el .riv (implementado en la fase R3, F51)
+Fuente [OK, código]: cabeceras `_base.hpp` de rive-runtime 47d1cd54 (2026-10-17), en `include/rive/generated/viewmodel/`, `data_bind/` y `animation/`. Las claves son `typeKey` de la clase y, entre paréntesis, la clave de cada propiedad. Cómo se usan en la práctica, en §5.7.
 
 | Pieza | Clases (typeKey) y propiedades |
 |---|---|
@@ -253,13 +253,6 @@ Fuente [OK, código]: cabeceras `_base.hpp` de rive-runtime 47d1cd54 (2026-10-17
 | Bindable | `BindableProperty` 9 > `BindablePropertyBoolean` 472 (`propertyValue` 634), `BindablePropertyString` 471 (635), `BindablePropertyNumber` 473 (636), `BindablePropertyEnum` 474 (637), `BindablePropertyColor` 475 (638), `BindablePropertyInteger` 567 (686) > `BindablePropertyTrigger` 503, `BindablePropertyList` 590 (835), `BindablePropertyId` 596 (823) |
 | Condiciones | `TransitionViewModelCondition` 482 (`opValue` 650). Comparadores: `TransitionComparator` 477 > `TransitionPropertyComparator` 478 > `TransitionPropertyViewModelComparator` 479. Valores: `TransitionValueComparator` 480 > `TransitionValueBooleanComparator` 481 (`value` 647), `TransitionValueNumberComparator` 484 (652), `TransitionValueStringComparator` 486 (654), `TransitionValueColorComparator` 483 (651), `TransitionValueTriggerComparator` 505 (689), `TransitionValueIdComparator` 601 (653) > `TransitionValueEnumComparator` 485 |
 | Listener | `ListenerAction` 125 (`flags` 980) > `ListenerViewModelChange` 487 (`inputValue` 453, `inputValueIndex` 454) |
-
-Riesgos que habrá que verificar con el runtime [?, deducido de las clases, sin leer los importadores]:
-- Una condición de View Model no apunta a la propiedad por id. Es probable que sea `TransitionViewModelCondition` seguido de un comparador izquierdo (`TransitionPropertyViewModelComparator`), enlazado con un `DataBindContext` cuyo `sourcePathIds` es la ruta del View Model a la propiedad, y de un comparador derecho con el valor. El orden de los objetos y la forma de la ruta hay que sacarlos de `transition_viewmodel_condition.cpp` y del importador.
-- `ListenerViewModelChange` tampoco lleva el id de la propiedad. Lo más probable es que vaya con un `BindableProperty*` y su `DataBindContext`.
-- El Enum de animador vive dentro de la propiedad. En el .riv es un `DataEnumCustom` aparte con sus `DataEnumValue`, que la propiedad referencia con `enumId`.
-- El Trigger del View Model es un contador en el runtime (`ViewModelInstanceTrigger.propertyValue`, más `fire`), no un booleano. La comparación `TransitionValueTriggerComparator` lleva valor.
-- Omitir solo la condición de View Model deja la transición incondicional: con el runtime 2.45.0 la layer gira sin parar y avisa "StateMachine exceeded max iterations" en cada advance. Por eso el exportador deja fuera la State Machine entera si usa Data Binding (condición o acción), con el aviso "La State Machine X usa Data Binding, que el .riv beta aún no soporta; se exportan solo las animaciones" (`src/export/riv/serialize.ts`, test en `serialize.test.ts`). `node scripts/check-riv.mjs` exporta `examples/boton-rive101.anim.json`, lo carga en el runtime y lo avanza 30 veces sin mensajes en consola.
 
 ### 5.5 Exportador .riv completo, fase R1: geometría y pintura (F48)
 Fuentes [OK, código]: rive-runtime 47d1cd54 (`src/shapes/*.cpp`, `include/rive/generated/shapes/**`) y el runtime publicado 2.45.0. Cada decisión se contrastó en Chrome con `pnpm check:riv` (ver más abajo cómo).
@@ -288,6 +281,21 @@ Fuentes [OK, código]: rive-runtime 47d1cd54 (`src/animation/state_machine_insta
   - Un Loop con velocidad negativa empieza en el último fotograma también en el Timeline del editor (usa el mismo `frameAtTime`).
 - Cuidado al escribir escenas: Rive cuenta el tiempo en float32 y el motor en double, así que un instante exactamente en el límite (una mezcla de 3 pasos de 1/3, un exit time de 150 ms con tres pasos de 50 ms, un bucle que da la vuelta justo en un paso) se resuelve distinto con un solo paso de diferencia. Las escenas evitan esos límites.
 - No hay en el modelo (y por tanto no se exporta): Pause Source When Exiting, Randomize Exit, Disable, 1D y Direct Blend, acciones de estado y de transición, listeners Move, Drag, Focus, teclado, ni Opaque Target.
+
+### 5.7 Exportador .riv, fase R3: Data Binding (F51)
+Fuentes [OK, código]: `src/file.cpp` (orden de importación y ids), `src/animation/transition_viewmodel_condition.cpp`, `listener_viewmodel_change.cpp`, `src/data_bind/*`, `src/viewmodel/*` y los importadores de rive-runtime 47d1cd54, contrastado con 2.45.0 en las escenas `vm-condiciones`, `vm-acciones`, `vm-triggers`, `vm-instancias`, `vm-ajenas` y `boton-tutorial` de `scripts/riv/` (pose, matrices, píxeles, estado y valores del View Model contra nuestro motor) y en la medida en píxeles del botón del tutorial exportado (`scripts/riv/run-tutorial.mjs`).
+- Orden de los objetos (el importador resuelve por la pila de importadores, no por ids):
+  - Archivo, entre el Backboard y los artboards: `DataConverterBooleanNegate` (solo si hay alguna acción de alternar), `DataEnumCustom` con sus `DataEnumValue` (uno por propiedad Enum; el modelo guarda las opciones dentro de la propiedad), cada `ViewModel` con sus propiedades y luego las `ViewModelInstance` con un valor por propiedad. `ViewModelInstance.viewModelId` es el índice del View Model y `viewModelPropertyId`, el de la propiedad.
+  - La primera instancia de un View Model es la "por defecto" del runtime (`ViewModel::defaultInstance`), así que la que el artboard tiene activa va primera (comprobado: con el orden del documento, `vm-instancias` falla). `Artboard.viewModelId` es el índice del View Model.
+  - Una condición: `TransitionViewModelCondition` (op), `BindablePropertyX`, `DataBindContext` hacia el objetivo (flags 0, `propertyKey` = la de `propertyValue` del bindable, `sourcePathIds` = varuints [índice del View Model, índice de la propiedad]), `TransitionPropertyViewModelComparator` y el comparador de la derecha: `TransitionValueBoolean/Number/String/EnumComparator` (el Enum, por índice de opción) o `TransitionSelfComparator` para un Trigger. El DataBind apunta al último objeto que no es DataBind (`lastBindableObject`), por eso va pegado a su bindable.
+  - Un View Model Change: `BindablePropertyX` con el valor, `DataBindContext` hacia el origen (flags 1) y `ListenerViewModelChange`, después de su `StateMachineListenerSingle`. Disparar un Trigger es la misma forma con `BindablePropertyTrigger`.
+  - Alternar un Boolean (el motor lo tiene, Rive no tiene un campo para ello): el bindable lleva dos enlaces, uno hacia el objetivo que copia el valor de la propiedad y otro hacia el origen con `DataConverterBooleanNegate` (`converterId` 0). Comprobado en el runtime con una propiedad que alterna a cada clic.
+- Estos objetos no son componentes: no ocupan ids del artboard, así que no se desplazan los de las formas ni los de los interpoladores.
+- Triggers: en el runtime son un contador uint (`ViewModelInstanceTrigger.propertyValue`, que arranca en 0); cada layer anota qué cuenta ha gastado. Comprobado igual que el motor: varias layers ven el mismo disparo a la vez, dos disparos en un frame son uno y uno que nadie escucha se pierde al acabar el advance. La API web solo deja disparar (`trigger()`), no leer el contador.
+- El runtime exige enlazar una instancia (`artboard.bindViewModelInstance(instance)` y `machine.bindViewModelInstance(instance)`, lo que hace `autoBind` en rive-react): sin enlazarla el botón del tutorial no hace hover (medido: 240 px y negro). El motor lo hace solo con la instancia activa del artboard.
+- Qué se omite con aviso: una condición o una acción sobre una propiedad que no es del View Model del artboard (omite la transición entera, porque sin la condición saltaría siempre, o solo la acción); alternar una propiedad que no es Boolean.
+- Sin implementar porque el modelo no lo tiene: DataBind de propiedades de elementos (clic derecho > Data Bind), conversores, propiedades Color, List, Image, Artboard y View Model anidado, Listen to View Model Change.
+- Una diferencia de tiempo del motor que salió de comparar los Triggers (corregida): al cambiar de estado, Rive avanza el estado nuevo con el tiempo que le sobró al viejo en ese advance (`m_spilledTime`: One Shot que pasa del final, Loop o Ping-Pong que dan la vuelta; en Ping-Pong sin dividir por la velocidad de la animación) y el nuevo lo multiplica por su velocidad. El motor ya no regala ni pierde ese tiempo. Salir de Entry no suma nada porque Entry no derrama.
 
 ## 6. Bones, meshes y constraints
 Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.

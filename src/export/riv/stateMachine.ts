@@ -6,6 +6,7 @@
 // layer, animaciones por el suyo en el artboard).
 import type { StateMachine, StateTransition, TimeAmount, TransitionCondition } from '../../model/types';
 import type { RivContext } from './context';
+import { viewModelChangeObjects, viewModelConditionObjects } from './data';
 import { INTERPOLATION_TYPE } from './animation';
 import { rivObject, type RivObject } from './file';
 
@@ -47,8 +48,10 @@ export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivO
           break;
       }
       for (const transition of layer.transitions.filter((t) => t.fromId === state.id)) {
-        objects.push(transitionObject(ctx, machine, transition, stateIndex.get(transition.toId)!));
-        for (const condition of transition.conditions) objects.push(conditionObject(machine, condition, inputIndex.get(condition.inputId!)!));
+        const conditions = conditionObjects(ctx, machine, transition, inputIndex);
+        // Sin una de sus condiciones la transición saltaría siempre: se omite entera.
+        if (!conditions) continue;
+        objects.push(transitionObject(ctx, machine, transition, stateIndex.get(transition.toId)!), ...conditions);
       }
     }
   }
@@ -60,7 +63,14 @@ export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivO
     }
     objects.push(rivObject('StateMachineListenerSingle', { name: listener.name, targetId: target, listenerTypeValue: LISTENER_TYPE[listener.event] }));
     for (const action of listener.actions) {
-      if (!('inputId' in action)) continue;
+      if ('propertyId' in action) {
+        const ref = ctx.property(action.propertyId);
+        if (ref && action.type === 'toggleProperty' && ref.property.type !== 'boolean') {
+          ctx.warn(`${machine.name}: alternar solo existe en las propiedades Boolean; la acción de ${listener.name} sobre ${ref.property.name} se omite`);
+        } else if (ref) objects.push(...viewModelChangeObjects(ref, action));
+        else ctx.warn(`${machine.name}: la acción de ${listener.name} cambia una propiedad que no es del View Model del artboard; se omite`);
+        continue;
+      }
       const inputId = inputIndex.get(action.inputId)!;
       switch (action.type) {
         case 'setBoolean':
@@ -104,6 +114,24 @@ function transitionObject(ctx: RivContext, machine: StateMachine, transition: St
     interpolationType: transition.interpolation.type === 'cubic' ? INTERPOLATION_TYPE.cubic : INTERPOLATION_TYPE.linear,
     interpolatorId: ctx.interpolatorFor(transition.interpolation),
   });
+}
+
+/** Objetos de las condiciones de una transición; null si alguna no se puede exportar. */
+function conditionObjects(ctx: RivContext, machine: StateMachine, transition: StateTransition, inputIndex: Map<string, number>): RivObject[] | null {
+  const objects: RivObject[] = [];
+  for (const condition of transition.conditions) {
+    if (condition.propertyId !== undefined) {
+      const ref = ctx.property(condition.propertyId);
+      if (!ref) {
+        ctx.warn(`${machine.name}: una condición usa una propiedad que no es del View Model del artboard; se omite la transición`);
+        return null;
+      }
+      objects.push(...viewModelConditionObjects(ref, condition));
+    } else {
+      objects.push(conditionObject(machine, condition, inputIndex.get(condition.inputId!)!));
+    }
+  }
+  return objects;
 }
 
 function conditionObject(machine: StateMachine, condition: TransitionCondition, inputId: number): RivObject {

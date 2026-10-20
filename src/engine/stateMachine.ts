@@ -56,6 +56,11 @@ interface StateRun {
    */
   played: number;
   lastPlayed: number;
+  /**
+   * Tiempo que se pasó del final (One Shot) o de la vuelta (Loop, Ping-Pong) en el último tick
+   * (m_spilledTime de LinearAnimationInstance). Si el estado sale ahora, el destino lo avanza.
+   */
+  spilled: number;
 }
 
 interface LayerRun {
@@ -119,6 +124,29 @@ const durationSeconds = (animation: Animation) => {
 function amountSeconds(amount: TimeAmount, run: StateRun | null): number {
   if (amount.unit === 'ms') return amount.value / 1000;
   return run?.animation ? (amount.value / 100) * durationSeconds(run.animation) : 0;
+}
+
+/**
+ * m_spilledTime de LinearAnimationInstance::advance, en segundos del estado (antes de la velocidad
+ * de la animación, salvo en Ping-Pong, donde Rive no la divide). Un One Shot que ya había
+ * terminado no derrama nada.
+ */
+function spilledTime(animation: Animation | null, before: number, after: number, delta: number): number {
+  if (!animation || delta === 0) return 0;
+  const [start, end] = playbackRange(animation);
+  const length = end - start;
+  const perSecond = animation.fps * Math.abs(animation.speed);
+  if (length <= 0 || perSecond === 0) return 0;
+  const previous = Math.abs(before) * perSecond;
+  const current = Math.abs(after) * perSecond;
+  switch (animation.loop) {
+    case 'oneShot':
+      return previous >= length || current <= length ? 0 : (current - length) / perSecond;
+    case 'loop':
+      return Math.floor(current / length) > Math.floor(previous / length) ? (current % length) / perSecond : 0;
+    case 'pingPong':
+      return Math.floor(current / length) > Math.floor(previous / length) ? (current % length) / animation.fps : 0;
+  }
 }
 
 export class StateMachineInstance {
@@ -242,7 +270,9 @@ export class StateMachineInstance {
 
   private tick(run: StateRun, seconds: number): void {
     const delta = seconds * this.stateSpeed(run);
+    const before = run.time;
     run.time += delta;
+    run.spilled = spilledTime(run.animation, before, run.time, delta);
     run.lastPlayed = run.played;
     run.played += Math.abs(delta * (run.animation?.speed ?? 1));
   }
@@ -254,7 +284,7 @@ export class StateMachineInstance {
   private makeRun(state: LayerState | null): StateRun | null {
     if (!state) return null;
     const animation = state.kind === 'animation' && state.animationId ? this.animations.get(state.animationId) ?? null : null;
-    return { state, animation, time: 0, played: 0, lastPlayed: 0 };
+    return { state, animation, time: 0, played: 0, lastPlayed: 0, spilled: 0 };
   }
 
   private mixSeconds(run: LayerRun): number {
@@ -289,9 +319,12 @@ export class StateMachineInstance {
       const source = this.conditionSource(condition);
       if (source?.type === 'trigger') run.usedTriggers.add(source.id);
     }
+    const spill = run.current?.spilled ?? 0;
     run.from = run.current;
     run.mixFrom = run.mix;
     run.current = this.makeRun(run.layer.states.find((s) => s.id === transition.toId) ?? null);
+    // El estado nuevo arranca con el tiempo que al viejo le sobró en este advance.
+    if (run.current && spill > 0) this.tick(run.current, spill);
     run.transition = transition;
     run.mix = 0;
     this.updateMix(run, 0);

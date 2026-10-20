@@ -4,6 +4,7 @@
 // artboard (el artboard es el 0) y los interpoladores justo detrás de ellos. Por
 // eso los interpoladores se reservan solo cuando ya no se añaden componentes.
 import type { Artboard, Interpolation } from '../../model/types';
+import type { PropertyRef } from './data';
 import { rivObject, type RivObject } from './file';
 
 /** Componentes del .riv que representan un nodo del documento. */
@@ -27,6 +28,8 @@ export class RivContext {
   constructor(
     readonly artboard: Artboard,
     readonly warn: (message: string) => void,
+    /** Propiedad del View Model del artboard (null si no es de él). */
+    readonly property: (propertyId: string) => PropertyRef | null = () => null,
   ) {}
 
   add(object: RivObject): number {

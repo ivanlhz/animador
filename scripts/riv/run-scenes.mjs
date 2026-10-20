@@ -107,6 +107,15 @@ async function inPage(scene) {
     } else {
       const artboard = file.artboardByName(scene.artboard);
       const machine = new rive.StateMachineInstance(artboard.stateMachineByName(probe.machine), artboard);
+      // Con View Model, la instancia por defecto del artboard se enlaza al artboard y a la máquina (como autoBind en rive-react).
+      let instance = null;
+      if (probe.viewModel) {
+        instance = file.defaultArtboardViewModel(artboard).defaultInstance();
+        artboard.bindViewModelInstance(instance);
+        machine.bindViewModelInstance(instance);
+      }
+      const readProperty = (name, type) => (instance[type](name) ? instance[type](name).value : undefined);
+      const propertyType = (name) => probe.viewModel.properties.find((p) => p.name === name).type;
       const inputs = new Map();
       for (let i = 0; i < machine.inputCount(); i++) {
         const raw = machine.input(i);
@@ -116,6 +125,8 @@ async function inPage(scene) {
       probe.steps.forEach((step, index) => {
         if (step.op === 'set') inputs.get(step.input).value = step.value;
         else if (step.op === 'fire') inputs.get(step.input).fire();
+        else if (step.op === 'setProp') instance[propertyType(step.property)](step.property).value = step.value;
+        else if (step.op === 'fireProp') instance.trigger(step.property).trigger();
         else if (step.op === 'pointer') {
           const [x, y] = step.point ?? [-1000, -1000];
           if (step.kind === 'move') machine.pointerMove(x, y, 0);
@@ -134,6 +145,8 @@ async function inPage(scene) {
             const input = inputs.get(name);
             if (input.type !== rive.SMIInput.trigger) values[name] = input.value;
           }
+          const properties = {};
+          for (const name of Object.keys(step.expected.properties ?? {})) properties[name] = readProperty(name, propertyType(name));
           const names = Object.keys(step.expected.matrices);
           results.push(
             record(`${probe.label} paso ${index} (advance ${step.seconds}s)`, artboard, step.expected.pose, {
@@ -144,6 +157,8 @@ async function inPage(scene) {
               state: probe.states ? state : undefined,
               expectedState: probe.states ? step.expected.state : undefined,
               inputs: values,
+              properties,
+              expectedProperties: step.expected.properties,
               expectedInputs: step.expected.inputs,
             }),
           );
@@ -222,6 +237,10 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
       );
       check(`${label}: píxeles`, result.bad <= PIXEL_FRACTION, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${PIXEL_FRACTION * 100} %`);
       if (result.expectedState !== undefined && result.expectedState !== null) check(`${label}: estado`, result.state === result.expectedState, `runtime ${result.state}, motor ${result.expectedState}`);
+      if (result.expectedProperties && Object.keys(result.expectedProperties).length) {
+        const wrong = Object.entries(result.properties).filter(([name, value]) => value !== result.expectedProperties[name]);
+        check(`${label}: propiedades del View Model`, wrong.length === 0, wrong.length ? wrong.map(([name, value]) => `${name}: runtime ${value}, motor ${result.expectedProperties[name]}`).join('; ') : JSON.stringify(result.properties));
+      }
       if (result.expectedInputs) {
         const wrong = Object.entries(result.inputs).filter(([name, value]) => value !== result.expectedInputs[name]);
         check(`${label}: inputs`, wrong.length === 0, wrong.length ? wrong.map(([name, value]) => `${name}: runtime ${value}, motor ${result.expectedInputs[name]}`).join('; ') : JSON.stringify(result.inputs));

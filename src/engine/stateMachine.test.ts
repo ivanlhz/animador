@@ -201,6 +201,76 @@ describe('StateMachineInstance: estados y transiciones', () => {
     expect(y(instance, f)).toBeCloseTo(600);
   });
 
+  describe('tiempo derramado (m_spilledTime de Rive)', () => {
+    /** Estados A y B con una rampa de 1 s: A sube y de 0 a 600 y B sube x de 0 a 1200. */
+    function ramps(loopA: LoopMode, speedB = 1) {
+      const f = fixture();
+      const rampA = createAnimation('RampaA', { durationFrames: 60, fps: 60, loop: loopA });
+      upsertKeyframe(rampA, f.shapeId, 'y', { id: 'a0', frame: 0, value: 0, interpolation: { type: 'linear' } });
+      upsertKeyframe(rampA, f.shapeId, 'y', { id: 'a1', frame: 60, value: 600, interpolation: { type: 'linear' } });
+      const rampB = createAnimation('RampaB', { durationFrames: 60, fps: 60, loop: 'loop' });
+      upsertKeyframe(rampB, f.shapeId, 'x', { id: 'b0', frame: 0, value: 0, interpolation: { type: 'linear' } });
+      upsertKeyframe(rampB, f.shapeId, 'x', { id: 'b1', frame: 60, value: 1200, interpolation: { type: 'linear' } });
+      f.artboard.animations.push(rampA, rampB);
+      const a = createAnimationState(rampA.id, 'A', [0, 0]);
+      const b = createAnimationState(rampB.id, 'B', [0, 0]);
+      b.speed = speedB;
+      f.layer.states.push(a, b);
+      f.connect(f.entry(), a.id);
+      return { f, a, b };
+    }
+
+    it('un One Shot que acaba a mitad de un advance le pasa lo que le sobró al estado nuevo', () => {
+      const { f, a, b } = ramps('oneShot');
+      f.connect(a.id, b.id, { exitTime: { value: 100, unit: 'percent' } });
+      const instance = new StateMachineInstance(f.artboard, f.machine);
+      instance.advance(0);
+      instance.advance(0.95);
+      instance.advance(0.1);
+      expect(current(instance)).toBe(b.id);
+      // A llegó al final con 0,05 s de sobra: B ya lleva 0,05 s (60 de 1200).
+      expect(x(instance, f)).toBeCloseTo(60);
+    });
+
+    it('lo que se derrama se multiplica por la velocidad del estado nuevo', () => {
+      const { f, a, b } = ramps('oneShot', 2);
+      f.connect(a.id, b.id, { exitTime: { value: 100, unit: 'percent' } });
+      const instance = new StateMachineInstance(f.artboard, f.machine);
+      instance.advance(0);
+      instance.advance(0.95);
+      instance.advance(0.1);
+      expect(x(instance, f)).toBeCloseTo(120);
+    });
+
+    it('un Loop que da la vuelta en el advance en que sale deja a B lo que pasó de la vuelta', () => {
+      const { f, a, b } = ramps('loop');
+      const go = createInput('boolean', 'go');
+      f.machine.inputs.push(go);
+      f.connect(a.id, b.id, { conditions: [defaultCondition(go)] });
+      const instance = new StateMachineInstance(f.artboard, f.machine);
+      instance.advance(0);
+      instance.advance(0.9);
+      instance.setInput(go.id, true);
+      instance.advance(0.3);
+      expect(current(instance)).toBe(b.id);
+      // A dio la vuelta con 0,2 s de sobra.
+      expect(x(instance, f)).toBeCloseTo(240);
+    });
+
+    it('si A no llegó al final no hay nada que derramar, y salir de Entry tampoco suma tiempo', () => {
+      const { f, a, b } = ramps('oneShot');
+      const go = createInput('boolean', 'go');
+      f.machine.inputs.push(go);
+      f.connect(a.id, b.id, { conditions: [defaultCondition(go)] });
+      const instance = new StateMachineInstance(f.artboard, f.machine);
+      instance.advance(0.4);
+      expect(y(instance, f)).toBeCloseTo(0);
+      instance.setInput(go.id, true);
+      instance.advance(0.3);
+      expect(x(instance, f)).toBeCloseTo(0);
+    });
+  });
+
   it('un estado sin animación no aplica nada', () => {
     const f = fixture();
     const empty = createAnimationState(null, 'Vacío', [0, 0]);

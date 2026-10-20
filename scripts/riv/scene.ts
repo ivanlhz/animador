@@ -41,6 +41,9 @@ export type Step =
   | { op: 'advance'; seconds: number }
   | { op: 'set'; input: string; value: boolean | number }
   | { op: 'fire'; input: string }
+  /** Propiedad del View Model del artboard, por nombre. */
+  | { op: 'setProp'; property: string; value: boolean | number | string }
+  | { op: 'fireProp'; property: string }
   | { op: 'pointer'; kind: 'move' | 'down' | 'up' | 'leave'; point?: [number, number] };
 
 export type ProbeDef =
