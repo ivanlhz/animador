@@ -78,12 +78,22 @@ File > Export .riv descarga el documento como `.riv` de Rive: formas, trazados d
 
 ### React Native (rive-react-native)
 
-Escrito contra la API de rive-react-native 9.8.6 (npm) y verificado en el runtime web oficial (@rive-app/canvas-advanced 2.45.0). **Aún no se ha probado en un dispositivo ni en un emulador.**
+Probado el 20/10/2026 con rive-react-native 9.8.6 en un emulador Android (API 35, RN 0.86, nueva arquitectura) dentro de una app Expo SDK 57: carga, `AutoBind`, `setTextRunValue` y `onStateChanged` funcionan. iOS y dispositivo físico, sin probar.
 
 ```bash
-pnpm add rive-react-native
-cd ios && pod install
+npx expo install rive-react-native   # en Expo hace falta un build de desarrollo (no vale Expo Go)
 ```
+
+Expo no trata `.riv` como asset: añade `metro.config.js` para poder hacer `require('./x.riv')`:
+
+```js
+const { getDefaultConfig } = require('expo/metro-config');
+const config = getDefaultConfig(__dirname);
+config.resolver.assetExts.push('riv');
+module.exports = config;
+```
+
+**En táctil no hay hover.** Al poner el dedo, el runtime manda Pointer Enter (el estado de hover se ve como "pulsado") y, al levantarlo, Pointer Up y Pointer Exit a la vez: un listener de **Click** (que se dispara al soltar) pierde contra la transición de salida y el estado de click no llega. Para botones de móvil, dispara la acción con **Pointer Down**, como hace el tutorial de Rive.
 
 ```tsx
 import { useRef } from 'react';
