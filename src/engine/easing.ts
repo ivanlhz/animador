@@ -99,3 +99,6 @@ export const EASING_PRESETS: EasingPreset[] = [
   { id: 'backOut', label: 'Back Out', hint: 'Se pasa un poco y vuelve', interpolation: cubic(0.34, 1.56, 0.64, 1) },
   { id: 'bounce', label: 'Bounce', hint: 'Rebote aproximado con una sola curva (sobrepaso fuerte)', interpolation: cubic(0.22, 2.2, 0.48, 0.72) },
 ];
+
+/** Las que entiende una transición de Rive: su runtime solo lee una curva cúbica (sin ella, mezcla lineal), no existe Hold. */
+export const TRANSITION_EASING_PRESETS = EASING_PRESETS.filter((preset) => preset.interpolation.type !== 'hold');

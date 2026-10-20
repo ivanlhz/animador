@@ -3,7 +3,7 @@ import { exportLottie, exportWarnings } from '../../export/lottie';
 import { exportRiv } from '../../export/riv/serialize';
 import { importSvg } from '../../importers/svgImport';
 import { createDocument } from '../../model/factory';
-import { parseProject, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
+import { parseProjectWithNotes, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
 import { editorStore } from '../../store/useEditor';
 
 function download(filename: string, content: string | Uint8Array<ArrayBuffer>, type = 'application/json'): void {
@@ -58,8 +58,10 @@ export function useFileActions() {
     const file = await pickFile(`${PROJECT_EXTENSION},.json`);
     if (!file) return;
     try {
-      editorStore.loadDocument(parseProject(await file.text()));
-      editorStore.notify(`${file.name} abierto`);
+      const { document, notes } = parseProjectWithNotes(await file.text());
+      editorStore.loadDocument(document);
+      if (notes.length) editorStore.notify(`${file.name} abierto. ${notes.join(' ')}`, 'error');
+      else editorStore.notify(`${file.name} abierto`);
     } catch (error) {
       editorStore.notify(error instanceof Error ? error.message : 'No se pudo abrir el archivo', 'error');
     }

@@ -14,7 +14,7 @@ const TRANSLATION_TOLERANCE = 0.02;
 /** Un píxel cuenta como distinto si algún canal difiere más que esto (de 255). */
 const PIXEL_THRESHOLD = 40;
 /** Fracción máxima de píxeles distintos: los bordes con antialiasing y las constantes de curva dan algunos. */
-const PIXEL_FRACTION = 0.0005;
+const PIXEL_FRACTION = 0.0001;
 
 /** Corre una escena en la página. Se ejecuta en el navegador: no puede usar nada de este módulo. */
 async function inPage(scene) {

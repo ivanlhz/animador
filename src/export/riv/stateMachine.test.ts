@@ -103,11 +103,12 @@ describe('transiciones', () => {
     expect(t.get('StateTransition', 'interpolatorId')).toBe(9);
   });
 
-  it('Hold no existe en una transición de Rive: se aproxima con una curva casi escalonada y se avisa', () => {
-    const { objects, warnings } = exportWith({ interpolation: { type: 'hold' } });
-    expect(warnings).toEqual(['A: SM: una transición con interpolación Hold no existe en Rive; se aproxima con una curva casi escalonada']);
-    const [curve] = ofType(objects, 'CubicEaseInterpolator');
-    expect([curve.get('CubicEaseInterpolator', 'x1'), curve.get('CubicEaseInterpolator', 'y1'), curve.get('CubicEaseInterpolator', 'x2'), curve.get('CubicEaseInterpolator', 'y2')]).toEqual([1, 0, 1, 0]);
+  it('una transición sin curva cúbica no lleva interpolador y se escribe como lineal, sin avisos', () => {
+    const { objects, warnings } = exportWith({ duration: { value: 0, unit: 'ms' } });
+    expect(warnings).toEqual([]);
+    expect(ofType(objects, 'CubicEaseInterpolator')).toHaveLength(0);
+    const [t] = ofType(objects, 'StateTransition');
+    expect([t.get('StateTransition', 'interpolationType'), t.get('StateTransition', 'interpolatorId')]).toEqual([1, undefined]);
   });
 
   it('duración y exit time fraccionarios se redondean con aviso (son uint en el .riv)', () => {

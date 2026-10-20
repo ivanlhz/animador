@@ -616,11 +616,24 @@
       "acceptance": [
         "Varias layers, Any State, Exit, estado vacío, inputs Boolean/Number/Trigger, los seis operadores, duración, exit time, Allow Exit y curva de transición, velocidad del estado, One-Shot/Loop/Ping-Pong con Work Area y velocidad negativa, los cinco eventos de listener con las acciones de Input Change se exportan y se comportan en el runtime oficial 2.45.0 como en nuestro motor",
         "scripts/check-riv.mjs compara paso a paso pose, matrices de mundo, inputs y último estado en siete escenas nuevas (bucles, sm-capas, sm-condiciones, sm-transiciones, sm-listeners, sm-estados, sm-aciertos)",
-        "Las diferencias que salgan entre motor y runtime se corrigen en el motor si el motor se equivocaba, y se avisan en el exportador si el runtime no puede (Hold en transiciones, duración fraccionaria)"
+        "Las diferencias que salgan entre motor y runtime se corrigen en el motor si el motor se equivocaba, y se avisan en el exportador si el runtime no puede (duración fraccionaria; Hold en transiciones se quitó después en F50)"
       ],
       "status": "done",
       "evidence": "pnpm check:riv: 925 comprobaciones OK, código 0 contra @rive-app/canvas-advanced 2.45.0; pnpm test: 511 pasan (483 al empezar R1, 494 tras R1); pnpm build sin errores; check:ui 195 OK, check:sm 46 OK y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: click con otro tipo de listener, operadores <= y >= cruzados, sin Allow Exit, duración en % como ms, toggle como set true y sin velocidad de estado; evidence/riv-bucles.png, riv-sm-*.png",
-      "notes": "Corregido en el motor: velocidad negativa (arranca en el final, bucle hacia atrás en (inicio, final]), apply del estado antes de buscar transiciones (un One Shot que sale a Exit deja su último fotograma) y hit-testing como Rive (ventana de 4x4 px sobre el relleno; sin trazo ni visibilidad; una línea abierta no se pulsa). Hold en una transición no existe en el runtime: se aproxima con una cúbica casi escalonada y se avisa. Ver docs/rive-flujo.md §5.6"
+      "notes": "Corregido en el motor: velocidad negativa (arranca en el final, bucle hacia atrás en (inicio, final]), apply del estado antes de buscar transiciones (un One Shot que sale a Exit deja su último fotograma) y hit-testing como Rive (ventana de 4x4 px sobre el relleno; sin trazo ni visibilidad; una línea abierta no se pulsa). Hold en una transición no existe en el runtime: lo quitó F50. Ver docs/rive-flujo.md §5.6"
+    },
+    {
+      "id": "F50",
+      "name": "Revisión de R1 y R2: umbral de píxeles y fuera Hold de las transiciones",
+      "acceptance": [
+        "check-riv compara píxeles con un límite de 0,01 %; la mutación miter/bevel falla con holgura (0,058 % frente a 0,01 %)",
+        "El Inspector de transiciones solo ofrece lo que entiende Rive (Linear y curvas cúbicas); los archivos con Hold en una transición pasan a Linear al abrirlos, con aviso",
+        "El exportador ya no aproxima Hold con una cúbica ni avisa de ello; una transición sin curva cúbica se escribe como lineal sin interpolador",
+        "docs/rive-flujo.md anota como decisiones de Iván el hit-test con paridad de Rive y el Loop hacia atrás desde el último frame también en el Timeline"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 515 pasan (511 antes; 4 nuevos de migración y presets, uno de exportador reescrito); pnpm build sin errores; pnpm check:riv 925 OK con el límite al 0,01 %; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; con STROKE_JOIN miter/bevel cruzados formas falla al 0,058-0,064 %",
+      "notes": "Las keys de animación conservan Hold. El motor sigue entendiendo Hold en una transición si llegara uno (el test de mezcla lo cubre), pero ya no se puede crear ni abrir."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

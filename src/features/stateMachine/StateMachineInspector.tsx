@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { EASING_PRESETS } from '../../engine/easing';
+import { EASING_PRESETS, TRANSITION_EASING_PRESETS } from '../../engine/easing';
 import { operatorsFor } from '../../model/stateMachine';
 import {
   LISTENER_EVENTS,
@@ -261,7 +261,7 @@ function TransitionInspector({ machine, layer, transitionId }: { machine: StateM
             }}
           >
             {easing === 'custom' && <option value="custom">Cubic (personalizada)</option>}
-            {EASING_PRESETS.map((preset) => (
+            {TRANSITION_EASING_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}
               </option>
@@ -424,7 +424,7 @@ function MultiTransitionInspector({ layer, transitionIds }: { layer: StateMachin
           >
             {interpolation.mixed && <option value="mixed">Mixto</option>}
             {!interpolation.mixed && interpolation.value === 'custom' && <option value="custom">Cubic (personalizada)</option>}
-            {EASING_PRESETS.map((preset) => (
+            {TRANSITION_EASING_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.label}
               </option>

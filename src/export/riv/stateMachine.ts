@@ -4,7 +4,7 @@
 // Las transiciones y sus condiciones van justo detrás del estado de origen; los
 // ids son índices (inputs por su orden en la máquina, estados por el suyo en la
 // layer, animaciones por el suyo en el artboard).
-import type { Interpolation, StateMachine, StateTransition, TimeAmount, TransitionCondition } from '../../model/types';
+import type { StateMachine, StateTransition, TimeAmount, TransitionCondition } from '../../model/types';
 import type { RivContext } from './context';
 import { INTERPOLATION_TYPE } from './animation';
 import { rivObject, type RivObject } from './file';
@@ -17,15 +17,6 @@ const CONDITION_OP = { '==': 0, '!=': 1, '<=': 2, '>=': 3, '<': 4, '>': 5 } as c
 
 /** rive::StateTransitionFlags. */
 const TRANSITION_FLAG = { durationIsPercentage: 1 << 1, enableExitTime: 1 << 2, exitTimeIsPercentage: 1 << 3, enableEarlyExit: 1 << 5 };
-
-/**
- * Curva de la mezcla de una transición. El runtime solo lee el interpolatorId (interpolationType se
- * ignora en StateTransition), así que Hold no existe: se aproxima con la curva más escalonada que
- * admite un CubicEaseInterpolator (x1 = x2 = 1, y1 = y2 = 0), que apenas mezcla hasta el 90 %.
- */
-export function transitionInterpolation(transition: StateTransition): Interpolation {
-  return transition.interpolation.type === 'hold' ? { type: 'cubic', x1: 1, y1: 0, x2: 1, y2: 0 } : transition.interpolation;
-}
 
 export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivObject[] {
   const objects: RivObject[] = [rivObject('StateMachine', { name: machine.name })];
@@ -91,10 +82,6 @@ export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivO
 }
 
 function transitionObject(ctx: RivContext, machine: StateMachine, transition: StateTransition, stateToId: number): RivObject {
-  if (transition.interpolation.type === 'hold') {
-    ctx.warn(`${machine.name}: una transición con interpolación Hold no existe en Rive; se aproxima con una curva casi escalonada`);
-  }
-  const interpolation = transitionInterpolation(transition);
   let flags = 0;
   if (transition.duration.unit === 'percent') flags |= TRANSITION_FLAG.durationIsPercentage;
   if (transition.exitTime) {
@@ -113,8 +100,9 @@ function transitionObject(ctx: RivContext, machine: StateMachine, transition: St
     flags,
     duration: whole('la duración', transition.duration),
     exitTime: transition.exitTime ? whole('el exit time', transition.exitTime) : 0,
-    interpolationType: INTERPOLATION_TYPE[interpolation.type],
-    interpolatorId: ctx.interpolatorFor(interpolation),
+    // El runtime solo lee interpolatorId; sin él la mezcla es lineal.
+    interpolationType: transition.interpolation.type === 'cubic' ? INTERPOLATION_TYPE.cubic : INTERPOLATION_TYPE.linear,
+    interpolatorId: ctx.interpolatorFor(transition.interpolation),
   });
 }
 

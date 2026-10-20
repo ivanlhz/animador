@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cubicBezierEase, easeProgress, EASING_PRESETS, reverseInterpolation } from './easing';
+import { cubicBezierEase, easeProgress, EASING_PRESETS, reverseInterpolation, TRANSITION_EASING_PRESETS } from './easing';
 
 describe('cubicBezierEase', () => {
   it('es la identidad con (0,0,1,1)', () => {
@@ -59,5 +59,11 @@ describe('reverseInterpolation', () => {
     for (const t of [0.1, 0.4, 0.8]) {
       expect(easeProgress(backward, t)).toBeCloseTo(1 - easeProgress(forward, 1 - t), 5);
     }
+  });
+});
+
+describe('TRANSITION_EASING_PRESETS', () => {
+  it('ofrece solo lo que entiende una transición de Rive: Linear y curvas cúbicas, sin Hold', () => {
+    expect(TRANSITION_EASING_PRESETS.map((p) => p.id)).toEqual(['linear', 'easeIn', 'easeOut', 'easeInOut', 'backIn', 'backOut', 'bounce']);
   });
 });

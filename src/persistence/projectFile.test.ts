@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAnimation, createDocument, createShape } from '../model/factory';
 import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
 import { addProperty, createInstance, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../model/viewModel';
-import { parseProject, readAutosave, serializeProject, writeAutosave } from './projectFile';
+import { parseProject, parseProjectWithNotes, readAutosave, serializeProject, writeAutosave } from './projectFile';
 
 function sampleDocument() {
   const document = createDocument();
@@ -206,5 +206,47 @@ describe('Data Binding en el .anim.json', () => {
     const wrongValue = JSON.parse(serializeProject(documentWithViewModel()));
     machineOf(wrongValue).listeners[0].actions[0].value = 3;
     expect(() => parseProject(JSON.stringify(wrongValue))).toThrow('Listener no válido');
+  });
+});
+
+describe('migración de Hold en transiciones', () => {
+  function documentWithHold() {
+    const document = createDocument();
+    const artboard = document.artboards[0];
+    const machine = createStateMachine('SM');
+    const layer = machine.layers[0];
+    const a = createAnimationState(null, 'A', [0, 0]);
+    const b = createAnimationState(null, 'B', [0, 0]);
+    layer.states.push(a, b);
+    const hold = addTransition(layer, a.id, b.id)!;
+    hold.interpolation = { type: 'hold' };
+    const cubic = addTransition(layer, b.id, a.id)!;
+    cubic.interpolation = { type: 'cubic', x1: 0.4, y1: 0, x2: 0.6, y2: 1 };
+    artboard.stateMachines.push(machine);
+    return { document, hold, cubic };
+  }
+
+  it('al abrir, Hold pasa a Linear y se avisa; el resto no cambia', () => {
+    const { document } = documentWithHold();
+    const { document: opened, notes } = parseProjectWithNotes(serializeProject(document));
+    const [first, second] = opened.artboards[0].stateMachines[0].layers[0].transitions;
+    expect(first.interpolation).toEqual({ type: 'linear' });
+    expect(second.interpolation).toEqual({ type: 'cubic', x1: 0.4, y1: 0, x2: 0.6, y2: 1 });
+    expect(notes).toEqual(['Artboard / SM: 1 transición(es) tenían interpolación Hold, que Rive no admite; ahora son Linear']);
+  });
+
+  it('sin Hold no hay avisos', () => {
+    expect(parseProjectWithNotes(serializeProject(createDocument())).notes).toEqual([]);
+  });
+
+  it('las keys con Hold de una animación no se tocan', () => {
+    const document = createDocument();
+    const shape = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 });
+    document.artboards[0].children.push(shape);
+    const animation = createAnimation('A');
+    animation.tracks.push({ nodeId: shape.id, property: 'x', keyframes: [{ id: 'k', frame: 0, value: 1, interpolation: { type: 'hold' } }] });
+    document.artboards[0].animations.push(animation);
+    const opened = parseProject(serializeProject(document));
+    expect(opened.artboards[0].animations[0].tracks[0].keyframes[0].interpolation).toEqual({ type: 'hold' });
   });
 });

@@ -272,7 +272,30 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], path: string
 }
 
 /** Lee un .anim.json y valida su estructura. Lanza un Error con mensaje legible. */
+/** Documento abierto y lo que hubo que cambiar para que Rive lo entienda. */
+export interface ParsedProject {
+  document: AnimDocument;
+  notes: string[];
+}
+
 export function parseProject(text: string): AnimDocument {
+  return parseProjectWithNotes(text).document;
+}
+
+/** Hold no existe en una transición de Rive (su runtime mezcla en lineal): los archivos antiguos pasan a Linear. */
+function migrateHoldTransitions(document: AnimDocument): string[] {
+  const notes: string[] = [];
+  for (const artboard of document.artboards) {
+    for (const machine of artboard.stateMachines) {
+      const count = machine.layers.flatMap((layer) => layer.transitions).filter((t) => t.interpolation.type === 'hold').length;
+      for (const layer of machine.layers) for (const t of layer.transitions) if (t.interpolation.type === 'hold') t.interpolation = { type: 'linear' };
+      if (count) notes.push(`${artboard.name} / ${machine.name}: ${count} transición(es) tenían interpolación Hold, que Rive no admite; ahora son Linear`);
+    }
+  }
+  return notes;
+}
+
+export function parseProjectWithNotes(text: string): ParsedProject {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -297,7 +320,8 @@ export function parseProject(text: string): AnimDocument {
   const viewModels = document.viewModels as ViewModel[];
   document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, `artboards[${i}]`));
   const parsed = document as unknown as AnimDocument;
-  return { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
+  const result: AnimDocument = { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
+  return { document: result, notes: migrateHoldTransitions(result) };
 }
 
 /** Guarda en localStorage. Devuelve false si el navegador lo impide (cuota, modo privado). */
