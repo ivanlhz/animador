@@ -126,7 +126,7 @@ export function ListenerActionsPanel({ machine, listener }: { machine: StateMach
             <Icon name="plus" size={14} />
           </button>
           {menu.open && (
-            <div className="menu__list sm-actions__menu" role="menu">
+            <div ref={menu.menuRef} className="menu__list sm-actions__menu" role="menu" style={menu.menuStyle}>
               <button className="menu__item" role="menuitem" onClick={() => add('viewModel')}>
                 {LABELS.viewModelChange.text}
                 <small>{LABELS.viewModelChange.hint}</small>

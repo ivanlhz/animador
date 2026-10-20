@@ -43,14 +43,14 @@ function RenamableName({ name, label, onRename }: { name: string; label: string;
 }
 
 function AddPropertyMenu({ viewModel }: { viewModel: ViewModel }) {
-  const menu = useDropdown<HTMLDivElement>();
+  const menu = useDropdown<HTMLDivElement>('right');
   return (
     <div className="menu" ref={menu.ref}>
       <button className="tree__toggle data-vm__add" aria-expanded={menu.open} aria-label={`${LABELS.addViewModelProperty.text} a ${viewModel.name}`} title={LABELS.addViewModelProperty.hint} onClick={menu.toggle}>
         <Icon name="plus" size={14} />
       </button>
       {menu.open && (
-        <div className="menu__list menu__list--right" role="menu">
+        <div ref={menu.menuRef} className="menu__list" role="menu" style={menu.menuStyle}>
           {VIEW_MODEL_PROPERTY_TYPES.map((type) => (
             <button
               key={type}
@@ -172,7 +172,7 @@ export function DataPanel() {
             <Icon name="plus" size={14} />
           </button>
           {menu.open && (
-            <div className="menu__list" role="menu">
+            <div ref={menu.menuRef} className="menu__list" role="menu" style={menu.menuStyle}>
               <button
                 className="menu__item"
                 role="menuitem"

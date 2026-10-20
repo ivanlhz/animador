@@ -57,7 +57,7 @@ export function InputsPanel({ machine }: { machine: StateMachine }) {
             + Input
           </button>
           {menu.open && (
-            <div className="menu__list" role="menu">
+            <div ref={menu.menuRef} className="menu__list" role="menu" style={menu.menuStyle}>
               {TYPES.map((item) => (
                 <button
                   key={item.type}

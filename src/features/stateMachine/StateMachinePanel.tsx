@@ -76,7 +76,7 @@ function AddStateMenu({ onAdd }: { onAdd: (animationId: string | null) => void }
         State
       </button>
       {menu.open && (
-        <div className="menu__list" role="menu">
+        <div ref={menu.menuRef} className="menu__list" role="menu" style={menu.menuStyle}>
           <button className="menu__item" role="menuitem" onClick={() => add(null)}>
             Empty State
           </button>
