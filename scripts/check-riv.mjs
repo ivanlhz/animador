@@ -6,6 +6,10 @@
 // x se lee del Node del runtime; la opacidad, del píxel pintado en el canvas.
 // 3. Exporta examples/boton-rive101.anim.json (con View Models y texto), lo carga y lo avanza 30 veces:
 //    la State Machine con Data Binding y el texto se quedan fuera con aviso y no hay errores ni "max iterations".
+// 4. Escenas de scripts/riv/ (una por tema de la exportación): cada documento se exporta a .riv, se carga
+//    en el runtime y se compara con nuestro motor a varios tiempos (matrices de mundo, píxeles y, en las
+//    trazas de State Machine, estados e inputs). Ver scripts/riv/run-scenes.mjs. RIV_EVIDENCE=1 deja las
+//    hojas motor | runtime | diferencia en evidence/riv-<escena>.png.
 // Sale con código 1 si algo falla. No necesita servidor de desarrollo.
 // Uso: node scripts/check-riv.mjs
 import { chromium } from 'playwright-core';
@@ -14,6 +18,8 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { runScenes } from './riv/run-scenes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_DIR = path.join(ROOT, 'node_modules', '@rive-app', 'canvas-advanced');
@@ -26,6 +32,19 @@ const dataBindingRiv = path.join(mkdtempSync(path.join(os.tmpdir(), 'animador-ri
 const dataBindingOutput = execSync(`pnpm exec vite-node scripts/build-riv-databinding.ts "${dataBindingRiv}"`, { cwd: ROOT, encoding: 'utf8' });
 // La última línea de la salida es el JSON del script (antes puede haber mensajes de vite-node).
 const dataBinding = JSON.parse(dataBindingOutput.trim().split('\n').pop());
+
+// Escenas: documentos de scripts/riv/ exportados a .riv, con lo que dice nuestro motor de cada instante.
+const scenesDir = mkdtempSync(path.join(os.tmpdir(), 'animador-riv-scenes-'));
+execSync(`pnpm exec vite-node scripts/riv/build-scenes.ts "${scenesDir}"`, { cwd: ROOT, stdio: 'inherit' });
+const manifest = JSON.parse(readFileSync(path.join(scenesDir, 'manifest.json'), 'utf8'));
+// Nuestro renderer, empaquetado para pintar en el mismo Chrome que el runtime.
+const bundle = await build({
+  root: ROOT,
+  configFile: false,
+  logLevel: 'silent',
+  build: { write: false, minify: false, assetsInlineLimit: Infinity, lib: { entry: path.join(ROOT, 'scripts', 'riv', 'browser.ts'), formats: ['iife'], name: 'animadorBrowser', fileName: 'browser' } },
+});
+const bundleCode = (Array.isArray(bundle) ? bundle[0] : bundle).output[0].code;
 
 const X_TOLERANCE = 0.01;
 // La opacidad sale de un canal de 8 bits del píxel mezclado con el fondo.
@@ -40,6 +59,7 @@ const close = (a, b, tolerance) => typeof a === 'number' && Math.abs(a - b) <= t
 
 const ORIGIN = 'http://riv.local';
 const files = {
+  ...Object.fromEntries(manifest.map((scene) => [`/scene/${scene.riv}`, { body: readFileSync(path.join(scenesDir, scene.riv)), type: 'application/octet-stream' }])),
   '/': { body: '<!doctype html><canvas id="c"></canvas>', type: 'text/html' },
   '/canvas_advanced.mjs': { body: readFileSync(path.join(RUNTIME_DIR, 'canvas_advanced.mjs')), type: 'text/javascript' },
   '/rive.wasm': { body: readFileSync(path.join(RUNTIME_DIR, 'rive.wasm')), type: 'application/wasm' },
@@ -63,6 +83,7 @@ try {
     return file ? route.fulfill({ status: 200, contentType: file.type, body: file.body }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto(`${ORIGIN}/`);
+  await page.addScriptTag({ content: bundleCode });
 
   const observed = await page.evaluate(async (exp) => {
     try {
@@ -238,6 +259,7 @@ try {
   }
   const tutorialConsole = consoleMessages.slice(consoleBefore);
   check('boton-rive101: 30 advances sin "max iterations" ni mensajes en consola', !tutorialConsole.some((m) => /max iterations/i.test(m)) && tutorialConsole.length === 0, tutorialConsole.join(' | '));
+  await runScenes({ page, manifest, check, evidenceDir: process.env.RIV_EVIDENCE ? path.join(ROOT, 'evidence') : null });
   check('Sin errores en la página', pageErrors.length === 0, pageErrors.join(' | '));
 } finally {
   await browser.close();

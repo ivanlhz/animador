@@ -1,0 +1,96 @@
+// Animaciones del documento -> LinearAnimation con sus KeyedObject, KeyedProperty y keys.
+import type { Animation, AnimatableProperty, Rgba, Track } from '../../model/types';
+import { rgbaToArgb } from './binary';
+import type { NodeSlots, RivContext } from './context';
+import { findProperty, type RivClassName } from './defs';
+import { rivObject, type RivObject } from './file';
+
+const DEG_TO_RAD = Math.PI / 180;
+
+/** InterpolatingKeyFrame: interpolationType. */
+export const INTERPOLATION_TYPE = { hold: 0, linear: 1, cubic: 2 } as const;
+
+const LOOP_VALUE = { oneShot: 0, loop: 1, pingPong: 2 } as const;
+
+/** Dónde vive cada propiedad animable en el .riv y cómo se convierte su valor. */
+interface Target {
+  /** Componentes que la llevan (el trim, uno por relleno o trazo con Trim Path). */
+  objects: (slots: NodeSlots) => (number | undefined)[];
+  owner: RivClassName;
+  property: string;
+  scale: number;
+  /** Se recorta a 0..1 como hace el motor con Trim Path. */
+  clamp?: boolean;
+}
+
+const NODE = (property: string, scale = 1): Target => ({ objects: (slots) => [slots.transform], owner: 'Node', property, scale });
+const TRIM = (property: string): Target => ({ objects: (slots) => slots.trims, owner: 'TrimPath', property, scale: 1, clamp: property !== 'offset' });
+
+const TARGETS: Record<AnimatableProperty, Target> = {
+  x: NODE('x'),
+  y: NODE('y'),
+  scaleX: NODE('scaleX'),
+  scaleY: NODE('scaleY'),
+  rotation: NODE('rotation', DEG_TO_RAD),
+  opacity: NODE('opacity'),
+  fillColor: { objects: (slots) => [slots.fillColor], owner: 'SolidColor', property: 'colorValue', scale: 1 },
+  strokeColor: { objects: (slots) => [slots.strokeColor], owner: 'SolidColor', property: 'colorValue', scale: 1 },
+  trimStart: TRIM('start'),
+  trimEnd: TRIM('end'),
+  trimOffset: TRIM('offset'),
+};
+
+export function exportAnimation(ctx: RivContext, animation: Animation): RivObject[] {
+  const objects: RivObject[] = [
+    rivObject('LinearAnimation', {
+      name: animation.name,
+      fps: animation.fps,
+      duration: animation.durationFrames,
+      speed: animation.speed,
+      loopValue: LOOP_VALUE[animation.loop],
+      enableWorkArea: animation.workArea.enabled,
+      workStart: animation.workArea.start,
+      workEnd: animation.workArea.end,
+    }),
+  ];
+  const byNode = new Map<string, Track[]>();
+  for (const track of animation.tracks) {
+    if (track.keyframes.length === 0) continue;
+    byNode.set(track.nodeId, [...(byNode.get(track.nodeId) ?? []), track]);
+  }
+  for (const [nodeId, tracks] of byNode) {
+    const slots = ctx.slots.get(nodeId);
+    if (!slots) continue;
+    const keyed = new Map<number, RivObject[]>();
+    for (const track of tracks) {
+      const target = TARGETS[track.property];
+      const ids = target.objects(slots).filter((id): id is number => id !== undefined);
+      if (ids.length === 0) {
+        ctx.warn(`${animation.name}: la pista ${track.property} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
+        continue;
+      }
+      const propertyKey = findProperty(target.owner, target.property).key;
+      const frames = keyframes(ctx, animation, track, target);
+      for (const id of ids) {
+        const list = keyed.get(id) ?? [];
+        list.push(rivObject('KeyedProperty', { propertyKey }), ...frames);
+        keyed.set(id, list);
+      }
+    }
+    for (const [objectId, list] of keyed) objects.push(rivObject('KeyedObject', { objectId }), ...list);
+  }
+  return objects;
+}
+
+function keyframes(ctx: RivContext, animation: Animation, track: Track, target: Target): RivObject[] {
+  return track.keyframes.map((key) => {
+    // KeyFrame.frame es un uint: las keys entre fotogramas se redondean.
+    const frame = Math.round(key.frame);
+    if (frame !== key.frame) ctx.warn(`${animation.name}: key en el frame ${key.frame} redondeada a ${frame}`);
+    const interpolation = { interpolationType: INTERPOLATION_TYPE[key.interpolation.type], interpolatorId: ctx.interpolatorFor(key.interpolation) };
+    if (typeof key.value !== 'number') return rivObject('KeyFrameColor', { frame, value: rgbaToArgb(key.value as Rgba), ...interpolation });
+    const value = target.clamp ? Math.min(1, Math.max(0, key.value)) : key.value;
+    if (value !== key.value) ctx.warn(`${animation.name}: ${track.property} fuera de 0..1 en el frame ${key.frame}; se recorta a ${value}`);
+    return rivObject('KeyFrameDouble', { frame, value: value * target.scale, ...interpolation });
+  });
+}

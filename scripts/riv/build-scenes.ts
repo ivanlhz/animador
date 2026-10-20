@@ -1,0 +1,93 @@
+// Exporta cada escena de check-riv a .riv y calcula con nuestro motor lo que el
+// runtime oficial debe reproducir. Escribe <salida>/manifest.json y un .riv por escena.
+// Uso: pnpm exec vite-node scripts/riv/build-scenes.ts <carpeta de salida>
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { frameAtTime, resolveArtboard } from '../../src/engine/evaluate';
+import { StateMachineInstance } from '../../src/engine/stateMachine';
+import { exportRiv } from '../../src/export/riv/serialize';
+import { multiply, translation, type Matrix } from '../../src/geometry/matrix';
+import { worldMatrixOf } from '../../src/render/scene';
+import { walkNodes } from '../../src/model/tree';
+import { artboardDataContext } from '../../src/model/viewModel';
+import type { AnimDocument, Artboard } from '../../src/model/types';
+import { scenesR1 } from './scenes-r1';
+import { scenesR2 } from './scenes-r2';
+import type { ProbeDef, Scene, Step } from './scene';
+
+/** Lo que se espera de un instante: la pose (para pintarla) y la matriz de mundo de cada nodo, sin su origen (Rive no lo tiene). */
+function expectedAt(artboard: Artboard, pose: Artboard) {
+  const matrices: Record<string, Matrix> = {};
+  const names = new Set<string>();
+  walkNodes(artboard.children, (node) => {
+    if (names.has(node.name)) throw new Error(`Nombre de nodo repetido en la escena: ${node.name}`);
+    names.add(node.name);
+    const world = worldMatrixOf(pose, node.id)!;
+    matrices[node.name] = multiply(world, translation(node.transform.originX, node.transform.originY));
+  });
+  return { pose, matrices };
+}
+
+function animationProbe(artboard: Artboard, probe: Extract<ProbeDef, { kind: 'animation' }>) {
+  const anim = artboard.animations.find((a) => a.name === probe.animation)!;
+  return {
+    ...probe,
+    samples: probe.seconds.map((seconds) => ({ seconds, ...expectedAt(artboard, resolveArtboard(artboard, anim, frameAtTime(anim, seconds))) })),
+  };
+}
+
+function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract<ProbeDef, { kind: 'machine' }>) {
+  const machine = artboard.stateMachines.find((m) => m.name === probe.machine)!;
+  const instance = new StateMachineInstance(artboard, machine, artboardDataContext(document, artboard));
+  const inputId = (name: string) => machine.inputs.find((i) => i.name === name)!.id;
+  const layer = machine.layers[0];
+  const stateName = (id: string | null) => {
+    const state = layer.states.find((s) => s.id === id);
+    return state?.kind === 'animation' && state.animationId ? state.name : null;
+  };
+  const steps = probe.steps.map((step: Step) => {
+    switch (step.op) {
+      case 'set':
+        instance.setInput(inputId(step.input), step.value);
+        return step;
+      case 'fire':
+        instance.fireTrigger(inputId(step.input));
+        return step;
+      case 'pointer':
+        instance.pointer(step.kind, step.point);
+        return step;
+      case 'advance': {
+        instance.advance(step.seconds);
+        const snapshot = instance.snapshot();
+        const inputs = Object.fromEntries(machine.inputs.map((i) => [i.name, snapshot.inputs[i.id]]));
+        return { ...step, expected: { ...expectedAt(artboard, instance.pose()), state: stateName(snapshot.layers[0].stateId), inputs } };
+      }
+    }
+  });
+  return { kind: 'machine' as const, machine: probe.machine, label: probe.label, states: probe.states ?? false, steps };
+}
+
+const [outDir] = process.argv.slice(2);
+if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
+mkdirSync(outDir, { recursive: true });
+
+const scenes: Scene[] = [...scenesR1(), ...scenesR2()];
+const manifest = scenes.map((scene) => {
+  const artboard = scene.document.artboards[0];
+  const { bytes, warnings } = exportRiv(scene.document);
+  writeFileSync(path.join(outDir, `${scene.name}.riv`), bytes);
+  return {
+    name: scene.name,
+    description: scene.description,
+    riv: `${scene.name}.riv`,
+    bytes: bytes.length,
+    artboard: artboard.name,
+    size: [artboard.width, artboard.height],
+    background: artboard.background,
+    warnings,
+    expectedWarnings: scene.warnings ?? [],
+    probes: scene.probes.map((probe) => (probe.kind === 'animation' ? animationProbe(artboard, probe) : machineProbe(scene.document, artboard, probe))),
+  };
+});
+writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest));
+console.log(`${manifest.length} escenas en ${outDir}`);

@@ -1,0 +1,55 @@
+// Estado compartido mientras se construye la lista de objetos de un artboard.
+//
+// Los ids del .riv son índices: los componentes por su posición en la lista del
+// artboard (el artboard es el 0) y los interpoladores justo detrás de ellos. Por
+// eso los interpoladores se reservan solo cuando ya no se añaden componentes.
+import type { Artboard, Interpolation } from '../../model/types';
+import { rivObject, type RivObject } from './file';
+
+/** Componentes del .riv que representan un nodo del documento. */
+export interface NodeSlots {
+  /** Shape o Node que lleva la transformación. */
+  transform: number;
+  /** SolidColor del relleno, si el relleno es de color sólido. */
+  fillColor?: number;
+  /** SolidColor del trazo, si el trazo es de color sólido. */
+  strokeColor?: number;
+  /** TrimPath del relleno y del trazo (los que existan). */
+  trims: number[];
+}
+
+export class RivContext {
+  readonly components: RivObject[] = [];
+  readonly slots = new Map<string, NodeSlots>();
+  private readonly interpolators = new Map<string, number>();
+  private readonly interpolatorObjects: RivObject[] = [];
+
+  constructor(
+    readonly artboard: Artboard,
+    readonly warn: (message: string) => void,
+  ) {}
+
+  add(object: RivObject): number {
+    this.components.push(object);
+    return this.components.length - 1;
+  }
+
+  /** Índice del CubicEaseInterpolator (compartido entre curvas iguales); undefined si no es Cubic. */
+  interpolatorFor(interpolation: Interpolation): number | undefined {
+    if (interpolation.type !== 'cubic') return undefined;
+    const { x1, y1, x2, y2 } = interpolation;
+    const id = `${x1},${y1},${x2},${y2}`;
+    let index = this.interpolators.get(id);
+    if (index === undefined) {
+      index = this.components.length + this.interpolatorObjects.length;
+      this.interpolatorObjects.push(rivObject('CubicEaseInterpolator', { x1, y1, x2, y2 }));
+      this.interpolators.set(id, index);
+    }
+    return index;
+  }
+
+  /** Componentes seguidos de los interpoladores reservados hasta ahora. */
+  objects(): RivObject[] {
+    return [...this.components, ...this.interpolatorObjects];
+  }
+}

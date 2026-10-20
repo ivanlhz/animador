@@ -1,0 +1,158 @@
+// Formas del documento -> componentes del .riv: Shape con sus trazados, Fill, Stroke,
+// degradados y Trim Path. Lo que dibuja cada clase está en rive-runtime
+// (src/shapes/*.cpp); aquí solo se deshacen las diferencias con el modelo de animador.
+import type { BezierPath, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
+import { rgbaToArgb } from './binary';
+import type { NodeSlots, RivContext } from './context';
+import { rivObject } from './file';
+
+/** rive::StrokeCap, rive::StrokeJoin y rive::TrimPathMode. */
+const STROKE_CAP = { butt: 0, round: 1, square: 2 } as const;
+const STROKE_JOIN = { miter: 0, round: 1, bevel: 2 } as const;
+const TRIM_MODE = { sequential: 1, synced: 2 } as const;
+
+/** rive::DrawableFlag::Hidden. */
+const DRAWABLE_HIDDEN = 1;
+
+/** Tolerancia para decir que una tangente es cero (vértice recto). */
+const STRAIGHT_EPSILON = 1e-6;
+
+export interface TransformFields {
+  name: string;
+  parentId: number;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  rotation: number;
+  opacity: number;
+}
+
+export interface ShapeOptions {
+  /** El nodo o un antepasado está oculto. */
+  hidden: boolean;
+  /** Alguna animación mueve start, end u offset del Trim Path de esta forma. */
+  trimAnimated: boolean;
+}
+
+const isIdentityTrim = (trim: ShapeNode['trim']) => trim.start === 0 && trim.end === 1 && trim.offset === 0;
+
+export function addShape(ctx: RivContext, node: ShapeNode, transform: TransformFields, options: ShapeOptions): void {
+  const { originX, originY } = node.transform;
+  const shape = ctx.add(rivObject('Shape', { ...transform, drawableFlags: options.hidden ? DRAWABLE_HIDDEN : undefined }));
+  const slots: NodeSlots = { transform: shape, trims: [] };
+  ctx.slots.set(node.id, slots);
+  addGeometry(ctx, node, shape);
+
+  // El origen de la forma no existe en Rive: los trazados se desplazan y los degradados con ellos.
+  const shift = (point: Vec2): Vec2 => [point[0] - originX, point[1] - originY];
+  const trimmed = options.trimAnimated || !isIdentityTrim(node.trim);
+
+  const fill = ctx.add(rivObject('Fill', { parentId: shape, isVisible: node.fill.enabled }));
+  slots.fillColor = addPaint(ctx, fill, node.fill.paint, shift);
+  if (trimmed && node.fill.enabled) slots.trims.push(addTrim(ctx, fill, node.trim));
+
+  const strokeVisible = node.stroke.enabled && node.stroke.width > 0;
+  const stroke = ctx.add(
+    rivObject('Stroke', { parentId: shape, isVisible: strokeVisible, thickness: node.stroke.width, cap: STROKE_CAP[node.stroke.cap], join: STROKE_JOIN[node.stroke.join] }),
+  );
+  slots.strokeColor = addPaint(ctx, stroke, node.stroke.paint, shift);
+  if (trimmed && strokeVisible) slots.trims.push(addTrim(ctx, stroke, node.trim));
+  if (options.trimAnimated && slots.trims.length === 0) ctx.warn(`${node.name}: el Trim Path se anima, pero la forma no tiene relleno ni trazo activos; no se exporta`);
+}
+
+function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
+  const { geometry } = node;
+  const at = { parentId: shape, x: -node.transform.originX, y: -node.transform.originY };
+  switch (geometry.kind) {
+    case 'rectangle': {
+      const { width, height, cornerRadius } = geometry;
+      // ParametricPath se dibuja alrededor de (x, y) según su origen (0.5 = centrado), igual que animador.
+      ctx.add(
+        rivObject('Rectangle', {
+          ...at,
+          width,
+          height,
+          originX: 0.5,
+          originY: 0.5,
+          linkCornerRadius: true,
+          cornerRadiusTL: cornerRadius,
+          cornerRadiusTR: cornerRadius,
+          cornerRadiusBL: cornerRadius,
+          cornerRadiusBR: cornerRadius,
+        }),
+      );
+      return;
+    }
+    case 'ellipse':
+      ctx.add(rivObject('Ellipse', { ...at, width: geometry.width, height: geometry.height, originX: 0.5, originY: 0.5 }));
+      return;
+    case 'polygon': {
+      const size = geometry.radius * 2;
+      ctx.add(rivObject('Polygon', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), cornerRadius: 0 }));
+      return;
+    }
+    case 'star': {
+      const size = geometry.outerRadius * 2;
+      // En Rive el radio interior es una proporción del exterior.
+      const innerRadius = geometry.outerRadius > 0 ? geometry.innerRadius / geometry.outerRadius : 0.5;
+      ctx.add(rivObject('Star', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), innerRadius, cornerRadius: 0 }));
+      return;
+    }
+    case 'path':
+      for (const path of geometry.paths) addPointsPath(ctx, path, at);
+      return;
+    case 'text':
+      throw new Error('El texto no es una forma de trazados');
+  }
+}
+
+/** Trazado de la pluma. Un vértice sin tangentes es recto; con ellas, cúbico con rotación y distancia por lado. */
+function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number; x: number; y: number }): void {
+  const pathId = ctx.add(rivObject('PointsPath', { ...at, isClosed: path.closed }));
+  path.vertices.forEach(([x, y], i) => {
+    const [inX, inY] = path.inTangents[i];
+    const [outX, outY] = path.outTangents[i];
+    if (Math.hypot(inX, inY) < STRAIGHT_EPSILON && Math.hypot(outX, outY) < STRAIGHT_EPSILON) {
+      ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y }));
+      return;
+    }
+    ctx.add(
+      rivObject('CubicDetachedVertex', {
+        parentId: pathId,
+        x,
+        y,
+        inRotation: Math.atan2(inY, inX),
+        inDistance: Math.hypot(inX, inY),
+        outRotation: Math.atan2(outY, outX),
+        outDistance: Math.hypot(outX, outY),
+      }),
+    );
+  });
+}
+
+/** Pinta el relleno o el trazo con su color o degradado; devuelve el SolidColor si es de color sólido. */
+function addPaint(ctx: RivContext, parentId: number, paint: Paint, shift: (point: Vec2) => Vec2): number | undefined {
+  if (paint.kind === 'solid') return ctx.add(rivObject('SolidColor', { parentId, colorValue: rgbaToArgb(paint.color) }));
+  let gradient: number;
+  if (paint.kind === 'linear') {
+    const [startX, startY] = shift(paint.start);
+    const [endX, endY] = shift(paint.end);
+    gradient = ctx.add(rivObject('LinearGradient', { parentId, startX, startY, endX, endY }));
+  } else {
+    // El radial de Rive se define por el centro y un punto de su borde.
+    const [startX, startY] = shift(paint.center);
+    gradient = ctx.add(rivObject('RadialGradient', { parentId, startX, startY, endX: startX + paint.radius, endY: startY }));
+  }
+  const transparent: { offset: number; color: Rgba } = { offset: 0, color: [0, 0, 0, 0] };
+  for (const stop of paint.stops.length ? paint.stops : [transparent]) {
+    ctx.add(rivObject('GradientStop', { parentId: gradient, colorValue: rgbaToArgb(stop.color), position: Math.min(1, Math.max(0, stop.offset)) }));
+  }
+  return undefined;
+}
+
+function addTrim(ctx: RivContext, parentId: number, trim: ShapeNode['trim']): number {
+  // El motor recorta start y end a 0..1; Rive no, así que se recortan aquí.
+  const clamp = (value: number) => Math.min(1, Math.max(0, value));
+  return ctx.add(rivObject('TrimPath', { parentId, start: clamp(trim.start), end: clamp(trim.end), offset: trim.offset, modeValue: TRIM_MODE[trim.mode] }));
+}

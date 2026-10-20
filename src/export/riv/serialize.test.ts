@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { rivSpikeExample } from '../../examples/rivSpikeExample';
-import { createArtboard, createShape, createViewModel } from '../../model/factory';
+import { createArtboard, createShape, createText, createViewModel } from '../../model/factory';
 import { addProperty, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../../model/viewModel';
 import { classDef, findProperty, type RivClassName } from './defs';
+import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv, encodeRiv, rivObject } from './file';
 import { exportRiv } from './serialize';
 
 const typeName = new Map<number, string>();
-for (const name of ['Backboard', 'Artboard', 'Fill', 'SolidColor', 'Shape', 'Rectangle', 'Node', 'CubicEaseInterpolator', 'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameColor', 'StateMachine', 'StateMachineBool', 'StateMachineLayer', 'EntryState', 'AnyState', 'ExitState', 'AnimationState', 'StateTransition', 'TransitionBoolCondition', 'StateMachineListenerSingle', 'ListenerBoolChange'] as RivClassName[]) {
-  typeName.set(classDef(name).typeKey, name);
-}
+for (const name of Object.keys(RIV_CLASSES) as RivClassName[]) typeName.set(classDef(name).typeKey, name);
 const key = (cls: RivClassName, property: string) => findProperty(cls, property).key;
 
 describe('claves del formato', () => {
@@ -64,7 +63,7 @@ describe('exportRiv del caso del spike', () => {
   it('orden de objetos: backboard, artboard, componentes, interpolador, animaciones y máquina', () => {
     expect(objects.map((o) => o.type)).toEqual([
       'Backboard',
-      'Artboard', 'Fill', 'SolidColor', 'Shape', 'Rectangle', 'Fill', 'SolidColor', 'CubicEaseInterpolator',
+      'Artboard', 'Fill', 'SolidColor', 'Shape', 'Rectangle', 'Fill', 'SolidColor', 'Stroke', 'SolidColor', 'CubicEaseInterpolator',
       'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyedProperty', 'KeyFrameDouble',
       'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameDouble', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameDouble',
       'StateMachine', 'StateMachineBool', 'StateMachineLayer',
@@ -79,22 +78,22 @@ describe('exportRiv del caso del spike', () => {
     const shape = objects[4];
     expect(shape.properties.get(key('Shape', 'parentId'))).toBe(0);
     expect(objects[5].properties.get(key('Rectangle', 'parentId'))).toBe(3);
-    expect(objects[16].properties.get(key('KeyedObject', 'objectId'))).toBe(3);
-    // La key cúbica apunta al interpolador (índice 7 del artboard).
-    const cubicKey = objects[18];
+    expect(objects[18].properties.get(key('KeyedObject', 'objectId'))).toBe(3);
+    // La key cúbica apunta al interpolador (índice 9 del artboard).
+    const cubicKey = objects[20];
     expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolationType'))).toBe(2);
-    expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolatorId'))).toBe(7);
+    expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolatorId'))).toBe(9);
     // Entry -> Idle (estado 3 de la layer: Entry, Any, Exit, Idle, Hover).
-    expect(objects[27].properties.get(key('StateTransition', 'stateToId'))).toBe(3);
-    expect(objects[30].properties.get(key('AnimationState', 'animationId'))).toBe(0);
-    expect(objects[31].properties.get(key('StateTransition', 'stateToId'))).toBe(4);
+    expect(objects[29].properties.get(key('StateTransition', 'stateToId'))).toBe(3);
+    expect(objects[32].properties.get(key('AnimationState', 'animationId'))).toBe(0);
+    expect(objects[33].properties.get(key('StateTransition', 'stateToId'))).toBe(4);
     // hover == true -> equal; hover == false -> notEqual.
-    expect(objects[32].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(0);
-    expect(objects[35].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(1);
-    expect(objects[36].properties.get(key('StateMachineListenerSingle', 'targetId'))).toBe(3);
-    expect(objects[36].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(0);
-    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(1);
-    expect(objects[39].properties.get(key('ListenerBoolChange', 'value'))).toBe(0);
+    expect(objects[34].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(0);
+    expect(objects[37].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(1);
+    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'targetId'))).toBe(3);
+    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(0);
+    expect(objects[40].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(1);
+    expect(objects[41].properties.get(key('ListenerBoolChange', 'value'))).toBe(0);
   });
 
   it('el origen de la forma se resta en el rectángulo y la rotación va en radianes', () => {
@@ -112,12 +111,9 @@ describe('exportRiv del caso del spike', () => {
 describe('exportRiv de lo que aún no se soporta', () => {
   it('avisa y omite en lugar de romper', () => {
     const artboard = createArtboard('A', 100, 100);
-    const ellipse = createShape({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Bola');
-    const rect = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'Caja');
-    rect.stroke.enabled = true;
-    artboard.children.push(ellipse, rect);
+    artboard.children.push(createText('Hola', {}, null), createShape({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Bola'));
     const { warnings } = exportRiv({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
-    expect(warnings).toEqual(['A: Caja: el trazo todavía no se exporta', 'A: Bola: ellipse todavía no se exporta']);
+    expect(warnings).toEqual(['A: Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)']);
   });
 
   it('una State Machine que usa Data Binding no se exporta (se avisa) y las animaciones sí', () => {
