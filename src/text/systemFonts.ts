@@ -58,7 +58,7 @@ interface FaceInfo {
   weight: number;
 }
 
-/** Por postScriptName: null si el archivo no se puede leer (colección .ttc, WOFF o error). */
+/** Por postScriptName: null si el archivo no sirve (colección .ttc o WOFF). Un error de lectura no se cachea: se reintenta en el siguiente escaneo. */
 const infoCache = new Map<string, FaceInfo | null>();
 
 /** Licencia y peso de una fuente local leyendo solo sus tablas name y OS/2. */
@@ -86,7 +86,7 @@ export async function readFaceInfo(data: LocalFontData): Promise<FaceInfo | null
       info = { ofl: license.ofl, weight: os2 && os2.byteLength >= 6 ? os2.getUint16(4) : 400 };
     }
   } catch {
-    info = null;
+    return null;
   }
   infoCache.set(data.postscriptName, info);
   return info;

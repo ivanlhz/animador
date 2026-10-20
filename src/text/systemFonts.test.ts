@@ -123,3 +123,19 @@ describe('escaneo de fuentes del sistema (con queryLocalFonts simulada)', () => 
     expect(bytes.byteLength).toBe(interRegular.length);
   });
 });
+
+describe('lectura de una fuente que falla', () => {
+  it('un error de lectura no se cachea: el siguiente intento la vuelve a leer', async () => {
+    const good = fontData(interRegular, 'Reintento', 'Regular', 'Reintento-Regular');
+    let failures = 1;
+    const flaky: LocalFontData = {
+      ...good,
+      blob: async () => {
+        if (failures-- > 0) throw new Error('lectura interrumpida');
+        return good.blob();
+      },
+    };
+    expect(await readFaceInfo(flaky)).toBeNull();
+    expect(await readFaceInfo(flaky)).not.toBeNull();
+  });
+});

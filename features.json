@@ -709,7 +709,7 @@
       "name": "Esquinas redondeadas en polígonos, estrellas y trazados",
       "acceptance": [
         "Polígono y estrella tienen cornerRadius (Polygon.cornerRadius de Rive) y los vértices rectos de un trazado de la pluma tienen radio propio (BezierPath.radii, StraightVertex.radius de Rive); el icono de play es un triángulo con las esquinas redondeadas",
-        "La geometría del redondeo es la de Path::buildPath de Rive: radio recortado a la mitad de cada lado (hasta el control del vecino si es curvo), puntos de control a radio menos la distancia ideal, extremos de un trazado abierto sin redondear, vértices curvos sin redondear",
+        "La geometría del redondeo es la de Path::buildPath de Rive: radio recortado a la mitad de cada lado (hasta el control del vecino si es curvo), puntos de control a radio menos la distancia ideal, extremos de un trazado abierto sin redondear (regla de animador: el runtime los redondearía como si el trazado estuviera cerrado, por eso el exportador les escribe radio 0), vértices curvos sin redondear",
         "Se pinta en el Stage, responde el hit-test, se anima como cualquier forma (el radio en sí es estático, como el del rectángulo), se guarda en el .anim.json con validación y se exporta a Lottie y a .riv",
         "El .riv usa la propiedad nativa y check-riv lo verifica en el runtime oficial con la escena esquinas: triángulo de play, radio que no cabe, hexágono, estrella, trazado con radios mixtos, vértices curvos vecinos, trazado abierto y origen con giro, a tres tiempos",
         "Lottie hornea la geometría redondeada como trazado: medido contra lottie-web, el modificador rd se aparta hasta 1,79 px de Rive",

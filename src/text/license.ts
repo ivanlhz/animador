@@ -12,11 +12,14 @@ export interface FontLicense {
   url: string;
 }
 
-/** Textos con los que una fuente declara la OFL: su nombre, su sigla y las URL de la licencia. */
-const OFL_PATTERN = /SIL Open Font License|\bOFL\b|scripts\.sil\.org\/OFL|openfontlicense\.org/i;
+/** Señales fiables de la OFL: su nombre completo y las URL de la licencia. */
+const OFL_PATTERN = /SIL Open Font License|scripts\.sil\.org\/OFL|openfontlicense\.org/i;
+/** La sigla suelta solo cuenta si la frase no la niega ("not under the OFL"). */
+const OFL_ACRONYM = /\bOFL\b/i;
+const NEGATION = /\b(not|no|without|except)\b/i;
 
 export function isOpenFontLicense(...texts: string[]): boolean {
-  return texts.some((text) => OFL_PATTERN.test(text));
+  return texts.some((text) => OFL_PATTERN.test(text) || (OFL_ACRONYM.test(text) && !NEGATION.test(text)));
 }
 
 const LICENSE_DESCRIPTION = 13;

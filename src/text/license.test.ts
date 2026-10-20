@@ -17,6 +17,7 @@ describe('detección de la licencia OFL', () => {
   it('reconoce el nombre, la sigla y las dos URL de la licencia', () => {
     expect(isOpenFontLicense('This Font Software is licensed under the SIL Open Font License, Version 1.1.')).toBe(true);
     expect(isOpenFontLicense('Licensed under the OFL')).toBe(true);
+    expect(isOpenFontLicense('This font is not licensed under the OFL')).toBe(false);
     expect(isOpenFontLicense('', 'https://scripts.sil.org/OFL')).toBe(true);
     expect(isOpenFontLicense('', 'http://openfontlicense.org')).toBe(true);
     expect(isOpenFontLicense('Copyright (c) Foundry. All rights reserved. Desktop use only.')).toBe(false);
