@@ -539,6 +539,18 @@
       "evidence": "src/store/originMove.test.ts (7: el objeto no se mueve en el mundo con rotación y escala distintas de 1 y dentro de un grupo girado, los hijos quietos, varios pasos con un deshacer, keys de x e y compensadas en 5 fotogramas, el Lottie exportado coincide con lottie-web tras mover el origen y sus esquinas en 12 fotogramas son las de antes, tecla Y) y src/features/stage/translateGizmo.test.ts (6: ancla en el origen o en el centro de la selección, tamaño constante, zonas, ejes); pnpm test: 450 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs gizmo en Chrome real: flecha X solo en X, Y solo en Y, cuadrado libre, cursor, modo origen con aviso (origen X 0 -> 41,2 y los píxeles del dibujo idénticos), un Ctrl+Z, varios desde el centro de la selección y keys en Animate: evidence/41-gizmo-ejes.png, evidence/42-gizmo-modo-origen.png, evidence/43-gizmo-multiseleccion.png"
     },
     {
+      "id": "F44",
+      "name": "Navegar frames con las flechas del teclado",
+      "acceptance": [
+        "En Animate con un Timeline (no con el Graph abierto) ← y → mueven el playhead 1 frame y Shift 10 frames (como , y . en Rive; no salta de key en key porque Ctrl+, / . no está implementado); no se salen de 0 ni del último frame y paran la reproducción",
+        "Inicio y Fin llevan al primer y al último frame; en Design no hacen nada",
+        "Criterio contra el atajo existente de empujar la selección: donde no hay Timeline (Design, Animate sin animación o con el Graph abierto) las flechas siguen empujando; ↑ y ↓ empujan siempre; en Animate Alt+← / → empuja en horizontal",
+        "Sin choques: Ctrl+↑ / ↓ (orden de capas) y Ctrl+Shift+↑ / ↓ siguen igual, , y . siguen moviendo el playhead, y con el foco en un campo de texto o número las flechas son del campo. Los atajos viven en src/ui/shortcuts.ts y se listan en el panel de ayuda (Shift+/)"
+      ],
+      "status": "done",
+      "evidence": "src/features/shortcuts/playheadArrows.test.ts (13: pasos de 1 y 10, límites, Inicio y Fin, la posición no cambia, Design y Graph siguen empujando, ↑ ↓ y Alt, Ctrl+↑ y Ctrl+→, Period); pnpm test: 463 pasan; pnpm build sin errores; check:ui, check:sm, check:tutorial y screenshots.mjs con código 0; node scripts/capture-nuevas.mjs frames en Chrome real (→ x3 = frame 3, ← = 2, Shift+→ = 12, Fin = último, Inicio = 0, ↓ crea keys, Alt+→ empuja, foco en un campo no mueve el playhead): evidence/44-flechas-playhead.png. Criterios documentados en docs/rive-flujo.md, sección «Decisiones de interfaz de Animador»"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [
@@ -549,5 +561,5 @@
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
-  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs, node scripts/check-state-machine.mjs y node scripts/check-tutorial-button.mjs: salen con código 1 si falla alguna comprobación"
+  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs, node scripts/check-state-machine.mjs node scripts/check-tutorial-button.mjs y node scripts/capture-nuevas.mjs [layout|escala|marquee|smMarquee|artboard|gizmo|frames]: salen con código 1 si falla alguna comprobación"
 }

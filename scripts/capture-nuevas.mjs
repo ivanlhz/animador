@@ -303,6 +303,56 @@ const scenes = {
     const after = await page.locator('.keyframe:not(.keyframe--summary)').count();
     check('En Animate la flecha crea keys de posición', after > before, `${before} -> ${after}`);
   },
+  async frames() {
+    await fresh();
+    const box = await page.locator('.stage canvas').boundingBox();
+    const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const field = (row, index = 0) => page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('input').nth(index);
+    const current = () => page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+    const tap = async (key) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(120);
+    };
+    const frame = async () => Number(await current().inputValue());
+    await tap('KeyR');
+    await drag({ x: c.x - 60, y: c.y - 40 }, { x: c.x + 60, y: c.y + 40 });
+    const x0 = Number(await field('Position', 0).inputValue());
+    await tap('ArrowRight');
+    await page.waitForTimeout(100);
+    check('En Design la flecha → empuja la forma 1 unidad', Number(await field('Position', 0).inputValue()) === x0 + 1);
+    await tap('Tab');
+    const addTimeline = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+    if (await addTimeline.count()) await addTimeline.click();
+    await page.waitForTimeout(150);
+    for (let i = 0; i < 3; i++) await tap('ArrowRight');
+    await page.waitForTimeout(100);
+    check('En Animate → avanza el playhead 1 frame por pulsación', (await frame()) === 3, `${await frame()}`);
+    await tap('ArrowLeft');
+    check('← retrocede un frame', (await frame()) === 2);
+    await tap('Shift+ArrowRight');
+    check('Shift+→ salta 10 frames', (await frame()) === 12, `${await frame()}`);
+    await tap('End');
+    const duration = Number(await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').inputValue());
+    check('Fin va al último frame', (await frame()) === duration, `${await frame()} de ${duration}`);
+    await tap('Home');
+    check('Inicio va al primer frame', (await frame()) === 0);
+    check('Las flechas no han tocado la forma ni creado keys', Number(await field('Position', 0).inputValue()) === x0 + 1 && (await page.locator('.keyframe').count()) === 0);
+    await tap('ArrowDown');
+    await page.waitForTimeout(100);
+    const keysAfterDown = await page.locator('.keyframe:not(.keyframe--summary)').count();
+    check('↓ sigue empujando: en Animate crea las keys de posición (x e y, como siempre)', keysAfterDown === 2, String(keysAfterDown));
+    const xBefore = Number(await field('Position', 0).inputValue());
+    await tap('Alt+ArrowRight');
+    check('Alt+→ empuja 1 unidad en horizontal en Animate y no mueve el playhead', Number(await field('Position', 0).inputValue()) === xBefore + 1 && (await frame()) === 0);
+    // Escribir en un campo: las flechas son del campo, no del playhead
+    await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').focus();
+    await tap('ArrowRight');
+    check('Con el foco en un campo las flechas no mueven el playhead', (await frame()) === 0);
+    await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').blur();
+    await tap('Control+ArrowUp');
+    check('Ctrl+↑ (orden de capas) no mueve el playhead', (await frame()) === 0);
+    await shot('44-flechas-playhead.png');
+  },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();
 check('Sin errores de página', errors.length === 0, errors.join(' | '));

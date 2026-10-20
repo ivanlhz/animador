@@ -17,6 +17,9 @@ const plain = (e: KeyboardEvent) => !ctrl(e) && !e.altKey;
 const code = (value: string, options: { ctrl?: boolean; shift?: boolean; alt?: boolean } = {}) => (e: KeyboardEvent) =>
   e.code === value && ctrl(e) === !!options.ctrl && (options.shift === undefined || e.shiftKey === options.shift) && e.altKey === !!options.alt;
 
+/** Animate con una animación en el Timeline (no con el Graph abierto): ahí ← y → recorren los frames en vez de empujar la selección. */
+const timelineVisible = (s: EditorStore): boolean => s.getState().mode === 'animate' && s.getState().activeStateMachineId === null && s.animation !== null;
+
 const easing = (id: string) => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
 
 const tool = (key: string, id: ToolId, name: string): Shortcut => ({
@@ -91,15 +94,37 @@ export const SHORTCUTS: Shortcut[] = [
   { combo: 'Ctrl + ↑  /  ↓', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'ArrowUp' || e.code === 'ArrowDown') && ctrl(e) && !e.altKey && !e.shiftKey, run: (s, e) => s.reorderSelection(e.code === 'ArrowUp' ? 'forward' : 'backward') },
   { combo: 'Ctrl + Shift + ↑  /  ↓', description: 'Al tope / al fondo', match: (e) => (e.code === 'ArrowUp' || e.code === 'ArrowDown') && ctrl(e) && !e.altKey && e.shiftKey, run: (s, e) => s.reorderSelection(e.code === 'ArrowUp' ? 'front' : 'back') },
   {
-    combo: 'Flechas  (Shift: 10)',
-    description: 'Empujar la selección',
-    match: (e) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code) && plain(e),
+    combo: '←  /  →  (Shift: 10)',
+    description: 'Animate con Timeline: playhead 1 frame atrás / adelante (Shift: 10). Fuera de él, empujan la selección',
+    match: (e) => (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && plain(e),
     run: (s, e) => {
       const step = e.shiftKey ? 10 : 1;
-      const dx = e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0;
-      const dy = e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0;
-      s.nudgeSelection(dx, dy);
+      const sign = e.code === 'ArrowLeft' ? -1 : 1;
+      if (timelineVisible(s)) s.stepPlayhead(sign * step);
+      else s.nudgeSelection(sign * step, 0);
     },
+  },
+  {
+    combo: 'Inicio  /  Fin',
+    description: 'Animate con Timeline: playhead al primer / último frame',
+    match: (e) => (e.code === 'Home' || e.code === 'End') && plain(e) && !e.shiftKey,
+    run: (s, e) => {
+      if (!timelineVisible(s)) return;
+      s.setPlaying(false);
+      s.setPlayhead(e.code === 'Home' ? 0 : s.animation?.durationFrames ?? 0);
+    },
+  },
+  {
+    combo: '↑  /  ↓  (Shift: 10)',
+    description: 'Empujar la selección en vertical (crea keys de y en Animate)',
+    match: (e) => (e.code === 'ArrowUp' || e.code === 'ArrowDown') && plain(e),
+    run: (s, e) => s.nudgeSelection(0, (e.code === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 10 : 1)),
+  },
+  {
+    combo: 'Alt + ←  /  →  (Shift: 10)',
+    description: 'Empujar la selección en horizontal (en Animate, donde ← y → mueven el playhead)',
+    match: (e) => (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.altKey && !ctrl(e),
+    run: (s, e) => s.nudgeSelection((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1), 0),
   },
   {
     combo: 'Backspace  /  Supr',

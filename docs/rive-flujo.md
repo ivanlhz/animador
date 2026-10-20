@@ -33,7 +33,7 @@ Tools:
 Editor:
 - Tab cambia de modo.
 - Shift restringe ángulo o proporción. Shift+clic multiselecciona. Ctrl+clic hace Deep Select. Alt selecciona lo de detrás.
-- Flechas empujan 1 unidad y Shift+flechas 10.
+- Flechas empujan 1 unidad y Shift+flechas 10. (Animador: en Animate con un Timeline, ← y → mueven el playhead y las empujan con Alt+← / →; ↑ y ↓ empujan siempre. Ver «Decisiones de interfaz».)
 - Enter edita vértices de un path. Ctrl+G agrupa. Ctrl+Shift+G desagrupa.
 - Ctrl+D duplica. Shift+X intercambia Fill y Stroke. 1 a 0 fija la opacidad en pasos del 10 %.
 - Ctrl+] y Ctrl+[ cambian el orden de capa. Con Alt van al tope o al fondo. (Animador añade Ctrl+↑/↓ y Ctrl+Shift+↑/↓ para teclado español, donde AltGr escribe [ y ].)
@@ -49,7 +49,7 @@ Playback y general:
 
 Timeline:
 - , y . mueven el playhead 1 frame. Con Shift, 10 frames.
-- Ctrl+Shift+, o . lleva el playhead al inicio o al final.
+- Ctrl+Shift+, o . lleva el playhead al inicio o al final. (Animador añade ← / → y Inicio / Fin.)
 - Alt+, o . mueve las keys seleccionadas.
 - Ctrl+, o . salta de key en key.
 - Shift+K keya todos los vértices.
@@ -304,3 +304,13 @@ Camino sugerido: 3 (conceptos) → 1 (proyecto completo) → 2 (menú interactiv
 | Después | Revision History, Share, Publish, Agent, Marketplace | Fuera del flujo de aprendizaje |
 
 Fuentes: https://rive.app/docs/llms.txt (índice), https://rive.app/docs/editor/keyboard-shortcuts.md, y las demás URLs citadas por sección.
+
+## Decisiones de interfaz de Animador (tras probar el tutorial «Build a simple button»)
+- Panel inferior [Rive]: a todo el ancho de la ventana, bajo Sidebar, Stage e Inspector, solo en Animate. A la izquierda la lista de Animations (animaciones y State Machines, con sus listeners) y a su derecha el Timeline o el Graph. La Sidebar tiene Hierarchy, Data y Assets; Ctrl+4 pasa a Animate. El alto no es redimensionable (LAYOUT.timelineHeight).
+- Escala [Rive]: el Inspector muestra y edita el factor en % (100 % = 1). El modelo y los exports siguen con el factor; la conversión vive en `src/ui/units.ts` y solo la usa el Inspector.
+- Selección por rectángulo: con Select, arrastrar desde un hueco. Selecciona por **intersección** con la caja alineada con los ejes (como Rive y Figma), al nivel de la selección actual o de primer nivel, sin ocultas ni bloqueadas. Shift alterna. En el Graph, igual con los estados, que se mueven juntos y se borran juntos (menos Entry, Any State y Exit).
+- Inspector con varios: solo lo común. Para cualquier mezcla, Align, Position, Rotation, Scale y Opacity; si todo son formas con pintura sólida, también color de relleno, color de trazo y grosor. Un valor distinto se ve vacío con «Mixto» (placeholder); escribir lo aplica a todos en un solo paso de deshacer y, en Animate, crea una key en cada uno. Origin no se edita con varios. En el Graph: «N estados seleccionados» y la velocidad común.
+- Artboard: 8 asas (4 lados y 4 esquinas) con el artboard seleccionado; con otra cosa seleccionada, el borde las muestra. El origen del artboard es siempre su esquina superior izquierda, así que mover el borde izquierdo o el superior desplaza los hijos de primer nivel y sus keys de posición en sentido contrario y recoloca la vista: nada de lo dibujado se mueve. Shift mantiene la proporción; enteros y mínimo 1 px.
+- Gizmo de traslación: flechas X (roja) e Y (verde) y cuadrado libre desde el **punto de origen** del objeto (con varios, desde el centro de la caja de la selección). Ejes del **mundo**, como el resto de movimientos del editor. Los manejadores de escala, giro y origen ganan donde se solapan.
+- Modo origen (tecla Y, el Freeze de Rive): las flechas mueven el pivote y el dibujo no se mueve, ni las keys de x e y (se compensan con la rotación y la escala de cada key), ni los hijos de un grupo (su matriz en el mundo no cambia). Solo en Design y con un objeto. Si la rotación o la escala están animadas, entre keys el pivote nuevo ya no coincide con el viejo, porque el origen no se anima.
+- Frames con el teclado: en Animate con un Timeline, ← / → mueven el playhead 1 frame y Shift 10 (como , y . en Rive; no salta de key en key, porque Ctrl+, / . no está implementado); Inicio / Fin van al primer y al último frame. Donde no hay Timeline (Design, o el Graph abierto) las flechas siguen empujando la selección, y en Animate Alt+← / → empuja en horizontal. Con el foco en un campo, las flechas son del campo; Ctrl+↑ / ↓ siguen siendo el orden de capas.
