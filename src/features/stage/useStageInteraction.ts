@@ -210,7 +210,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         return;
       }
     }
-    // Los manejadores de escala, giro y origen tienen prioridad sobre las flechas donde se solapan (con el origen centrado, el de giro cae sobre la flecha Y).
+    // Los manejadores de escala y origen tienen prioridad sobre el gizmo; dentro de él, cuadrado > flechas > anillo de giro (F45).
     const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen, withRing);
     if (part) {
       if (part === 'rotate') {
