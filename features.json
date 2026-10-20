@@ -561,5 +561,5 @@
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
-  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs, node scripts/check-state-machine.mjs node scripts/check-tutorial-button.mjs y node scripts/capture-nuevas.mjs [layout|escala|marquee|smMarquee|artboard|gizmo|frames]: salen con código 1 si falla alguna comprobación"
+  "evidenceScripts": "node scripts/screenshots.mjs, node scripts/check-interactions.mjs, node scripts/capture-hierarchy.mjs, node scripts/check-state-machine.mjs, node scripts/check-tutorial-button.mjs y node scripts/capture-nuevas.mjs [layout|escala|marquee|smMarquee|artboard|gizmo|frames]: salen con código 1 si falla alguna comprobación"
 }
