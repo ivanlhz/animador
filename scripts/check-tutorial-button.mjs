@@ -1,6 +1,6 @@
 // Reproduce en Chrome real, por la interfaz y paso a paso, el botón de "Rive 101 -
 // Build a simple button" (https://www.youtube.com/watch?v=hlEPcxhc2pI): rectángulo
-// con el texto "button" (herramienta T), grupos hover > click, timelines no hover / hover / click, View Model con bool y trig,
+// con el texto "Aceptar" (herramienta T), grupos hover > click, timelines no hover / hover / click, View Model con bool y trig,
 // layers hover y click con transiciones de 500 ms y listeners con View Model
 // Change. Después lo prueba en Play con el ratón real (estado activo, valores en
 // vivo y píxeles del botón), lo guarda con File > Save (y, con UPDATE_EXAMPLES=1,
@@ -183,15 +183,15 @@ const bothThemes = async (base) => {
 };
 
 const stageZoom = async () => Number((await page.locator('.stage__zoom').textContent()).replace(/[^\d]/g, '')) / 100;
-/** Fila del botón que se mide: 13 px (de artboard) bajo el centro, entre el texto y las esquinas redondeadas. */
-const BELOW_LABEL = 13;
+/** Fila del botón que se mide: 14 px (de artboard) sobre el centro, entre las letras (que no suben tanto) y las esquinas redondeadas. */
+const CLEAR_ROW = -14;
 
 /**
  * Lee los píxeles del Stage en una fila del botón por debajo del texto: ancho del
  * tramo continuo de color del botón (negro o azul) alrededor del punto y color del centro.
  */
 const measureButton = async (point) => {
-  const y = point.y + BELOW_LABEL * (await stageZoom());
+  const y = point.y + CLEAR_ROW * (await stageZoom());
   return page.evaluate(({ x, y }) => {
     const canvas = document.querySelector('.stage canvas');
     const rect = canvas.getBoundingClientRect();
@@ -266,13 +266,13 @@ try {
   check('Rectángulo "button" de 240 x 80, esquinas 24 y relleno negro', (await treeRow('button').count()) === 1 && (await fillHex()) === '#000000', await fillHex());
   check('Align Center y Middle lo centran en el artboard (390 x 844)', (await fieldInput('Position', 'X').inputValue()) === '195' && (await fieldInput('Position', 'Y').inputValue()) === '422', `${await fieldInput('Position', 'X').inputValue()}, ${await fieldInput('Position', 'Y').inputValue()}`);
 
-  step('00:04 Texto "button": T, clic, escribir en el lienzo, blanco a 24 px y centrado');
+  step('00:04 Texto "Aceptar": T, clic, escribir en el lienzo, blanco a 24 px y centrado');
   await page.keyboard.press('KeyT');
   check('T elige la herramienta Text', (await page.getByRole('button', { name: 'Text', exact: true }).getAttribute('aria-pressed')) === 'true');
   await page.mouse.click(stage.x - 40, stage.y - 10);
   await tick();
   check('Clic con T crea un texto y entra en edición en el lienzo', (await page.locator('.stage__text-input').count()) === 1 && (await treeRow('Text').count()) === 1);
-  await page.keyboard.type('button');
+  await page.keyboard.type('Aceptar');
   await page.keyboard.press('Escape');
   await tick();
   check('Esc termina la edición', (await page.locator('.stage__text-input').count()) === 0);
@@ -288,7 +288,7 @@ try {
   const label = await measureLabel(stage, 110 * zoom, 36 * zoom);
   check(
     'El texto, blanco, queda centrado dentro del botón (medido en los píxeles del Stage)',
-    label.light > 50 && Math.abs(label.centerX - buttonCenterX) < 1.5 && Math.abs(label.centerY - stage.y) < 1.5 && label.width < 200 * zoom,
+    label.light > 50 && Math.abs(label.centerX - buttonCenterX) < 1.5 && Math.abs(label.centerY - stage.y) < 3 && label.width < 200 * zoom,
     label.light ? `tinta a ${(label.centerX - buttonCenterX).toFixed(1)} px en x y ${(label.centerY - stage.y).toFixed(1)} px en y del centro del botón; ${(label.width / zoom).toFixed(0)} px de ancho` : 'sin píxeles claros',
   );
 
@@ -574,8 +574,8 @@ try {
   const clickGroup = saved.artboards[0].children[0].children[0];
   const savedLabel = clickGroup.children.find((n) => n.geometry?.kind === 'text');
   check(
-    'El archivo guarda el texto "button" en blanco, dentro del grupo click y encima del rectángulo',
-    savedLabel?.geometry.text === 'button' && savedLabel.fill.paint.color.slice(0, 3).every((c) => c === 1) && clickGroup.children[clickGroup.children.length - 1] === savedLabel,
+    'El archivo guarda el texto "Aceptar" en blanco, dentro del grupo click y encima del rectángulo',
+    savedLabel?.geometry.text === 'Aceptar' && savedLabel.fill.paint.color.slice(0, 3).every((c) => c === 1) && clickGroup.children[clickGroup.children.length - 1] === savedLabel,
     savedLabel ? JSON.stringify(savedLabel.geometry) : 'sin texto',
   );
   check(

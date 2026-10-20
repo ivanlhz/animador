@@ -48,6 +48,8 @@ export type Step =
 
 export type ProbeDef =
   | { kind: 'animation'; animation: string; seconds: number[] }
+  /** Cambia el contenido de textos por el nombre de su run (setTextRunValue en rive-react-native); node = nombre del nodo de texto. */
+  | { kind: 'textRun'; label: string; changes: { node: string; text: string }[] }
   | { kind: 'machine'; machine: string; label: string; steps: Step[]; /** Compara también el último estado que informa el runtime (solo máquinas de una layer). */ states?: boolean };
 
 export interface Scene {
@@ -55,6 +57,8 @@ export interface Scene {
   description: string;
   document: AnimDocument;
   probes: ProbeDef[];
+  /** Fracción de píxeles distintos que se admite en esta escena (por defecto, la de run-scenes.mjs); con el motivo en la descripción. */
+  pixelFraction?: number;
   /** Avisos que el exportador debe dar, exactamente (por defecto, ninguno). */
   warnings?: string[];
 }

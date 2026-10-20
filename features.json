@@ -661,6 +661,34 @@
       "status": "done",
       "evidence": "pnpm test: 528 pasan (526 antes); pnpm build (con tsc -p tsconfig.scripts.json) sin errores; pnpm check:riv 1411 OK; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284",
       "notes": "@types/node (devDependency) es inevitable para que tsc entienda node:fs, node:path y process de los scripts. exportRiv devuelve notes además de warnings."
+    },
+    {
+      "id": "F53",
+      "name": "Exportador .riv, fases R4 y R5: texto y cierre",
+      "acceptance": [
+        "El texto se exporta como Text de Rive con su TextStylePaint (tamaño, interlineado, espaciado, relleno, trazo y degradado), alineación, ancho Auto o Fixed, origen, pistas de color y su TextValueRun con el nombre del nodo",
+        "La fuente (incluida u embebida en el documento) viaja como FontAsset con su FileAssetContents; las .woff se convierten a .ttf porque el runtime lee con HarfBuzz",
+        "El texto se puede cambiar desde la app por el nombre del run: artboard.textRun(nombre).text en el runtime web y setTextRunValue en rive-react-native",
+        "El botón del tutorial se exporta entero, con su texto «Aceptar» y sin avisos; check-riv mide el hover (110 %, azul), la alternancia click / click 2 y que el texto se ve",
+        "File > Export .riv ya no es beta; los avisos son solo de lo que se omite o aproxima y la nota del autoBind va aparte; README con el uso en rive-react-native; lo que el modelo no tiene queda anotado en F54"
+      ],
+      "status": "done",
+      "evidence": "pnpm check:riv: 1475 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0, con las escenas texto (0,004 % de píxeles distintos), texto-casos (límite 0,05 %: kerning y alternativas contextuales de HarfBuzz; 0,018 % medido), texto-run (artboard.textRun(nombre).text), texto-fuente (fuente embebida), sm-texto-listener y boton-tutorial con su texto Aceptar y sin avisos; pnpm test: 537 pasan (528 al empezar R4); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: left y right cruzados, interlineado propio ignorado, siempre la primera fuente, run sin el nombre del nodo y fuente WOFF sin convertir; evidence/riv-texto.png, riv-texto-casos.png, riv-texto-run.png, riv-texto-fuente.png, riv-sm-texto-listener.png y riv-boton-tutorial.png",
+      "notes": "Corregido en el motor: la primera línea base de un texto está siempre en el ascenso de la fuente (el interlineado propio solo separa líneas; Auto ya no suma el lineGap) y los espacios al final de un párrafo cuentan para centrar y alinear a la derecha. exportRiv sincroniza las fuentes del documento antes de elegir la de cada texto. El run se llama como el nodo de texto. Ver docs/rive-flujo.md §5.8"
+    },
+    {
+      "id": "F54",
+      "name": "Fuera del exportador .riv: lo que el modelo de animador no tiene",
+      "acceptance": [
+        "DataBind de propiedades de elementos (clic derecho > Data Bind) y conversores de datos",
+        "Propiedades de View Model de tipo Color, List, Image, Artboard y View Model anidado, y Global View Models; Listen to View Model Change",
+        "Varios rellenos o trazos por forma, color animado de un degradado y animación de los stops o de la geometría (radio, tamaño, puntos)",
+        "Estilos por runs dentro de un texto, modificadores de texto, desbordamiento, texto de derecha a izquierda y emojis en color",
+        "State Machine: Pause Source When Exiting, Randomize Exit, Disable, 1D y Direct Blend, acciones de estado y de transición, listeners Move, Drag, Focus, teclado y gamepad, y Opaque Target",
+        "Bones, meshes, constraints, layouts y artboards anidados"
+      ],
+      "status": "pending",
+      "notes": "Nada de esto se exporta ni se avisa en cada exportación: el editor no puede crearlo, así que no hay documento que lo contenga. Si el modelo lo gana, el exportador necesita su fase propia con escenas en scripts/riv/. Ver docs/rive-flujo.md §5.5 a §5.8."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

@@ -22,6 +22,7 @@ const USED = [
   'ViewModelInstance', 'ViewModelInstanceBoolean', 'ViewModelInstanceNumber', 'ViewModelInstanceString', 'ViewModelInstanceTrigger', 'ViewModelInstanceEnum',
   'BindablePropertyBoolean', 'BindablePropertyNumber', 'BindablePropertyString', 'BindablePropertyEnum', 'BindablePropertyTrigger', 'DataBindContext',
   'TransitionViewModelCondition', 'TransitionPropertyViewModelComparator', 'TransitionSelfComparator', 'TransitionValueBooleanComparator', 'TransitionValueNumberComparator', 'TransitionValueStringComparator', 'TransitionValueEnumComparator', 'ListenerViewModelChange', 'DataConverterBooleanNegate',
+  'Text', 'TextStylePaint', 'TextValueRun', 'FontAsset', 'FileAssetContents',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).

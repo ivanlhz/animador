@@ -12,7 +12,7 @@ const STROKE_JOIN = { miter: 0, round: 1, bevel: 2 } as const;
 const TRIM_MODE = { sequential: 1, synced: 2 } as const;
 
 /** rive::DrawableFlag::Hidden. */
-const DRAWABLE_HIDDEN = 1;
+export const DRAWABLE_HIDDEN = 1;
 
 /** Tolerancia para decir que una tangente es cero (vértice recto). */
 const STRAIGHT_EPSILON = 1e-6;
@@ -47,18 +47,22 @@ export function addShape(ctx: RivContext, node: ShapeNode, transform: TransformF
   // El origen de la forma no existe en Rive: los trazados se desplazan y los degradados con ellos.
   const shift = (point: Vec2): Vec2 => [point[0] - originX, point[1] - originY];
   const trimmed = options.trimAnimated || !isIdentityTrim(node.trim);
+  addFillAndStroke(ctx, node, shape, slots, shift, trimmed);
+  if (options.trimAnimated && slots.trims.length === 0) ctx.warn(`${node.name}: el Trim Path se anima, pero la forma no tiene relleno ni trazo activos; no se exporta`);
+}
 
-  const fill = ctx.add(rivObject('Fill', { parentId: shape, isVisible: node.fill.enabled }));
+/** Relleno y trazo de una forma, o de un estilo de texto: siempre los dos (isVisible dice si están activos), con su Trim Path si lo lleva. */
+export function addFillAndStroke(ctx: RivContext, node: ShapeNode, parentId: number, slots: NodeSlots, shift: (point: Vec2) => Vec2, trimmed: boolean): void {
+  const fill = ctx.add(rivObject('Fill', { parentId, isVisible: node.fill.enabled }));
   slots.fillColor = addPaint(ctx, fill, node.fill.paint, shift);
   if (trimmed && node.fill.enabled) slots.trims.push(addTrim(ctx, fill, node.trim));
 
   const strokeVisible = node.stroke.enabled && node.stroke.width > 0;
   const stroke = ctx.add(
-    rivObject('Stroke', { parentId: shape, isVisible: strokeVisible, thickness: node.stroke.width, cap: STROKE_CAP[node.stroke.cap], join: STROKE_JOIN[node.stroke.join] }),
+    rivObject('Stroke', { parentId, isVisible: strokeVisible, thickness: node.stroke.width, cap: STROKE_CAP[node.stroke.cap], join: STROKE_JOIN[node.stroke.join] }),
   );
   slots.strokeColor = addPaint(ctx, stroke, node.stroke.paint, shift);
   if (trimmed && strokeVisible) slots.trims.push(addTrim(ctx, stroke, node.trim));
-  if (options.trimAnimated && slots.trims.length === 0) ctx.warn(`${node.name}: el Trim Path se anima, pero la forma no tiene relleno ni trazo activos; no se exporta`);
 }
 
 function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {

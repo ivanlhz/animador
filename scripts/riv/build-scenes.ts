@@ -3,6 +3,7 @@
 // Uso: pnpm exec vite-node scripts/riv/build-scenes.ts <carpeta de salida>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import '../register-fonts-node';
 import { frameAtTime, resolveArtboard } from '../../src/engine/evaluate';
 import { StateMachineInstance } from '../../src/engine/stateMachine';
 import { exportRiv } from '../../src/export/riv/serialize';
@@ -16,6 +17,7 @@ import { scenesR2 } from './scenes-r2';
 import { scenesR2Extra } from './scenes-r2-extra';
 import { scenesR3 } from './scenes-r3';
 import { scenesR3Extra } from './scenes-r3-extra';
+import { scenesR4 } from './scenes-r4';
 import type { ProbeDef, Scene, Step } from './scene';
 
 /** Lo que se espera de un instante: la pose (para pintarla) y la matriz de mundo de cada nodo, sin su origen (Rive no lo tiene). */
@@ -37,6 +39,15 @@ function animationProbe(artboard: Artboard, probe: Extract<ProbeDef, { kind: 'an
     ...probe,
     samples: probe.seconds.map((seconds) => ({ seconds, ...expectedAt(artboard, resolveArtboard(artboard, anim, frameAtTime(anim, seconds))) })),
   };
+}
+
+function textRunProbe(artboard: Artboard, probe: Extract<ProbeDef, { kind: 'textRun' }>) {
+  const changed: Artboard = structuredClone(artboard);
+  walkNodes(changed.children, (node) => {
+    const change = probe.changes.find((c) => c.node === node.name);
+    if (change && node.type === 'shape' && node.geometry.kind === 'text') node.geometry.text = change.text;
+  });
+  return { ...probe, ...expectedAt(artboard, changed) };
 }
 
 function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract<ProbeDef, { kind: 'machine' }>) {
@@ -89,7 +100,7 @@ const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra()];
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4()];
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);
@@ -102,9 +113,11 @@ const manifest = scenes.map((scene) => {
     artboard: artboard.name,
     size: [artboard.width, artboard.height],
     background: artboard.background,
+    fonts: scene.document.fonts ?? [],
     warnings,
     expectedWarnings: scene.warnings ?? [],
-    probes: scene.probes.map((probe) => (probe.kind === 'animation' ? animationProbe(artboard, probe) : machineProbe(scene.document, artboard, probe))),
+    pixelFraction: scene.pixelFraction,
+    probes: scene.probes.map((probe) => (probe.kind === 'animation' ? animationProbe(artboard, probe) : probe.kind === 'textRun' ? textRunProbe(artboard, probe) : machineProbe(scene.document, artboard, probe))),
   };
 });
 writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest));

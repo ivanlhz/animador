@@ -97,6 +97,15 @@ export interface DecodedRiv {
   objects: DecodedObject[];
 }
 
+/** Un valor de tipo cadena: texto UTF-8 y, si son bytes binarios (una fuente, una ruta), un carácter por byte. */
+function textOrBytes(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('latin1').decode(bytes);
+  }
+}
+
 /** Lee un .riv usando solo su tabla de contenidos (no necesita conocer las clases). */
 export function decodeRiv(data: Uint8Array): DecodedRiv {
   const reader = new RivReader(data);
@@ -120,7 +129,7 @@ export function decodeRiv(data: Uint8Array): DecodedRiv {
     for (let key = reader.varuint(); key !== 0; key = reader.varuint()) {
       const backing = toc.get(key);
       if (backing === undefined) throw new Error(`Propiedad ${key} sin entrada en la tabla de contenidos`);
-      properties.set(key, [() => reader.varuint(), () => reader.string(), () => reader.float32(), () => reader.color()][backing]());
+      properties.set(key, [() => reader.varuint(), () => textOrBytes(reader.bytes()), () => reader.float32(), () => reader.color()][backing]());
     }
     objects.push({ typeKey, properties });
   }

@@ -41,7 +41,7 @@ Otros comandos:
 9. **Cadena de proporción**: a la derecha de Scale (X/Y), de Size (W/H) de rectángulos y elipses y de Size del artboard hay un botón de cadena. Activada, cambiar un valor (escribiendo, arrastrando el prefijo, con las flechas o con los manejadores del Stage) escala el otro en la misma proporción, en un solo paso de deshacer; en Animate, Scale crea las keys de X e Y a la vez. Scale y Size tienen cadenas independientes, se guardan en el `.anim.json` (`lockScale`, `lockAspect`) y empiezan desactivadas.
 10. **Align**: la sección Align del Inspector alinea a izquierda, centro, derecha, arriba, medio y abajo. Un elemento se alinea al artboard; varios, a la caja que los envuelve. Distribute (horizontal y vertical) reparte espacios iguales y necesita 3 elementos para mover algo. Atajos de Rive: Shift+A / D (izquierda, derecha), Shift+W / S (arriba, abajo), Shift+H (centro horizontal) y Shift+V (medio vertical). En Animate crea keys de posición.
 11. **Tema**: el botón de la barra (sol, luna o monitor) elige Light, Dark o System. El oscuro es el predeterminado y la preferencia se guarda en el navegador.
-12. **State Machine** (como en Rive; de momento se edita y se prueba dentro del editor, todavía no se exporta):
+12. **State Machine** (como en Rive; se edita y se prueba dentro del editor y File > Export .riv la lleva al archivo de Rive):
     - En Animations, **+ State Machine** crea una y el **Graph** sustituye al Timeline. Como en Rive, la primera animación del artboard ya viene unida a Entry. Doble clic renombra y la papelera la borra. El icono de listeners junto a la máquina despliega sus listeners con su +.
     - **Estados**: arrastra una animación de la lista al Graph, o clic derecho en el Graph (Add Empty State o Add State: nombre). Entry, Any State y Exit están siempre (no se borran). Los nodos se arrastran.
     - **Estados sin cambiar de pestaña**: **+ State** en la barra del Graph (Empty State o una animación). Con el Graph vacío, una pista lo recuerda.
@@ -57,7 +57,7 @@ Otros comandos:
     - **Doble clic** sobre un texto lo edita en el lienzo, con caret y selección (Shift+flechas, doble clic para una palabra), sin tocar su posición, giro ni escala.
     - En el Inspector, la sección **Text**: Font, Weight, Size, Line Height (Auto o px), Letter Spacing, Align y Width (Auto o Fixed). Debajo, Fill y Stroke como en cualquier forma. Se anima como una forma: posición, escala, rotación, opacidad y colores.
     - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src\text\fonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente local (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB puede no caber en el autoguardado del navegador. Assets la lista y la papelera la quita.
-    - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al .riv beta todavía no va (se omite con aviso).
+    - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al **.riv** va como Text de Rive con su fuente embebida y su run con nombre (ver "Usar el .riv en una app").
     - Limitaciones: un estilo por texto, sin ligaduras ni shaping (un glifo por carácter; el kerning de pares sí se aplica, leído del GPOS de la fuente, también el de clases dentro de Extension que opentype.js no lee), sin texto de derecha a izquierda y sin emojis en color.
 
 14. **Data** (Data Binding, como en Rive; Ctrl+2):
@@ -70,6 +70,45 @@ Otros comandos:
     - Tutorial con todo esto: `docs\tutorial-boton.md`.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).
+
+## Usar el .riv en una app
+
+File > Export .riv descarga el documento como `.riv` de Rive: formas, trazados de la pluma, relleno, trazo y degradados, Trim Path, texto con su fuente embebida, animaciones, State Machines (inputs y View Models) y listeners. Se prueba en el runtime oficial de Rive con `pnpm check:riv`. Los avisos del exportador dicen lo que se omite o se aproxima; la nota sobre enlazar el View Model no es un aviso.
+
+### React Native (rive-react-native)
+
+```bash
+pnpm add rive-react-native
+cd ios && pod install
+```
+
+```tsx
+import { useRef } from 'react';
+import Rive, { AutoBind, type RiveRef } from 'rive-react-native';
+
+export function Boton() {
+  const rive = useRef<RiveRef>(null);
+  return (
+    <>
+      <Rive
+        ref={rive}
+        source={require('./assets/boton.riv')}
+        // Sin enlazar la instancia del View Model, la State Machine no reacciona (hover, clics).
+        dataBinding={AutoBind(true)}
+        style={{ width: 240, height: 120 }}
+      />
+      {/* Texto: el run lleva el nombre de la capa de texto del documento. */}
+      <Button title="Cancelar" onPress={() => rive.current?.setTextRunValue('Text', 'Cancelar')} />
+    </>
+  );
+}
+```
+
+- **autoBind**: el `.riv` lleva el View Model con su instancia por defecto (la que el artboard tiene activa en el editor). `dataBinding={AutoBind(true)}` (rive-react-native) o `autoBind: true` (rive-react) la enlaza. En el runtime web hace falta `artboard.bindViewModelInstance(instance)` y `machine.bindViewModelInstance(instance)`; `pnpm check:riv` mide que sin ese paso el botón del tutorial no hace hover.
+- **Propiedades del View Model** (Boolean, Number, String, Enum y Trigger): `rive.current?.setBoolean('hover', true)`, `setNumber`, `setString`, `setEnum('modo', 'Opcion')` y `trigger('trig')`. El nombre es el de la propiedad en la pestaña Data. Un Trigger del View Model es en el runtime un contador que cada disparo incrementa.
+- **Inputs (legacy)**: `setInputState('State Machine 1', 'hover', true)` y `fireState('State Machine 1', 'click')`.
+- **Texto**: `setTextRunValue(nombre, valor)`. El run del texto exportado se llama como la capa de texto del documento (en el botón del tutorial, `Text`); renómbrala en Hierarchy antes de exportar si quieres otro nombre y no repitas nombres entre textos. Se comprueba en el runtime web con `artboard.textRun(nombre).text = valor`.
+- Lo que el modelo de animador no tiene y por tanto no se exporta: DataBind de propiedades de elementos (clic derecho > Data Bind), conversores, propiedades Color, List, Image, Artboard y View Model anidado, Opaque Target, listeners Move, Drag, Focus y de teclado, blend states y varios rellenos o trazos por forma.
 
 ## Usar el Lottie en una app
 

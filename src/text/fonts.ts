@@ -11,6 +11,8 @@ export interface FontFace {
   family: string;
   weight: number;
   font: Font;
+  /** Archivo de la fuente tal cual (.ttf, .otf o .woff): el exportador .riv lo embebe. */
+  bytes: ArrayBuffer;
   /** Kerning del par en unidades de la fuente (GPOS, también por clases y en Extension). */
   kerning: (left: Glyph, right: Glyph) => number;
 }
@@ -128,7 +130,7 @@ export function bundledFontBytes(file: string): ArrayBuffer {
 
 function createFace(key: string, family: string, weight: number, bytes: ArrayBuffer, font: Font = parse(bytes)): FontFace {
   const gpos = gposKerning(bytes);
-  return { key, family, weight, font, kerning: gpos ? (left, right) => gpos(left.index, right.index) : (left, right) => font.getKerningValue(left, right) };
+  return { key, family, weight, font, bytes, kerning: gpos ? (left, right) => gpos(left.index, right.index) : (left, right) => font.getKerningValue(left, right) };
 }
 
 const bundledFaces = new Map<string, FontFace>();

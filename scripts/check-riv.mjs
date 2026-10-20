@@ -219,10 +219,11 @@ try {
     compareTrace('Puntero', observed.pointerTrace.rows, expected.pointerTrace);
   }
   // ---------- Botón del tutorial Rive 101 (View Models), medido en píxeles ----------
+  check('boton-rive101: se exporta entero, sin avisos', dataBinding.warnings.length === 0, dataBinding.warnings.join(' | '));
   check(
-    'boton-rive101: el exportador solo avisa del texto, que aún no se exporta',
-    JSON.stringify(dataBinding.warnings) === JSON.stringify(['Artboard: Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)']),
-    dataBinding.warnings.join(' | '),
+    'boton-rive101: la única nota es enlazar el View Model (autoBind)',
+    JSON.stringify(dataBinding.notes) === JSON.stringify(['Para que la State Machine reaccione, enlaza la instancia del View Model en tu app (autoBind en rive-react / rive-react-native)']),
+    dataBinding.notes.join(' | '),
   );
   const consoleBefore = consoleMessages.length;
   await runTutorial({ page, check });

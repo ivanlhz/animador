@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createViewModel } from '../../src/model/factory';
-import type { SceneNode } from '../../src/model/types';
 import { parseProject } from '../../src/persistence/projectFile';
 import { createStateMachine } from '../../src/model/stateMachine';
 import { addProperty, createInstance, createProperty, defaultPropertyAction } from '../../src/model/viewModel';
@@ -136,18 +135,16 @@ function ajenas(): Scene {
 
 
 
-/** El botón del tutorial Rive 101 sin su texto (el .riv no lo lleva hasta R4): hover, rebote y alternancia click / click 2. */
+/** El botón del tutorial Rive 101 entero, con su texto: hover, rebote y alternancia click / click 2. */
 function botonTutorial(): Scene {
   const document = parseProject(readFileSync(path.resolve('examples', 'boton-rive101.anim.json'), 'utf8'));
   const artboard = document.artboards[0];
-  const removeText = (nodes: SceneNode[]): SceneNode[] => nodes.filter((node) => !(node.type === 'shape' && node.geometry.kind === 'text')).map((node) => (node.type === 'group' ? { ...node, children: removeText(node.children) } : node));
-  artboard.children = removeText(artboard.children);
   const steps: Step[] = [advance(0), ...run(0.2, 0.1), move(195, 422), ...run(0.7, 0.1)];
   for (let press = 0; press < 3; press++) steps.push(pressAt('down'), ...run(0.4, 0.05), pressAt('up'), ...run(0.4, 0.2));
   steps.push({ op: 'pointer', kind: 'leave' }, ...run(0.7, 0.1));
   return {
     name: 'boton-tutorial',
-    description: 'El botón del tutorial Rive 101 (sin texto): hover al 110 % en azul con mezcla de 500 ms, y tres pulsaciones que alternan click / click 2 con el Trigger del View Model',
+    description: 'El botón del tutorial Rive 101 con su texto: hover al 110 % en azul con mezcla de 500 ms, y tres pulsaciones que alternan click / click 2 con el Trigger del View Model',
     document,
     probes: [{ kind: 'machine', machine: artboard.stateMachines[0].name, label: 'botón', steps }],
   };

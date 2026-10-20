@@ -24,6 +24,7 @@ async function inPage(scene) {
   const file = await rive.load(new Uint8Array(await (await fetch(`/scene/${scene.riv}`)).arrayBuffer()));
   if (!file) return { loaded: false };
   const [width, height] = scene.size;
+  await window.animador.prepare(scene.fonts);
 
   const runtimeCanvas = document.createElement('canvas');
   const ourCanvas = document.createElement('canvas');
@@ -92,7 +93,13 @@ async function inPage(scene) {
 
   const results = [];
   for (const probe of scene.probes) {
-    if (probe.kind === 'animation') {
+    if (probe.kind === 'textRun') {
+      const artboard = file.artboardByName(scene.artboard);
+      for (const change of probe.changes) artboard.textRun(change.node).text = change.text;
+      artboard.advance(0);
+      results.push(record(`${probe.label}`, artboard, probe.pose, { matrices: matrices(artboard, Object.keys(probe.matrices)), expectedMatrices: probe.matrices }));
+      artboard.delete();
+    } else if (probe.kind === 'animation') {
       for (const sample of probe.samples) {
         const artboard = file.artboardByName(scene.artboard);
         const instance = new rive.LinearAnimationInstance(artboard.animationByName(probe.animation), artboard);
@@ -235,7 +242,8 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
         matricesOk,
         missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node}${matricesOk ? '' : `: ${worst.detail}; cambios del runtime [${result.changed ?? ''}], estados del motor [${result.expectedLayers ?? ''}]`})`,
       );
-      check(`${label}: píxeles`, result.bad <= PIXEL_FRACTION, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${PIXEL_FRACTION * 100} %`);
+      const limit = scene.pixelFraction ?? PIXEL_FRACTION;
+      check(`${label}: píxeles`, result.bad <= limit, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${limit * 100} %`);
       if (result.expectedState !== undefined && result.expectedState !== null) check(`${label}: estado`, result.state === result.expectedState, `runtime ${result.state}, motor ${result.expectedState}`);
       if (result.expectedProperties && Object.keys(result.expectedProperties).length) {
         const wrong = Object.entries(result.properties).filter(([name, value]) => value !== result.expectedProperties[name]);

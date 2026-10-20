@@ -1,10 +1,11 @@
 // El botón del tutorial Rive 101, exportado a .riv, en el runtime oficial y medido en píxeles
 // como hace scripts/check-tutorial-button.mjs con el motor: ancho y color del botón en reposo,
 // con hover (110 %, azul), y el rebote de cada pulsación, que se repite pulsación tras pulsación
-// (click y click 2 alternan con el Trigger del View Model). El texto aún no se exporta (R4).
+// (click y click 2 alternan con el Trigger del View Model). El texto del botón va en el .riv: se comprueba que se ve.
 
 /** Se ejecuta en el navegador. */
 async function inPage() {
+  const MEASURE_ROW = 408; // fuera de las esquinas redondeadas (hasta 406) y por encima de las letras (desde 412)
   const { default: RiveCanvas } = await import('/canvas_advanced.mjs');
   window.__rive ??= await RiveCanvas({ locateFile: () => '/rive.wasm' });
   const rive = window.__rive;
@@ -29,7 +30,7 @@ async function inPage() {
   };
   start(true);
 
-  /** Ancho del tramo continuo no blanco que pasa por el centro del botón, y el color a 90 px a la izquierda del centro. */
+  /** Ancho del tramo continuo no blanco de una fila por encima del texto del botón, y el color a 90 px a la izquierda del centro. */
   const measure = () => {
     renderer.clear();
     renderer.save();
@@ -38,13 +39,17 @@ async function inPage() {
     renderer.restore();
     renderer.flush();
     rive.resolveAnimationFrame();
-    const row = context.getImageData(0, 422, width, 1).data;
+    const row = context.getImageData(0, MEASURE_ROW, width, 1).data;
     const ink = (x) => row[x * 4] < 200 || row[x * 4 + 1] < 200 || row[x * 4 + 2] < 200;
     let left = 195;
     let right = 195;
     while (left > 0 && ink(left - 1)) left--;
     while (right < width - 1 && ink(right + 1)) right++;
-    return { width: ink(195) ? right - left + 1 : 0, color: [row[105 * 4], row[105 * 4 + 1], row[105 * 4 + 2]] };
+    // Píxeles claros (el texto blanco) en el centro del botón en reposo.
+    const middle = context.getImageData(135, 410, 120, 24).data;
+    let light = 0;
+    for (let i = 0; i < middle.length; i += 4) if (middle[i] > 160 && middle[i + 1] > 160 && middle[i + 2] > 160) light++;
+    return { width: ink(195) ? right - left + 1 : 0, color: [row[105 * 4], row[105 * 4 + 1], row[105 * 4 + 2]], light };
   };
   const play = (seconds, step) => {
     const measures = [];
@@ -88,6 +93,7 @@ export async function runTutorial({ page, check }) {
   const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
   const closeColor = (c, want, tolerance) => c.every((v, i) => near(v, want[i], tolerance));
   check('boton-rive101: sin enlazar el View Model el hover no ocurre (240 px, negro): el runtime exige bindViewModelInstance', near(r.unbound.width, 240, 1) && closeColor(r.unbound.color, [0, 0, 0], 4), `${r.unbound.width} px, color ${r.unbound.color}`);
+  check('boton-rive101: el texto blanco se ve sobre el botón en reposo', r.idle.light > 100, `${r.idle.light} píxeles claros`);
   check('boton-rive101: reposo, 240 px de ancho y negro', near(r.idle.width, 240, 1) && closeColor(r.idle.color, [0, 0, 0], 4), `${r.idle.width} px, color ${r.idle.color}`);
   check('boton-rive101: hover, 110 % (264 px) y azul #2563EB', near(r.hover.width, 264, 1) && closeColor(r.hover.color, [37, 99, 235], 8), `${r.hover.width} px, color ${r.hover.color}`);
   r.presses.forEach((press, i) => {

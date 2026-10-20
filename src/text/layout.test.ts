@@ -151,3 +151,23 @@ describe('caret y selección', () => {
     expect(selectionBoxes(layout, 3, 3)).toEqual([]);
   });
 });
+
+describe('línea base y espacios finales como en Rive (GlyphLine::ComputeLineSpacing)', () => {
+  it('con interlineado propio la primera línea base sigue en el ascenso de la fuente y las líneas se separan el interlineado', () => {
+    const { font } = resolveFont('Inter', 400);
+    const ascent = (font.ascender * 100) / font.unitsPerEm;
+    const layout = layoutText(text({ text: 'Hola\nmundo', lineHeight: 140 }));
+    expect(layout.lines[0].baseline).toBeCloseTo(ascent, 6);
+    expect(layout.lines[1].baseline - layout.lines[0].baseline).toBeCloseTo(140, 6);
+    const small = layoutText(text({ text: 'Hola', lineHeight: 20 }));
+    expect(small.lines[0].baseline).toBeCloseTo(ascent, 6);
+  });
+
+  it('los espacios al final de un párrafo cuentan en el ancho de la línea (centrado), los de un salto por ajuste no', () => {
+    const trailing = layoutText(text({ text: 'Hola   ', align: 'center', width: 600 }));
+    expect(trailing.lines[0].width).toBeCloseTo(measure('Hola   '), 6);
+    const wrapped = layoutText(text({ text: 'Hola mundo', width: measure('Hola mundo') - 10 }));
+    expect(wrapped.lines).toHaveLength(2);
+    expect(wrapped.lines[0].width).toBeCloseTo(measure('Hola'), 6);
+  });
+});

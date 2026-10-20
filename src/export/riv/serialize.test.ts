@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { rivSpikeExample } from '../../examples/rivSpikeExample';
-import { createArtboard, createShape, createText } from '../../model/factory';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv, encodeRiv, rivObject } from './file';
@@ -104,14 +103,5 @@ describe('exportRiv del caso del spike', () => {
     expect(decoded[4].properties.get(key('Shape', 'rotation'))).toBeCloseTo(Math.PI / 2, 6);
     expect(decoded[5].properties.get(key('Rectangle', 'x'))).toBe(-10);
     expect(decoded[5].properties.get(key('Rectangle', 'y'))).toBe(4);
-  });
-});
-
-describe('exportRiv de lo que aún no se soporta', () => {
-  it('avisa y omite en lugar de romper', () => {
-    const artboard = createArtboard('A', 100, 100);
-    artboard.children.push(createText('Hola', {}, null), createShape({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Bola'));
-    const { warnings } = exportRiv({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
-    expect(warnings).toEqual(['A: Text: el texto todavía no se exporta al .riv (en Lottie va como trazados)']);
   });
 });

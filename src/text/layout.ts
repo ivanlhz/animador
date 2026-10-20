@@ -76,8 +76,11 @@ interface Measured {
   gap: number;
 }
 
-/** Coloca los glifos de [from, to) desde x = 0. Devuelve las posiciones y el ancho sin los espacios finales. */
-function place(items: Measured[], from: number, to: number) {
+/**
+ * Coloca los glifos de [from, to) desde x = 0. Devuelve las posiciones y el ancho. Los espacios del final
+ * cuentan en el ancho solo si la línea acaba el párrafo (Rive los deja fuera donde se parte una línea).
+ */
+function place(items: Measured[], from: number, to: number, endsParagraph: boolean) {
   const glyphs: GlyphPlacement[] = [];
   let x = 0;
   let width = 0;
@@ -85,7 +88,7 @@ function place(items: Measured[], from: number, to: number) {
     const item = items[k];
     if (k > from) x += item.gap;
     glyphs.push({ index: item.index, x, advance: item.advance, glyph: item.glyph, space: item.space });
-    if (!item.space) width = x + item.advance;
+    if (endsParagraph || !item.space) width = x + item.advance;
   }
   return { glyphs, width };
 }
@@ -120,8 +123,10 @@ export function layoutText(g: TextGeometry): TextLayout {
     const scale = g.fontSize / font.unitsPerEm;
     const ascent = font.ascender * scale;
     const descent = -font.descender * scale;
-    const lineHeight = g.lineHeight ?? ascent + descent + (font.tables.hhea?.lineGap ?? 0) * scale;
-    const baselineOffset = (lineHeight - (ascent + descent)) / 2 + ascent;
+    // Como GlyphLine::ComputeLineSpacing de Rive: sin lineGap, y la primera línea base está siempre a la
+    // altura del ascenso de la fuente; el interlineado propio solo separa unas líneas de otras.
+    const lineHeight = g.lineHeight ?? ascent + descent;
+    const baselineOffset = ascent;
 
     const rows: Omit<TextLine, 'x' | 'top' | 'baseline'>[] = [];
     let paragraphStart = 0;
@@ -136,7 +141,7 @@ export function layoutText(g: TextGeometry): TextLayout {
         offset += char.length;
       }
       for (const [from, to] of wrap(items, g.width)) {
-        const { glyphs, width } = place(items, from, to);
+        const { glyphs, width } = place(items, from, to, to === items.length);
         rows.push({ start: items[from]?.index ?? paragraphStart, end: to < items.length ? items[to].index : offset, width, glyphs });
       }
       paragraphStart = offset + 1;

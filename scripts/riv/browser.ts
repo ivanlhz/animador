@@ -3,8 +3,15 @@
 import { IDENTITY } from '../../src/geometry/matrix';
 import type { Artboard } from '../../src/model/types';
 import { drawArtboard } from '../../src/render/canvasRenderer';
+import type { FontAsset } from '../../src/model/types';
+import { loadBundledFonts, syncDocumentFonts } from '../../src/text/fonts';
 
 (window as unknown as { animador: unknown }).animador = {
+  /** Las fuentes incluidas y las embebidas del documento, antes de pintar texto. */
+  async prepare(fonts: FontAsset[]) {
+    await loadBundledFonts();
+    syncDocumentFonts(fonts);
+  },
   draw(canvas: HTMLCanvasElement, artboard: Artboard) {
     const context = canvas.getContext('2d', { willReadFrequently: true })!;
     context.setTransform(1, 0, 0, 1, 0, 0);

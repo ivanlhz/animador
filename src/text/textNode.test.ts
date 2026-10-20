@@ -132,7 +132,7 @@ describe('exportación', () => {
     expect(transform.a.k).toEqual([10, 5]);
   });
 
-  it('.riv: el texto se omite con un aviso claro y el resto se exporta', () => {
+  it('.riv: el texto se exporta con su fuente y su run, sin avisos', () => {
     const document = createDocument();
     const artboard = document.artboards[0];
     const rect = createShape({ kind: 'rectangle', width: 100, height: 40, cornerRadius: 0 }, { x: 100, y: 100 });
@@ -141,7 +141,7 @@ describe('exportación', () => {
     artboard.children.push(rect, label);
     artboard.animations.push(createAnimation());
     const { warnings, bytes } = exportRiv(document);
-    expect(warnings).toContain('Artboard: label: el texto todavía no se exporta al .riv (en Lottie va como trazados)');
+    expect(warnings).toEqual([]);
     expect(bytes.length).toBeGreaterThan(0);
   });
 });

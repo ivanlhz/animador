@@ -3,7 +3,7 @@
 // Los ids del .riv son índices: los componentes por su posición en la lista del
 // artboard (el artboard es el 0) y los interpoladores justo detrás de ellos. Por
 // eso los interpoladores se reservan solo cuando ya no se añaden componentes.
-import type { Artboard, Interpolation } from '../../model/types';
+import type { Artboard, Interpolation, TextGeometry } from '../../model/types';
 import type { PropertyRef } from './data';
 import { rivObject, type RivObject } from './file';
 
@@ -30,6 +30,8 @@ export class RivContext {
     readonly warn: (message: string) => void,
     /** Propiedad del View Model del artboard (null si no es de él). */
     readonly property: (propertyId: string) => PropertyRef | null = () => null,
+    /** Posición del FontAsset de la fuente del texto entre los assets del archivo. */
+    readonly fontIndex: (geometry: TextGeometry) => number = () => 0,
   ) {}
 
   add(object: RivObject): number {
