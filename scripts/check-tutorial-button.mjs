@@ -51,7 +51,10 @@ const drag = async (from, to) => {
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
 };
-const sidebarTab = (name) => page.locator('.sidebar').getByRole('tab', { name, exact: true }).click();
+const sidebarTab = (name) =>
+  name === 'Animations'
+    ? page.getByRole('button', { name: 'Animate', exact: true }).click() // la lista de animaciones vive en el panel inferior (modo Animate)
+    : page.locator('.sidebar').getByRole('tab', { name, exact: true }).click();
 const fieldInput = (row, prefix) => {
   const rowLocator = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) });
   return prefix ? rowLocator.locator('.number-field', { has: page.locator(`span:text-is("${prefix}")`) }).locator('input') : rowLocator.locator('input').first();

@@ -68,7 +68,7 @@ import { createHistory, pushState, redo, replaceState, undo, type History } from
 
 export type EditorMode = 'design' | 'animate';
 export type ToolId = 'select' | 'translate' | 'rotate' | 'scale' | 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'pen' | 'text' | 'artboard' | 'group';
-export type SidebarTab = 'hierarchy' | 'data' | 'assets' | 'animations';
+export type SidebarTab = 'hierarchy' | 'data' | 'assets';
 export type DialogId = 'preview' | 'lottie' | 'shortcuts' | null;
 
 export interface Notice {

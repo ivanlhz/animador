@@ -17,7 +17,7 @@ export const LABELS = {
   animate: label('Animate', 'Modo Animate: timeline y keys. Tocar una propiedad crea una key. Tab cambia de modo'),
   hierarchy: label('Hierarchy', 'Árbol de capas del artboard activo (Ctrl+1)'),
   data: label('Data', 'View Models: propiedades e instancias con las que trabajan las condiciones y los listeners (Ctrl+2)'),
-  animations: label('Animations', 'Lista de animaciones del artboard (Ctrl+4)'),
+  animations: label('Animations', 'Lista de animaciones del artboard, a la izquierda del panel inferior (Ctrl+4)'),
   assets: label('Assets', 'SVG importados en esta sesión y fuentes embebidas en el documento (Ctrl+3)'),
   inspector: label('Inspector', 'Propiedades de la selección'),
   timeline: label('Timeline', 'Keys de la animación seleccionada'),

@@ -161,7 +161,7 @@ if (existsSync(svgFile)) {
 }
 
 // Preview en marco de móvil
-await page.getByRole('tab', { name: 'Animations' }).click();
+await page.keyboard.press('Control+Digit4');
 await page.locator('.list-row', { hasText: 'Pop' }).click();
 await page.getByRole('button', { name: 'Preview' }).click();
 await page.waitForTimeout(400);
@@ -194,7 +194,7 @@ for (const [file, animationName] of [['exito', 'Success'], ['cargando', 'Spin'],
   const chooser = await chooserPromise;
   await chooser.setFiles(path.resolve('examples', `${file}.anim.json`));
   await page.waitForTimeout(300);
-  await page.getByRole('tab', { name: 'Animations' }).click();
+  await page.keyboard.press('Control+Digit4');
   await page.locator('.list-row', { hasText: animationName }).click();
   await page.getByRole('button', { name: 'Test Lottie' }).first().click();
   const exampleStatus = page.getByTestId('lottie-comparison-status');

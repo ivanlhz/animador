@@ -82,7 +82,7 @@ await page.getByRole('button', { name: 'File' }).click();
 const chooser = page.waitForEvent('filechooser');
 await page.getByRole('button', { name: /^Open/ }).click();
 await (await chooser).setFiles(EXAMPLE);
-await page.getByRole('tab', { name: 'Animations' }).click();
+await page.keyboard.press('Control+Digit4');
 const rows = await page.locator('.list-row .list-row__name').allTextContents();
 check('El ejemplo abre con Idle, Hover, Press y la State Machine Botón en Animations', ['Idle', 'Hover', 'Press', 'Botón'].every((n) => rows.includes(n)), rows.join(', '));
 
@@ -225,7 +225,7 @@ await page.keyboard.press('Shift+Space');
 check('Shift+Space para la reproducción', (await graph.locator('.sm-node--active').count()) === 0 && (await page.getByRole('button', { name: 'Play SM' }).count()) === 1);
 
 // ---------- 4. La máquina del ejemplo: hover, press, inputs en vivo ----------
-await page.getByRole('tab', { name: 'Animations' }).click();
+await page.keyboard.press('Control+Digit4');
 await page.locator('.list-row[data-kind="stateMachine"]', { hasText: 'Botón' }).click();
 await page.mouse.move(5, 500);
 await page.keyboard.press('Shift+Space');
@@ -257,7 +257,7 @@ await page.getByRole('button', { name: 'Stop SM' }).click();
 await page.waitForTimeout(1200);
 await page.reload();
 await page.waitForSelector('.stage canvas');
-await page.getByRole('tab', { name: 'Animations' }).click();
+await page.keyboard.press('Control+Digit4');
 await page.locator('.list-row[data-kind="stateMachine"]', { hasText: 'State Machine 2' }).click();
 check('Tras recargar (autoguardado) la máquina creada conserva estados y transiciones', (await node('Idle').count()) === 1 && (await edges('Idle', 'Hover')) === 1);
 
@@ -277,7 +277,7 @@ for (const viewport of [
   const smallChooser = small.waitForEvent('filechooser');
   await small.getByRole('button', { name: /^Open/ }).click();
   await (await smallChooser).setFiles(EXAMPLE);
-  await small.getByRole('tab', { name: 'Animations' }).click();
+  await small.getByRole('button', { name: 'Animate', exact: true }).click();
   await small.locator('.list-row[data-kind="stateMachine"]', { hasText: 'Botón' }).click();
   const box = await small.locator('.sm-graph').boundingBox();
   await small.mouse.click(box.x + box.width - 6, box.y + box.height - 6, { button: 'right' });

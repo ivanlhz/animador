@@ -474,6 +474,19 @@
       "evidence": "docs/tutorial-boton.md (00:04 y 00:33 con el texto); node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5284/ y UPDATE_EXAMPLES=1: 55 comprobaciones OK, código 0 (tinta del texto a -0.2 / -0.4 px del centro del botón medida en píxeles, jerarquía hover > click > Text > button, archivo guardado con el texto blanco en click); examples/boton-rive101.anim.json regenerado; examples/texto-animado.anim.json y texto-animado-entrada.lottie.json (src/examples/examples.verify.test.ts contra lottie-web en 40 fotogramas; scripts/screenshots.mjs: 'Coinciden las 18 muestras' en Test Lottie, evidence/11-ejemplo-texto-animado.png)"
     },
     {
+      "id": "F39",
+      "name": "Layout del panel inferior como en Rive: animaciones a la izquierda del Timeline",
+      "acceptance": [
+        "En Animate el panel inferior ocupa todo el ancho de la ventana, por debajo de Sidebar, Stage e Inspector",
+        "A la izquierda de ese panel va la lista de animaciones y state machines (crear, seleccionar, duplicar, borrar, listeners), seguida del Timeline o del Graph",
+        "La Sidebar queda con Hierarchy, Data y Assets (ya no tiene pestaña Animations), de modo que el árbol de capas y las animaciones se ven a la vez",
+        "En Design no hay panel inferior; Ctrl+4 pasa a Animate y Ctrl+1..3 siguen cambiando de pestaña",
+        "Los checks e2e (ui, sm, tutorial del botón) siguen pasando con el nuevo layout"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 405 pasan (src/store/dataBindingStore.test.ts cubre Ctrl+1..3 y Ctrl+4); pnpm build sin errores; pnpm check:ui, check:sm y check:tutorial (55 comprobaciones) con código 0 sobre http://127.0.0.1:5284/; node scripts/capture-nuevas.mjs layout mide que el panel inferior mide 1600 px de ancho y que la lista de animaciones empieza en su borde izquierdo: evidence/35-layout-jerarquia-y-animaciones.png. El panel inferior no era redimensionable antes y sigue sin serlo (altura fija LAYOUT.timelineHeight)."
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

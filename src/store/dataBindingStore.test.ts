@@ -294,12 +294,19 @@ describe('pestaña Data', () => {
     SHORTCUTS.find((s) => s.match(event))?.run(store, event);
   };
 
-  it('Ctrl+1 a Ctrl+4 abren Hierarchy, Data, Assets y Animations', () => {
+  it('Ctrl+1 a Ctrl+3 abren Hierarchy, Data y Assets', () => {
     const store = new EditorStore();
-    const tabs = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].map((code) => {
+    const tabs = ['Digit1', 'Digit2', 'Digit3'].map((code) => {
       press(store, { code, ctrlKey: true });
       return store.getState().sidebarTab;
     });
-    expect(tabs).toEqual(['hierarchy', 'data', 'assets', 'animations']);
+    expect(tabs).toEqual(['hierarchy', 'data', 'assets']);
+  });
+
+  it('Ctrl+4 pasa a Animate, donde vive la lista de animaciones, sin cambiar la pestaña de la Sidebar', () => {
+    const store = new EditorStore();
+    press(store, { code: 'Digit4', ctrlKey: true });
+    expect(store.getState().mode).toBe('animate');
+    expect(store.getState().sidebarTab).toBe('hierarchy');
   });
 });

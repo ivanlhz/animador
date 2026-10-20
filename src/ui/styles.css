@@ -106,7 +106,30 @@ button {
   grid-template-areas:
     'toolbar toolbar toolbar'
     'sidebar stage inspector'
-    'sidebar timeline timeline';
+    'timeline timeline timeline';
+}
+
+/* Panel inferior a todo el ancho: lista de animaciones a la izquierda, luego Timeline o Graph. */
+.bottom-panel {
+  grid-area: timeline;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+
+.bottom-panel .timeline {
+  flex: 1;
+  border-top: 0;
+}
+
+.bottom-panel__animations {
+  width: var(--sidebar-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
 }
 
 /* ---------- rótulos ---------- */

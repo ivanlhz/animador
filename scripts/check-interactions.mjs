@@ -52,13 +52,13 @@ await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForSelector('.stage canvas');
 const tabs = await page.getByRole('tab').allTextContents();
-check('Pestañas de la Sidebar en el orden de Rive', tabs.join(',') === 'Hierarchy,Data,Assets,Animations', tabs.join(','));
+check('Pestañas de la Sidebar en el orden de Rive (Animations ya no está: vive en el panel inferior)', tabs.join(',') === 'Hierarchy,Data,Assets', tabs.join(','));
 const tabsByShortcut = [];
-for (const digit of ['2', '3', '4', '1']) {
+for (const digit of ['2', '3', '1']) {
   await page.keyboard.press(`Control+Digit${digit}`);
   tabsByShortcut.push(await page.locator('[role="tab"][aria-selected="true"]').first().textContent());
 }
-check('Ctrl+2, Ctrl+3, Ctrl+4 y Ctrl+1 abren Data, Assets, Animations y Hierarchy', tabsByShortcut.join(',') === 'Data,Assets,Animations,Hierarchy', tabsByShortcut.join(','));
+check('Ctrl+2, Ctrl+3 y Ctrl+1 abren Data, Assets y Hierarchy', tabsByShortcut.join(',') === 'Data,Assets,Hierarchy', tabsByShortcut.join(','));
 const box = await page.locator('.stage canvas').boundingBox();
 const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 
