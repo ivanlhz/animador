@@ -87,6 +87,12 @@ function assertNode(node: unknown, path: string): asserts node is SceneNode {
     throw new Error(`Forma incompleta en ${path}`);
   } else if (node.geometry.kind === 'text') {
     assertTextGeometry(node.geometry, path);
+  } else if (node.geometry.kind === 'polygon' || node.geometry.kind === 'star') {
+    if (node.geometry.cornerRadius !== undefined && !(isNumber(node.geometry.cornerRadius) && node.geometry.cornerRadius >= 0)) throw new Error(`Radio de esquina no válido en ${path}`);
+  } else if (node.geometry.kind === 'path' && Array.isArray(node.geometry.paths)) {
+    for (const bezier of node.geometry.paths as Record<string, unknown>[]) {
+      if (isObject(bezier) && bezier.radii !== undefined && !(Array.isArray(bezier.radii) && bezier.radii.every((r) => isNumber(r) && r >= 0))) throw new Error(`Radios de esquina no válidos en ${path}`);
+    }
   }
 }
 

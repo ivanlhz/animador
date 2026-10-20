@@ -10,6 +10,7 @@ import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
 import { MultiInspector } from './MultiInspector';
 import { PaintEditor } from './PaintEditor';
+import { PathCorners } from './PathCorners';
 import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
 
@@ -63,6 +64,9 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
           <FieldRow label={LABELS.radius}>
             <NumberField value={g.radius} min={1} onChange={(radius, t) => update({ ...g, radius }, t)} />
           </FieldRow>
+          <FieldRow label={LABELS.corner}>
+            <NumberField prefix="R" label="Corner radius" value={g.cornerRadius ?? 0} min={0} onChange={(cornerRadius, t) => update({ ...g, cornerRadius }, t)} />
+          </FieldRow>
         </>
       );
     case 'star':
@@ -77,10 +81,13 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
           <FieldRow label={LABELS.innerRadius}>
             <NumberField value={g.innerRadius} min={0} onChange={(innerRadius, t) => update({ ...g, innerRadius }, t)} />
           </FieldRow>
+          <FieldRow label={LABELS.corner}>
+            <NumberField prefix="R" label="Corner radius" value={g.cornerRadius ?? 0} min={0} onChange={(cornerRadius, t) => update({ ...g, cornerRadius }, t)} />
+          </FieldRow>
         </>
       );
     case 'path':
-      return <p className="empty">Trazado con {g.paths.reduce((n, p) => n + p.vertices.length, 0)} vértices.</p>;
+      return <PathCorners geometry={g} update={update} />;
     case 'text':
       return <TextFields nodeId={shape.id} geometry={g} />;
   }

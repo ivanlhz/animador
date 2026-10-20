@@ -273,3 +273,27 @@ describe('autoguardado con Hold en una transición', () => {
     expect(readAutosave(fake)!.artboards[0].stateMachines[0].layers[0].transitions[0].interpolation).toEqual({ type: 'linear' });
   });
 });
+
+describe('esquinas redondeadas en el .anim.json', () => {
+  function documentWithCorners(cornerRadius: number | string, radii: unknown) {
+    const document = createDocument();
+    document.artboards[0].children.push(
+      createShape({ kind: 'polygon', points: 3, radius: 40, cornerRadius: cornerRadius as number }),
+      createShape({ kind: 'path', paths: [{ vertices: [[0, 0], [10, 0], [10, 10]], inTangents: [[0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0]], closed: true, radii: radii as number[] }] }),
+    );
+    return document;
+  }
+
+  it('el radio de polígonos y estrellas y los radios de los vértices sobreviven a guardar y abrir', () => {
+    const opened = parseProject(serializeProject(documentWithCorners(8, [0, 3, 0])));
+    const [polygon, path] = opened.artboards[0].children as unknown as { geometry: { cornerRadius?: number; paths?: { radii?: number[] }[] } }[];
+    expect(polygon.geometry.cornerRadius).toBe(8);
+    expect(path.geometry.paths![0].radii).toEqual([0, 3, 0]);
+  });
+
+  it('un radio negativo o radios que no son números se rechazan', () => {
+    expect(() => parseProject(serializeProject(documentWithCorners(-1, [0, 0, 0])))).toThrow('Radio de esquina no válido');
+    expect(() => parseProject(serializeProject(documentWithCorners(4, [0, 'x', 0])))).toThrow('Radios de esquina no válidos');
+    expect(() => parseProject(serializeProject(documentWithCorners(4, [0, -2, 0])))).toThrow('Radios de esquina no válidos');
+  });
+});

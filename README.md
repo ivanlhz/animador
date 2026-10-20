@@ -29,7 +29,7 @@ Otros comandos:
 
 ## Cómo se usa
 
-1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella, escribe con T (Text), o importa un SVG desde File. Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
+1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella (con **Corner** para redondear sus esquinas, p. ej. el triángulo del icono de play; en un trazado de la pluma, **Vertex** y su radio en el Inspector), escribe con T (Text), o importa un SVG desde File. Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
 2. **Animate**: elige o crea una animación en la pestaña Animations (+ Timeline). Con una animación seleccionada, cualquier cambio en el Stage o en el Inspector crea una key en el playhead. El rombo junto a cada propiedad añade o quita la key (gris: sin animar, contorno azul: animada, relleno azul: key en el playhead).
 3. **Interpolation**: selecciona keys en el timeline. A la derecha aparece el panel con Linear, Cubic (curva editable y 4 números) y Hold, más presets (Ease In, Ease Out, Back, Bounce). Atajos: F6 Hold, F7 Linear, F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out.
 4. **Presets**: el botón Presets aplica a la capa seleccionada Fade + Slide In, Pop, Pulse, Shake, Loading Spin, Like Heartbeat o Draw Stroke. Crean keys normales, editables después.

@@ -345,3 +345,93 @@ describe('Lottie exportado contra lottie-web', () => {
     if (animated.has('fillColor')) expectFillMatches(artboard, animation, shape.id, frames);
   });
 });
+
+/** Puntos a lo largo de una curva (cada segmento cúbico muestreado en 200 pasos). */
+function sampleCurve(segments: CubicSegmentLike[]): [number, number][] {
+  const points: [number, number][] = [];
+  for (const [p0, p1, p2, p3] of segments) {
+    for (let i = 0; i <= 200; i++) {
+      const t = i / 200;
+      const u = 1 - t;
+      points.push([
+        u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+        u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+      ]);
+    }
+  }
+  return points;
+}
+type CubicSegmentLike = [[number, number], [number, number], [number, number], [number, number]];
+
+/** Distancia de Hausdorff entre dos curvas muestreadas: lo que más se aleja un punto de una de la otra. */
+function hausdorff(a: [number, number][], b: [number, number][]): number {
+  const away = (from: [number, number][], to: [number, number][]) => Math.max(...from.map(([x, y]) => Math.min(...to.map(([u, v]) => Math.hypot(x - u, y - v)))));
+  return Math.max(away(a, b), away(b, a));
+}
+
+describe('esquinas redondeadas en el Lottie', () => {
+  const rounded = () => {
+    const artboard = createArtboard('Esquinas', 400, 300);
+    const triangle = createShape({ kind: 'polygon', points: 3, radius: 60, cornerRadius: 14 });
+    const star = createShape({ kind: 'star', points: 5, outerRadius: 50, innerRadius: 22, cornerRadius: 6 });
+    const path = createShape({
+      kind: 'path',
+      paths: [{ vertices: [[0, 0], [80, 0], [80, 60], [0, 60]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], closed: true, radii: [0, 25, 10, 0] }],
+    });
+    artboard.children.push(triangle, star, path);
+    return { artboard, shapes: [triangle, star, path] };
+  };
+
+  it('los polígonos, estrellas y trazados con radio se exportan como trazados horneados que coinciden con el motor', async () => {
+    const { artboard, shapes } = rounded();
+    probe = await probeLottie(exportLottie(artboard, null));
+    probe.goTo(0);
+    for (const shape of shapes) {
+      const ours = geometryToPaths(shape.geometry);
+      const lottie = parseLottiePathData(probe.pathDataOf(shape.id, 'fill'));
+      expect(lottie, shape.name).toHaveLength(ours.length);
+      ours.forEach((path, p) => {
+        const segments = pathSegments(path);
+        expect(lottie[p], shape.name).toHaveLength(segments.length);
+        segments.forEach((segment, s) =>
+          segment.forEach((point, k) => {
+            expect(Math.hypot(lottie[p][s][k][0] - point[0], lottie[p][s][k][1] - point[1]), `${shape.name} segmento ${s} punto ${k}`).toBeLessThan(0.01);
+          }),
+        );
+      });
+    }
+  });
+
+  /** Distancia entre lo que pinta lottie-web con el modificador rd (Round Corners) y la geometría redondeada del motor. */
+  async function rdDeviation(geometry: ShapeNode['geometry'], sharp: ShapeNode['geometry'], radius: number): Promise<number> {
+    const artboard = createArtboard('Rd', 400, 300);
+    const shape = createShape(sharp);
+    artboard.children.push(shape);
+    // Se parte de la forma viva como un trazado y se le añade el modificador Round Corners con el mismo radio.
+    const json = exportLottie(Object.assign(createArtboard('x', 400, 300), { children: [Object.assign(structuredClone(shape), { geometry: { kind: 'path', paths: geometryToPaths(sharp) } })] }), null);
+    const items = (json.layers[0] as unknown as { shapes: { it: object[] }[] }).shapes[0].it;
+    items.splice(1, 0, { ty: 'rd', nm: 'Round Corners', r: { a: 0, k: radius } });
+    probe = await probeLottie(json);
+    probe.goTo(0);
+    const id = (json.layers[0] as unknown as { shapes: { ln: string }[] }).shapes[0].ln;
+    const theirs = parseLottiePathData(probe.pathDataOf(id, 'fill')).flat();
+    const ours = geometryToPaths(geometry).flatMap((path) => pathSegments(path));
+    const distance = hausdorff(sampleCurve(theirs as CubicSegmentLike[]), sampleCurve(ours as CubicSegmentLike[]));
+    probe.destroy();
+    probe = null;
+    return distance;
+  }
+
+  it('el modificador rd de lottie-web (Round Corners) se aparta de la esquina de Rive hasta casi 2 px: por eso se hornea', async () => {
+    const cases: [string, ShapeNode['geometry'], ShapeNode['geometry'], number][] = [
+      ['triángulo r 14', { kind: 'polygon', points: 3, radius: 60, cornerRadius: 14 }, { kind: 'polygon', points: 3, radius: 60 }, 14],
+      ['triángulo r 40 (no cabe)', { kind: 'polygon', points: 3, radius: 60, cornerRadius: 40 }, { kind: 'polygon', points: 3, radius: 60 }, 40],
+      ['estrella r 6', { kind: 'star', points: 5, outerRadius: 50, innerRadius: 22, cornerRadius: 6 }, { kind: 'star', points: 5, outerRadius: 50, innerRadius: 22 }, 6],
+      ['estrella r 20 (no cabe)', { kind: 'star', points: 5, outerRadius: 50, innerRadius: 22, cornerRadius: 20 }, { kind: 'star', points: 5, outerRadius: 50, innerRadius: 22 }, 20],
+      ['hexágono r 10', { kind: 'polygon', points: 6, radius: 50, cornerRadius: 10 }, { kind: 'polygon', points: 6, radius: 50 }, 10],
+    ];
+    const lines: string[] = [];
+    for (const [name, geometry, sharp, radius] of cases) lines.push(`${name}: ${(await rdDeviation(geometry, sharp, radius)).toFixed(3)} px`);
+    console.log(`rd de lottie-web frente a Rive\n${lines.join('\n')}`);
+  });
+});

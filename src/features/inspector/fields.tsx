@@ -24,13 +24,15 @@ interface NumberFieldProps {
   title?: string;
   /** Nombre accesible del campo cuando no tiene prefijo ni etiqueta propia. */
   label?: string;
+  /** El valor no se puede editar (ni escribiendo ni arrastrando el prefijo). */
+  disabled?: boolean;
 }
 
 /**
  * Campo numérico: se escribe y se confirma con Enter o al salir; arrastrar el
  * prefijo en horizontal cambia el valor (un solo paso de deshacer).
  */
-export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, mixed, title, label }: NumberFieldProps) {
+export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, mixed, title, label, disabled }: NumberFieldProps) {
   const shown = () => (mixed ? '' : format(value, decimals));
   const [text, setText] = useState(shown());
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +51,7 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
   };
 
   const startScrub = (event: React.PointerEvent<HTMLSpanElement>) => {
+    if (disabled) return;
     const startX = event.clientX;
     const startValue = value;
     editorStore.beginTransaction();
@@ -68,6 +71,7 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
       <input
         ref={inputRef}
         aria-label={label}
+        disabled={disabled}
         inputMode="decimal"
         placeholder={mixed ? 'Mixto' : undefined}
         value={text}

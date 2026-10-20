@@ -93,14 +93,14 @@ function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
       return;
     case 'polygon': {
       const size = geometry.radius * 2;
-      ctx.add(rivObject('Polygon', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), cornerRadius: 0 }));
+      ctx.add(rivObject('Polygon', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), cornerRadius: Math.max(0, geometry.cornerRadius ?? 0) }));
       return;
     }
     case 'star': {
       const size = geometry.outerRadius * 2;
       // En Rive el radio interior es una proporción del exterior.
       const innerRadius = geometry.outerRadius > 0 ? geometry.innerRadius / geometry.outerRadius : 0.5;
-      ctx.add(rivObject('Star', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), innerRadius, cornerRadius: 0 }));
+      ctx.add(rivObject('Star', { ...at, width: size, height: size, originX: 0.5, originY: 0.5, points: Math.max(3, Math.floor(geometry.points)), innerRadius, cornerRadius: Math.max(0, geometry.cornerRadius ?? 0) }));
       return;
     }
     case 'path':
@@ -118,7 +118,10 @@ function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number
     const [inX, inY] = path.inTangents[i];
     const [outX, outY] = path.outTangents[i];
     if (Math.hypot(inX, inY) < STRAIGHT_EPSILON && Math.hypot(outX, outY) < STRAIGHT_EPSILON) {
-      ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y }));
+      // El radio de esquina es nativo de Rive (StraightVertex.radius); un extremo de un trazado abierto no se redondea.
+      const interior = path.closed || (i > 0 && i < path.vertices.length - 1);
+      const radius = interior && path.vertices.length >= 3 ? Math.max(0, path.radii?.[i] ?? 0) : 0;
+      ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y, radius: radius > 0 ? radius : undefined }));
       return;
     }
     ctx.add(

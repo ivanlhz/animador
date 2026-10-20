@@ -90,6 +90,11 @@ export interface BezierPath {
   inTangents: Vec2[];
   outTangents: Vec2[];
   closed: boolean;
+  /**
+   * Radio de esquina de cada vértice (StraightVertex.radius de Rive); ausente o 0 = esquina viva.
+   * Solo redondea un vértice recto (sin tangentes) que no sea un extremo de un trazado abierto.
+   */
+  radii?: number[];
 }
 
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
@@ -121,8 +126,8 @@ export interface TextGeometry {
 export type Geometry =
   | { kind: 'rectangle'; width: number; height: number; cornerRadius: number }
   | { kind: 'ellipse'; width: number; height: number }
-  | { kind: 'polygon'; points: number; radius: number }
-  | { kind: 'star'; points: number; outerRadius: number; innerRadius: number }
+  | { kind: 'polygon'; points: number; radius: number; /** Radio de las esquinas (Polygon.cornerRadius de Rive); ausente = 0. */ cornerRadius?: number }
+  | { kind: 'star'; points: number; outerRadius: number; innerRadius: number; cornerRadius?: number }
   | { kind: 'path'; paths: BezierPath[] }
   | TextGeometry;
 

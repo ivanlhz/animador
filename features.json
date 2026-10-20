@@ -703,6 +703,21 @@
       "status": "done",
       "evidence": "pnpm test: 562 pasan (537 antes; 25 nuevos en license.test.ts, systemFonts.test.ts y TextFields.test.tsx: las 7 fuentes OFL del repositorio, una tabla name sintética no OFL, fuentes reales con la tabla name cambiada, lecturas parciales, caché, agrupación, API ausente y permiso denegado, y el desplegable de punta a punta); pnpm build sin errores; pnpm check:riv 1478 OK; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284",
       "notes": "queryLocalFonts pide un permiso real y no se puede ejercitar en un navegador sin interfaz: las pruebas la simulan con un mock que devuelve FontData construidos con las fuentes del repositorio; no se ha probado con permiso real en un Chrome con interfaz. Las colecciones .ttc y los .woff locales se descartan (no se pueden embeber tal cual). Las fuentes del repositorio (Fontsource) declaran la OFL solo en la URL del nameID 14. El aviso al exportar solo cuenta las fuentes embebidas que usa algún texto de lo exportado."
+    },
+    {
+      "id": "F56",
+      "name": "Esquinas redondeadas en polígonos, estrellas y trazados",
+      "acceptance": [
+        "Polígono y estrella tienen cornerRadius (Polygon.cornerRadius de Rive) y los vértices rectos de un trazado de la pluma tienen radio propio (BezierPath.radii, StraightVertex.radius de Rive); el icono de play es un triángulo con las esquinas redondeadas",
+        "La geometría del redondeo es la de Path::buildPath de Rive: radio recortado a la mitad de cada lado (hasta el control del vecino si es curvo), puntos de control a radio menos la distancia ideal, extremos de un trazado abierto sin redondear, vértices curvos sin redondear",
+        "Se pinta en el Stage, responde el hit-test, se anima como cualquier forma (el radio en sí es estático, como el del rectángulo), se guarda en el .anim.json con validación y se exporta a Lottie y a .riv",
+        "El .riv usa la propiedad nativa y check-riv lo verifica en el runtime oficial con la escena esquinas: triángulo de play, radio que no cabe, hexágono, estrella, trazado con radios mixtos, vértices curvos vecinos, trazado abierto y origen con giro, a tres tiempos",
+        "Lottie hornea la geometría redondeada como trazado: medido contra lottie-web, el modificador rd se aparta hasta 1,79 px de Rive",
+        "Inspector: campo Corner en polígono y estrella; en un trazado, selector Vertex, radio del vértice (desactivado si es curvo o extremo abierto) y botón All"
+      ],
+      "status": "done",
+      "evidence": "pnpm check:riv: 1486 OK, 0 FALLO contra @rive-app/canvas-advanced 2.45.0; la escena esquinas da 0,000 % de píxeles distintos (máx. canal 37) en t = 0, 0,4 y 1 s; pnpm test: 581 pasan (562 antes; 19 nuevos en cornerRadius.test.ts, shapes.test.ts del .riv, lottie.test.ts, lottie.verify.test.ts, projectFile.test.ts y PathCorners.test.tsx); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: radio sin recortar a la mitad del lado, controles con una constante en vez de la fórmula de Rive y extremos abiertos con radio; evidence/riv-esquinas.png",
+      "notes": "Elección para Lottie (medida en lottie.verify.test.ts): rd frente a Rive, triángulo r 14 = 0,15 px, triángulo r 40 que no cabe = 0,42, estrella r 6 = 0,62, hexágono r 10 = 1,20, estrella r 20 que no cabe = 1,79; solo coincide a 90º, así que se hornea. El radio no es animable (el del rectángulo tampoco). Sin modo de edición de vértices en el Stage: el vértice se elige en el Inspector. No se admiten radios negativos. Ver docs/rive-flujo.md §5.9"
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

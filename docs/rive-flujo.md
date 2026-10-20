@@ -111,7 +111,7 @@ Fuentes: https://rive.app/docs/editor/fundamentals/artboards, fill-and-stroke, h
 - Path / procedural shape [OK]:
   - Size (W/H) y Origin en todos.
   - Corner (radio) en rectángulos.
-  - Radius y Points en polígonos y estrellas. Angle en estrellas.
+  - Radius y Points en polígonos y estrellas. Angle en estrellas. Corner (radio de esquina) también en polígonos y estrellas, y radio por vértice en los trazados de la pluma (ver §5.9).
   - Enter lo convierte a path editable y pierde esas propiedades y sus animaciones.
   - Pen tool y Edit Vertices: no confirmado el detalle [?].
 - Group [OK]: Style = Group (por defecto) o Target (icono seleccionable en el Stage, útil con constraints). Se crea con G + clic, con Ctrl+G, o arrastrando en la Hierarchy.
@@ -312,6 +312,14 @@ Fuentes [OK, código]: `src/text/*.cpp`, `line_breaker.cpp` (`GlyphLine::Compute
 #### Cierre (R5)
 - `File > Export .riv` ya no es beta. Los avisos que quedan son los de lo que de verdad se omite o se aproxima: keys entre fotogramas (se redondean), start y end del Trim Path fuera de 0..1 (se recortan), color de un degradado animado, Trim Path animado sin relleno ni trazo, duración o exit time fraccionarios, listener sin target exportado, condición o acción sobre una propiedad de otro View Model y alternar una propiedad que no es Boolean. La nota de enlazar el View Model (autoBind) se da aparte, como información.
 - README: sección "Usar el .riv en una app" (rive-react-native: autoBind, propiedades del View Model, inputs y texto).
+
+### 5.9 Esquinas redondeadas en polígonos, estrellas y trazados (F56)
+Fuentes [OK, código]: `Path::buildPath`, `Path::computeIdealControlPointDistance`, `src/shapes/polygon.cpp`, `star.cpp` y `include/rive/generated/shapes/` de rive-runtime 47d1cd54; verificado contra 2.45.0 con la escena `esquinas` de `scripts/riv/` (0,000 % de píxeles distintos, a tres tiempos).
+- Modelo: `polygon.cornerRadius` y `star.cornerRadius` (opcionales, 0 = esquinas vivas; `Polygon.cornerRadius` 126 en Rive, que Star hereda) y `BezierPath.radii` (un radio por vértice; `StraightVertex.radius` 26). Es estático, como el radio del rectángulo: ninguno de los dos es animable.
+- Algoritmo de Rive (`roundCorners` en `src/geometry/shapes.ts`): solo se redondea un vértice **recto** (sin tangentes) y, en un trazado abierto, no los extremos. El radio se recorta a la mitad de cada lado, medido hasta el vecino o, si el vecino es curvo, hasta su punto de control (siempre sobre la posición original del vecino, aunque este también se redondee). La esquina pasa a dos puntos a ese radio del vértice, unidos por una curva cuyos controles están a `radio - ideal` del vértice sobre cada lado, con `ideal = min(radio, 4/3 · tan(ángulo/4) · radio · (ángulo < 90º ? 1 + cos : 2 - sen))` (a 90º, 0,5523 · radio, la constante del círculo). No se admiten radios negativos (Rive los usa para esquinas cóncavas). El rectángulo conserva su código (curva de 0,5519), que coincide con el de Rive salvo en el antialiasing.
+- Dónde se aplica: `geometryToPaths` (Stage, hit-test, trim, Lottie) y el .riv, que escribe el radio con la propiedad nativa (`Polygon.cornerRadius`, `Star.cornerRadius`, `StraightVertex.radius`) y deja que Rive redondee.
+- Lottie: se **hornea** la geometría redondeada como trazado (`sh`). Medido con `lottie.verify.test.ts`: el modificador Round Corners (`rd`) de lottie-web se aparta de la esquina de Rive 0,15 px (triángulo, r 14), 0,42 (triángulo, r 40 que no cabe), 0,62 (estrella, r 6), 1,20 (hexágono, r 10) y 1,79 px (estrella, r 20 que no cabe); solo coincide a 90º. Los trazados horneados coinciden con el motor a menos de 0,01 px.
+- Inspector: campo **Corner** en polígonos y estrellas; en un trazado, el selector **Vertex** y el radio de ese vértice (desactivado si es curvo o un extremo abierto) y el botón **All**. La pluma todavía no tiene modo de edición de vértices en el Stage, así que el vértice se elige en el Inspector.
 
 ## 6. Bones, meshes y constraints
 Fuentes [OK]: .../manipulating-shapes/bones.md, .../constraints/constraints-overview.md.

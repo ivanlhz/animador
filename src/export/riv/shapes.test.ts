@@ -190,3 +190,31 @@ describe('visibilidad y pistas de color', () => {
     expect(ofType(objects, 'KeyFrameColor')[0].get('KeyFrameColor', 'value')).toBe(0xffff0000);
   });
 });
+
+describe('esquinas redondeadas', () => {
+  it('Polygon y Star llevan su cornerRadius nativo', () => {
+    const { objects } = exportNodes([
+      shapeOf({ kind: 'polygon', points: 3, radius: 40, cornerRadius: 8 }, {}, 'P'),
+      shapeOf({ kind: 'star', points: 5, outerRadius: 40, innerRadius: 18, cornerRadius: 5 }, {}, 'S'),
+      shapeOf({ kind: 'polygon', points: 4, radius: 40 }, {}, 'Q'),
+    ]);
+    // Rive pinta lo primero encima: salen en orden inverso (Q, S, P).
+    expect(objects.filter((o) => o.type === 'Polygon').map((o) => o.get('Polygon', 'cornerRadius'))).toEqual([0, 8]);
+    expect(objects.find((o) => o.type === 'Star')!.get('Star', 'cornerRadius')).toBe(5);
+  });
+
+  it('un trazado lleva StraightVertex.radius en sus vértices rectos interiores; extremos, curvos y radio 0 no', () => {
+    const path: BezierPath = {
+      vertices: [[0, 0], [10, 0], [10, 10], [0, 10]],
+      inTangents: [[0, 0], [0, 0], [-3, 0], [0, 0]],
+      outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]],
+      closed: false,
+      radii: [5, 4, 6, 7],
+    };
+    const { objects } = exportNodes([shapeOf({ kind: 'path', paths: [path, { ...path, closed: true }] })]);
+    const straight = objects.filter((o) => o.type === 'StraightVertex').map((o) => o.get('StraightVertex', 'radius'));
+    // Abierto: extremos 0 (sin radio), el vértice 1 recto con 4, el 2 curvo es un CubicDetachedVertex. Cerrado: 5, 4, 7.
+    expect(straight).toEqual([undefined, 4, undefined, 5, 4, 7]);
+    expect(objects.filter((o) => o.type === 'CubicDetachedVertex')).toHaveLength(2);
+  });
+});

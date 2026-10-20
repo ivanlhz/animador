@@ -4,6 +4,7 @@
 import { reverseInterpolation } from '../engine/easing';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
+import { geometryToPaths, roundCorners } from '../geometry/shapes';
 import type {
   AnimatableProperty,
   Animation,
@@ -284,6 +285,8 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
     case 'ellipse':
       return [{ ty: 'el', nm: 'Ellipse', d: 1, p: center, s: staticProperty([g.width, g.height], false) }];
     case 'polygon':
+      // Con esquinas redondeadas el trazado se hornea: ni el 'sr' ni el modificador 'rd' de lottie-web redondean como Rive (ver lottie.verify.test.ts).
+      if ((g.cornerRadius ?? 0) > 0) return pathItems(geometryToPaths(g));
       return [
         {
           ty: 'sr',
@@ -298,6 +301,7 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
         },
       ];
     case 'star':
+      if ((g.cornerRadius ?? 0) > 0) return pathItems(geometryToPaths(g));
       return [
         {
           ty: 'sr',
@@ -314,7 +318,8 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
         },
       ];
     case 'path':
-      return pathItems(g.paths);
+      // Los radios por vértice se hornean en la geometría.
+      return pathItems(g.paths.map(roundCorners));
     case 'text':
       // Lottie tiene capas de texto, pero dependen de las fuentes del dispositivo: se exportan los contornos.
       return pathItems(textPaths(g), 3);

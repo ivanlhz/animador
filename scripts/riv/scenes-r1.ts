@@ -204,5 +204,50 @@ function jerarquia(): Scene {
   };
 }
 
-export const scenesR1 = (): Scene[] => [formas(), pluma(), pintura(), trim(), jerarquia()];
+function esquinas(): Scene {
+  const artboard = board('Esquinas', 400, 300);
+  // El icono de play: un triángulo con las esquinas redondeadas, apuntando a la derecha.
+  const play = shape('Play', { kind: 'polygon', points: 3, radius: 40, cornerRadius: 8 }, { x: 60, y: 60, rotation: 90 }, { fill: solid(0.15, 0.2, 0.9), stroke: null });
+  const big = shape('NoCabe', { kind: 'polygon', points: 3, radius: 40, cornerRadius: 60 }, { x: 160, y: 60 }, { fill: solid(0.9, 0.4, 0.1), stroke: stroke(3) });
+  const hex = shape('Hexagono', { kind: 'polygon', points: 6, radius: 36, cornerRadius: 10 }, { x: 260, y: 60 }, { fill: solid(0.1, 0.7, 0.4), stroke: null });
+  const star = shape('Estrella', { kind: 'star', points: 5, outerRadius: 46, innerRadius: 20, cornerRadius: 6 }, { x: 360, y: 60 }, { fill: solid(0.9, 0.7, 0.1), stroke: stroke(2, 'round', 'round') });
+  const mixed = shape(
+    'Mixto',
+    { kind: 'path', paths: [{ vertices: [[-50, -30], [10, -40], [50, 0], [20, 40], [-40, 30]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], closed: true, radii: [0, 20, 6, 30, 0] }] },
+    { x: 80, y: 170 },
+    { fill: solid(0.6, 0.2, 0.7), stroke: stroke(3, 'butt', 'round') },
+  );
+  const curved = shape(
+    'ConCurva',
+    { kind: 'path', paths: [{ vertices: [[-50, 30], [-20, -30], [20, -30], [50, 30]], inTangents: [[0, 0], [0, 0], [-25, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [25, 0], [0, 0]], closed: true, radii: [12, 15, 40, 12] }] },
+    { x: 200, y: 170 },
+    { fill: solid(0.2, 0.6, 0.8), stroke: null },
+  );
+  const open = shape(
+    'Abierto',
+    { kind: 'path', paths: [{ vertices: [[-50, 20], [-20, -30], [20, 30], [50, -20]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], closed: false, radii: [20, 15, 15, 20] }] },
+    { x: 320, y: 170 },
+    { fill: null, stroke: stroke(6, 'round', 'round') },
+  );
+  const origin = shape('Origen', { kind: 'polygon', points: 4, radius: 30, cornerRadius: 12 }, { x: 80, y: 250, originX: 15, originY: -10, rotation: 20 }, { fill: solid(0.8, 0.2, 0.3, 0.8), stroke: stroke(2) });
+  artboard.children.push(play, big, hex, star, mixed, curved, open, origin);
+  const spin = animation('Girar', { durationFrames: 60 });
+  key(spin, play.id, 'rotation', 0, 90, EASE_IN_OUT);
+  key(spin, play.id, 'rotation', 60, 210);
+  key(spin, star.id, 'scaleX', 0, 1);
+  key(spin, star.id, 'scaleX', 60, 1.5);
+  key(spin, mixed.id, 'rotation', 0, 0);
+  key(spin, mixed.id, 'rotation', 60, 45);
+  key(spin, origin.id, 'rotation', 0, 20);
+  key(spin, origin.id, 'rotation', 60, 110);
+  artboard.animations.push(spin);
+  return {
+    name: 'esquinas',
+    description: 'Esquinas redondeadas con el radio nativo de Rive: el triángulo del icono de play, un radio que no cabe, hexágono, estrella, trazado con radios mixtos, vértices curvos vecinos, trazado abierto (los extremos no se redondean) y origen con giro',
+    document: documentOf(artboard),
+    probes: [{ kind: 'animation', animation: 'Girar', seconds: [0, 0.4, 1] }],
+  };
+}
+
+export const scenesR1 = (): Scene[] => [formas(), pluma(), pintura(), trim(), jerarquia(), esquinas()];
 

@@ -131,3 +131,23 @@ describe('exportLottie: estructura', () => {
     expect(exportLottie(artboard, null).layers[0].shapes).toEqual([]);
   });
 });
+
+describe('esquinas redondeadas', () => {
+  const items = (shape: ReturnType<typeof createShape>) => {
+    const artboard = createArtboard('A', 100, 100);
+    artboard.children.push(shape);
+    const layer = exportLottie(artboard, null).layers[0] as unknown as { shapes: { it: { ty: string; ks?: { k: { v: unknown[] } } }[] }[] };
+    return layer.shapes[0].it;
+  };
+
+  it('un polígono o una estrella con cornerRadius se hornea como trazado (sh); sin él sigue siendo sr', () => {
+    expect(items(createShape({ kind: 'polygon', points: 3, radius: 40, cornerRadius: 8 })).map((i) => i.ty).filter((t) => t === 'sr' || t === 'sh')).toEqual(['sh']);
+    expect(items(createShape({ kind: 'star', points: 5, outerRadius: 40, innerRadius: 18, cornerRadius: 4 })).filter((i) => i.ty === 'sh')[0].ks!.k.v).toHaveLength(20);
+    expect(items(createShape({ kind: 'polygon', points: 3, radius: 40 })).map((i) => i.ty)).toContain('sr');
+  });
+
+  it('un trazado con radios se exporta con la geometría ya redondeada', () => {
+    const path = { vertices: [[0, 0], [100, 0], [100, 100], [0, 100]] as [number, number][], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]] as [number, number][], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]] as [number, number][], closed: true, radii: [0, 20, 0, 0] };
+    expect(items(createShape({ kind: 'path', paths: [path] })).find((i) => i.ty === 'sh')!.ks!.k.v).toHaveLength(5);
+  });
+});
