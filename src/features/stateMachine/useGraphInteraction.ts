@@ -2,12 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Mous
 import { canConnect } from '../../model/stateMachine';
 import type { StateMachineLayer, Vec2 } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, type HandleSpot, type MenuPlacement } from './graphGeometry';
+import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, type HandleSpot, type MenuPlacement } from './graphGeometry';
 
 /** Tipo MIME con el que la lista de Animations arrastra una animación al Graph. */
 export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
 
-type Drag = { kind: 'move'; stateId: string; start: Vec2; origin: Vec2; moved: boolean } | { kind: 'connect'; fromId: string; from: Vec2; moved: boolean };
+type Drag =
+  | { kind: 'move'; start: Vec2; items: { id: string; origin: Vec2 }[]; moved: boolean }
+  | { kind: 'connect'; fromId: string; from: Vec2; moved: boolean }
+  | { kind: 'marquee'; start: Vec2; additive: boolean; base: string[]; moved: boolean };
 
 /** Flecha provisional mientras se arrastra desde un asa. */
 export interface ConnectDraft {
@@ -40,6 +43,8 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
   const [connect, setConnect] = useState<ConnectDraft | null>(null);
   const [handle, setHandle] = useState<HandleSpot | null>(null);
   const [menu, setMenu] = useState<GraphMenu | null>(null);
+  /** Rectángulo de selección en curso, en coordenadas del lienzo. */
+  const [marquee, setMarquee] = useState<{ from: Vec2; to: Vec2 } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   /** null hasta medir el menú: se pinta oculto en el clic y luego se coloca dentro de la ventana. */
   const [menuPlacement, setMenuPlacement] = useState<MenuPlacement | null>(null);
@@ -100,8 +105,13 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     canvasRef.current?.setPointerCapture(event.pointerId);
     const state = layer.states.find((s) => s.id === stateId);
     if (!state) return;
-    editorStore.selectGraph({ kind: 'state', id: stateId });
-    drag.current = { kind: 'move', stateId, start: [event.clientX, event.clientY], origin: state.position, moved: false };
+    const { graphStates, graphSelection } = editorStore.getState();
+    const selected = graphSelection?.kind === 'state' ? graphStates : [];
+    // Shift suma o quita el estado; pulsar uno que ya forma parte de varios los arrastra a todos.
+    if (event.shiftKey) editorStore.toggleGraphState(stateId);
+    else if (!selected.includes(stateId)) editorStore.selectGraph({ kind: 'state', id: stateId });
+    const moving = layer.states.filter((s) => editorStore.getState().graphStates.includes(s.id) || s.id === stateId);
+    drag.current = { kind: 'move', start: [event.clientX, event.clientY], items: moving.map((s) => ({ id: s.id, origin: s.position })), moved: false };
   };
 
   /** El asa (la que sigue al cursor o la fija del estado seleccionado) empieza una transición. */
@@ -124,6 +134,15 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
       setConnect({ fromId: current.fromId, from: current.from, to: point, targetId: targetId === current.fromId ? null : targetId, valid });
       return;
     }
+    if (current.kind === 'marquee') {
+      const [sx, sy] = current.start;
+      if (!current.moved && Math.hypot(point[0] - sx, point[1] - sy) < DRAG_THRESHOLD) return;
+      current.moved = true;
+      setMarquee({ from: current.start, to: point });
+      const hits = layer ? statesInRect(layer.states, current.start, point) : [];
+      editorStore.selectGraphStates(current.additive ? [...current.base.filter((id) => !hits.includes(id)), ...hits.filter((id) => !current.base.includes(id))] : hits);
+      return;
+    }
     const dx = event.clientX - current.start[0];
     const dy = event.clientY - current.start[1];
     if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
@@ -131,7 +150,7 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
       current.moved = true;
       editorStore.beginTransaction();
     }
-    editorStore.moveState(current.stateId, [Math.max(0, Math.round(current.origin[0] + dx)), Math.max(0, Math.round(current.origin[1] + dy))]);
+    editorStore.moveStates(current.items.map(({ id, origin }) => ({ id, position: [Math.max(0, Math.round(origin[0] + dx)), Math.max(0, Math.round(origin[1] + dy))] as Vec2 })));
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
@@ -139,6 +158,10 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     drag.current = null;
     if (canvasRef.current?.hasPointerCapture(event.pointerId)) canvasRef.current.releasePointerCapture(event.pointerId);
     if (current?.kind === 'move' && current.moved) editorStore.endTransaction();
+    if (current?.kind === 'marquee') {
+      setMarquee(null);
+      if (!current.moved && !current.additive) editorStore.selectGraph(null);
+    }
     if (current?.kind === 'connect') {
       setConnect(null);
       const toId = layer ? stateAtPoint(layer.states, toCanvas(event.clientX, event.clientY)) : null;
@@ -159,7 +182,10 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
       startConnect(event, handle);
       return;
     }
-    editorStore.selectGraph(null);
+    // Hueco vacío: empieza un rectángulo de selección; un clic sin arrastrar deselecciona al soltar.
+    canvasRef.current?.setPointerCapture(event.pointerId);
+    const { graphStates, graphSelection } = editorStore.getState();
+    drag.current = { kind: 'marquee', start: toCanvas(event.clientX, event.clientY), additive: event.shiftKey, base: graphSelection?.kind === 'state' ? graphStates : [], moved: false };
   };
 
   const onContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
@@ -198,6 +224,7 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     connect,
     /** Asa que sigue al cursor; durante el arrastre se queda donde empezó. */
     handle: connect ? null : handle,
+    marquee,
     menu,
     menuPlacement,
     addStateFromMenu,

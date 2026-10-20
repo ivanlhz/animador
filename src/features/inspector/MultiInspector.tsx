@@ -1,0 +1,135 @@
+import type { ReactNode } from 'react';
+import { findNode } from '../../model/tree';
+import type { AnimatableProperty, Rgba, SceneNode, ShapeNode } from '../../model/types';
+import { editorStore, useDisplayedArtboard, useEditor } from '../../store/useEditor';
+import { LABELS } from '../../ui/labels';
+import { percentToScale, scaleToPercent } from '../../ui/units';
+import { AlignSection } from './AlignSection';
+import { ColorField } from './ColorField';
+import { commonValue } from './commonValue';
+import { FieldRow, NumberField } from './fields';
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="inspector__section">
+      <h3 className="section-title" title={hint}>
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Color sólido de la pintura de una forma (relleno o trazo), o null si no está activa o es un degradado. */
+const solidColor = (paint: { enabled: boolean; paint: ShapeNode['fill']['paint'] }): Rgba | null => (paint.enabled && paint.paint.kind === 'solid' ? paint.paint.color : null);
+
+type TransformField = 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'opacity';
+
+/**
+ * Inspector con varios elementos: solo lo común. Transform y opacidad valen para todo; si todos
+ * son formas se suman el color del relleno y del trazo (cuando todos son sólidos) y el grosor.
+ * Un campo con valores distintos queda vacío con «Mixto»; escribir un valor lo aplica a todos
+ * (una entrada de deshacer; en Animate, una key en cada uno).
+ */
+export function MultiInspector() {
+  const displayed = useDisplayedArtboard();
+  const selection = useEditor((s) => s.selection);
+  const keying = useEditor((s) => s.mode === 'animate' && s.activeAnimationId !== null && s.activeStateMachineId === null);
+  const nodes = selection.map((id) => findNode(displayed, id)).filter((n): n is SceneNode => n !== null);
+  if (nodes.length < 2) return null;
+  const shapes = nodes.filter((n): n is ShapeNode => n.type === 'shape');
+  const allShapes = shapes.length === nodes.length;
+
+  const setAll = (property: AnimatableProperty, convert: (v: number) => number = (v) => v) => (value: number, transient: boolean) =>
+    editorStore.editSelection((id) => editorStore.setProperty(id, property, convert(value), { transient }));
+  const setScale = (axis: 'scaleX' | 'scaleY') => (value: number, transient: boolean) =>
+    editorStore.editSelection((id) => editorStore.setScaleAxis(id, axis, percentToScale(value), { transient }));
+
+  const field = (prefix: string, property: TransformField) => {
+    const common = commonValue(nodes.map((n) => n.transform[property]));
+    if (property === 'scaleX' || property === 'scaleY') {
+      return <NumberField prefix={prefix} suffix="%" value={scaleToPercent(common.value)} mixed={common.mixed} decimals={2} onChange={setScale(property)} />;
+    }
+    if (property === 'opacity') {
+      return <NumberField prefix="%" value={common.value * 100} mixed={common.mixed} decimals={0} min={0} max={100} onChange={setAll('opacity', (v) => v / 100)} />;
+    }
+    return <NumberField prefix={prefix} value={common.value} mixed={common.mixed} onChange={setAll(property)} />;
+  };
+
+  const fillColors = allShapes ? shapes.map((s) => solidColor(s.fill)) : [];
+  const strokeColors = allShapes ? shapes.map((s) => solidColor(s.stroke)) : [];
+  const allSolid = (colors: (Rgba | null)[]): colors is Rgba[] => colors.length > 0 && colors.every((c) => c !== null);
+  const widths = allShapes && shapes.every((s) => s.stroke.enabled) ? commonValue(shapes.map((s) => s.stroke.width)) : null;
+
+  return (
+    <aside className="inspector" aria-label={LABELS.inspector.text} data-multi={nodes.length}>
+      <Section title="Selección" hint="Solo se muestran las propiedades comunes a todos los elementos">
+        <p style={{ margin: 0, fontSize: 15 }}>{nodes.length} elementos seleccionados</p>
+        <p className="eyebrow" style={{ marginTop: 8 }}>
+          {keying ? 'Animate: cambiar un valor crea una key en cada uno' : allShapes ? 'Todo formas: transform, opacidad y pintura' : 'Grupos y formas: transform y opacidad'}
+        </p>
+      </Section>
+
+      <AlignSection />
+
+      <Section title={LABELS.transform.text} hint={LABELS.transform.hint}>
+        <FieldRow label={LABELS.position}>
+          <div className="field-pair">
+            {field('X', 'x')}
+            {field('Y', 'y')}
+          </div>
+        </FieldRow>
+        <FieldRow label={LABELS.rotation}>{field('°', 'rotation')}</FieldRow>
+        <FieldRow label={LABELS.scaleProp}>
+          <div className="field-pair">
+            {field('X', 'scaleX')}
+            {field('Y', 'scaleY')}
+          </div>
+        </FieldRow>
+        <FieldRow label={LABELS.opacity}>{field('%', 'opacity')}</FieldRow>
+      </Section>
+
+      {allSolid(fillColors) && (
+        <Section title={LABELS.fill.text} hint={LABELS.fill.hint}>
+          <FieldRow label="Color">
+            <ColorField
+              value={fillColors[0]}
+              mixed={commonValue(fillColors).mixed}
+              onChange={(color, transient) => editorStore.editSelection((id) => editorStore.setProperty(id, 'fillColor', color, { transient }))}
+            />
+          </FieldRow>
+        </Section>
+      )}
+
+      {allSolid(strokeColors) && widths && (
+        <Section title={LABELS.stroke.text} hint={LABELS.stroke.hint}>
+          <FieldRow label="Color">
+            <ColorField
+              value={strokeColors[0]}
+              mixed={commonValue(strokeColors).mixed}
+              onChange={(color, transient) => editorStore.editSelection((id) => editorStore.setProperty(id, 'strokeColor', color, { transient }))}
+            />
+          </FieldRow>
+          <FieldRow label={LABELS.thickness}>
+            <NumberField
+              value={widths.value}
+              mixed={widths.mixed}
+              min={0}
+              onChange={(width, transient) =>
+                editorStore.editSelection((id) =>
+                  editorStore.updateNode(
+                    id,
+                    (node) => {
+                      if (node.type === 'shape') node.stroke.width = width;
+                    },
+                    { transient },
+                  ),
+                )
+              }
+            />
+          </FieldRow>
+        </Section>
+      )}
+    </aside>
+  );
+}

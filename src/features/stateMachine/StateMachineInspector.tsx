@@ -18,6 +18,7 @@ import { editorStore, useActiveArtboard, useActiveLayer, useActiveStateMachine, 
 import { LABELS, LISTENER_EVENT_LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
 import { PropertyValueField } from '../data/PropertyValueField';
+import { commonValue } from '../inspector/commonValue';
 import { FieldRow, NameField, NumberField, Segmented } from '../inspector/fields';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -335,15 +336,56 @@ function ListenerInspector({ machine, listenerId }: { machine: StateMachine; lis
   );
 }
 
+/** Varios estados seleccionados (rectángulo o Shift): resumen y lo común, la velocidad de los de animación. */
+function MultiStateInspector({ layer, stateIds }: { layer: StateMachineLayer; stateIds: string[] }) {
+  const states = layer.states.filter((s) => stateIds.includes(s.id));
+  const animated = states.flatMap((s) => (s.kind === 'animation' ? [s] : []));
+  const speed = animated.length > 0 ? commonValue(animated.map((s) => s.speed)) : null;
+  const fixed = states.length - animated.length;
+  return (
+    <>
+      <Section title="States" hint="Solo se muestra lo común a todos los estados seleccionados">
+        <p style={{ margin: 0, fontSize: 15 }}>{states.length} estados seleccionados</p>
+        {fixed > 0 && <p className="eyebrow" style={{ marginTop: 8 }}>{fixed === 1 ? 'Uno es Entry, Any State o Exit: no se renombra ni se borra' : `${fixed} son Entry, Any State o Exit: no se renombran ni se borran`}</p>}
+      </Section>
+      {speed && (
+        <Section title="Speed" hint={LABELS.stateSpeed.hint}>
+          <FieldRow label={LABELS.stateSpeed}>
+            <NumberField
+              value={speed.value}
+              mixed={speed.mixed}
+              decimals={2}
+              step={0.1}
+              onChange={(value, transient) => {
+                if (transient) return;
+                editorStore.beginTransaction();
+                animated.forEach((s) => editorStore.updateState(s.id, { speed: value }));
+                editorStore.endTransaction();
+              }}
+            />
+          </FieldRow>
+        </Section>
+      )}
+      <Section title="Delete">
+        <button className="btn" onClick={() => editorStore.deleteGraphSelection()}>
+          Borrar los estados
+        </button>
+      </Section>
+    </>
+  );
+}
+
 /** Opciones del estado, la transición o el listener seleccionados en el Graph. */
 export function StateMachineInspector() {
   const machine = useActiveStateMachine();
   const layer = useActiveLayer();
   const selection = useEditor((s) => s.graphSelection);
+  const selectedStates = useEditor((s) => s.graphStates);
   if (!machine || !layer || !selection) return null;
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
-      {selection.kind === 'state' && <StateInspector layer={layer} stateId={selection.id} />}
+      {selection.kind === 'state' && selectedStates.length > 1 && <MultiStateInspector layer={layer} stateIds={selectedStates} />}
+      {selection.kind === 'state' && selectedStates.length <= 1 && <StateInspector layer={layer} stateId={selection.id} />}
       {selection.kind === 'transition' && <TransitionInspector machine={machine} layer={layer} transitionId={selection.id} />}
       {selection.kind === 'listener' && <ListenerInspector machine={machine} listenerId={selection.id} />}
     </aside>

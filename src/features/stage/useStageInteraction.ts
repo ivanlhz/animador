@@ -6,7 +6,7 @@ import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
-import { computeGizmo, hitHandle, hitTestShape, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
+import { computeGizmo, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
 import { usePenTool } from './usePenTool';
 
 type Drag =
@@ -17,10 +17,13 @@ type Drag =
   | { kind: 'create'; tool: 'rectangle' | 'ellipse' | 'polygon' | 'star'; start: Vec2; shapeId: string | null }
   | { kind: 'artboard'; start: Vec2; current: Vec2 }
   | { kind: 'text'; start: Vec2; current: Vec2 }
+  | { kind: 'marquee'; start: Vec2; current: Vec2; moved: boolean; additive: boolean; base: string[] }
   | { kind: 'textSelect'; nodeId: string; anchor: number }
   | { kind: 'pan'; start: Vec2; viewport: Viewport };
 
 const DRAG_THRESHOLD = 2;
+
+const boundsOf = (a: Vec2, b: Vec2) => ({ minX: Math.min(a[0], b[0]), minY: Math.min(a[1], b[1]), maxX: Math.max(a[0], b[0]), maxY: Math.max(a[1], b[1]) });
 
 const ordered = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
 
@@ -58,6 +61,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const drag = useRef<Drag | null>(null);
   /** Rectángulo provisional de la herramienta Artboard o del texto de ancho fijo. */
   const [draftRect, setDraftRect] = useState<{ start: Vec2; current: Vec2 } | null>(null);
+  /** Rectángulo de selección en curso (herramienta Select, desde un hueco vacío). */
+  const [marquee, setMarquee] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   const pen = usePenTool(tool === 'pen', viewport.zoom);
   const primary = selection[selection.length - 1] ?? null;
 
@@ -188,7 +193,9 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       return;
     }
     if (!shapeId) {
-      if (!event.shiftKey) editorStore.select([]);
+      // Hueco vacío: con Select empieza un rectángulo de selección (un clic sin arrastrar deselecciona al soltar).
+      if (tool === 'select') drag.current = { kind: 'marquee', start: point, current: point, moved: false, additive: event.shiftKey, base: selection };
+      else if (!event.shiftKey) editorStore.select([]);
       return;
     }
     const target = selectableNode(displayed, shapeId, selection, event.ctrlKey || event.metaKey);
@@ -280,6 +287,16 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         current.current = point;
         if (Math.abs(point[0] - current.start[0]) * viewport.zoom > DRAG_THRESHOLD) setDraftRect({ start: current.start, current: point });
         break;
+      case 'marquee': {
+        current.current = point;
+        if (!current.moved && Math.hypot(point[0] - current.start[0], point[1] - current.start[1]) * viewport.zoom <= DRAG_THRESHOLD) break;
+        current.moved = true;
+        setMarquee({ start: current.start, current: point });
+        const hits = marqueeHits(displayed, boundsOf(current.start, point), current.base);
+        // Shift alterna: lo que ya estaba seleccionado y el rectángulo vuelve a tocar se quita; lo demás se suma.
+        editorStore.select(current.additive ? [...current.base.filter((id) => !hits.includes(id)), ...hits.filter((id) => !current.base.includes(id))] : hits);
+        break;
+      }
       case 'textSelect': {
         const index = textIndexAt(displayed, current.nodeId, point, viewport.zoom, true)!;
         editorStore.setTextSelection(ordered(current.anchor, index));
@@ -301,6 +318,11 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     const current = drag.current;
     drag.current = null;
     if (!current || current.kind === 'textSelect') return;
+    if (current.kind === 'marquee') {
+      setMarquee(null);
+      if (!current.moved && !current.additive) editorStore.select([]);
+      return;
+    }
     if (current.kind === 'text') {
       // Clic: ancho Auto en el punto. Arrastre: ancho fijo, la caja empieza en el borde izquierdo.
       setDraftRect(null);
@@ -360,6 +382,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   return {
     pen: pen.draft,
     draftRect,
+    marquee,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };

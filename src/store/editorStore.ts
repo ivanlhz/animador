@@ -138,6 +138,8 @@ export interface EditorState {
   activeStateMachineId: string | null;
   activeLayerId: string | null;
   graphSelection: GraphSelection;
+  /** Estados seleccionados en el Graph (con rectángulo o Shift); el último es graphSelection. Vacío si no se seleccionó un estado. */
+  graphStates: string[];
   smPlayback: StateMachinePlayback | null;
   textEdit: TextEditState | null;
 }
@@ -200,7 +202,7 @@ export class EditorStore {
       frameRequest: 0,
       activeStateMachineId: null,
       activeLayerId: null,
-      graphSelection: null,
+      graphSelection: null, graphStates: [],
       smPlayback: null,
       textEdit: null,
     };
@@ -325,10 +327,10 @@ export class EditorStore {
     }
     const machine = artboard.stateMachines.find((m) => m.id === this.state.activeStateMachineId);
     if (!machine) {
-      Object.assign(patch, { activeStateMachineId: null, activeLayerId: null, graphSelection: null });
+      Object.assign(patch, { activeStateMachineId: null, activeLayerId: null, graphSelection: null, graphStates: [] });
     } else {
       if (!machine.layers.some((l) => l.id === this.state.activeLayerId)) patch.activeLayerId = machine.layers[0].id;
-      if (!this.graphSelectionExists(machine, patch.activeLayerId ?? this.state.activeLayerId)) patch.graphSelection = null;
+      if (!this.graphSelectionExists(machine, patch.activeLayerId ?? this.state.activeLayerId)) Object.assign(patch, { graphSelection: null, graphStates: [] });
     }
     this.set(patch);
   }
@@ -336,6 +338,8 @@ export class EditorStore {
   private graphSelectionExists(machine: StateMachine, layerId: string | null): boolean {
     const selection = this.state.graphSelection;
     if (!selection) return true;
+    const stateIds = machine.layers.find((l) => l.id === layerId)?.states.map((s) => s.id) ?? [];
+    if (selection.kind === 'state' && !this.state.graphStates.every((id) => stateIds.includes(id))) return false;
     if (selection.kind === 'listener') return machine.listeners.some((l) => l.id === selection.id);
     const layer = machine.layers.find((l) => l.id === layerId);
     const list: { id: string }[] = selection.kind === 'state' ? layer?.states ?? [] : layer?.transitions ?? [];
@@ -434,7 +438,7 @@ export class EditorStore {
       selectedKeyIds: [],
       activeStateMachineId: null,
       activeLayerId: null,
-      graphSelection: null,
+      graphSelection: null, graphStates: [],
     });
   }
 
@@ -470,6 +474,17 @@ export class EditorStore {
         }
       }
     }, options);
+  }
+
+  /**
+   * Aplica una edición a todos los elementos seleccionados (Inspector con varios): una sola
+   * entrada de deshacer y, en Animate, una key en cada uno (porque cada edición pasa por setProperties).
+   */
+  editSelection(recipe: (nodeId: string) => void): void {
+    const owner = this.transactionBase === null;
+    if (owner) this.beginTransaction();
+    for (const id of [...this.state.selection]) recipe(id);
+    if (owner) this.endTransaction();
   }
 
   /** Botón de key del Inspector: añade key con el valor actual o la quita si ya hay una en el playhead. */
@@ -859,7 +874,7 @@ export class EditorStore {
 
   selectAnimation(animationId: string | null): void {
     this.stopStateMachine();
-    this.set({ activeAnimationId: animationId, playheadFrame: 0, playing: false, selectedKeyIds: [], activeStateMachineId: null, activeLayerId: null, graphSelection: null });
+    this.set({ activeAnimationId: animationId, playheadFrame: 0, playing: false, selectedKeyIds: [], activeStateMachineId: null, activeLayerId: null, graphSelection: null, graphStates: [] });
   }
 
   updateAnimation(animationId: string, patch: Partial<Omit<Animation, 'id' | 'tracks'>>, options?: { transient?: boolean }): void {
@@ -1031,7 +1046,7 @@ export class EditorStore {
     const machine = this.artboard.stateMachines.find((m) => m.id === machineId);
     if (!machine) return;
     if (this.state.smPlayback?.machineId !== machineId) this.stopStateMachine();
-    this.set({ mode: 'animate', playing: false, selectedKeyIds: [], activeStateMachineId: machineId, activeLayerId: machine.layers[0].id, graphSelection: null });
+    this.set({ mode: 'animate', playing: false, selectedKeyIds: [], activeStateMachineId: machineId, activeLayerId: machine.layers[0].id, graphSelection: null, graphStates: [] });
   }
 
   renameStateMachine(machineId: string, name: string): void {
@@ -1051,7 +1066,7 @@ export class EditorStore {
 
   // Layers
   selectLayer(layerId: string): void {
-    this.set({ activeLayerId: layerId, graphSelection: null });
+    this.set({ activeLayerId: layerId, graphSelection: null, graphStates: [] });
   }
 
   addLayer(): void {
@@ -1088,7 +1103,29 @@ export class EditorStore {
 
   // Estados y transiciones
   selectGraph(selection: GraphSelection): void {
-    this.set({ graphSelection: selection });
+    this.set({ graphSelection: selection, graphStates: selection?.kind === 'state' ? [selection.id] : [] });
+  }
+
+  /** Varios estados a la vez (rectángulo de selección); el último queda como selección principal. */
+  selectGraphStates(ids: string[]): void {
+    const last = ids[ids.length - 1];
+    this.set({ graphSelection: last ? { kind: 'state', id: last } : null, graphStates: ids });
+  }
+
+  /** Shift+clic en un estado: lo añade a la selección o, si ya estaba, lo quita. */
+  toggleGraphState(id: string): void {
+    const current = this.state.graphSelection?.kind === 'state' ? this.state.graphStates : [];
+    this.selectGraphStates(current.includes(id) ? current.filter((s) => s !== id) : [...current, id]);
+  }
+
+  /** Mueve varios estados a la vez: un solo paso de deshacer si se llama dentro de una transacción. */
+  moveStates(positions: { id: string; position: Vec2 }[], options?: { transient?: boolean }): void {
+    this.updateLayer((layer) => {
+      for (const { id, position } of positions) {
+        const state = layer.states.find((s) => s.id === id);
+        if (state) state.position = position;
+      }
+    }, options);
   }
 
   /** Estado nuevo en la layer activa: con animación (soltada desde la lista) o vacío (clic derecho). */
@@ -1154,7 +1191,16 @@ export class EditorStore {
   deleteGraphSelection(): void {
     const selection = this.state.graphSelection;
     if (!selection) return;
-    if (selection.kind === 'listener') {
+    if (selection.kind === 'state' && this.state.graphStates.length > 1) {
+      let removedAny = false;
+      this.beginTransaction();
+      for (const id of this.state.graphStates) this.updateLayer((layer) => (removedAny = removeState(layer, id) || removedAny));
+      this.endTransaction();
+      if (!removedAny) {
+        this.notify('Entry, Any State y Exit no se borran', 'error');
+        return;
+      }
+    } else if (selection.kind === 'listener') {
       this.updateMachine((machine) => {
         machine.listeners = machine.listeners.filter((l) => l.id !== selection.id);
       });
@@ -1170,7 +1216,7 @@ export class EditorStore {
         return;
       }
     }
-    this.set({ graphSelection: null });
+    this.set({ graphSelection: null, graphStates: [] });
   }
 
   // Condiciones

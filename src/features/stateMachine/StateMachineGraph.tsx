@@ -19,8 +19,9 @@ type Interaction = ReturnType<typeof useGraphInteraction>;
 export function StateMachineGraph({ layer, interaction }: { layer: StateMachineLayer; interaction: Interaction }) {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.graphSelection);
+  const selectedStates = useEditor((s) => s.graphStates);
   const live = useEditor((s) => s.smPlayback?.snapshot.layers.find((l) => l.layerId === layer.id) ?? null);
-  const { canvasRef, menuRef, connect, handle, menu, menuPlacement, addStateFromMenu, onNodePointerDown, onHandlePointerDown, canvasHandlers } = interaction;
+  const { canvasRef, menuRef, connect, marquee, handle, menu, menuPlacement, addStateFromMenu, onNodePointerDown, onHandlePointerDown, canvasHandlers } = interaction;
   const states = new Map(layer.states.map((s) => [s.id, s]));
   const extent = graphExtent(layer.states.map((s) => s.position));
   const edges = graphEdges(layer);
@@ -79,7 +80,7 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
         </svg>
 
         {layer.states.map((state) => {
-          const selected = selection?.kind === 'state' && selection.id === state.id;
+          const selected = selection?.kind === 'state' && selectedStates.includes(state.id);
           const active = live?.stateId === state.id;
           const leaving = live?.fromStateId === state.id;
           const dropTarget = connect?.targetId === state.id ? (connect.valid ? 'sm-node--drop-target' : 'sm-node--drop-invalid') : '';
@@ -112,6 +113,13 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
             </div>
           );
         })}
+
+        {marquee && (
+          <div
+            className="sm-graph__marquee"
+            style={{ left: Math.min(marquee.from[0], marquee.to[0]), top: Math.min(marquee.from[1], marquee.to[1]), width: Math.abs(marquee.to[0] - marquee.from[0]), height: Math.abs(marquee.to[1] - marquee.from[1]) }}
+          />
+        )}
 
         {handle && (
           <span

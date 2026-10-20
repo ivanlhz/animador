@@ -365,3 +365,49 @@ describe('reproducción de la State Machine', () => {
     expect(store.getState().notice?.tone).toBe('error');
   });
 });
+
+describe('selección múltiple de estados en el Graph', () => {
+  function threeStates() {
+    const { store } = setup();
+    addEmptyMachine(store);
+    const ids = [[100, 100], [300, 100], [500, 100]].map(([x, y]) => store.addState(null, [x, y]));
+    return { store, ids };
+  }
+
+  it('selectGraphStates deja el último como selección principal y toggleGraphState suma o quita', () => {
+    const { store, ids } = threeStates();
+    store.selectGraphStates([ids[0], ids[1]]);
+    expect(store.getState().graphStates).toEqual([ids[0], ids[1]]);
+    expect(store.getState().graphSelection).toEqual({ kind: 'state', id: ids[1] });
+    store.toggleGraphState(ids[2]);
+    expect(store.getState().graphStates).toEqual([ids[0], ids[1], ids[2]]);
+    store.toggleGraphState(ids[0]);
+    expect(store.getState().graphStates).toEqual([ids[1], ids[2]]);
+    store.selectGraph({ kind: 'state', id: ids[0] });
+    expect(store.getState().graphStates).toEqual([ids[0]]);
+  });
+
+  it('moveStates mueve varios estados con un solo paso de deshacer', () => {
+    const { store, ids } = threeStates();
+    const before = store.layer!.states.filter((s) => ids.includes(s.id)).map((s) => s.position);
+    store.beginTransaction();
+    store.moveStates([{ id: ids[0], position: [110, 150] }, { id: ids[1], position: [310, 150] }]);
+    store.moveStates([{ id: ids[0], position: [120, 200] }, { id: ids[1], position: [320, 200] }]);
+    store.endTransaction();
+    const position = (id: string) => store.layer!.states.find((s) => s.id === id)!.position;
+    expect([position(ids[0]), position(ids[1]), position(ids[2])]).toEqual([[120, 200], [320, 200], before[2]]);
+    store.undo();
+    expect(ids.map(position)).toEqual(before);
+  });
+
+  it('Supr borra todos los estados seleccionados de una vez y un deshacer los devuelve', () => {
+    const { store, ids } = threeStates();
+    store.selectGraphStates([ids[0], ids[2]]);
+    press(store, { code: 'Delete' });
+    expect(store.layer!.states.some((s) => ids.includes(s.id))).toBe(true);
+    expect(store.layer!.states.map((s) => s.id)).toEqual(expect.not.arrayContaining([ids[0], ids[2]]));
+    expect(store.getState().graphStates).toEqual([]);
+    store.undo();
+    expect(store.layer!.states.map((s) => s.id)).toEqual(expect.arrayContaining(ids));
+  });
+});

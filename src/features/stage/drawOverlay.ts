@@ -22,6 +22,8 @@ export interface OverlayInput {
   /** Rectángulo provisional (artboard nuevo o texto de ancho fijo). */
   draftRect: { start: Vec2; current: Vec2 } | null;
   textEdit: TextEditState | null;
+  /** Rectángulo de selección en curso. */
+  marquee: { start: Vec2; current: Vec2 } | null;
 }
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
@@ -187,6 +189,19 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   if (input.textEdit) drawTextEdit(ctx, artboard, input.textEdit, view, palette.accent);
 
   drawPen(ctx, input.pen, view, palette.accent);
+
+  if (input.marquee) {
+    const a = applyToPoint(view, input.marquee.start);
+    const b = applyToPoint(view, input.marquee.current);
+    const box: [number, number, number, number] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])];
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.12;
+    ctx.fillRect(...box);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box[0] + 0.5, box[1] + 0.5, box[2], box[3]);
+  }
 
   if (input.draftRect) {
     const a = applyToPoint(view, input.draftRect.start);

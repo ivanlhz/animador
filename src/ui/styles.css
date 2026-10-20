@@ -2217,3 +2217,11 @@ button {
 .link-button:hover {
   text-decoration: underline;
 }
+
+.sm-graph__marquee {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  z-index: 3;
+}

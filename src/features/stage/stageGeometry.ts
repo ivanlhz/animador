@@ -161,3 +161,39 @@ export function selectableNode(artboard: Artboard, shapeId: string, currentSelec
   }
   return chain[0];
 }
+
+/** Caja alineada con los ejes que ocupa el nodo en el artboard (con la rotación y la escala de toda su cadena). */
+export function worldBounds(artboard: Artboard, nodeId: string): Bounds | null {
+  const node = findNode(artboard, nodeId);
+  const world = worldMatrixOf(artboard, nodeId);
+  if (!node || !world) return null;
+  const local = localBounds(node);
+  if (isEmptyBounds(local)) return null;
+  const corners: Vec2[] = [[local.minX, local.minY], [local.maxX, local.minY], [local.maxX, local.maxY], [local.minX, local.maxY]];
+  const points = corners.map((corner) => applyToPoint(world, corner));
+  return {
+    minX: Math.min(...points.map((p) => p[0])),
+    minY: Math.min(...points.map((p) => p[1])),
+    maxX: Math.max(...points.map((p) => p[0])),
+    maxY: Math.max(...points.map((p) => p[1])),
+  };
+}
+
+/**
+ * Nodos que selecciona un rectángulo de selección (coordenadas de artboard). Decisión: basta con
+ * que el rectángulo toque la caja del nodo (intersección, como en Rive y Figma), no hace falta
+ * contenerla. Se elige al nivel de la selección actual (sus hermanos) o, sin selección, el de
+ * primer nivel, igual que un clic; las capas ocultas y las bloqueadas se saltan.
+ */
+export function marqueeHits(artboard: Artboard, rect: Bounds, currentSelection: string[]): string[] {
+  const primary = currentSelection[currentSelection.length - 1];
+  const siblings = primary ? (locateNode(artboard, primary)?.parent?.children ?? artboard.children) : artboard.children;
+  const locked = lockedNodeIds(artboard);
+  return siblings
+    .filter((node) => node.visible && !locked.has(node.id))
+    .filter((node) => {
+      const box = worldBounds(artboard, node.id);
+      return box !== null && box.maxX >= rect.minX && box.minX <= rect.maxX && box.maxY >= rect.minY && box.minY <= rect.maxY;
+    })
+    .map((node) => node.id);
+}

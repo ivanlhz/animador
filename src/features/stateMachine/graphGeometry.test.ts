@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../model/types';
-import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint } from './graphGeometry';
+import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect } from './graphGeometry';
 
 describe('edgeGeometry', () => {
   it('une los bordes de las cajas, no los centros', () => {
@@ -127,6 +127,24 @@ describe('stateAtPoint', () => {
     expect(stateAtPoint(states, [60, 20])).toBe('b');
     expect(stateAtPoint(states, [10, 10])).toBe('a');
     expect(stateAtPoint(states, [500, 500])).toBeNull();
+  });
+});
+
+describe('statesInRect', () => {
+  const states = [
+    { id: 'a', position: [100, 100] as Vec2 },
+    { id: 'b', position: [400, 100] as Vec2 },
+    { id: 'c', position: [100, 400] as Vec2 },
+  ];
+
+  it('incluye los estados que el rectángulo toca, aunque no los contenga entero', () => {
+    expect(statesInRect(states, [0, 0], [110, 110])).toEqual(['a']);
+    expect(statesInRect(states, [0, 0], [500, 140])).toEqual(['a', 'b']);
+  });
+
+  it('el rectángulo vale en cualquier sentido del arrastre y puede quedar vacío', () => {
+    expect(statesInRect(states, [500, 500], [0, 0])).toEqual(['a', 'b', 'c']);
+    expect(statesInRect(states, [300, 300], [320, 320])).toEqual([]);
   });
 });
 

@@ -500,6 +500,20 @@
       "evidence": "src/features/inspector/scalePercent.test.tsx (4 tests: conversión, Inspector real en Design y en Animate); pnpm test: 409 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0 tras pasar sus valores de escala a % (p. ej. 2 -> 200); node scripts/capture-nuevas.mjs escala: Scale X 150 % y el documento guardado lleva scaleX 1.5: evidence/36-escala-en-porcentaje.png"
     },
     {
+      "id": "F41",
+      "name": "Selección por rectángulo (marquee) en el Stage y en el Graph, e Inspector con varios elementos",
+      "acceptance": [
+        "Stage, herramienta Select, Design y Animate: arrastrar desde un hueco vacío dibuja un rectángulo y al soltar selecciona los nodos cuya caja alineada con los ejes en pantalla lo toca (intersección, como Rive y Figma; no hace falta contenerlos). Se salta lo oculto y lo bloqueado y elige al nivel de la selección actual (hermanos) o de primer nivel",
+        "Shift + rectángulo alterna sobre la selección actual; un clic en vacío sin arrastrar deselecciona como antes; la selección única sigue igual; arrastrar un elemento de una multiselección los mueve juntos (ya existía)",
+        "State Machine Graph: arrastrar en el lienzo vacío dibuja un rectángulo que selecciona los estados que toca; Shift suma o quita (también Shift+clic en un nodo); arrastrar uno de los seleccionados los mueve a todos en un solo paso de deshacer; Supr borra los seleccionados (Entry, Any State y Exit se saltan)",
+        "Inspector con varios elementos del Stage: resumen «N elementos seleccionados» y solo lo común: Align, Position, Rotation, Scale (en %) y Opacity para cualquier mezcla; si todas son formas con pintura sólida, también color de relleno, color de trazo y grosor; con grupos mezclados no salen Fill ni Stroke. Origin no se edita con varios",
+        "Un campo con valores distintos queda vacío con el placeholder «Mixto» (el color muestra «Mixto» en lugar del HEX); dejarlo vacío no cambia nada; escribir un valor lo aplica a todos en una sola entrada de deshacer, y en Animate crea una key en cada uno",
+        "Inspector del Graph con varios estados: «N estados seleccionados», la velocidad común de los de animación (Mixto si difiere) y Borrar los estados"
+      ],
+      "status": "done",
+      "evidence": "Tests nuevos: src/features/stage/marquee.test.ts (3), src/features/stateMachine/graphGeometry.test.ts (statesInRect), src/store/stateMachineStore.test.ts (selección múltiple, mover y borrar con un deshacer), src/features/inspector/commonValue.test.ts y MultiInspector.test.tsx (Mixto, aplicar a todos, un deshacer, keys en Animate, grupos mezclados); pnpm test: 425 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs marquee y smMarquee comprueban en Chrome real el rectángulo, Shift, edición de 3 elementos con un Ctrl+Z, mover 5 estados juntos y deseleccionar: evidence/37-marquee-stage-en-curso.png, evidence/38-multiseleccion-inspector.png (Mixto en Position), evidence/39-marquee-state-machine.png"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

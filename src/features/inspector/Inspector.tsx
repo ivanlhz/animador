@@ -9,6 +9,7 @@ import { editorStore, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
+import { MultiInspector } from './MultiInspector';
 import { PaintEditor } from './PaintEditor';
 import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
@@ -88,8 +89,10 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
 
 export function Inspector() {
   const { node, keyState, setProperty, updateDesign, mode, keying } = useInspector();
+  const multiple = useEditor((s) => s.selection.length > 1);
   const graphSelection = useEditor((s) => (s.activeStateMachineId ? s.graphSelection : null));
   if (graphSelection) return <StateMachineInspector />;
+  if (multiple) return <MultiInspector />;
   if (!node) return <ArtboardInspector />;
 
   const t = node.transform;

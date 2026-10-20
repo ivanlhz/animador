@@ -137,6 +137,13 @@ export function stateAtPoint(states: PlacedState[], [px, py]: Vec2): string | nu
   return null;
 }
 
+/** Estados cuya caja toca el rectángulo definido por dos esquinas cualesquiera (intersección, como el marquee del Stage). */
+export function statesInRect(states: PlacedState[], a: Vec2, b: Vec2): string[] {
+  const [minX, maxX] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+  const [minY, maxY] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  return states.filter(({ position: [x, y] }) => x <= maxX && x + NODE_WIDTH >= minX && y <= maxY && y + NODE_HEIGHT >= minY).map((s) => s.id);
+}
+
 /** Hueco mínimo entre cajas para que una transición de ida y otra de vuelta se lean con su indicador. */
 const SLOT_GAP = 80;
 const SLOT_STEP: Vec2 = [NODE_WIDTH + 100, NODE_HEIGHT + 100];

@@ -19,6 +19,8 @@ interface NumberFieldProps {
   min?: number;
   max?: number;
   keyed?: boolean;
+  /** Varios elementos con valores distintos: el campo queda vacío con el texto «Mixto». */
+  mixed?: boolean;
   title?: string;
   /** Nombre accesible del campo cuando no tiene prefijo ni etiqueta propia. */
   label?: string;
@@ -28,20 +30,22 @@ interface NumberFieldProps {
  * Campo numérico: se escribe y se confirma con Enter o al salir; arrastrar el
  * prefijo en horizontal cambia el valor (un solo paso de deshacer).
  */
-export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, title, label }: NumberFieldProps) {
-  const [text, setText] = useState(format(value, decimals));
+export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, mixed, title, label }: NumberFieldProps) {
+  const shown = () => (mixed ? '' : format(value, decimals));
+  const [text, setText] = useState(shown());
   const inputRef = useRef<HTMLInputElement>(null);
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
   useEffect(() => {
-    if (document.activeElement !== inputRef.current) setText(format(value, decimals));
-  }, [value, decimals]);
+    if (document.activeElement !== inputRef.current) setText(shown());
+  }, [value, decimals, mixed]);
 
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
 
   const commit = () => {
     const parsed = Number(text.replace(',', '.'));
+    if (mixed && text.trim() === '') return;
     if (Number.isFinite(parsed)) onChange(clamp(parsed), false);
-    else setText(format(value, decimals));
+    else setText(shown());
   };
 
   const startScrub = (event: React.PointerEvent<HTMLSpanElement>) => {
@@ -65,6 +69,7 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
         ref={inputRef}
         aria-label={label}
         inputMode="decimal"
+        placeholder={mixed ? 'Mixto' : undefined}
         value={text}
         onFocus={(event) => event.target.select()}
         onBlur={commit}

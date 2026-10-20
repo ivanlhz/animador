@@ -44,7 +44,7 @@ export function Stage() {
   const interaction = useStageInteraction(artboard, viewport);
   const textEdit = useEditor((s) => s.textEdit);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, textEdit });
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -67,7 +67,7 @@ export function Stage() {
           ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
           : mode === 'animate'
             ? 'Animate: mover, girar o escalar crea keys en el playhead'
-            : 'Clic para seleccionar. Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
+            : 'Clic para seleccionar. Arrastra desde un hueco: rectángulo de selección (Shift suma). Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
     <main className="stage" aria-label="Stage" onScroll={textInput.onStageScroll}>
