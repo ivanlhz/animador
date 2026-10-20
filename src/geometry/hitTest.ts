@@ -1,9 +1,9 @@
 // Hit-testing sin canvas (lo usa el motor de la State Machine, que corre fuera del DOM).
-import { collectNodeIds, findNode } from '../model/tree';
-import type { Artboard, BezierPath, ShapeNode, Vec2 } from '../model/types';
+import { findNode } from '../model/tree';
+import type { Artboard, BezierPath, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
-import { buildRenderList } from '../render/scene';
-import { applyToPoint, invert } from './matrix';
+import { parentMatrixOf } from '../render/scene';
+import { applyToPoint, IDENTITY, invert, multiply, transformToMatrix, type Matrix } from './matrix';
 import { pathSegments, pointOnSegment } from './pathOps';
 import { geometryToPaths } from './shapes';
 
@@ -40,22 +40,6 @@ export function pointInPolygons(polygons: Vec2[][], [px, py]: Vec2): boolean {
   return winding !== 0;
 }
 
-function distanceToSegment([px, py]: Vec2, [x0, y0]: Vec2, [x1, y1]: Vec2): number {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const lengthSq = dx * dx + dy * dy;
-  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / lengthSq));
-  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
-}
-
-function nearPolylines(polylines: Vec2[][], closed: boolean[], point: Vec2, radius: number): boolean {
-  return polylines.some((line, index) => {
-    const count = closed[index] ? line.length : line.length - 1;
-    for (let i = 0; i < count; i++) if (distanceToSegment(point, line[i], line[(i + 1) % line.length]) <= radius) return true;
-    return false;
-  });
-}
-
 /**
  * Zona de impacto de una forma. Un texto se pulsa en toda su caja, como en Rive
  * (si no, el hueco entre letras no respondería). solid: en el Stage se pulsa el interior
@@ -66,23 +50,52 @@ export function hitArea(shape: ShapeNode): { paths: BezierPath[]; solid: boolean
   return { paths: geometryToPaths(shape.geometry), solid: shape.fill.enabled };
 }
 
+/** Radio de acierto del puntero en Rive (HitDrawable::hitRadius). */
+const HIT_RADIUS = 2;
+
+/** Como AABB::round de Rive: el entero más cercano, con .5 hacia arriba. */
+const roundHalfUp = (value: number) => Math.floor(value + 0.5);
+
+/** Centros de los píxeles de la ventana de acierto de Rive: la de round(p ± 2), de 4 × 4 píxeles. */
+function windowSamples([px, py]: Vec2): Vec2[] {
+  const left = roundHalfUp(px - HIT_RADIUS);
+  const top = roundHalfUp(py - HIT_RADIUS);
+  const samples: Vec2[] = [];
+  for (let y = top; y < roundHalfUp(py + HIT_RADIUS); y++) for (let x = left; x < roundHalfUp(px + HIT_RADIUS); x++) samples.push([x + 0.5, y + 0.5]);
+  return samples;
+}
+
+/** Formas del nodo (él o sus descendientes) con su matriz a coordenadas de artboard; cuentan también las ocultas. */
+function shapesUnder(artboard: Artboard, node: SceneNode): { shape: ShapeNode; matrix: Matrix }[] {
+  const found: { shape: ShapeNode; matrix: Matrix }[] = [];
+  const visit = (current: SceneNode, parent: Matrix) => {
+    const matrix = multiply(parent, transformToMatrix(current.transform));
+    if (current.type === 'group') current.children.forEach((child) => visit(child, matrix));
+    else found.push({ shape: current, matrix });
+  };
+  visit(node, parentMatrixOf(artboard, node.id) ?? IDENTITY);
+  return found;
+}
+
 /**
- * ¿Cae el punto (coordenadas de artboard) sobre la forma del nodo o, si es un
- * grupo, sobre la de alguno de sus hijos? Se mira la geometría completa (sin
- * Trim Path) con la transformación acumulada; un trazo cuenta con su grosor.
+ * ¿Acierta el puntero (coordenadas de artboard) la forma del nodo o, si es un grupo, la de
+ * alguno de sus hijos? Sigue a Rive (Shape::hitTestPoint): el punto debe caer en la caja de
+ * los puntos de control del trazado y, dentro de ella, algún centro de píxel de una ventana
+ * de 4 × 4 alrededor del puntero debe estar en el relleno (regla nonzero). No cuenta el trazo,
+ * ni Trim Path, ni la visibilidad: una forma oculta o transparente también se pulsa.
  */
 export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): boolean {
   const node = findNode(artboard, nodeId);
   if (!node) return false;
-  const ids = collectNodeIds([node]);
-  for (const item of buildRenderList(artboard)) {
-    if (!ids.has(item.shape.id)) continue;
-    const local = applyToPoint(invert(item.matrix), point);
-    const { paths } = hitArea(item.shape);
+  return shapesUnder(artboard, node).some(({ shape, matrix }) => {
+    const paths = hitArea(shape).paths;
+    const hull = paths.flatMap((path) => path.vertices.flatMap((vertex, i) => [vertex, [vertex[0] + path.inTangents[i][0], vertex[1] + path.inTangents[i][1]], [vertex[0] + path.outTangents[i][0], vertex[1] + path.outTangents[i][1]]] as Vec2[])).map((p) => applyToPoint(matrix, p));
+    if (hull.length === 0) return false;
+    const xs = hull.map((p) => p[0]);
+    const ys = hull.map((p) => p[1]);
+    if (point[0] < Math.min(...xs) || point[0] > Math.max(...xs) || point[1] < Math.min(...ys) || point[1] > Math.max(...ys)) return false;
     const polygons = flattenPaths(paths);
-    if (pointInPolygons(polygons, local)) return true;
-    const stroke = item.shape.stroke;
-    if (stroke.enabled && stroke.width > 0 && nearPolylines(polygons, paths.map((p) => p.closed), local, stroke.width / 2)) return true;
-  }
-  return false;
+    const inverse = invert(matrix);
+    return windowSamples(point).some((sample) => pointInPolygons(polygons, applyToPoint(inverse, sample)));
+  });
 }

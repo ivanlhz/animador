@@ -105,3 +105,38 @@ describe('frameAtTime con Work Area y Playback Speed', () => {
     expect(frameAtTime({ ...base, speed: 2 }, 1)).toBeCloseTo(20);
   });
 });
+
+describe('frameAtTime hacia atrás (LinearAnimationInstance de Rive)', () => {
+  const base = createAnimation('a', { fps: 10, durationFrames: 100 });
+
+  it('un Loop con velocidad negativa arranca en el final y vale (inicio, final]', () => {
+    const animation = { ...base, loop: 'loop' as const, speed: -1 };
+    expect(frameAtTime(animation, 0)).toBe(100);
+    expect(frameAtTime(animation, 2.5)).toBeCloseTo(75);
+    // Al llegar al inicio salta al final (en Rive, frames <= start).
+    expect(frameAtTime(animation, 10)).toBeCloseTo(100);
+    expect(frameAtTime(animation, 12.5)).toBeCloseTo(75);
+  });
+
+  it('un Ping-Pong con velocidad negativa empieza bajando desde el final', () => {
+    const animation = { ...base, loop: 'pingPong' as const, speed: -1 };
+    expect(frameAtTime(animation, 0)).toBe(100);
+    expect(frameAtTime(animation, 3)).toBeCloseTo(70);
+    expect(frameAtTime(animation, 12)).toBeCloseTo(20);
+  });
+
+  it('con Work Area el recorrido hacia atrás parte del final del tramo', () => {
+    const animation = { ...base, loop: 'loop' as const, speed: -1, workArea: { enabled: true, start: 20, end: 50 } };
+    expect(frameAtTime(animation, 0)).toBe(50);
+    expect(frameAtTime(animation, 1)).toBeCloseTo(40);
+    expect(frameAtTime(animation, 3.2)).toBeCloseTo(48);
+  });
+
+  it('la velocidad del estado (multiplicador) invierte el sentido y dos negativas van hacia delante', () => {
+    // seconds ya viene multiplicado por la velocidad del estado: -1 s de timeline.
+    expect(frameAtTime({ ...base, loop: 'loop' as const }, -1, -1)).toBeCloseTo(90);
+    expect(frameAtTime({ ...base, loop: 'loop' as const }, 0, -1)).toBe(100);
+    expect(frameAtTime({ ...base, loop: 'loop' as const, speed: -1 }, -1, -1)).toBeCloseTo(10);
+    expect(frameAtTime({ ...base, loop: 'loop' as const, speed: -1 }, 0, -1)).toBe(0);
+  });
+});

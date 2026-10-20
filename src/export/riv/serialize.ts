@@ -7,7 +7,7 @@ import { exportAnimation } from './animation';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { addShape, type TransformFields } from './shapes';
-import { exportStateMachine } from './stateMachine';
+import { exportStateMachine, transitionInterpolation } from './stateMachine';
 
 export interface RivExport {
   bytes: Uint8Array<ArrayBuffer>;
@@ -70,7 +70,7 @@ function buildArtboard(artboard: Artboard, warn: (message: string) => void): Riv
   });
   // Los interpoladores ocupan índices del artboard detrás de los componentes: se reservan antes de escribir animaciones y máquinas.
   for (const animation of artboard.animations) for (const track of animation.tracks) for (const key of track.keyframes) ctx.interpolatorFor(key.interpolation);
-  for (const machine of machines) for (const layer of machine.layers) for (const t of layer.transitions) ctx.interpolatorFor(t.interpolation);
+  for (const machine of machines) for (const layer of machine.layers) for (const t of layer.transitions) ctx.interpolatorFor(transitionInterpolation(t));
 
   const objects = ctx.objects();
   for (const animation of artboard.animations) objects.push(...exportAnimation(ctx, animation));

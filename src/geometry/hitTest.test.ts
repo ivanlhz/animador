@@ -45,22 +45,42 @@ describe('hitTestNode', () => {
     expect(hitTestNode(artboard, group.id, [2, 2])).toBe(false);
   });
 
-  it('un trazo abierto sin relleno se pulsa cerca de la línea', () => {
+  it('el trazo no cuenta: solo el relleno del trazado, como en Rive', () => {
+    const artboard = createArtboard();
+    const rect = createShape({ kind: 'rectangle', width: 60, height: 40, cornerRadius: 0 }, { x: 100, y: 100 });
+    rect.stroke = { ...rect.stroke, enabled: true, width: 20 };
+    artboard.children.push(rect);
+    // El borde del rectángulo está en y = 120; el trazo llegaría hasta 130.
+    expect(hitTestNode(artboard, rect.id, [100, 118])).toBe(true);
+    expect(hitTestNode(artboard, rect.id, [100, 125])).toBe(false);
+  });
+
+  it('una línea abierta no tiene relleno y no se pulsa', () => {
     const artboard = createArtboard();
     const line = createShape({ kind: 'path', paths: [{ vertices: [[0, 0], [100, 0]], inTangents: [[0, 0], [0, 0]], outTangents: [[0, 0], [0, 0]], closed: false }] }, { x: 0, y: 50 });
     line.fill.enabled = false;
     line.stroke = { ...line.stroke, enabled: true, width: 10 };
     artboard.children.push(line);
-    expect(hitTestNode(artboard, line.id, [50, 53])).toBe(true);
-    expect(hitTestNode(artboard, line.id, [50, 60])).toBe(false);
+    expect(hitTestNode(artboard, line.id, [50, 50])).toBe(false);
+    expect(hitTestNode(artboard, line.id, [50, 53])).toBe(false);
   });
 
-  it('un nodo oculto o inexistente no se pulsa', () => {
+  it('la ventana de 4 x 4 píxeles da unos 2 px de margen donde la forma no llena su caja', () => {
+    const artboard = createArtboard();
+    const ellipse = createShape({ kind: 'ellipse', width: 100, height: 100 }, { x: 100, y: 100 });
+    artboard.children.push(ellipse);
+    // A 45° el borde del círculo está a 35,36 px del centro en cada eje: 1 px fuera acierta, 6 px fuera no.
+    expect(hitTestNode(artboard, ellipse.id, [100 + 36, 100 + 36])).toBe(true);
+    expect(hitTestNode(artboard, ellipse.id, [100 + 41, 100 + 41])).toBe(false);
+  });
+
+  it('una forma oculta o con opacidad 0 también se pulsa; un nodo inexistente no', () => {
     const artboard = createArtboard();
     const rect = createShape({ kind: 'rectangle', width: 100, height: 100, cornerRadius: 0 }, { x: 50, y: 50 });
     rect.visible = false;
+    rect.transform.opacity = 0;
     artboard.children.push(rect);
-    expect(hitTestNode(artboard, rect.id, [50, 50])).toBe(false);
+    expect(hitTestNode(artboard, rect.id, [50, 50])).toBe(true);
     expect(hitTestNode(artboard, 'nada', [50, 50])).toBe(false);
   });
 });

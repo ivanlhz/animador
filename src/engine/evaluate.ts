@@ -27,21 +27,29 @@ export function evaluateTrack(track: Track, frame: number): KeyframeValue | unde
   return last.value;
 }
 
-/** Convierte segundos de reproducción en fotograma de la animación según su modo de bucle. */
-export function frameAtTime(animation: Animation, seconds: number): number {
+/**
+ * Convierte segundos de reproducción en fotograma de la animación según su modo de bucle.
+ * Como LinearAnimationInstance de Rive, arranca en el último fotograma del tramo si la
+ * velocidad efectiva (la de la animación por la del estado, speedMultiplier) es negativa;
+ * en bucle, un recorrido hacia atrás vale (inicio, final] y uno hacia delante [inicio, final).
+ * seconds ya incluye la velocidad del estado: es negativo si el estado va al revés.
+ */
+export function frameAtTime(animation: Animation, seconds: number, speedMultiplier = 1): number {
   const [start, end] = playbackRange(animation);
   const length = end - start;
   if (length <= 0) return start;
-  const frames = seconds * animation.fps * animation.speed;
+  const travelled = Math.abs(seconds * animation.fps * animation.speed);
+  const direction = animation.speed * speedMultiplier < 0 ? -1 : 1;
+  const origin = direction < 0 ? end : start;
   const wrap = (value: number, period: number) => ((value % period) + period) % period;
   switch (animation.loop) {
     case 'oneShot':
-      return animation.speed >= 0 ? start + Math.min(Math.max(frames, 0), length) : end + Math.max(Math.min(frames, 0), -length);
+      return origin + direction * Math.min(travelled, length);
     case 'loop':
-      return start + wrap(frames, length);
+      return origin + direction * wrap(travelled, length);
     case 'pingPong': {
-      const cycle = wrap(frames, 2 * length);
-      return start + (cycle <= length ? cycle : 2 * length - cycle);
+      const cycle = wrap(travelled, 2 * length);
+      return origin + direction * (cycle <= length ? cycle : 2 * length - cycle);
     }
   }
 }

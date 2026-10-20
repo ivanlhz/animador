@@ -609,6 +609,18 @@
       "status": "done",
       "evidence": "pnpm check:riv: 139 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (matrices de mundo con error máx. 8e-8 y 0,0000 px; píxeles distintos 0,000 a 0,001 % con límite 0,05 %); pnpm test: 494 pasan (11 nuevas en src/export/riv/shapes.test.ts); pnpm build sin errores; pruebas de mutación que hacen fallar check:riv: tangentes in/out cruzadas (pluma, 4,5 % de píxeles), modos de trim cruzados (trim, 0,8 a 1,1 %), sin flag Hidden (jerarquia, 5 %), degradado sin el desplazamiento del origen (pintura, 4,2 %) y radio interior de la estrella fijo (formas, 1,5 %); evidence/riv-formas.png, riv-pluma.png, riv-pintura.png, riv-trim.png y riv-jerarquia.png (motor | runtime | diferencia)",
       "notes": "El modelo solo tiene un relleno y un trazo por forma: no hay varios fills/strokes que exportar. El texto sigue omitido con aviso (R4). La State Machine con Data Binding sigue omitida con aviso (R3). Un canvas de GPU antialiasea distinto del de software: la comparación de píxeles crea los dos por software. Ver docs/rive-flujo.md §5.5"
+    },
+    {
+      "id": "F49",
+      "name": "Exportador .riv, fase R2: State Machine completa",
+      "acceptance": [
+        "Varias layers, Any State, Exit, estado vacío, inputs Boolean/Number/Trigger, los seis operadores, duración, exit time, Allow Exit y curva de transición, velocidad del estado, One-Shot/Loop/Ping-Pong con Work Area y velocidad negativa, los cinco eventos de listener con las acciones de Input Change se exportan y se comportan en el runtime oficial 2.45.0 como en nuestro motor",
+        "scripts/check-riv.mjs compara paso a paso pose, matrices de mundo, inputs y último estado en siete escenas nuevas (bucles, sm-capas, sm-condiciones, sm-transiciones, sm-listeners, sm-estados, sm-aciertos)",
+        "Las diferencias que salgan entre motor y runtime se corrigen en el motor si el motor se equivocaba, y se avisan en el exportador si el runtime no puede (Hold en transiciones, duración fraccionaria)"
+      ],
+      "status": "done",
+      "evidence": "pnpm check:riv: 925 comprobaciones OK, código 0 contra @rive-app/canvas-advanced 2.45.0; pnpm test: 511 pasan (483 al empezar R1, 494 tras R1); pnpm build sin errores; check:ui 195 OK, check:sm 46 OK y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: click con otro tipo de listener, operadores <= y >= cruzados, sin Allow Exit, duración en % como ms, toggle como set true y sin velocidad de estado; evidence/riv-bucles.png, riv-sm-*.png",
+      "notes": "Corregido en el motor: velocidad negativa (arranca en el final, bucle hacia atrás en (inicio, final]), apply del estado antes de buscar transiciones (un One Shot que sale a Exit deja su último fotograma) y hit-testing como Rive (ventana de 4x4 px sobre el relleno; sin trazo ni visibilidad; una línea abierta no se pulsa). Hold en una transición no existe en el runtime: se aproxima con una cúbica casi escalonada y se avisa. Ver docs/rive-flujo.md §5.6"
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

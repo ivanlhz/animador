@@ -13,6 +13,7 @@ import { artboardDataContext } from '../../src/model/viewModel';
 import type { AnimDocument, Artboard } from '../../src/model/types';
 import { scenesR1 } from './scenes-r1';
 import { scenesR2 } from './scenes-r2';
+import { scenesR2Extra } from './scenes-r2-extra';
 import type { ProbeDef, Scene, Step } from './scene';
 
 /** Lo que se espera de un instante: la pose (para pintarla) y la matriz de mundo de cada nodo, sin su origen (Rive no lo tiene). */
@@ -60,7 +61,11 @@ function machineProbe(document: AnimDocument, artboard: Artboard, probe: Extract
         instance.advance(step.seconds);
         const snapshot = instance.snapshot();
         const inputs = Object.fromEntries(machine.inputs.map((i) => [i.name, snapshot.inputs[i.id]]));
-        return { ...step, expected: { ...expectedAt(artboard, instance.pose()), state: stateName(snapshot.layers[0].stateId), inputs } };
+        const layers = snapshot.layers.map((l, i) => {
+          const state = machine.layers[i].states.find((s) => s.id === l.stateId);
+          return state?.kind === 'animation' ? state.name : (state?.kind ?? null);
+        });
+        return { ...step, expected: { ...expectedAt(artboard, instance.pose()), state: stateName(snapshot.layers[0].stateId), layers, inputs } };
       }
     }
   });
@@ -71,7 +76,7 @@ const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2()];
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra()];
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);

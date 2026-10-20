@@ -181,6 +181,26 @@ describe('StateMachineInstance: estados y transiciones', () => {
     expect(x(instance, f)).toBe(100);
   });
 
+  it('el último fotograma de un One Shot se aplica antes de salir a Exit en el mismo advance', () => {
+    const f = fixture();
+    const ramp = createAnimation('Rampa', { durationFrames: 60, fps: 60, loop: 'oneShot' });
+    upsertKeyframe(ramp, f.shapeId, 'y', { id: 'r0', frame: 0, value: 0, interpolation: { type: 'linear' } });
+    upsertKeyframe(ramp, f.shapeId, 'y', { id: 'r1', frame: 60, value: 600, interpolation: { type: 'linear' } });
+    f.artboard.animations.push(ramp);
+    const state = createAnimationState(ramp.id, 'Rampa', [0, 0]);
+    f.layer.states.push(state);
+    f.connect(f.entry(), state.id);
+    f.connect(state.id, f.exit(), { exitTime: { value: 100, unit: 'percent' } });
+    const instance = new StateMachineInstance(f.artboard, f.machine);
+    instance.advance(0);
+    instance.advance(0.9);
+    expect(y(instance, f)).toBeCloseTo(540);
+    // Este advance llega al final (1 s) y sale a Exit: Rive aplica el estado antes de buscar transiciones.
+    instance.advance(0.1);
+    expect(current(instance)).toBe(f.exit());
+    expect(y(instance, f)).toBeCloseTo(600);
+  });
+
   it('un estado sin animación no aplica nada', () => {
     const f = fixture();
     const empty = createAnimationState(null, 'Vacío', [0, 0]);

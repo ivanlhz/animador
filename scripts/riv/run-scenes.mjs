@@ -124,7 +124,11 @@ async function inPage(scene) {
           else machine.pointerExit(x, y, 0);
         } else {
           machine.advanceAndApply(step.seconds);
-          for (let i = 0; i < machine.stateChangedCount(); i++) state = machine.stateChangedNameByIndex(i);
+          const changed = [];
+          for (let i = 0; i < machine.stateChangedCount(); i++) {
+            state = machine.stateChangedNameByIndex(i);
+            changed.push(state);
+          }
           const values = {};
           for (const name of Object.keys(step.expected.inputs)) {
             const input = inputs.get(name);
@@ -135,6 +139,8 @@ async function inPage(scene) {
             record(`${probe.label} paso ${index} (advance ${step.seconds}s)`, artboard, step.expected.pose, {
               matrices: matrices(artboard, names),
               expectedMatrices: step.expected.matrices,
+              changed,
+              expectedLayers: step.expected.layers,
               state: probe.states ? state : undefined,
               expectedState: probe.states ? step.expected.state : undefined,
               inputs: values,
@@ -189,7 +195,8 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
     if (!observed.loaded) continue;
     for (const result of observed.results) {
       const label = `${scene.name}: ${result.label}`;
-      const worst = { linear: 0, translation: 0, node: '' };
+      if (process.env.RIV_TRACE && result.expectedLayers) console.log(`TRAZA ${label}: runtime [${result.changed}] motor [${result.expectedLayers}] x(A)=${result.matrices.A?.[4]?.toFixed(1)} motor ${result.expectedMatrices.A?.[4]?.toFixed(1)}`);
+      const worst = { linear: 0, translation: 0, node: '', detail: '' };
       let missing = '';
       for (const [name, expected] of Object.entries(result.expectedMatrices)) {
         const got = result.matrices[name];
@@ -203,13 +210,15 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
           if (error > worst[kind]) {
             worst[kind] = error;
             worst.node = name;
+            worst.detail = `runtime [${got.map((v) => v.toFixed(2))}], motor [${expected.map((v) => v.toFixed(2))}]`;
           }
         });
       }
+      const matricesOk = !missing && worst.linear <= LINEAR_TOLERANCE && worst.translation <= TRANSLATION_TOLERANCE;
       check(
         `${label}: matrices de mundo`,
-        !missing && worst.linear <= LINEAR_TOLERANCE && worst.translation <= TRANSLATION_TOLERANCE,
-        missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node})`,
+        matricesOk,
+        missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node}${matricesOk ? '' : `: ${worst.detail}; cambios del runtime [${result.changed ?? ''}], estados del motor [${result.expectedLayers ?? ''}]`})`,
       );
       check(`${label}: píxeles`, result.bad <= PIXEL_FRACTION, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${PIXEL_FRACTION * 100} %`);
       if (result.expectedState !== undefined && result.expectedState !== null) check(`${label}: estado`, result.state === result.expectedState, `runtime ${result.state}, motor ${result.expectedState}`);

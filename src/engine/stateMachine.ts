@@ -230,11 +230,14 @@ export class StateMachineInstance {
       if (current) this.tick(current, seconds);
       this.updateMix(run, seconds);
       if (run.from && run.mix < 1) this.tick(run.from, seconds);
-      for (let i = 0; i < MAX_ITERATIONS && this.updateState(run); i++);
+      // Como StateMachineLayerInstance::advance: se aplica el estado antes de buscar transiciones
+      // (un One Shot que acaba y sale a Exit deja su último fotograma) y otra vez tras cada cambio.
+      this.applyLayer(run);
+      for (let i = 0; i < MAX_ITERATIONS && this.updateState(run); i++) this.applyLayer(run);
     }
     for (const input of this.machine.inputs) if (input.type === 'trigger') this.values.set(input.id, false);
     for (const property of this.properties.values()) if (property.type === 'trigger') this.propertyValues.set(property.id, false);
-    this.apply();
+    this.cachedPose = null;
   }
 
   private tick(run: StateRun, seconds: number): void {
@@ -331,7 +334,7 @@ export class StateMachineInstance {
   private applyRun(run: StateRun, weight: number): void {
     const animation = run.animation;
     if (!animation) return;
-    const frame = frameAtTime(animation, run.time);
+    const frame = frameAtTime(animation, run.time, this.stateSpeed(run));
     for (const track of animation.tracks) {
       const node = this.designNodes.get(track.nodeId);
       const value = evaluateTrack(track, frame);
@@ -340,22 +343,19 @@ export class StateMachineInstance {
     }
   }
 
-  private apply(): void {
-    for (const run of this.layers) {
-      const mixing = run.from !== null && run.transition !== null && run.mix < 1;
-      const ease = (mix: number) => (mix >= 1 || !run.transition ? 1 : easeProgress(run.transition.interpolation, mix));
-      // Orden de StateMachineLayerInstance::apply: reset, origen con mixFrom, destino con mix.
-      if (mixing) {
-        run.baseline?.forEach(({ nodeId, property, value }) => this.write(nodeId, property, value));
-        this.applyRun(run.from!, ease(run.mixFrom));
-      }
-      if (run.current) this.applyRun(run.current, ease(run.mix));
-      if (run.mix >= 1) {
-        run.from = null;
-        run.baseline = null;
-      }
+  private applyLayer(run: LayerRun): void {
+    const mixing = run.from !== null && run.transition !== null && run.mix < 1;
+    const ease = (mix: number) => (mix >= 1 || !run.transition ? 1 : easeProgress(run.transition.interpolation, mix));
+    // Orden de StateMachineLayerInstance::apply: reset, origen con mixFrom, destino con mix.
+    if (mixing) {
+      run.baseline?.forEach(({ nodeId, property, value }) => this.write(nodeId, property, value));
+      this.applyRun(run.from!, ease(run.mixFrom));
     }
-    this.cachedPose = null;
+    if (run.current) this.applyRun(run.current, ease(run.mix));
+    if (run.mix >= 1) {
+      run.from = null;
+      run.baseline = null;
+    }
   }
 
   /** Artboard con la pose actual. Los nodos que la máquina no ha tocado se comparten con el diseño. */
