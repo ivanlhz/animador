@@ -77,6 +77,8 @@ File > Export .riv descarga el documento como `.riv` de Rive: formas, trazados d
 
 ### React Native (rive-react-native)
 
+Escrito contra la API de rive-react-native 9.8.6 (npm) y verificado en el runtime web oficial (@rive-app/canvas-advanced 2.45.0). **Aún no se ha probado en un dispositivo ni en un emulador.**
+
 ```bash
 pnpm add rive-react-native
 cd ios && pod install

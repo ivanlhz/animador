@@ -95,9 +95,15 @@ async function inPage(scene) {
   for (const probe of scene.probes) {
     if (probe.kind === 'textRun') {
       const artboard = file.artboardByName(scene.artboard);
-      for (const change of probe.changes) artboard.textRun(change.node).text = change.text;
+      // Un run que no existe se informa como FALLO de la escena, sin cortar las siguientes.
+      const missingRuns = [];
+      for (const change of probe.changes) {
+        const run = artboard.textRun(change.node);
+        if (run) run.text = change.text;
+        else missingRuns.push(change.node);
+      }
       artboard.advance(0);
-      results.push(record(`${probe.label}`, artboard, probe.pose, { matrices: matrices(artboard, Object.keys(probe.matrices)), expectedMatrices: probe.matrices }));
+      results.push(record(`${probe.label}`, artboard, probe.pose, { matrices: matrices(artboard, Object.keys(probe.matrices)), expectedMatrices: probe.matrices, missingRuns }));
       artboard.delete();
     } else if (probe.kind === 'animation') {
       for (const sample of probe.samples) {
@@ -242,6 +248,7 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
         matricesOk,
         missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node}${matricesOk ? '' : `: ${worst.detail}; cambios del runtime [${result.changed ?? ''}], estados del motor [${result.expectedLayers ?? ''}]`})`,
       );
+      if (result.missingRuns) check(`${label}: runs de texto por nombre`, result.missingRuns.length === 0, result.missingRuns.length ? `run ${result.missingRuns.join(', ')} no encontrado en el runtime` : 'todos encontrados');
       const limit = scene.pixelFraction ?? PIXEL_FRACTION;
       check(`${label}: píxeles`, result.bad <= limit, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${limit * 100} %`);
       if (result.expectedState !== undefined && result.expectedState !== null) check(`${label}: estado`, result.state === result.expectedState, `runtime ${result.state}, motor ${result.expectedState}`);
