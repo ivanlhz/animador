@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAnimation, createDocument, createShape } from '../model/factory';
 import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
 import { addProperty, createInstance, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../model/viewModel';
-import { parseProject, parseProjectWithNotes, readAutosave, serializeProject, writeAutosave } from './projectFile';
+import { parseProject, parseProjectWithNotes, readAutosave, readAutosaveWithNotes, serializeProject, writeAutosave } from './projectFile';
 
 function sampleDocument() {
   const document = createDocument();
@@ -248,5 +248,28 @@ describe('migración de Hold en transiciones', () => {
     document.artboards[0].animations.push(animation);
     const opened = parseProject(serializeProject(document));
     expect(opened.artboards[0].animations[0].tracks[0].keyframes[0].interpolation).toEqual({ type: 'hold' });
+  });
+});
+
+describe('autoguardado con Hold en una transición', () => {
+  it('al restaurar se migra y se devuelve el mismo aviso que File > Open', () => {
+    const { document } = (() => {
+      const doc = createDocument();
+      const machine = createStateMachine('SM');
+      const layer = machine.layers[0];
+      const a = createAnimationState(null, 'A', [0, 0]);
+      const b = createAnimationState(null, 'B', [0, 0]);
+      layer.states.push(a, b);
+      addTransition(layer, a.id, b.id)!.interpolation = { type: 'hold' };
+      doc.artboards[0].stateMachines.push(machine);
+      return { document: doc };
+    })();
+    const storage = new Map<string, string>();
+    const fake = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) } as unknown as Storage;
+    writeAutosave(document, fake);
+    const restored = readAutosaveWithNotes(fake)!;
+    expect(restored.document.artboards[0].stateMachines[0].layers[0].transitions[0].interpolation).toEqual({ type: 'linear' });
+    expect(restored.notes).toHaveLength(1);
+    expect(readAutosave(fake)!.artboards[0].stateMachines[0].layers[0].transitions[0].interpolation).toEqual({ type: 'linear' });
   });
 });

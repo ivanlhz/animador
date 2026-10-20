@@ -336,9 +336,14 @@ export function writeAutosave(document: AnimDocument, storage: Storage | undefin
 
 /** Recupera el autoguardado; si falta o está corrupto, null. */
 export function readAutosave(storage: Storage | undefined = globalThis.localStorage): AnimDocument | null {
+  return readAutosaveWithNotes(storage)?.document ?? null;
+}
+
+/** Como readAutosave, con lo que hubo que cambiar para que Rive lo entienda (el aviso de File > Open). */
+export function readAutosaveWithNotes(storage: Storage | undefined = globalThis.localStorage): ParsedProject | null {
   try {
     const text = storage?.getItem(AUTOSAVE_KEY);
-    return text ? parseProject(text) : null;
+    return text ? parseProjectWithNotes(text) : null;
   } catch {
     return null;
   }

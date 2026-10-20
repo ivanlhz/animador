@@ -8,11 +8,25 @@ import { exportViewModels, resolveProperty } from './data';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { addShape, type TransformFields } from './shapes';
-import { exportStateMachine } from './stateMachine';
+import { exportStateMachine, transitionExported } from './stateMachine';
 
 export interface RivExport {
   bytes: Uint8Array<ArrayBuffer>;
+  /** Lo que se omite o se aproxima. */
   warnings: string[];
+  /** Información que no es un fallo (cómo usar lo exportado). */
+  notes: string[];
+}
+
+export const VIEW_MODEL_NOTE = 'Para que la State Machine reaccione, enlaza la instancia del View Model en tu app (autoBind en rive-react / rive-react-native)';
+
+/** ¿Alguna máquina del artboard lee o cambia propiedades del View Model? */
+function usesViewModel(artboard: Artboard): boolean {
+  return artboard.stateMachines.some(
+    (machine) =>
+      machine.layers.some((layer) => layer.transitions.some((t) => t.conditions.some((c) => c.propertyId !== undefined))) ||
+      machine.listeners.some((listener) => listener.actions.some((action) => 'propertyId' in action)),
+  );
 }
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -58,7 +72,7 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
   const machines: StateMachine[] = artboard.stateMachines;
   // Los interpoladores ocupan índices del artboard detrás de los componentes: se reservan antes de escribir animaciones y máquinas.
   for (const animation of artboard.animations) for (const track of animation.tracks) for (const key of track.keyframes) ctx.interpolatorFor(key.interpolation);
-  for (const machine of machines) for (const layer of machine.layers) for (const t of layer.transitions) ctx.interpolatorFor(t.interpolation);
+  for (const machine of machines) for (const layer of machine.layers) for (const t of layer.transitions) if (transitionExported(ctx, t)) ctx.interpolatorFor(t.interpolation);
 
   const objects = ctx.objects();
   for (const animation of artboard.animations) objects.push(...exportAnimation(ctx, animation));
@@ -73,5 +87,6 @@ export function exportRiv(document: AnimDocument): RivExport {
   for (const artboard of document.artboards) {
     objects.push(...buildArtboard(document, artboard, data.viewModelIndex, (message) => warnings.push(`${artboard.name}: ${message}`)));
   }
-  return { bytes: encodeRiv(objects), warnings };
+  const notes = document.artboards.some((artboard) => artboard.viewModelId !== null && usesViewModel(artboard)) ? [VIEW_MODEL_NOTE] : [];
+  return { bytes: encodeRiv(objects), warnings, notes };
 }

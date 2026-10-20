@@ -84,10 +84,10 @@ export function useFileActions() {
   }, []);
 
   const exportRivFile = useCallback(() => {
-    const { bytes, warnings } = exportRiv(editorStore.document);
+    const { bytes, warnings, notes } = exportRiv(editorStore.document);
     download(`${safeName(editorStore.artboard.name)}.riv`, bytes, 'application/octet-stream');
-    if (warnings.length) editorStore.notify(`.riv (beta) exportado con avisos. ${warnings.join(' ')}`, 'error');
-    else editorStore.notify('.riv (beta) exportado');
+    if (warnings.length) editorStore.notify(`.riv (beta) exportado con avisos. ${[...warnings, ...notes].join(' ')}`, 'error');
+    else editorStore.notify(['.riv (beta) exportado', ...notes].join('. '));
   }, []);
 
   /** Fuente local embebida en el documento; con applyTo, se aplica a ese texto en el mismo paso. */

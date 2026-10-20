@@ -1,7 +1,7 @@
 // Escenas de la fase R3: Data Binding (View Models, condiciones sobre propiedades y View Model Change).
 import { createViewModel } from '../../src/model/factory';
 import { createStateMachine } from '../../src/model/stateMachine';
-import { addProperty, createInstance, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../../src/model/viewModel';
+import { addProperty, createProperty, defaultPropertyAction, defaultPropertyCondition } from '../../src/model/viewModel';
 import type { Artboard, ConditionOperator, ListenerEvent, PropertyValue, SceneNode, TransitionCondition, ViewModel, ViewModelChangeAction, ViewModelProperty, ViewModelPropertyType } from '../../src/model/types';
 import { advance, board, documentOf, dot, layerOf, link, move, percent, pose, press, run, shape, solid, stateOf, type Scene, type Step } from './scene';
 

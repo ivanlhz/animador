@@ -647,6 +647,20 @@
       "status": "done",
       "evidence": "pnpm check:riv: 1411 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (botón: 240 px negro en reposo, 264 px y 37,99,235 con hover, rebote mínimo de 238 px en las tres pulsaciones y vuelta a 264 px); pnpm test: 526 pasan (515 al empezar R3); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: toggle sin conversor, enlaces de condición hacia el origen, enum comparado siempre con el primero, instancia activa que no va primera y ruta con la propiedad desplazada; evidence/riv-vm-*.png y riv-boton-tutorial.png",
       "notes": "El runtime exige enlazar una instancia (bindViewModelInstance en el artboard y en la máquina). El texto del botón sigue sin exportarse (R4). Sin implementar porque el modelo no lo tiene: DataBind de propiedades de elementos, conversores, Color, List, Image, Artboard y View Model anidado. Corregido en el motor: tiempo derramado al cambiar de estado (m_spilledTime). Ver docs/rive-flujo.md §5.4 y §5.7"
+    },
+    {
+      "id": "F52",
+      "name": "Revisión de R3: arreglos menores del exportador y del type-check",
+      "acceptance": [
+        "El enlace de docs/tutorial-boton.md a docs/rive-flujo.md ya no lleva un retorno de carro",
+        "Una transición omitida por una propiedad ajena al View Model del artboard no deja su CubicEaseInterpolator huérfano",
+        "scripts/riv/ entra en el type-check (tsconfig.scripts.json con los tipos de node, que pnpm build ejecuta)",
+        "Al restaurar el autoguardado con un Hold en una transición se muestra el mismo aviso que en File > Open",
+        "Al exportar un .riv cuyas máquinas usan propiedades del View Model, la exportación devuelve una nota (no un aviso) con la indicación de enlazar la instancia (autoBind)"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 528 pasan (526 antes); pnpm build (con tsc -p tsconfig.scripts.json) sin errores; pnpm check:riv 1411 OK; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284",
+      "notes": "@types/node (devDependency) es inevitable para que tsc entienda node:fs, node:path y process de los scripts. exportRiv devuelve notes además de warnings."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

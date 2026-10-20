@@ -1,12 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { resolveArtboard } from '../engine/evaluate';
-import { readAutosave } from '../persistence/projectFile';
+import { readAutosaveWithNotes } from '../persistence/projectFile';
 import type { Animation, Artboard, StateMachine, StateMachineLayer, ViewModelProperty } from '../model/types';
 import { artboardDataContext } from '../model/viewModel';
 import { EditorStore, type EditorState } from './editorStore';
 
 /** Store único de la app. Arranca con el autoguardado si lo hay. */
-export const editorStore = new EditorStore(readAutosave() ?? undefined);
+const restored = readAutosaveWithNotes();
+export const editorStore = new EditorStore(restored?.document);
+if (restored?.notes.length) editorStore.notify(`Autoguardado restaurado. ${restored.notes.join(' ')}`, 'error');
 
 /** Suscribe el componente a una parte del estado. El selector debe devolver referencias estables. */
 export function useEditor<T>(selector: (state: EditorState) => T): T {

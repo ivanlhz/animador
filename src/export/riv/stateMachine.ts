@@ -19,6 +19,11 @@ const CONDITION_OP = { '==': 0, '!=': 1, '<=': 2, '>=': 3, '<': 4, '>': 5 } as c
 /** rive::StateTransitionFlags. */
 const TRANSITION_FLAG = { durationIsPercentage: 1 << 1, enableExitTime: 1 << 2, exitTimeIsPercentage: 1 << 3, enableEarlyExit: 1 << 5 };
 
+/** Una transición se exporta si todas sus condiciones sobre el View Model apuntan a una propiedad del artboard. */
+export function transitionExported(ctx: RivContext, transition: StateTransition): boolean {
+  return transition.conditions.every((condition) => condition.propertyId === undefined || ctx.property(condition.propertyId) !== null);
+}
+
 export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivObject[] {
   const objects: RivObject[] = [rivObject('StateMachine', { name: machine.name })];
   const inputIndex = new Map(machine.inputs.map((input, i) => [input.id, i]));

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": ["src", "scripts/riv/*.ts", "scripts/build-riv-spike.ts", "scripts/build-riv-databinding.ts"]
+}

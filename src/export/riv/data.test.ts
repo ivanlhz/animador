@@ -128,12 +128,16 @@ describe('condiciones y View Model Change', () => {
       const a = createAnimationState(null, 'A', [0, 0]);
       const b = createAnimationState(null, 'B', [0, 0]);
       layer.states.push(a, b);
-      addTransition(layer, a.id, b.id)!.conditions = [defaultPropertyCondition(ctx.byName.flag), defaultPropertyCondition(foreign)];
+      const omitted = addTransition(layer, a.id, b.id)!;
+      omitted.conditions = [defaultPropertyCondition(ctx.byName.flag), defaultPropertyCondition(foreign)];
+      omitted.interpolation = { type: 'cubic', x1: 0.3, y1: 0, x2: 0.7, y2: 1 };
       ctx.artboard.stateMachines.push(machine);
       return { ...ctx, ...decode(ctx.document) };
     })();
     expect(document.artboards).toHaveLength(1);
     expect(objects.filter((o) => o.type === 'StateTransition')).toHaveLength(0);
+    // Una transición omitida no deja su curva cúbica sin dueño.
+    expect(objects.filter((o) => o.type === 'CubicEaseInterpolator')).toHaveLength(0);
     expect(warnings).toEqual(['Artboard: SM: una condición usa una propiedad que no es del View Model del artboard; se omite la transición']);
   });
 
@@ -178,5 +182,22 @@ describe('condiciones y View Model Change', () => {
     expect(types).toContain('DataConverterBooleanNegate');
     expect(types.indexOf('DataConverterBooleanNegate')).toBeLessThan(types.indexOf('ViewModel'));
     expect(warnings).toEqual(['Artboard: SM: alternar solo existe en las propiedades Boolean; la acción de L sobre n se omite']);
+  });
+});
+
+describe('nota sobre enlazar el View Model', () => {
+  it('solo si una máquina usa propiedades; no es un aviso', () => {
+    const ctx = documentWith([['flag', 'boolean']]);
+    expect(exportRiv(ctx.document).notes).toEqual([]);
+    const machine = createStateMachine('SM');
+    const layer = machine.layers[0];
+    const a = createAnimationState(null, 'A', [0, 0]);
+    const b = createAnimationState(null, 'B', [0, 0]);
+    layer.states.push(a, b);
+    addTransition(layer, a.id, b.id)!.conditions = [defaultPropertyCondition(ctx.byName.flag)];
+    ctx.artboard.stateMachines.push(machine);
+    const { notes, warnings } = exportRiv(ctx.document);
+    expect(notes).toEqual(['Para que la State Machine reaccione, enlaza la instancia del View Model en tu app (autoBind en rive-react / rive-react-native)']);
+    expect(warnings).toEqual([]);
   });
 });
