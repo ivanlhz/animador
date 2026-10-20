@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AnimatableProperty, Geometry, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
 import { setOriginKeepingPosition } from '../../model/editing';
 import { LABELS } from '../../ui/labels';
+import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
 import { editorStore, useEditor } from '../../store/useEditor';
@@ -125,11 +126,11 @@ export function Inspector() {
           <div className="field-pair field-pair--lock">
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {key('scaleX')}
-              <NumberField prefix="X" value={t.scaleX} decimals={3} step={0.01} keyed={keyed('scaleX')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleX', v, { transient: tr })} />
+              <NumberField prefix="X" suffix="%" value={scaleToPercent(t.scaleX)} decimals={2} keyed={keyed('scaleX')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleX', percentToScale(v), { transient: tr })} />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {key('scaleY')}
-              <NumberField prefix="Y" value={t.scaleY} decimals={3} step={0.01} keyed={keyed('scaleY')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleY', v, { transient: tr })} />
+              <NumberField prefix="Y" suffix="%" value={scaleToPercent(t.scaleY)} decimals={2} keyed={keyed('scaleY')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleY', percentToScale(v), { transient: tr })} />
             </div>
             <AspectLock locked={node.lockScale === true} onToggle={() => editorStore.setLockAspect(node.id, node.lockScale !== true, 'lockScale')} />
           </div>

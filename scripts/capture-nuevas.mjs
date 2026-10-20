@@ -45,6 +45,21 @@ const scenes = {
     check('La lista de animaciones es lo más a la izquierda del panel inferior', Math.abs(list.x - panel.x) < 4);
     await shot('35-layout-jerarquia-y-animaciones.png');
   },
+  async escala() {
+    await page.getByRole('button', { name: 'Design', exact: true }).click();
+    await page.locator('.tree__row', { hasText: 'hover' }).first().click();
+    const row = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Scale$/ }) });
+    const inputs = row.locator('input');
+    await inputs.first().fill('150');
+    await inputs.first().press('Enter');
+    await page.waitForTimeout(200);
+    check('Scale X muestra 150 con el sufijo %', (await inputs.first().inputValue()) === '150' && (await row.locator('.number-field__suffix').first().textContent()) === '%');
+    await page.waitForTimeout(1200);
+    const saved = await page.evaluate(() => Object.values(localStorage).join(' '));
+    const at = saved.indexOf('"scaleX"');
+    check('El documento guarda el factor 1.5, no 150', /"scaleX":\s*1.5(?![0-9])/.test(saved), saved.slice(at, at + 40));
+    await page.locator('.inspector').screenshot({ path: path.join(OUT, '36-escala-en-porcentaje.png') });
+  },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();
 check('Sin errores de página', errors.length === 0, errors.join(' | '));

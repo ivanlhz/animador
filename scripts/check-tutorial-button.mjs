@@ -333,13 +333,13 @@ try {
   check('no hover tiene keys de escala del grupo hover y de color del botón', (await page.locator('.inspector .key-btn[aria-label="Key fillColor"]').getAttribute('data-key-state')) === 'onKey');
   await selectTimeline('hover');
   await selectLayerNode('hover');
-  await setField('Scale', 'X', 1.1);
-  await setField('Scale', 'Y', 1.1);
+  await setField('Scale', 'X', 110);
+  await setField('Scale', 'Y', 110);
   await selectLayerNode('button');
   await setFill('#2563EB');
   check('hover: relleno azul con key', (await fillHex()) === '#2563EB' && (await page.locator('.inspector .key-btn[aria-label="Key fillColor"]').getAttribute('data-key-state')) === 'onKey', await fillHex());
   await selectLayerNode('hover');
-  check('hover: escala 110 % con key', Number(await fieldInput('Scale', 'X').inputValue()) === 1.1 && (await page.locator('.inspector .key-btn[aria-label="Key scaleX"]').getAttribute('data-key-state')) === 'onKey', await fieldInput('Scale', 'X').inputValue());
+  check('hover: escala 110 % con key', Number(await fieldInput('Scale', 'X').inputValue()) === 110 && (await page.locator('.inspector .key-btn[aria-label="Key scaleX"]').getAttribute('data-key-state')) === 'onKey', await fieldInput('Scale', 'X').inputValue());
 
   // ---------- 02:13 Rebote del click ----------
   step('02:13 click: rebote 100 > 90 > 105 > 98 > 101 > 100 en el grupo click, One-Shot y Cubic');
@@ -356,8 +356,8 @@ try {
     [38, 1],
   ]) {
     await setCurrentFrame(frame);
-    await setField('Scale', 'X', value);
-    await setField('Scale', 'Y', value);
+    await setField('Scale', 'X', Math.round(value * 100));
+    await setField('Scale', 'Y', Math.round(value * 100));
   }
   const keys = page.locator('.keyframe:not(.keyframe--summary)');
   const keyCount = await keys.count();

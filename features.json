@@ -487,6 +487,19 @@
       "evidence": "pnpm test: 405 pasan (src/store/dataBindingStore.test.ts cubre Ctrl+1..3 y Ctrl+4); pnpm build sin errores; pnpm check:ui, check:sm y check:tutorial (55 comprobaciones) con código 0 sobre http://127.0.0.1:5284/; node scripts/capture-nuevas.mjs layout mide que el panel inferior mide 1600 px de ancho y que la lista de animaciones empieza en su borde izquierdo: evidence/35-layout-jerarquia-y-animaciones.png. El panel inferior no era redimensionable antes y sigue sin serlo (altura fija LAYOUT.timelineHeight)."
     },
     {
+      "id": "F40",
+      "name": "Escala en porcentaje en el Inspector",
+      "acceptance": [
+        "Scale X/Y se muestra y se edita en % con el sufijo visible: 100 % es el factor 1, 150 % es 1,5 y 50 % es 0,5",
+        "Solo cambia la interfaz: el modelo, el motor, el export Lottie y .riv siguen usando el factor (la conversión vive en src/ui/units.ts y solo la usa el Inspector, sin duplicarse con la de Lottie)",
+        "Sin ruido de coma flotante al ir y volver (1,1 se muestra 110), hasta 2 decimales, paso de flechas y de arrastre de 1 %",
+        "En Animate la key creada guarda el factor; con la cadena de Scale el otro eje sigue en proporción",
+        "Timeline, curva, State Machine y Data no muestran escala (comprobado), así que no hay más sitios que convertir"
+      ],
+      "status": "done",
+      "evidence": "src/features/inspector/scalePercent.test.tsx (4 tests: conversión, Inspector real en Design y en Animate); pnpm test: 409 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0 tras pasar sus valores de escala a % (p. ej. 2 -> 200); node scripts/capture-nuevas.mjs escala: Scale X 150 % y el documento guardado lleva scaleX 1.5: evidence/36-escala-en-porcentaje.png"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

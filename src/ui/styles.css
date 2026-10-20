@@ -782,11 +782,12 @@ button {
 
 /* Con la cadena cada campo pierde ~20 px: prefijo e input más compactos para que quepa un valor como 1024.5. */
 .field-pair--lock .number-field span {
-  padding: 0 3px 0 6px;
+  padding: 0 2px 0 5px;
 }
 
 .field-pair--lock .number-field input {
-  padding-right: 4px;
+  padding-left: 1px;
+  padding-right: 2px;
 }
 
 .aspect-lock {
@@ -887,6 +888,19 @@ button {
   cursor: ew-resize;
   user-select: none;
   text-transform: uppercase;
+}
+
+.number-field__suffix {
+  padding-right: 8px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ink-faint);
+  user-select: none;
+}
+
+.field-pair--lock .number-field__suffix {
+  padding-right: 4px;
+  padding-left: 0;
 }
 
 .number-field input {

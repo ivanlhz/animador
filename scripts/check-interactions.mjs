@@ -78,7 +78,7 @@ await setField('Rotation', null, 0);
 // Escalar desde la esquina inferior derecha (escala desde el origen, en el centro)
 await drag({ x: c.x + 50, y: c.y + 50 }, { x: c.x + 100, y: c.y + 100 });
 const scaleX = await field('Scale', 'X');
-check('El manejador de esquina escala', Math.abs(scaleX - 2) < 0.05, `scaleX=${scaleX}`);
+check('El manejador de esquina escala (el Inspector lo muestra en %)', Math.abs(scaleX - 200) < 5, `scaleX=${scaleX}`);
 
 // Mover el origen (Design) sin desplazar la forma
 const xBefore = await field('Position', 'X');
@@ -543,14 +543,14 @@ const hArrow = await settled('Size', 'H');
 check('Las flechas también arrastran el otro valor', Math.abs(hArrow - h0 * (w0 + 1) / w0) < 0.2, `H=${hArrow}`);
 await page.keyboard.press('Control+KeyZ');
 await chain('Scale').click();
-await setField('Scale', 'X', 2);
-check('Con la cadena de Scale, X=2 deja Y=2', (await settled('Scale', 'Y')) === 2, `Y=${await settled('Scale', 'Y')}`);
+await setField('Scale', 'X', 200);
+check('Con la cadena de Scale, X=200 % deja Y=200 %', (await settled('Scale', 'Y')) === 200, `Y=${await settled('Scale', 'Y')}`);
 await setField('Scale', 'Y', 0);
-await setField('Scale', 'X', 3);
-check('Si el otro vale 0 no se toca', (await settled('Scale', 'Y')) === 0 && (await settled('Scale', 'X')) === 3);
+await setField('Scale', 'X', 300);
+check('Si el otro vale 0 no se toca', (await settled('Scale', 'Y')) === 0 && (await settled('Scale', 'X')) === 300);
 await page.keyboard.press('Control+KeyZ');
 await page.keyboard.press('Control+KeyZ');
-await setField('Scale', 'X', 1);
+await setField('Scale', 'X', 100);
 const savedRect = flatten((await savedDocument()).artboards[0].children)[0];
 check('La cadena se guarda en el documento', savedRect.lockAspect === true, JSON.stringify(savedRect.lockAspect));
 await page.screenshot({ path: path.join(OUT, '25-cadena-proporcion-oscuro.png') });
@@ -559,8 +559,8 @@ await page.keyboard.press('Tab');
 const addTlChain = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
 if (await addTlChain.count()) await addTlChain.click();
 const keysB = await keyCount();
-await setField('Scale', 'X', 2);
-check('En Animate, con la cadena, un valor crea las keys de X e Y a la vez', (await keyCount()) >= keysB + 2 && (await settled('Scale', 'Y')) === 2, `keys ${keysB}->${await keyCount()}`);
+await setField('Scale', 'X', 200);
+check('En Animate, con la cadena, un valor crea las keys de X e Y a la vez', (await keyCount()) >= keysB + 2 && (await settled('Scale', 'Y')) === 200, `keys ${keysB}->${await keyCount()}`);
 await page.keyboard.press('Tab');
 // Artboard
 await page.keyboard.press('Escape');
@@ -581,14 +581,14 @@ await page.waitForTimeout(150);
 // Manejador de un solo eje (el del borde derecho) con ratón real.
 await drag({ x: s.x + 60, y: s.y }, { x: s.x + 120, y: s.y });
 const freeScale = [await settled('Scale', 'X'), await settled('Scale', 'Y')];
-check('Manejador lateral sin cadena: solo cambia X', Math.abs(freeScale[0] - 2) < 0.05 && freeScale[1] === 1, `scale=${freeScale}`);
+check('Manejador lateral sin cadena: solo cambia X', Math.abs(freeScale[0] - 200) < 5 && freeScale[1] === 100, `scale=${freeScale}`);
 await page.keyboard.press('Control+KeyZ');
 await chain('Scale').click();
 await drag({ x: s.x + 60, y: s.y }, { x: s.x + 120, y: s.y });
 const lockedScale = [await settled('Scale', 'X'), await settled('Scale', 'Y')];
-check('Manejador lateral con la cadena de Scale: Y sigue a X', Math.abs(lockedScale[0] - 2) < 0.05 && Math.abs(lockedScale[1] - 2) < 0.05, `scale=${lockedScale}`);
+check('Manejador lateral con la cadena de Scale: Y sigue a X', Math.abs(lockedScale[0] - 200) < 5 && Math.abs(lockedScale[1] - 200) < 5, `scale=${lockedScale}`);
 await page.keyboard.press('Control+KeyZ');
-check('Y el arrastre del Stage con la cadena es un solo paso de deshacer', (await settled('Scale', 'X')) === 1 && (await settled('Scale', 'Y')) === 1);
+check('Y el arrastre del Stage con la cadena es un solo paso de deshacer', (await settled('Scale', 'X')) === 100 && (await settled('Scale', 'Y')) === 100);
 // Un valor de 4 cifras con decimal se lee entero con la cadena puesta.
 await chain('Size').click();
 await setField('Size', 'W', 1024.5);

@@ -12,6 +12,8 @@ interface NumberFieldProps {
   value: number;
   onChange: (value: number, transient: boolean) => void;
   prefix?: string;
+  /** Unidad tras el valor (p. ej. «%»); no se arrastra. */
+  suffix?: string;
   decimals?: number;
   step?: number;
   min?: number;
@@ -26,7 +28,7 @@ interface NumberFieldProps {
  * Campo numérico: se escribe y se confirma con Enter o al salir; arrastrar el
  * prefijo en horizontal cambia el valor (un solo paso de deshacer).
  */
-export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, min, max, keyed, title, label }: NumberFieldProps) {
+export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, title, label }: NumberFieldProps) {
   const [text, setText] = useState(format(value, decimals));
   const inputRef = useRef<HTMLInputElement>(null);
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
@@ -78,6 +80,7 @@ export function NumberField({ value, onChange, prefix, decimals = 1, step = 1, m
           }
         }}
       />
+      {suffix && <em className="number-field__suffix">{suffix}</em>}
     </label>
   );
 }
