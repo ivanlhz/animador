@@ -3,6 +3,7 @@ import { exportLottie, exportWarnings } from '../../export/lottie';
 import { exportRiv } from '../../export/riv/serialize';
 import { importSvg } from '../../importers/svgImport';
 import { createDocument } from '../../model/factory';
+import { licenseWarnings } from '../../text/license';
 import { parseProjectWithNotes, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
 import { editorStore } from '../../store/useEditor';
 
@@ -78,7 +79,7 @@ export function useFileActions() {
     const json = exportLottie(artboard, animation);
     const name = safeName(animation ? `${artboard.name}-${animation.name}` : artboard.name);
     download(`${name}.json`, JSON.stringify(json));
-    const warnings = exportWarnings(animation);
+    const warnings = [...exportWarnings(animation), ...licenseWarnings(editorStore.document, [artboard], 'el Lottie')];
     if (warnings.length) editorStore.notify(`Lottie exportado con avisos. ${warnings.join(' ')}`, 'error');
     else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
   }, []);

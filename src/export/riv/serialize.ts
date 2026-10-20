@@ -8,6 +8,7 @@ import { exportViewModels, resolveProperty } from './data';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { syncDocumentFonts } from '../../text/fonts';
+import { licenseWarnings } from '../../text/license';
 import { collectFonts } from './fonts';
 import { addShape, type TransformFields } from './shapes';
 import { addText } from './text';
@@ -86,7 +87,7 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
 export function exportRiv(document: AnimDocument): RivExport {
   // Las fuentes del documento tienen que estar registradas para saber cuál usa cada texto.
   syncDocumentFonts(document.fonts);
-  const warnings: string[] = [];
+  const warnings: string[] = licenseWarnings(document, document.artboards, 'el .riv');
   const data = exportViewModels(document);
   const fonts = collectFonts(document);
   const objects: RivObject[] = [rivObject('Backboard'), ...data.objects, ...fonts.objects];

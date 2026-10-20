@@ -4,6 +4,9 @@ import { Icon } from '../common/icons';
 import { FieldRow, NumberField, Segmented } from './fields';
 import { useTextInspector, WEIGHT_NAMES } from './useTextInspector';
 
+/** Valor de la entrada del desplegable que pide permiso y lista las fuentes del sistema. */
+const SCAN_SYSTEM = '__scan-system-fonts__';
+
 /** Campos de la sección Text: fuente, peso, tamaño, interlineado, espaciado, alineación y ancho. */
 export function TextFields({ nodeId, geometry }: { nodeId: string; geometry: TextGeometry }) {
   const text = useTextInspector(nodeId, geometry);
@@ -11,13 +14,28 @@ export function TextFields({ nodeId, geometry }: { nodeId: string; geometry: Tex
     <>
       <FieldRow label={LABELS.font}>
         <div className="text-font">
-          <select className="select" aria-label="Font" value={geometry.fontFamily} onChange={(event) => text.setStyle({ fontFamily: event.target.value })}>
+          <select
+            className="select"
+            aria-label="Font"
+            value={geometry.fontFamily}
+            onChange={(event) => (event.target.value === SCAN_SYSTEM ? void text.scanSystemFonts() : text.chooseFamily(event.target.value))}
+          >
             {text.missingFamily && <option value={geometry.fontFamily}>{geometry.fontFamily} (no disponible: Inter)</option>}
             {text.families.map((family) => (
               <option key={`${family.family}-${family.embedded}`} value={family.family}>
                 {family.embedded ? `${family.family} (local)` : family.family}
               </option>
             ))}
+            {text.systemFamilies.length > 0 && (
+              <optgroup label="Sistema (OFL)">
+                {text.systemFamilies.map((family) => (
+                  <option key={family.family} value={family.family}>
+                    {family.family}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value={SCAN_SYSTEM}>{text.systemScanning ? `Leyendo fuentes… ${text.systemScanning.done}/${text.systemScanning.total}` : LABELS.scanSystemFonts.text}</option>
           </select>
           <button type="button" className="icon-btn icon-btn--small" title={LABELS.loadFont.hint} aria-label={LABELS.loadFont.text} onClick={text.loadFont}>
             <Icon name="plus" size={15} />
@@ -25,7 +43,7 @@ export function TextFields({ nodeId, geometry }: { nodeId: string; geometry: Tex
         </div>
       </FieldRow>
       <FieldRow label={LABELS.fontWeight}>
-        <select className="select" aria-label="Weight" value={geometry.fontWeight} onChange={(event) => text.setStyle({ fontWeight: Number(event.target.value) })}>
+        <select className="select" aria-label="Weight" value={geometry.fontWeight} onChange={(event) => text.chooseWeight(Number(event.target.value))}>
           {text.weights.map((weight) => (
             <option key={weight} value={weight}>
               {weight} {WEIGHT_NAMES[weight] ?? ''}

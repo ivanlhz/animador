@@ -65,6 +65,7 @@ import {
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
 import { bytesToBase64, fontFamilies, readFontFile, syncDocumentFonts } from '../text/fonts';
+import { fontLicense, nonOflWarning } from '../text/license';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
 
 export type EditorMode = 'design' | 'animate';
@@ -902,7 +903,9 @@ export class EditorStore {
     const size = Math.round(bytes.byteLength / 1024);
     const large = bytes.byteLength > LARGE_FONT_BYTES;
     const warning = large ? '. Pesa más de 1 MB: el autoguardado del navegador puede no caber, guarda con File > Save' : '';
-    this.notify(`Fuente ${info.family} ${info.weight} embebida en el documento (${size} KB)${warning}`, large ? 'error' : 'info');
+    // No se bloquea: se avisa de que sin la OFL su licencia puede no permitir distribuirla.
+    const unlicensed = fontLicense(bytes).ofl ? '' : `. Aviso: ${nonOflWarning(`${info.family} ${info.weight}`, 'un Lottie o un .riv')}`;
+    this.notify(`Fuente ${info.family} ${info.weight} embebida en el documento (${size} KB)${warning}${unlicensed}`, large || unlicensed ? 'error' : 'info');
     return asset.id;
   }
 

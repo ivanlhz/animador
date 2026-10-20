@@ -689,6 +689,20 @@
       ],
       "status": "pending",
       "notes": "Nada de esto se exporta ni se avisa en cada exportación: el editor no puede crearlo, así que no hay documento que lo contenga. Si el modelo lo gana, el exportador necesita su fase propia con escenas en scripts/riv/. Ver docs/rive-flujo.md §5.5 a §5.8."
+    },
+    {
+      "id": "F55",
+      "name": "Fuentes del sistema, solo OFL, y aviso de licencia",
+      "acceptance": [
+        "El desplegable Font del texto tiene la entrada \"Buscar fuentes OFL del sistema…\": pide permiso con window.queryLocalFonts() y lista, agrupadas por familia, solo las fuentes cuya tabla name (nameID 13 y 14) declara la SIL Open Font License",
+        "Elegir una familia del sistema la embebe en el documento con addFontAsset y la aplica al texto; el peso que solo tiene el sistema aparece en Weight y se embebe al elegirlo",
+        "Rápido con cientos de fuentes: de cada archivo se lee solo el directorio de tablas, name y OS/2, con 8 lecturas a la vez y cediendo el hilo entre tandas; el resultado se cachea por postScriptName durante la sesión",
+        "Sin la API o con el permiso denegado, un mensaje claro remite a Assets > Load font…",
+        "Cargar a mano una fuente que no declara la OFL, y exportar Lottie o .riv con una fuente embebida no OFL que usa un texto, muestra un aviso (puede que su licencia no permita distribuirla); no se bloquea nada"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 562 pasan (537 antes; 25 nuevos en license.test.ts, systemFonts.test.ts y TextFields.test.tsx: las 7 fuentes OFL del repositorio, una tabla name sintética no OFL, fuentes reales con la tabla name cambiada, lecturas parciales, caché, agrupación, API ausente y permiso denegado, y el desplegable de punta a punta); pnpm build sin errores; pnpm check:riv 1478 OK; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284",
+      "notes": "queryLocalFonts pide un permiso real y no se puede ejercitar en un navegador sin interfaz: las pruebas la simulan con un mock que devuelve FontData construidos con las fuentes del repositorio; no se ha probado con permiso real en un Chrome con interfaz. Las colecciones .ttc y los .woff locales se descartan (no se pueden embeber tal cual). Las fuentes del repositorio (Fontsource) declaran la OFL solo en la URL del nameID 14. El aviso al exportar solo cuenta las fuentes embebidas que usa algún texto de lo exportado."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
