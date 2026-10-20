@@ -18,8 +18,8 @@ type Interaction = ReturnType<typeof useGraphInteraction>;
 /** Lienzo del Graph: estados, flechas, asas y menú del clic derecho. La interacción la lleva useGraphInteraction (la comparte con la barra). */
 export function StateMachineGraph({ layer, interaction }: { layer: StateMachineLayer; interaction: Interaction }) {
   const artboard = useActiveArtboard();
-  const selection = useEditor((s) => s.graphSelection);
   const selectedStates = useEditor((s) => s.graphStates);
+  const selectedTransitions = useEditor((s) => s.graphTransitions);
   const live = useEditor((s) => s.smPlayback?.snapshot.layers.find((l) => l.layerId === layer.id) ?? null);
   const { canvasRef, menuRef, connect, marquee, handle, menu, menuPlacement, addStateFromMenu, onNodePointerDown, onHandlePointerDown, canvasHandlers } = interaction;
   const states = new Map(layer.states.map((s) => [s.id, s]));
@@ -48,13 +48,14 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
             const to = states.get(edge.toId);
             if (!from || !to) return null;
             const { start, end, mid, angle } = edgeGeometry(from.position, to.position, edge.bidirectional);
-            const selected = selection?.kind === 'transition' && edge.transitionIds.includes(selection.id);
+            const selected = edge.transitionIds.some((id) => selectedTransitions.includes(id));
             const active = live?.transitionId ? edge.transitionIds.includes(live.transitionId) : false;
             const variant = active ? '--active' : selected ? '--selected' : '';
             const d = `M${start[0]} ${start[1]}L${end[0]} ${end[1]}`;
             const select = (event: ReactPointerEvent) => {
               event.stopPropagation();
-              editorStore.selectGraph({ kind: 'transition', id: edge.transitionIds[0] });
+              if (event.shiftKey) editorStore.toggleGraphTransition(edge.transitionIds[0]);
+              else editorStore.selectGraph({ kind: 'transition', id: edge.transitionIds[0] });
             };
             const count = edge.transitionIds.length;
             return (
@@ -80,7 +81,7 @@ export function StateMachineGraph({ layer, interaction }: { layer: StateMachineL
         </svg>
 
         {layer.states.map((state) => {
-          const selected = selection?.kind === 'state' && selectedStates.includes(state.id);
+          const selected = selectedStates.includes(state.id);
           const active = live?.stateId === state.id;
           const leaving = live?.fromStateId === state.id;
           const dropTarget = connect?.targetId === state.id ? (connect.valid ? 'sm-node--drop-target' : 'sm-node--drop-invalid') : '';

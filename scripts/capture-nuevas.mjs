@@ -131,7 +131,7 @@ const scenes = {
     await page.mouse.up();
     const selected = await page.locator('.sm-node--selected').count();
     check('El rectángulo selecciona todos los estados que toca', selected === boxes.length, `${selected}/${boxes.length}`);
-    check('El Inspector resume los estados seleccionados', (await page.locator('.inspector', { hasText: `${boxes.length} estados seleccionados` }).count()) === 1);
+    check('El Inspector resume la selección (ahora el rectángulo también coge las transiciones)', (await page.locator('.inspector', { hasText: `${boxes.length} estados, ` }).count()) === 1);
     // Mover juntos: arrastrar uno mueve todos los seleccionados
     const before = await page.locator('.sm-node').evaluateAll((els) => els.map((el) => [el.getBoundingClientRect().x, el.getBoundingClientRect().y]));
     const first = boxes.find((b) => b.id && b.r.y > 0);
@@ -425,6 +425,57 @@ const scenes = {
     await drag(ring3(-135), ring3(-45));
     const after = await page.locator('.keyframe:not(.keyframe--summary)').count();
     check('En Animate el anillo crea una key de rotación', after === before + 1, `${before} -> ${after}`);
+  },
+  async smTransiciones() {
+    await openExample();
+    await page.getByRole('button', { name: 'Animate', exact: true }).click();
+    await page.locator('.list-row[data-kind="stateMachine"]').first().click();
+    await page.waitForSelector('.sm-node');
+    const selectedEdges = () => page.locator('.sm-edge--selected').count();
+    const nodeCount = await page.locator('.sm-node').count();
+    const edgeCount = await page.locator('.sm-edge').count();
+    const transitionCount = await page.locator('.sm-edge__indicator').evaluateAll((els) => els.length);
+    check('El Graph tiene transiciones', edgeCount >= 3, `${edgeCount} flechas`);
+    // 1. Un rectángulo que solo roza el círculo de una flecha (empieza en un hueco vacío)
+    const ind = await page.locator('.sm-edge__indicator').first().boundingBox();
+    const mid = { x: ind.x + ind.width / 2, y: ind.y + ind.height / 2 };
+    await drag({ x: mid.x - 6, y: mid.y - 34 }, { x: mid.x + 2, y: mid.y - 2 });
+    check('El rectángulo que toca el círculo de una transición la selecciona (y ningún estado)', (await selectedEdges()) >= 1 && (await page.locator('.sm-node--selected').count()) === 0, `${await selectedEdges()} flechas, ${await page.locator('.sm-node--selected').count()} estados`);
+    check('El Inspector es el de la transición', (await page.locator('.inspector', { hasText: /Borrar la transici/ }).count()) === 1);
+    // 2. Shift + rectángulo sobre el mismo círculo la quita
+    await drag({ x: mid.x - 6, y: mid.y - 34 }, { x: mid.x + 2, y: mid.y - 2 }, { shift: true });
+    check('Shift + rectángulo sobre la misma transición la quita', (await selectedEdges()) === 0);
+    // 3. Todo el Graph: estados y transiciones mezclados
+    const boxes = await page.locator('.sm-node').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const graph = await page.locator('.sm-graph').boundingBox();
+    const minX = Math.min(...boxes.map((b) => b.x));
+    const minY = Math.min(...boxes.map((b) => b.y));
+    const maxX = Math.max(...boxes.map((b) => b.x + b.width));
+    const maxY = Math.max(...boxes.map((b) => b.y + b.height));
+    await drag({ x: Math.max(graph.x + 4, minX - 50), y: Math.max(graph.y + 4, minY - 50) }, { x: maxX + 30, y: maxY + 30 }, { hold: true });
+    await shot('47-marquee-estados-y-transiciones-en-curso.png');
+    await page.mouse.up();
+    check('Un rectángulo grande selecciona todos los estados y todas las transiciones', (await page.locator('.sm-node--selected').count()) === nodeCount && (await selectedEdges()) === edgeCount, `${await page.locator('.sm-node--selected').count()}/${nodeCount} estados, ${await selectedEdges()}/${edgeCount} flechas`);
+    const summary = await page.locator('.inspector').textContent();
+    check('El Inspector resume «N estados, M transiciones»', new RegExp(`${nodeCount} estados, ${transitionCount} transiciones`).test(summary), summary.slice(0, 120));
+    await shot('48-seleccion-mixta-inspector.png');
+    // 4. Mover el grupo: las flechas siguen a sus estados
+    const before = await page.locator('.sm-edge__indicator').first().boundingBox();
+    const first = boxes[0];
+    await drag({ x: first.x + first.width / 2, y: first.y + first.height / 2 }, { x: first.x + first.width / 2 + 30, y: first.y + first.height / 2 + 20 });
+    const after = await page.locator('.sm-edge__indicator').first().boundingBox();
+    check('Al mover el grupo las transiciones siguen a sus estados', Math.abs(after.x - before.x - 30) < 2 && Math.abs(after.y - before.y - 20) < 2, `${before.x},${before.y} -> ${after.x},${after.y}`);
+    await page.keyboard.press('Control+KeyZ');
+    await page.waitForTimeout(150);
+    // 5. Supr: se borra todo menos Entry, Any State y Exit
+    await page.keyboard.press('Delete');
+    await page.waitForTimeout(200);
+    const left = await page.locator('.sm-node').evaluateAll((els) => els.map((el) => el.getAttribute('data-state-kind')));
+    check('Supr borra lo seleccionado y deja Entry, Any State y Exit', left.length === 3 && ['entry', 'anyState', 'exit'].every((k) => left.includes(k)) && (await page.locator('.sm-edge').count()) === 0, left.join(','));
+    await shot('49-tras-borrar-seleccion-mixta.png');
+    await page.keyboard.press('Control+KeyZ');
+    await page.waitForTimeout(200);
+    check('Un solo Ctrl+Z devuelve estados y transiciones', (await page.locator('.sm-node').count()) === nodeCount && (await page.locator('.sm-edge').count()) === edgeCount);
   },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();

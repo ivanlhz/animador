@@ -411,3 +411,89 @@ describe('selección múltiple de estados en el Graph', () => {
     expect(store.layer!.states.map((s) => s.id)).toEqual(expect.arrayContaining(ids));
   });
 });
+
+describe('selección mezclada de estados y transiciones en el Graph', () => {
+  function graph() {
+    const { store } = setup();
+    addEmptyMachine(store);
+    const [a, b, c] = [[100, 100], [400, 100], [700, 100]].map(([x, y]) => store.addState(null, [x, y]));
+    const t1 = store.connectStates(a, b)!;
+    const t2 = store.connectStates(b, c)!;
+    const entry = store.layer!.states.find((s) => s.kind === 'entry')!.id;
+    return { store, a, b, c, t1, t2, entry };
+  }
+
+  it('selectGraphItems guarda estados y transiciones; la principal es el último estado o, sin estados, la última transición', () => {
+    const { store, a, b, t1, t2 } = graph();
+    store.selectGraphItems([a, b], [t1, t2]);
+    expect(store.getState()).toMatchObject({ graphStates: [a, b], graphTransitions: [t1, t2], graphSelection: { kind: 'state', id: b } });
+    store.selectGraphItems([], [t1, t2]);
+    expect(store.getState().graphSelection).toEqual({ kind: 'transition', id: t2 });
+    store.selectGraph({ kind: 'transition', id: t1 });
+    expect(store.getState()).toMatchObject({ graphStates: [], graphTransitions: [t1] });
+  });
+
+  it('Shift: toggleGraphTransition y toggleGraphState suman y quitan sin tocar al otro conjunto', () => {
+    const { store, a, b, t1, t2 } = graph();
+    store.selectGraphItems([a], [t1]);
+    store.toggleGraphTransition(t2);
+    expect(store.getState().graphTransitions).toEqual([t1, t2]);
+    store.toggleGraphTransition(t1);
+    store.toggleGraphState(b);
+    expect(store.getState()).toMatchObject({ graphStates: [a, b], graphTransitions: [t2] });
+  });
+
+  it('Supr borra lo seleccionado de golpe, deja Entry y un deshacer lo devuelve todo', () => {
+    const { store, a, b, c, t1, t2, entry } = graph();
+    const before = { states: store.layer!.states.length, transitions: store.layer!.transitions.length };
+    store.selectGraphItems([entry, a], [t2]);
+    press(store, { code: 'Delete' });
+    const ids = store.layer!.states.map((s) => s.id);
+    expect(ids).toContain(entry);
+    expect(ids).not.toContain(a);
+    expect(ids).toEqual(expect.arrayContaining([b, c]));
+    // a se lleva t1 (era su salida) y t2 se borró por estar seleccionada
+    expect(store.layer!.transitions.map((t) => t.id)).not.toEqual(expect.arrayContaining([t1]));
+    expect(store.layer!.transitions.some((t) => t.id === t2)).toBe(false);
+    expect(store.getState()).toMatchObject({ graphStates: [], graphTransitions: [], graphSelection: null });
+    store.undo();
+    expect(store.layer!.states).toHaveLength(before.states);
+    expect(store.layer!.transitions).toHaveLength(before.transitions);
+  });
+
+  it('solo transiciones: se borran todas en una entrada de deshacer', () => {
+    const { store, t1, t2 } = graph();
+    store.selectGraphItems([], [t1, t2]);
+    press(store, { code: 'Backspace' });
+    expect(store.layer!.transitions.some((t) => t.id === t1 || t.id === t2)).toBe(false);
+    store.undo();
+    expect(store.layer!.transitions.map((t) => t.id)).toEqual(expect.arrayContaining([t1, t2]));
+  });
+
+  it('solo Entry, Any State y Exit: no se borra nada y se avisa', () => {
+    const { store } = graph();
+    const fixed = store.layer!.states.filter((s) => s.kind !== 'animation').map((s) => s.id);
+    const count = store.layer!.states.length;
+    store.selectGraphItems(fixed, []);
+    store.deleteGraphSelection();
+    expect(store.layer!.states).toHaveLength(count);
+    expect(store.getState().notice?.text).toMatch(/no se borran/);
+  });
+
+  it('al mover un grupo de estados las transiciones siguen a sus estados (no cambian de extremos)', () => {
+    const { store, a, b, t1 } = graph();
+    store.selectGraphItems([a, b], [t1]);
+    store.moveStates([{ id: a, position: [150, 160] }, { id: b, position: [450, 160] }]);
+    const t = store.layer!.transitions.find((x) => x.id === t1)!;
+    expect([t.fromId, t.toId]).toEqual([a, b]);
+    expect(store.layer!.states.find((s) => s.id === a)!.position).toEqual([150, 160]);
+  });
+
+  it('updateTransitions cambia la duración de varias con un solo deshacer', () => {
+    const { store, t1, t2 } = graph();
+    store.updateTransitions([t1, t2], { duration: { value: 300, unit: 'ms' } });
+    expect(store.layer!.transitions.filter((t) => [t1, t2].includes(t.id)).map((t) => t.duration.value)).toEqual([300, 300]);
+    store.undo();
+    expect(store.layer!.transitions.filter((t) => [t1, t2].includes(t.id)).map((t) => t.duration.value)).not.toContain(300);
+  });
+});

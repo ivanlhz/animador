@@ -1,5 +1,6 @@
 // Geometría del State Machine Graph: cajas de los estados y flechas entre ellas.
-import type { Vec2 } from '../../model/types';
+import { graphEdges } from '../../model/stateMachine';
+import type { StateMachineLayer, Vec2 } from '../../model/types';
 
 export const NODE_WIDTH = 136;
 export const NODE_HEIGHT = 40;
@@ -142,6 +143,26 @@ export function statesInRect(states: PlacedState[], a: Vec2, b: Vec2): string[] 
   const [minX, maxX] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
   const [minY, maxY] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
   return states.filter(({ position: [x, y] }) => x <= maxX && x + NODE_WIDTH >= minX && y <= maxY && y + NODE_HEIGHT >= minY).map((s) => s.id);
+}
+
+/**
+ * Transiciones cuyo indicador (el círculo del centro de la flecha, que es también su asa de clic) toca el
+ * rectángulo, aunque solo lo roce. Una flecha con varias transiciones entre los mismos estados tiene un solo
+ * círculo y las selecciona todas.
+ */
+export function transitionsInRect(layer: StateMachineLayer, a: Vec2, b: Vec2): string[] {
+  const [minX, maxX] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+  const [minY, maxY] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  const positions = new Map(layer.states.map((s) => [s.id, s.position]));
+  return graphEdges(layer).flatMap((edge) => {
+    const from = positions.get(edge.fromId);
+    const to = positions.get(edge.toId);
+    if (!from || !to) return [];
+    const [mx, my] = edgeGeometry(from, to, edge.bidirectional).mid;
+    const nearestX = Math.min(Math.max(mx, minX), maxX);
+    const nearestY = Math.min(Math.max(my, minY), maxY);
+    return Math.hypot(mx - nearestX, my - nearestY) <= EDGE_INDICATOR_RADIUS ? edge.transitionIds : [];
+  });
 }
 
 /** Estados que arrastra un gesto: solo los que quedan seleccionados (un Shift+clic que quita el estado pulsado no lo mueve). */

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Mous
 import { canConnect } from '../../model/stateMachine';
 import type { StateMachineLayer, Vec2 } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates, type HandleSpot, type MenuPlacement } from './graphGeometry';
+import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates, transitionsInRect, type HandleSpot, type MenuPlacement } from './graphGeometry';
 
 /** Tipo MIME con el que la lista de Animations arrastra una animación al Graph. */
 export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
@@ -10,7 +10,7 @@ export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
 type Drag =
   | { kind: 'move'; start: Vec2; items: { id: string; origin: Vec2 }[]; moved: boolean }
   | { kind: 'connect'; fromId: string; from: Vec2; moved: boolean }
-  | { kind: 'marquee'; start: Vec2; additive: boolean; base: string[]; moved: boolean };
+  | { kind: 'marquee'; start: Vec2; additive: boolean; base: string[]; baseTransitions: string[]; moved: boolean };
 
 /** Flecha provisional mientras se arrastra desde un asa. */
 export interface ConnectDraft {
@@ -106,7 +106,7 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     const state = layer.states.find((s) => s.id === stateId);
     if (!state) return;
     const { graphStates, graphSelection } = editorStore.getState();
-    const selected = graphSelection?.kind === 'state' ? graphStates : [];
+    const selected = graphSelection?.kind === 'state' || graphSelection?.kind === 'transition' ? graphStates : [];
     // Shift suma o quita el estado; pulsar uno que ya forma parte de varios los arrastra a todos.
     if (event.shiftKey) editorStore.toggleGraphState(stateId);
     else if (!selected.includes(stateId)) editorStore.selectGraph({ kind: 'state', id: stateId });
@@ -141,7 +141,10 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
       current.moved = true;
       setMarquee({ from: current.start, to: point });
       const hits = layer ? statesInRect(layer.states, current.start, point) : [];
-      editorStore.selectGraphStates(current.additive ? [...current.base.filter((id) => !hits.includes(id)), ...hits.filter((id) => !current.base.includes(id))] : hits);
+      const transitionHits = layer ? transitionsInRect(layer, current.start, point) : [];
+      // Shift alterna estados y transiciones: lo que ya estaba y el rectángulo vuelve a tocar se quita; lo demás se suma.
+      const combine = (base: string[], found: string[]) => (current.additive ? [...base.filter((id) => !found.includes(id)), ...found.filter((id) => !base.includes(id))] : found);
+      editorStore.selectGraphItems(combine(current.base, hits), combine(current.baseTransitions, transitionHits));
       return;
     }
     const dx = event.clientX - current.start[0];
@@ -185,8 +188,16 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     }
     // Hueco vacío: empieza un rectángulo de selección; un clic sin arrastrar deselecciona al soltar.
     canvasRef.current?.setPointerCapture(event.pointerId);
-    const { graphStates, graphSelection } = editorStore.getState();
-    drag.current = { kind: 'marquee', start: toCanvas(event.clientX, event.clientY), additive: event.shiftKey, base: graphSelection?.kind === 'state' ? graphStates : [], moved: false };
+    const { graphStates, graphTransitions, graphSelection } = editorStore.getState();
+    const keeps = graphSelection?.kind === 'state' || graphSelection?.kind === 'transition';
+    drag.current = {
+      kind: 'marquee',
+      start: toCanvas(event.clientX, event.clientY),
+      additive: event.shiftKey,
+      base: keeps ? graphStates : [],
+      baseTransitions: keeps ? graphTransitions : [],
+      moved: false,
+    };
   };
 
   const onContextMenu = (event: ReactMouseEvent<HTMLElement>) => {

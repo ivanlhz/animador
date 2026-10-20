@@ -564,6 +564,19 @@
       "evidence": "src/features/stage/translateGizmo.test.ts (anillo: franja, ángulos, solo si se pide, prioridades) ; pnpm test: 469 pasan; pnpm build sin errores; check:ui (195 OK, con la comprobación de giro pasada al anillo), check:sm (46 OK, dos runs), check:tutorial (55 OK) con código 0; node scripts/capture-nuevas.mjs rotacion en Chrome real: anillo naranja presente, cursor url(svg), +90 grados, un Ctrl+Z, Shift a 30, la flecha gana en su punta, modo origen sin anillo y con flechas violetas, key de rotation en Animate: evidence/45-rotacion-anillo.png (tras girar 90 grados) y evidence/46-modo-origen-violeta.png (tras mover el origen). Prioridades y colores en docs/rive-flujo.md"
     },
     {
+      "id": "F46",
+      "name": "El marquee de la State Machine también selecciona transiciones",
+      "acceptance": [
+        "El rectángulo del Graph coge, además de los estados, las transiciones cuyo círculo (indicador del centro de la flecha, su asa de clic) queda dentro o lo roza; una flecha con varias transiciones entre los mismos estados las coge todas",
+        "Shift alterna estados y transiciones (también Shift+clic en un círculo); la selección puede mezclar ambos",
+        "Inspector: varias transiciones muestran duración, interpolación y Allow Exit con «Mixto» donde difieren y un solo deshacer; mezcla de estados y transiciones: «N estados, M transiciones»; solo estados: lo de siempre",
+        "Supr borra todo lo seleccionado en una sola entrada de deshacer sin tocar Entry, Any State ni Exit (si solo hay de esos, avisa); al mover un grupo las transiciones siguen a sus estados",
+        "El marquee del Stage no cambia: sigue al nivel de la selección actual (decisión de Iván, anotada en docs/rive-flujo.md)"
+      ],
+      "status": "done",
+      "evidence": "src/features/stateMachine/graphGeometry.test.ts (transitionsInRect: dentro, roce, todas las de una flecha, fuera) y src/store/stateMachineStore.test.ts (7: selectGraphItems, Shift, Supr con un deshacer y Entry intacto, solo transiciones, solo fijos con aviso, mover grupo, updateTransitions); pnpm test: 479 pasan; pnpm build sin errores; check:ui 195 OK, check:sm 46 OK en tres runs seguidos y check:tutorial 55 OK, todos con código 0; node scripts/capture-nuevas.mjs smTransiciones en Chrome real (rozar un círculo selecciona la transición y ningún estado, Shift la quita, el rectángulo grande coge 5/5 estados y 3/3 flechas con el resumen «5 estados, 3 transiciones», mover el grupo desplaza los círculos, Supr deja solo Entry/Any State/Exit y un Ctrl+Z lo devuelve): evidence/47-marquee-estados-y-transiciones-en-curso.png, evidence/48-seleccion-mixta-inspector.png, evidence/49-tras-borrar-seleccion-mixta.png"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Vec2 } from '../../model/types';
-import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates } from './graphGeometry';
+import type { StateMachineLayer, Vec2 } from '../../model/types';
+import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates, transitionsInRect } from './graphGeometry';
 
 describe('edgeGeometry', () => {
   it('une los bordes de las cajas, no los centros', () => {
@@ -127,6 +127,35 @@ describe('stateAtPoint', () => {
     expect(stateAtPoint(states, [60, 20])).toBe('b');
     expect(stateAtPoint(states, [10, 10])).toBe('a');
     expect(stateAtPoint(states, [500, 500])).toBeNull();
+  });
+});
+
+describe('transitionsInRect', () => {
+  const transition = (id: string, fromId: string, toId: string) => ({ id, fromId, toId, conditions: [], duration: { value: 0, unit: 'ms' as const }, interpolation: { type: 'linear' as const } });
+  const layer = {
+    id: 'l',
+    name: 'Layer',
+    states: [
+      { id: 'a', kind: 'animation', name: 'A', animationId: null, speed: 1, position: [100, 100] as Vec2 },
+      { id: 'b', kind: 'animation', name: 'B', animationId: null, speed: 1, position: [500, 100] as Vec2 },
+      { id: 'c', kind: 'animation', name: 'C', animationId: null, speed: 1, position: [500, 400] as Vec2 },
+    ],
+    transitions: [transition('t1', 'a', 'b'), transition('t2', 'a', 'b'), transition('t3', 'b', 'c')],
+  } as unknown as StateMachineLayer;
+  // t1 y t2 comparten círculo en el centro de a -> b: (100 + 68 + 500 + 68) / 2 = 368, y = 120
+  const midAB: Vec2 = [368, 120];
+
+  it('coge las transiciones cuyo círculo cae dentro del rectángulo (todas las de una flecha a la vez)', () => {
+    expect(transitionsInRect(layer, [midAB[0] - 30, midAB[1] - 30], [midAB[0] + 30, midAB[1] + 30])).toEqual(['t1', 't2']);
+  });
+
+  it('también cuando solo lo roza, en cualquier sentido del arrastre', () => {
+    expect(transitionsInRect(layer, [midAB[0] + 6, midAB[1] + 300], [midAB[0] + 90, midAB[1] + 4])).toEqual(['t1', 't2']);
+  });
+
+  it('no coge las que quedan fuera ni las que solo tienen sus estados dentro', () => {
+    expect(transitionsInRect(layer, [90, 90], [250, 160])).toEqual([]);
+    expect(transitionsInRect(layer, [0, 0], [2000, 2000])).toEqual(['t1', 't2', 't3']);
   });
 });
 

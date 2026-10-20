@@ -375,18 +375,119 @@ function MultiStateInspector({ layer, stateIds }: { layer: StateMachineLayer; st
   );
 }
 
+/** Varias transiciones: lo común (duración, interpolación, Allow Exit). Las condiciones y el exit time se editan de una en una. */
+function MultiTransitionInspector({ layer, transitionIds }: { layer: StateMachineLayer; transitionIds: string[] }) {
+  const transitions = layer.transitions.filter((t) => transitionIds.includes(t.id));
+  if (transitions.length === 0) return null;
+  const duration = commonValue(transitions.map((t) => t.duration.value));
+  const unit = commonValue(transitions.map((t) => t.duration.unit));
+  const interpolation = commonValue(transitions.map((t) => EASING_PRESETS.find((p) => JSON.stringify(p.interpolation) === JSON.stringify(t.interpolation))?.id ?? 'custom'));
+  const allowExit = commonValue(transitions.map((t) => t.allowExitDuringTransition === true));
+  const update = (patch: Parameters<typeof editorStore.updateTransition>[1]) => editorStore.updateTransitions(transitionIds, patch);
+  return (
+    <>
+      <Section title="Transitions" hint="Solo se muestra lo común a todas las transiciones seleccionadas">
+        <p style={{ margin: 0, fontSize: 15 }}>{transitions.length} transiciones seleccionadas</p>
+        <p className="eyebrow" style={{ marginTop: 8 }}>Las condiciones y el exit time se editan de una en una</p>
+      </Section>
+      <Section title="Timing">
+        <FieldRow label={LABELS.transitionDuration}>
+          <div className="sm-amount">
+            <NumberField
+              value={duration.value}
+              mixed={duration.mixed}
+              decimals={0}
+              min={0}
+              title="Duration"
+              label="Duration"
+              onChange={(value, transient) => !transient && update({ duration: { value: Math.max(0, Math.round(value)), unit: unit.mixed ? 'ms' : unit.value } })}
+            />
+            <Segmented<TimeAmount['unit'] | 'mixed'>
+              value={unit.mixed ? 'mixed' : unit.value}
+              options={[
+                { id: 'ms', label: 'ms', hint: 'Milisegundos' },
+                { id: 'percent', label: '%', hint: 'Porcentaje de la animación del estado origen' },
+              ]}
+              onChange={(next) => next !== 'mixed' && update({ duration: { value: duration.value, unit: next } })}
+            />
+          </div>
+        </FieldRow>
+        <FieldRow label={LABELS.transitionInterpolation}>
+          <select
+            className="select"
+            aria-label="Interpolation"
+            value={interpolation.mixed ? 'mixed' : interpolation.value}
+            onChange={(event) => {
+              const preset = EASING_PRESETS.find((p) => p.id === event.target.value);
+              if (preset) update({ interpolation: preset.interpolation });
+            }}
+          >
+            {interpolation.mixed && <option value="mixed">Mixto</option>}
+            {!interpolation.mixed && interpolation.value === 'custom' && <option value="custom">Cubic (personalizada)</option>}
+            {EASING_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </FieldRow>
+        <label className="checkbox" title={LABELS.allowExit.hint}>
+          <input
+            type="checkbox"
+            aria-label="Allow Exit During Transition"
+            ref={(input) => {
+              if (input) input.indeterminate = allowExit.mixed;
+            }}
+            checked={allowExit.value && !allowExit.mixed}
+            onChange={(event) => update({ allowExitDuringTransition: event.target.checked || undefined })}
+          />
+          {LABELS.allowExit.text}
+        </label>
+      </Section>
+      <Section title="Delete">
+        <button className="btn" onClick={() => editorStore.deleteGraphSelection()}>
+          Borrar las transiciones (Supr)
+        </button>
+      </Section>
+    </>
+  );
+}
+
+/** Estados y transiciones mezclados: solo el resumen y borrar. */
+function MixedGraphInspector({ states, transitions }: { states: number; transitions: number }) {
+  return (
+    <>
+      <Section title="Selección" hint="Estados y transiciones a la vez">
+        <p style={{ margin: 0, fontSize: 15 }}>
+          {states} {states === 1 ? 'estado' : 'estados'}, {transitions} {transitions === 1 ? 'transición' : 'transiciones'}
+        </p>
+        <p className="eyebrow" style={{ marginTop: 8 }}>Selecciona solo estados o solo transiciones para editar lo común. Entry, Any State y Exit no se borran</p>
+      </Section>
+      <Section title="Delete">
+        <button className="btn" onClick={() => editorStore.deleteGraphSelection()}>
+          Borrar la selección (Supr)
+        </button>
+      </Section>
+    </>
+  );
+}
+
 /** Opciones del estado, la transición o el listener seleccionados en el Graph. */
 export function StateMachineInspector() {
   const machine = useActiveStateMachine();
   const layer = useActiveLayer();
   const selection = useEditor((s) => s.graphSelection);
   const selectedStates = useEditor((s) => s.graphStates);
+  const selectedTransitions = useEditor((s) => s.graphTransitions);
   if (!machine || !layer || !selection) return null;
+  const several = selection.kind !== 'listener' && selectedStates.length + selectedTransitions.length > 1;
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
-      {selection.kind === 'state' && selectedStates.length > 1 && <MultiStateInspector layer={layer} stateIds={selectedStates} />}
-      {selection.kind === 'state' && selectedStates.length <= 1 && <StateInspector layer={layer} stateId={selection.id} />}
-      {selection.kind === 'transition' && <TransitionInspector machine={machine} layer={layer} transitionId={selection.id} />}
+      {several && selectedTransitions.length === 0 && <MultiStateInspector layer={layer} stateIds={selectedStates} />}
+      {several && selectedStates.length === 0 && <MultiTransitionInspector layer={layer} transitionIds={selectedTransitions} />}
+      {several && selectedStates.length > 0 && selectedTransitions.length > 0 && <MixedGraphInspector states={selectedStates.length} transitions={selectedTransitions.length} />}
+      {!several && selection.kind === 'state' && <StateInspector layer={layer} stateId={selection.id} />}
+      {!several && selection.kind === 'transition' && <TransitionInspector machine={machine} layer={layer} transitionId={selection.id} />}
       {selection.kind === 'listener' && <ListenerInspector machine={machine} listenerId={selection.id} />}
     </aside>
   );
