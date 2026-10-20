@@ -121,6 +121,8 @@ export interface EditorState {
   selection: string[];
   /** Última fila de Hierarchy pulsada: origen del rango con Shift+clic. */
   selectionAnchor: string | null;
+  /** El artboard está seleccionado (fila de Hierarchy, su nombre en el Stage, arrastrar su borde o Esc desde el primer nivel): enseña sus asas y su fila resaltada. Sin selección no lo está. */
+  artboardSelected: boolean;
   mode: EditorMode;
   tool: ToolId;
   activeAnimationId: string | null;
@@ -192,6 +194,7 @@ export class EditorStore {
       activeArtboardId: artboard.id,
       selection: [],
       selectionAnchor: null,
+      artboardSelected: false,
       mode: 'design',
       tool: 'select',
       activeAnimationId: artboard.animations[0]?.id ?? null,
@@ -409,12 +412,17 @@ export class EditorStore {
   }
 
   select(ids: string[]): void {
-    this.set({ selection: ids, selectionAnchor: ids[ids.length - 1] ?? null });
+    this.set({ selection: ids, selectionAnchor: ids[ids.length - 1] ?? null, artboardSelected: false });
+  }
+
+  /** Selecciona el artboard activo (y ninguna capa). */
+  selectArtboard(): void {
+    this.set({ selection: [], selectionAnchor: null, artboardSelected: true });
   }
 
   toggleSelection(id: string): void {
     const selection = this.state.selection.includes(id) ? this.state.selection.filter((s) => s !== id) : [...this.state.selection, id];
-    this.set({ selection, selectionAnchor: id });
+    this.set({ selection, selectionAnchor: id, artboardSelected: false });
   }
 
   /**
@@ -429,7 +437,7 @@ export class EditorStore {
     const range = mode === 'range' && anchor ? rangeBetween(visibleIds, anchor, id) : null;
     if (!range) return this.select([id]);
     const selection = add ? [...this.state.selection, ...range.filter((r) => !this.state.selection.includes(r))] : range;
-    this.set({ selection });
+    this.set({ selection, artboardSelected: false });
   }
 
   /** Esc: selecciona el padre de la selección actual. */
@@ -437,7 +445,8 @@ export class EditorStore {
     const id = this.state.selection[this.state.selection.length - 1];
     if (!id) return;
     const parent = locateNode(this.artboard, id)?.parent;
-    this.set({ selection: parent ? [parent.id] : [] });
+    if (parent) this.select([parent.id]);
+    else this.selectArtboard();
   }
 
   setActiveArtboard(artboardId: string): void {
@@ -447,6 +456,7 @@ export class EditorStore {
     this.set({
       activeArtboardId: artboardId,
       selection: [],
+      artboardSelected: false,
       activeAnimationId: artboard.animations[0]?.id ?? null,
       playheadFrame: 0,
       playing: false,

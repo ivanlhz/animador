@@ -97,3 +97,9 @@ export function resizeBox(handle: ArtboardHandle, start: Box, point: Vec2, keepR
   }
   return result;
 }
+
+/** Nombre del artboard dibujado encima del Stage (drawOverlay: 12px, línea base a 10 px del borde superior). Ancho aproximado por carácter. */
+export function hitArtboardLabel(artboard: Pick<Artboard, 'name' | 'width' | 'height'>, viewport: Viewport, screen: Vec2): boolean {
+  const width = `${artboard.name}  ${artboard.width}×${artboard.height}`.length * 7;
+  return screen[0] >= viewport.panX && screen[0] <= viewport.panX + width && screen[1] >= viewport.panY - 24 && screen[1] <= viewport.panY - 4;
+}

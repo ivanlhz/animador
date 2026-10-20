@@ -585,6 +585,17 @@
       ],
       "status": "done",
       "evidence": "README.md"
+    },
+    {
+      "id": "F47",
+      "name": "El artboard solo está seleccionado cuando se pide",
+      "acceptance": [
+        "Sin selección el artboard NO aparece seleccionado: ni fila resaltada en Hierarchy ni sus 8 asas en el Stage",
+        "Se selecciona con clic en su fila de Hierarchy, clic en su nombre encima del Stage, al arrastrar su borde o con Esc desde una capa de primer nivel; seleccionar una capa o hacer clic en un hueco lo deselecciona",
+        "La franja del borde sigue redimensionando aunque no esté seleccionado; con nada seleccionado el Inspector sigue mostrando las propiedades del artboard y del archivo"
+      ],
+      "status": "done",
+      "evidence": "src/store/artboardSelection.test.ts (4); pnpm test: 483 pasan; pnpm build sin errores; check:ui (195), check:sm (46), check:tutorial (55) y capture-nuevas artboard con código 0 contra un dev server propio"
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

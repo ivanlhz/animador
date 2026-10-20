@@ -51,6 +51,7 @@ export function HierarchyPanel() {
   const document = useEditor((s) => s.history.present);
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.selection);
+  const artboardSelected = useEditor((s) => s.artboardSelected);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const lockedIds = lockedNodeIds(artboard);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -157,10 +158,10 @@ export function HierarchyPanel() {
         {document.artboards.map((board) => (
           <li key={board.id}>
             <div
-              className={`tree__row tree__row--artboard ${board.id === artboard.id && selection.length === 0 ? 'tree__row--selected' : ''}`}
+              className={`tree__row tree__row--artboard ${board.id === artboard.id && artboardSelected ? 'tree__row--selected' : ''}`}
               onClick={() => {
                 if (board.id !== artboard.id) editorStore.setActiveArtboard(board.id);
-                else editorStore.select([]);
+                editorStore.selectArtboard();
               }}
               title="Artboard. Clic para activarlo y ver sus propiedades en el Inspector"
             >

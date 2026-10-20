@@ -44,8 +44,9 @@ export function Stage() {
   const interaction = useStageInteraction(artboard, viewport);
   const textEdit = useEditor((s) => s.textEdit);
   const originMode = useEditor((s) => s.originMode);
+  const artboardSelected = useEditor((s) => s.artboardSelected);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (selection.length === 0 || interaction.artboardHandle !== null), textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
 
   const { handleWheel } = interaction;
   useEffect(() => {

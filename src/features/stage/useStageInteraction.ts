@@ -7,7 +7,7 @@ import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
 import { computeGizmo, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
-import { artboardHandleCursor, hitArtboardHandle, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
+import { artboardHandleCursor, hitArtboardHandle, hitArtboardLabel, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
 import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type GizmoPart, type TranslateAnchor } from './translateGizmo';
 import { usePenTool } from './usePenTool';
 
@@ -63,6 +63,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const tool = useEditor((s) => s.tool);
   const mode = useEditor((s) => s.mode);
   const selection = useEditor((s) => s.selection);
+  const artboardSelected = useEditor((s) => s.artboardSelected);
   /** Con la State Machine en reproducción el ratón es del usuario final: dispara listeners, no edita. */
   const smPlaying = useEditor((s) => s.smPlayback !== null);
   const drag = useRef<Drag | null>(null);
@@ -232,9 +233,15 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
     if (tool === 'select') {
-      // Sin selección el artboard está seleccionado y enseña sus 8 asas; con selección solo agarra el borde, si no hay una forma encima.
-      const resize = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
-      if (resize && (selection.length === 0 || !shapeId)) {
+      // El nombre del artboard encima del Stage lo selecciona, como en Rive.
+      if (hitArtboardLabel(displayed, viewport, screen)) {
+        editorStore.selectArtboard();
+        return;
+      }
+      // Con el artboard seleccionado valen sus 8 asas; si no, solo la franja del borde y si no hay una forma encima.
+      const resize = hitArtboardHandle(displayed, viewport, screen, artboardSelected);
+      if (resize && (artboardSelected || !shapeId)) {
+        editorStore.selectArtboard();
         editorStore.beginTransaction();
         const box: Box = { l: 0, t: 0, r: displayed.width, b: displayed.height };
         drag.current = { kind: 'artboardResize', handle: resize, start: box, applied: box, viewport };
@@ -294,8 +301,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         if (artboardHandle) setArtboardHandle(null);
         return;
       }
-      const edge = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
-      const free = edge !== null && (selection.length === 0 || hitTestShape(displayed, point, viewport.zoom) === null);
+      const edge = hitArtboardHandle(displayed, viewport, screen, artboardSelected);
+      const free = edge !== null && (artboardSelected || hitTestShape(displayed, point, viewport.zoom) === null);
       const next = free ? edge : null;
       if (next !== artboardHandle) setArtboardHandle(next);
       return;
