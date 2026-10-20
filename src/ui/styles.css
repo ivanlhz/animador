@@ -2226,7 +2226,7 @@ button {
   z-index: 3;
 }
 
-/* Aviso del modo origen (Y): naranja, el mismo color que las flechas en ese modo. */
+/* Aviso del modo origen (Y): violeta, el mismo color que las flechas en ese modo (el naranja es el anillo de rotación). */
 .stage__badge {
   position: absolute;
   top: 14px;
@@ -2234,8 +2234,8 @@ button {
   transform: translateX(-50%);
   font-size: 13px;
   font-weight: 600;
-  color: #111827;
-  background: #f59e0b;
+  color: #ffffff;
+  background: #8b5cf6;
   border-radius: 999px;
   padding: 6px 14px;
   white-space: nowrap;

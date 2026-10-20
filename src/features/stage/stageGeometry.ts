@@ -1,6 +1,6 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
 import { hitArea } from '../../geometry/hitTest';
-import { applyToPoint, applyToVector, invert, multiply, type Matrix } from '../../geometry/matrix';
+import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
@@ -29,7 +29,7 @@ export function fitViewport(bounds: Bounds, width: number, height: number, paddi
   };
 }
 
-export type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'origin';
+export type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'origin';
 
 export interface Gizmo {
   nodeId: string;
@@ -40,8 +40,6 @@ export interface Gizmo {
   handles: { id: HandleId; point: Vec2; local: Vec2 }[];
   origin: Vec2;
 }
-
-const ROTATE_OFFSET = 28;
 
 export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewport): Gizmo | null {
   const node = findNode(artboard, nodeId);
@@ -67,11 +65,6 @@ export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewp
     ['w', [minX, midY]],
   ];
   const handles = locals.map(([id, local]) => ({ id, local, point: applyToPoint(matrix, local) }));
-  const top = applyToPoint(matrix, [midX, minY]);
-  const down = applyToVector(matrix, [0, 1]);
-  const length = Math.hypot(down[0], down[1]) || 1;
-  const rotatePoint: Vec2 = [top[0] - (down[0] / length) * ROTATE_OFFSET, top[1] - (down[1] / length) * ROTATE_OFFSET];
-  handles.push({ id: 'rotate', point: rotatePoint, local: [midX, minY] });
   handles.push({ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] });
   const outline = [handles[0].point, handles[2].point, handles[4].point, handles[6].point];
   return { nodeId, matrix, bounds: raw, outline, handles, origin };

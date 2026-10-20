@@ -7,10 +7,11 @@ import { worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 import { viewMatrix, worldBounds } from './stageGeometry';
 
-export type GizmoPart = 'x' | 'y' | 'xy';
+/** Las flechas, el cuadrado libre y el anillo de rotación. */
+export type GizmoPart = 'x' | 'y' | 'xy' | 'rotate';
 
 /** Medidas en píxeles de pantalla. La flecha arranca fuera de la cruz del origen para no taparla. */
-export const GIZMO = { start: 14, length: 72, head: 9, grab: 7, square: 11, squareAt: 22 } as const;
+export const GIZMO = { start: 14, length: 72, head: 9, grab: 7, square: 11, squareAt: 22, ringRadius: 92, ringGrab: 6 } as const;
 
 export interface TranslateAnchor {
   /** Dónde nacen las flechas, en pantalla. */
@@ -62,17 +63,22 @@ function distanceToSegment([px, py]: Vec2, [x0, y0]: Vec2, [x1, y1]: Vec2): numb
   return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
 }
 
-/** Parte del gizmo bajo el puntero (pantalla). El cuadrado gana a las flechas porque queda entre ambas. */
-export function hitTranslateGizmo(anchor: Vec2, screen: Vec2): GizmoPart | null {
+/**
+ * Parte del gizmo bajo el puntero (pantalla). Prioridades: el cuadrado gana a las flechas porque queda
+ * entre ambas; las flechas ganan al anillo donde se solapan (su punta llega casi a él); el anillo solo
+ * responde en su franja. `withRing`: solo con un objeto y fuera del modo origen.
+ */
+export function hitTranslateGizmo(anchor: Vec2, screen: Vec2, withRing = false): GizmoPart | null {
   const geometry = gizmoGeometry(anchor);
   const half = GIZMO.square / 2 + 2;
   if (Math.abs(screen[0] - geometry.square[0]) <= half && Math.abs(screen[1] - geometry.square[1]) <= half) return 'xy';
   if (distanceToSegment(screen, geometry.x.from, [geometry.x.to[0] + GIZMO.head, geometry.x.to[1]]) <= GIZMO.grab) return 'x';
   if (distanceToSegment(screen, geometry.y.from, [geometry.y.to[0], geometry.y.to[1] - GIZMO.head]) <= GIZMO.grab) return 'y';
+  if (withRing && Math.abs(Math.hypot(screen[0] - anchor[0], screen[1] - anchor[1]) - GIZMO.ringRadius) <= GIZMO.ringGrab) return 'rotate';
   return null;
 }
 
 /** Movimiento del puntero en el mundo limitado al eje de la flecha agarrada (ejes del mundo). */
-export function constrainToAxis(delta: Vec2, part: GizmoPart): Vec2 {
+export function constrainToAxis(delta: Vec2, part: Exclude<GizmoPart, 'rotate'>): Vec2 {
   return [part === 'y' ? 0 : delta[0], part === 'x' ? 0 : delta[1]];
 }

@@ -551,6 +551,19 @@
       "evidence": "src/features/shortcuts/playheadArrows.test.ts (13: pasos de 1 y 10, límites, Inicio y Fin, la posición no cambia, Design y Graph siguen empujando, ↑ ↓ y Alt, Ctrl+↑ y Ctrl+→, Period); pnpm test: 463 pasan; pnpm build sin errores; check:ui, check:sm, check:tutorial y screenshots.mjs con código 0; node scripts/capture-nuevas.mjs frames en Chrome real (→ x3 = frame 3, ← = 2, Shift+→ = 12, Fin = último, Inicio = 0, ↓ crea keys, Alt+→ empuja, foco en un campo no mueve el playhead): evidence/44-flechas-playhead.png. Criterios documentados en docs/rive-flujo.md, sección «Decisiones de interfaz de Animador»"
     },
     {
+      "id": "F45",
+      "name": "Rotación integrada en el gizmo: anillo naranja alrededor del origen",
+      "acceptance": [
+        "Se quita el manejador de giro que salía sobre la caja de selección (caía sobre la flecha Y con el origen centrado)",
+        "Con un objeto seleccionado (Select o Translate, fuera del modo origen) hay un anillo naranja de radio fijo de 92 px de pantalla alrededor de su punto de origen; arrastrarlo gira el objeto alrededor de su origen con Shift en pasos de 15°, un solo paso de deshacer y keys de rotation en Animate; se resalta al pasar el puntero y el cursor es una flecha curva",
+        "Prioridades de clic documentadas: manejadores de escala y origen > cuadrado libre > flechas > anillo (franja de ±6 px) > formas; donde la punta de la flecha toca el anillo gana la flecha",
+        "El modo origen (Y) pasa a violeta discontinuo y sin anillo de rotación, con el aviso del Stage también violeta, para no confundirse con el anillo naranja",
+        "Con varios seleccionados no hay anillo (el giro múltiple no existía): las flechas salen del centro de la selección. La herramienta W sigue girando arrastrando en cualquier punto"
+      ],
+      "status": "done",
+      "evidence": "src/features/stage/translateGizmo.test.ts (anillo: franja, ángulos, solo si se pide, prioridades) ; pnpm test: 469 pasan; pnpm build sin errores; check:ui (195 OK, con la comprobación de giro pasada al anillo), check:sm (46 OK, dos runs), check:tutorial (55 OK) con código 0; node scripts/capture-nuevas.mjs rotacion en Chrome real: anillo naranja presente, cursor url(svg), +90 grados, un Ctrl+Z, Shift a 30, la flecha gana en su punta, modo origen sin anillo y con flechas violetas, key de rotation en Animate: evidence/45-rotacion-anillo.png (tras girar 90 grados) y evidence/46-modo-origen-violeta.png (tras mover el origen). Prioridades y colores en docs/rive-flujo.md"
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

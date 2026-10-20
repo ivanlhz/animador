@@ -353,6 +353,79 @@ const scenes = {
     await tap('Control+ArrowUp');
     check('Ctrl+↑ (orden de capas) no mueve el playhead', (await frame()) === 0);
   },
+  async rotacion() {
+    await fresh();
+    const box = await page.locator('.stage canvas').boundingBox();
+    const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const field = (row, index = 0) => page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('input').nth(index);
+    const num = async (row, index = 0) => Number(await field(row, index).inputValue());
+    const tap = async (key) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(120);
+    };
+    /** ¿Hay algún píxel del color dado (±40) en el entorno de 2 px del punto? */
+    const colorNear = (x, y, [r, g, b]) =>
+      page.evaluate(([px, py, tr, tg, tb]) => {
+        const canvas = document.querySelector('.stage canvas');
+        const rect = canvas.getBoundingClientRect();
+        const k = canvas.width / rect.width;
+        const data = canvas.getContext('2d').getImageData(Math.round((px - rect.left) * k) - 2, Math.round((py - rect.top) * k) - 2, 5, 5).data;
+        for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - tr) < 40 && Math.abs(data[i + 1] - tg) < 40 && Math.abs(data[i + 2] - tb) < 40) return true;
+        return false;
+      }, [x, y, r, g, b]);
+    const ORANGE = [245, 158, 11];
+    const VIOLET = [139, 92, 246];
+    const onRing = (deg) => ({ x: c.x + Math.cos((deg * Math.PI) / 180) * 92, y: c.y + Math.sin((deg * Math.PI) / 180) * 92 });
+    await page.keyboard.press('KeyR');
+    await drag({ x: c.x - 60, y: c.y - 40 }, { x: c.x + 60, y: c.y + 40 });
+    await page.mouse.move(c.x + 300, c.y + 300);
+    await page.waitForTimeout(100);
+    check('Sin manejador de giro sobre la caja: el anillo naranja rodea el origen', await colorNear(onRing(-135).x, onRing(-135).y, ORANGE));
+    await page.mouse.move(onRing(-135).x, onRing(-135).y);
+    await page.waitForTimeout(100);
+    const cursor = await page.locator('.stage canvas').evaluate((el) => el.style.cursor);
+    check('Sobre el anillo el cursor es el de rotación', cursor.startsWith('url('), cursor.slice(0, 30));
+    await drag(onRing(-135), onRing(-45));
+    await page.waitForTimeout(100);
+    check('Arrastrar el anillo gira el objeto alrededor de su origen (+90°)', Math.abs((await num('Rotation')) - 90) < 3, `${await num('Rotation')}`);
+    await page.mouse.move(c.x + 300, c.y + 300);
+    await shot('45-rotacion-anillo.png');
+    await tap('Control+KeyZ');
+    check('Un solo Ctrl+Z deshace el giro entero', (await num('Rotation')) === 0);
+    await drag(onRing(-135), onRing(-98), { shift: true });
+    check('Shift gira en pasos de 15° (37° pasa a 30°)', (await num('Rotation')) === 30, `${await num('Rotation')}`);
+    await tap('Control+KeyZ');
+    // Las flechas ganan al anillo en su zona
+    await drag({ x: c.x + 85, y: c.y }, { x: c.x + 85, y: c.y + 30 });
+    check('En la punta de la flecha X gana la flecha, no el anillo (la rotación no cambia)', (await num('Rotation')) === 0);
+    await tap('Control+KeyZ');
+    // Modo origen: violeta, sin anillo naranja
+    await tap('KeyY');
+    await page.mouse.move(c.x + 300, c.y + 300);
+    await page.waitForTimeout(100);
+    check('En modo origen no hay anillo de rotación', !(await colorNear(onRing(-135).x, onRing(-135).y, ORANGE)));
+    check('En modo origen las flechas son violetas (no naranjas)', await colorNear(c.x + 40, c.y, VIOLET));
+    await drag({ x: c.x + 45, y: c.y }, { x: c.x + 85, y: c.y });
+    await page.mouse.move(c.x + 300, c.y + 300);
+    await shot('46-modo-origen-violeta.png');
+    await tap('KeyY');
+    // Animate: crea key de rotación
+    await tap('Tab');
+    const addTimeline = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+    if (await addTimeline.count()) await addTimeline.click();
+    await page.waitForTimeout(300);
+    const b3 = await page.locator('.stage canvas').boundingBox();
+    const c3 = { x: Math.round(b3.x + b3.width / 2), y: Math.round(b3.y + b3.height / 2) };
+    await page.locator('.timeline__control', { hasText: 'Current' }).locator('input').fill('15');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const before = await page.locator('.keyframe:not(.keyframe--summary)').count();
+    // El origen quedó movido +41 px en modo origen, el anillo está centrado en el nuevo origen
+    const ring3 = (deg) => ({ x: c3.x + 41 + Math.cos((deg * Math.PI) / 180) * 92, y: c3.y + Math.sin((deg * Math.PI) / 180) * 92 });
+    await drag(ring3(-135), ring3(-45));
+    const after = await page.locator('.keyframe:not(.keyframe--summary)').count();
+    check('En Animate el anillo crea una key de rotación', after === before + 1, `${before} -> ${after}`);
+  },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();
 check('Sin errores de página', errors.length === 0, errors.join(' | '));

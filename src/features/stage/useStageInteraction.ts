@@ -12,8 +12,8 @@ import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type 
 import { usePenTool } from './usePenTool';
 
 type Drag =
-  | { kind: 'move'; start: Vec2; axis: GizmoPart; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
-  | { kind: 'axisOrigin'; id: string; part: GizmoPart; start: Vec2; originWorld: Vec2; worldInverse: Matrix }
+  | { kind: 'move'; start: Vec2; axis: Exclude<GizmoPart, 'rotate'>; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
+  | { kind: 'axisOrigin'; id: string; part: Exclude<GizmoPart, 'rotate'>; start: Vec2; originWorld: Vec2; worldInverse: Matrix }
   | { kind: 'scale'; id: string; handle: HandleId; relative: Vec2; frameInverse: Matrix; sx0: number; sy0: number }
   | { kind: 'rotate'; id: string; center: Vec2; angle0: number; rotation0: number }
   | { kind: 'origin'; id: string; worldInverse: Matrix }
@@ -26,6 +26,9 @@ type Drag =
   | { kind: 'pan'; start: Vec2; viewport: Viewport };
 
 const DRAG_THRESHOLD = 2;
+
+/** Cursor de rotación: flecha curva (SVG en línea), con el punto caliente en el centro. */
+const ROTATE_CURSOR = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4v5h-5'/></svg>")}") 12 12, alias`;
 
 const boundsOf = (a: Vec2, b: Vec2) => ({ minX: Math.min(a[0], b[0]), minY: Math.min(a[1], b[1]), maxX: Math.max(a[0], b[0]), maxY: Math.max(a[1], b[1]) });
 
@@ -85,6 +88,9 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const gizmoAnchor: TranslateAnchor | null =
     (tool === 'select' || tool === 'translate') && !smPlaying && !textEditing && movable.length > 0 && (!originMode || movable.length === 1) ? translateAnchor(displayed, movable, viewport) : null;
 
+  /** El anillo de rotación solo sale con un objeto y fuera del modo origen. */
+  const withRing = gizmoAnchor?.kind === 'origin' && !originMode;
+
   const localPoint = (event: ReactPointerEvent): Vec2 => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     return [event.clientX - rect.left, event.clientY - rect.top];
@@ -93,12 +99,11 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const allowedHandle = (id: HandleId): boolean => {
     if (id === 'origin') return mode === 'design';
     if (tool === 'translate') return false;
-    if (tool === 'rotate') return id === 'rotate';
-    if (tool === 'scale') return id !== 'rotate';
+    if (tool === 'rotate') return false;
     return true;
   };
 
-  const startMove = (point: Vec2, ids: string[], axis: GizmoPart = 'xy') => {
+  const startMove = (point: Vec2, ids: string[], axis: Exclude<GizmoPart, 'rotate'> = 'xy') => {
     drag.current = {
       kind: 'move',
       start: point,
@@ -111,7 +116,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     };
   };
 
-  const startHandleDrag = (handle: HandleId, nodeId: string, point: Vec2, localHandle: Vec2) => {
+  const startHandleDrag = (handle: HandleId | 'rotate', nodeId: string, point: Vec2, localHandle: Vec2) => {
     const node = findNode(displayed, nodeId);
     const parent = parentMatrixOf(displayed, nodeId);
     const world = worldMatrixOf(displayed, nodeId);
@@ -206,9 +211,13 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
     }
     // Los manejadores de escala, giro y origen tienen prioridad sobre las flechas donde se solapan (con el origen centrado, el de giro cae sobre la flecha Y).
-    const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen);
+    const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen, withRing);
     if (part) {
-      if (originMode) {
+      if (part === 'rotate') {
+        // El anillo gira el objeto alrededor de su origen: mismo giro que la herramienta W (Shift: pasos de 15°).
+        editorStore.beginTransaction();
+        startHandleDrag('rotate', selection[0], point, [0, 0]);
+      } else if (originMode) {
         const world = worldMatrixOf(displayed, selection[0]);
         const originWorld = worldOrigin(displayed, selection[0]);
         if (world && originWorld) {
@@ -275,7 +284,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     if (!current) {
       const primaryGizmo = primary && !lockedNodeIds(displayed).has(primary) ? computeGizmo(displayed, primary, viewport) : null;
       const onHandle = primaryGizmo !== null && hitHandle(primaryGizmo, screen, allowedHandle) !== null;
-      const over = gizmoAnchor && !onHandle ? hitTranslateGizmo(gizmoAnchor.point, screen) : null;
+      const over = gizmoAnchor && !onHandle ? hitTranslateGizmo(gizmoAnchor.point, screen, withRing) : null;
       if (over !== axisHover) setAxisHover(over);
       if (over) {
         if (artboardHandle) setArtboardHandle(null);
@@ -470,8 +479,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     draftRect,
     marquee,
     artboardHandle,
-    translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode },
-    cursor: axisHover ? 'pointer' : artboardHandle ? artboardHandleCursor(artboardHandle) : null,
+    translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode, ring: withRing },
+    cursor: axisHover === 'rotate' ? ROTATE_CURSOR : axisHover ? 'pointer' : artboardHandle ? artboardHandleCursor(artboardHandle) : null,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };

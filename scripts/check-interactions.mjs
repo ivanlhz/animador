@@ -69,10 +69,10 @@ const zoom = Number((await page.locator('.stage__zoom').textContent()).replace(/
 const width = await field('Size', 'W');
 check('O + arrastrar crea una elipse del tamaño arrastrado', Math.abs(width - 100 / zoom) < 1.5, `W=${width}, zoom=${zoom}`);
 
-// Rotar con el manejador superior
-await drag({ x: c.x, y: c.y - 50 - 28 }, { x: c.x + 78, y: c.y });
+// Rotar con el anillo del gizmo (radio 92 px de pantalla alrededor del origen, que está en el centro)
+await drag({ x: c.x - 66, y: c.y - 66 }, { x: c.x + 66, y: c.y - 66 });
 const rotation = await field('Rotation');
-check('El manejador de rotación gira la forma', Math.abs(rotation - 90) < 3, `rotation=${rotation}`);
+check('El anillo de rotación gira la forma alrededor de su origen', Math.abs(rotation - 90) < 3, `rotation=${rotation}`);
 await setField('Rotation', null, 0);
 
 // Escalar desde la esquina inferior derecha (escala desde el origen, en el centro)

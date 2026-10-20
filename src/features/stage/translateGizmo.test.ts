@@ -62,6 +62,33 @@ describe('hitTranslateGizmo', () => {
   });
 });
 
+describe('anillo de rotación', () => {
+  const anchor: [number, number] = [300, 300];
+  const at = (angle: number, radius: number): [number, number] => [300 + Math.cos(angle) * radius, 300 + Math.sin(angle) * radius];
+
+  it('responde en su franja, a cualquier ángulo, y solo si se pide (un objeto fuera del modo origen)', () => {
+    expect(hitTranslateGizmo(anchor, at(2.2, GIZMO.ringRadius), true)).toBe('rotate');
+    expect(hitTranslateGizmo(anchor, at(-2.5, GIZMO.ringRadius + 5), true)).toBe('rotate');
+    expect(hitTranslateGizmo(anchor, at(2.2, GIZMO.ringRadius), false)).toBeNull();
+  });
+
+  it('dentro y fuera de la franja no responde', () => {
+    expect(hitTranslateGizmo(anchor, at(2.2, GIZMO.ringRadius - 20), true)).toBeNull();
+    expect(hitTranslateGizmo(anchor, at(2.2, GIZMO.ringRadius + 20), true)).toBeNull();
+  });
+
+  it('las flechas y el cuadrado ganan al anillo donde se solapan', () => {
+    // La punta de la flecha X llega a ringRadius - 11 + grab: el punto de la flecha sobre el anillo es de la flecha
+    expect(hitTranslateGizmo(anchor, [300 + GIZMO.length + GIZMO.head, 300], true)).toBe('x');
+    expect(hitTranslateGizmo(anchor, [300, 300 - GIZMO.length - GIZMO.head], true)).toBe('y');
+    expect(hitTranslateGizmo(anchor, [300 + GIZMO.squareAt, 300 - GIZMO.squareAt], true)).toBe('xy');
+  });
+
+  it('mide lo mismo a cualquier zoom: el radio es de pantalla', () => {
+    expect(GIZMO.ringRadius).toBeGreaterThan(GIZMO.length);
+  });
+});
+
 describe('constrainToAxis', () => {
   it('X solo conserva el movimiento horizontal, Y solo el vertical, y el cuadrado ambos', () => {
     expect(constrainToAxis([12, 7], 'x')).toEqual([12, 0]);

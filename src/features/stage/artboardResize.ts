@@ -3,7 +3,7 @@ import type { Artboard, Vec2 } from '../../model/types';
 import type { Viewport } from '../../store/editorStore';
 import type { HandleId } from './stageGeometry';
 
-export type ArtboardHandle = Exclude<HandleId, 'rotate' | 'origin'>;
+export type ArtboardHandle = Exclude<HandleId, 'origin'>;
 
 /** Caja del artboard en coordenadas de mundo: izquierda, arriba, derecha, abajo. */
 export interface Box {
