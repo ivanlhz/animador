@@ -83,6 +83,7 @@ const chooser = page.waitForEvent('filechooser');
 await page.getByRole('button', { name: /^Open/ }).click();
 await (await chooser).setFiles(EXAMPLE);
 await page.keyboard.press('Control+Digit4');
+await page.waitForSelector('.bottom-panel .list-row');
 const rows = await page.locator('.list-row .list-row__name').allTextContents();
 check('El ejemplo abre con Idle, Hover, Press y la State Machine Botón en Animations', ['Idle', 'Hover', 'Press', 'Botón'].every((n) => rows.includes(n)), rows.join(', '));
 
@@ -226,6 +227,7 @@ check('Shift+Space para la reproducción', (await graph.locator('.sm-node--activ
 
 // ---------- 4. La máquina del ejemplo: hover, press, inputs en vivo ----------
 await page.keyboard.press('Control+Digit4');
+await page.waitForSelector('.bottom-panel .list-row');
 await page.locator('.list-row[data-kind="stateMachine"]', { hasText: 'Botón' }).click();
 await page.mouse.move(5, 500);
 await page.keyboard.press('Shift+Space');
@@ -258,6 +260,7 @@ await page.waitForTimeout(1200);
 await page.reload();
 await page.waitForSelector('.stage canvas');
 await page.keyboard.press('Control+Digit4');
+await page.waitForSelector('.bottom-panel .list-row');
 await page.locator('.list-row[data-kind="stateMachine"]', { hasText: 'State Machine 2' }).click();
 check('Tras recargar (autoguardado) la máquina creada conserva estados y transiciones', (await node('Idle').count()) === 1 && (await edges('Idle', 'Hover')) === 1);
 

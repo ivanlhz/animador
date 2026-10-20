@@ -7,6 +7,7 @@ import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
 import { computeGizmo, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
+import { artboardHandleCursor, hitArtboardHandle, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
 import { usePenTool } from './usePenTool';
 
 type Drag =
@@ -17,6 +18,7 @@ type Drag =
   | { kind: 'create'; tool: 'rectangle' | 'ellipse' | 'polygon' | 'star'; start: Vec2; shapeId: string | null }
   | { kind: 'artboard'; start: Vec2; current: Vec2 }
   | { kind: 'text'; start: Vec2; current: Vec2 }
+  | { kind: 'artboardResize'; handle: ArtboardHandle; start: Box; applied: Box; viewport: Viewport }
   | { kind: 'marquee'; start: Vec2; current: Vec2; moved: boolean; additive: boolean; base: string[] }
   | { kind: 'textSelect'; nodeId: string; anchor: number }
   | { kind: 'pan'; start: Vec2; viewport: Viewport };
@@ -64,6 +66,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   /** Rectángulo de selección en curso (herramienta Select, desde un hueco vacío). */
   const [marquee, setMarquee] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   const pen = usePenTool(tool === 'pen', viewport.zoom);
+  /** Borde o esquina del artboard bajo el puntero (o el que se arrastra): da el cursor y muestra las asas. */
+  const [artboardHandle, setArtboardHandle] = useState<ArtboardHandle | null>(null);
   const primary = selection[selection.length - 1] ?? null;
 
   const localPoint = (event: ReactPointerEvent): Vec2 => {
@@ -186,6 +190,17 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
     }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
+    if (tool === 'select') {
+      // Sin selección el artboard está seleccionado y enseña sus 8 asas; con selección solo agarra el borde, si no hay una forma encima.
+      const resize = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
+      if (resize && (selection.length === 0 || !shapeId)) {
+        editorStore.beginTransaction();
+        const box: Box = { l: 0, t: 0, r: displayed.width, b: displayed.height };
+        drag.current = { kind: 'artboardResize', handle: resize, start: box, applied: box, viewport };
+        setArtboardHandle(resize);
+        return;
+      }
+    }
     if (tool === 'rotate' && primary && !locked.has(primary)) {
       // Con W, arrastrar en cualquier punto gira la selección.
       editorStore.beginTransaction();
@@ -225,8 +240,28 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       return;
     }
     const current = drag.current;
-    if (!current) return;
+    if (!current) {
+      if (tool !== 'select' || editorStore.getState().textEdit) {
+        if (artboardHandle) setArtboardHandle(null);
+        return;
+      }
+      const over = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
+      const free = over !== null && (selection.length === 0 || hitTestShape(displayed, point, viewport.zoom) === null);
+      const next = free ? over : null;
+      if (next !== artboardHandle) setArtboardHandle(next);
+      return;
+    }
     switch (current.kind) {
+      case 'artboardResize': {
+        // Se mide siempre en el mundo del inicio del arrastre: al mover el borde izquierdo o el superior el origen del artboard cambia.
+        const world = screenToArtboard(current.viewport, screen);
+        const box = resizeBox(current.handle, current.start, world, event.shiftKey);
+        const { applied } = current;
+        editorStore.resizeArtboardEdges({ l: box.l - applied.l, t: box.t - applied.t, r: box.r - applied.r, b: box.b - applied.b });
+        current.applied = box;
+        editorStore.setViewport({ ...current.viewport, panX: current.viewport.panX + box.l * current.viewport.zoom, panY: current.viewport.panY + box.t * current.viewport.zoom });
+        break;
+      }
       case 'pan':
         editorStore.setViewport({ ...current.viewport, panX: current.viewport.panX + screen[0] - current.start[0], panY: current.viewport.panY + screen[1] - current.start[1] });
         break;
@@ -318,6 +353,11 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     const current = drag.current;
     drag.current = null;
     if (!current || current.kind === 'textSelect') return;
+    if (current.kind === 'artboardResize') {
+      editorStore.endTransaction();
+      setArtboardHandle(null);
+      return;
+    }
     if (current.kind === 'marquee') {
       setMarquee(null);
       if (!current.moved && !current.additive) editorStore.select([]);
@@ -383,6 +423,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     pen: pen.draft,
     draftRect,
     marquee,
+    artboardHandle,
+    cursor: artboardHandle ? artboardHandleCursor(artboardHandle) : null,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };

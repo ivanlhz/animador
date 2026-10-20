@@ -7,6 +7,7 @@ import type { Artboard, Vec2 } from '../../model/types';
 import { worldMatrixOf } from '../../render/scene';
 import type { EditorMode, TextEditState, ToolId, Viewport } from '../../store/editorStore';
 import { caretBox, layoutText, selectionBoxes } from '../../text/layout';
+import { artboardHandlePoints } from './artboardResize';
 import { computeGizmo, viewMatrix } from './stageGeometry';
 import { canvasPalette } from '../../ui/theme';
 import type { PenDraft } from './usePenTool';
@@ -24,6 +25,8 @@ export interface OverlayInput {
   textEdit: TextEditState | null;
   /** Rectángulo de selección en curso. */
   marquee: { start: Vec2; current: Vec2 } | null;
+  /** Artboard seleccionado o con el puntero en su borde: se dibujan sus 8 asas. */
+  artboardHandles: boolean;
 }
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
@@ -130,6 +133,13 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   ctx.fillStyle = palette.inkSoft;
   ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
   ctx.fillText(`${artboard.name}  ${artboard.width}×${artboard.height}`, viewport.panX, viewport.panY - 10);
+
+  if (input.artboardHandles) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(viewport.panX, viewport.panY, artboard.width * viewport.zoom, artboard.height * viewport.zoom);
+    for (const { point } of artboardHandlePoints(artboard, viewport)) handleSquare(ctx, point, color);
+  }
 
   const locked = lockedNodeIds(artboard);
   selection.forEach((id, index) => {

@@ -564,6 +564,36 @@ export class EditorStore {
   }
 
   /**
+   * Arrastre de los bordes del artboard: cuánto se mueve cada borde respecto a su posición actual
+   * (l y t positivos lo encogen por la izquierda y por arriba; r y b positivos lo agrandan). El artboard
+   * siempre tiene su origen arriba a la izquierda, así que al mover esos dos bordes los hijos de primer
+   * nivel (y las keys de su posición) se desplazan lo contrario: no se mueven respecto al mundo.
+   * Tamaño entero y de al menos 1 px; un solo paso de deshacer dentro de una transacción.
+   */
+  resizeArtboardEdges(delta: { l: number; t: number; r: number; b: number }, options?: { transient?: boolean }): void {
+    this.updateArtboard((artboard) => {
+      const width = Math.max(1, artboard.width - delta.l + delta.r);
+      const height = Math.max(1, artboard.height - delta.t + delta.b);
+      const shiftX = -delta.l;
+      const shiftY = -delta.t;
+      artboard.width = width;
+      artboard.height = height;
+      if (shiftX === 0 && shiftY === 0) return;
+      const topLevel = new Set(artboard.children.map((n) => n.id));
+      for (const node of artboard.children) {
+        node.transform.x += shiftX;
+        node.transform.y += shiftY;
+      }
+      for (const animation of artboard.animations) {
+        for (const track of animation.tracks) {
+          if (!topLevel.has(track.nodeId) || (track.property !== 'x' && track.property !== 'y')) continue;
+          for (const key of track.keyframes) key.value = (key.value as number) + (track.property === 'x' ? shiftX : shiftY);
+        }
+      }
+    }, options);
+  }
+
+  /**
    * La cadena se guarda en el documento y se deshace como cualquier cambio. Un
    * nodo admite lockAspect (Size) y lockScale (Scale); el artboard (nodeId null) solo lockAspect.
    */

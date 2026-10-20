@@ -44,7 +44,7 @@ export function Stage() {
   const interaction = useStageInteraction(artboard, viewport);
   const textEdit = useEditor((s) => s.textEdit);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (selection.length === 0 || interaction.artboardHandle !== null), textEdit });
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -67,7 +67,7 @@ export function Stage() {
           ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
           : mode === 'animate'
             ? 'Animate: mover, girar o escalar crea keys en el playhead'
-            : 'Clic para seleccionar. Arrastra desde un hueco: rectángulo de selección (Shift suma). Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
+            : 'Clic para seleccionar. Arrastra desde un hueco: rectángulo de selección (Shift suma). Arrastra un borde del artboard para cambiar su tamaño (Shift: proporción). Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
     <main className="stage" aria-label="Stage" onScroll={textInput.onStageScroll}>
@@ -75,7 +75,7 @@ export function Stage() {
         ref={canvasRef}
         data-sm-playing={smPlaying || undefined}
         data-text-editing={textEdit ? true : undefined}
-        style={{ cursor: smPlaying ? 'default' : textEdit ? 'text' : CURSORS[tool] ?? 'default' }}
+        style={{ cursor: smPlaying ? 'default' : textEdit ? 'text' : interaction.cursor ?? CURSORS[tool] ?? 'default' }}
         {...interaction.handlers}
       />
       {textEdit && <textarea ref={textInput.ref} className="stage__text-input" aria-label="Texto en edición" wrap="off" spellCheck={false} {...textInput.handlers} />}

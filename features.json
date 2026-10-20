@@ -514,6 +514,18 @@
       "evidence": "Tests nuevos: src/features/stage/marquee.test.ts (3), src/features/stateMachine/graphGeometry.test.ts (statesInRect), src/store/stateMachineStore.test.ts (selección múltiple, mover y borrar con un deshacer), src/features/inspector/commonValue.test.ts y MultiInspector.test.tsx (Mixto, aplicar a todos, un deshacer, keys en Animate, grupos mezclados); pnpm test: 425 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs marquee y smMarquee comprueban en Chrome real el rectángulo, Shift, edición de 3 elementos con un Ctrl+Z, mover 5 estados juntos y deseleccionar: evidence/37-marquee-stage-en-curso.png, evidence/38-multiseleccion-inspector.png (Mixto en Position), evidence/39-marquee-state-machine.png"
     },
     {
+      "id": "F42",
+      "name": "Redimensionar el artboard arrastrando sus bordes",
+      "acceptance": [
+        "Con el artboard seleccionado (sin capas seleccionadas, herramienta Select) salen 8 asas en los 4 lados y las 4 esquinas; con una capa seleccionada, pasar el puntero por el borde las muestra y lo agarra si no hay una forma debajo; el cursor es de redimensionado (ew, ns, nwse o nesw)",
+        "Arrastrar un lado cambia solo esa dimensión y una esquina cambia las dos; Shift mantiene la proporción (esquina: anclada a la opuesta; lado: el otro eje crece desde su centro)",
+        "Tamaño entero y mínimo 1 px; un solo paso de deshacer por arrastre; el ArtboardInspector (Size W/H) refleja los valores en vivo",
+        "Decisión: el artboard siempre tiene su origen arriba a la izquierda. Al arrastrar el borde izquierdo o el superior, los hijos de primer nivel (y las keys de x e y de sus animaciones) se desplazan lo contrario y la vista se recoloca: lo dibujado no se mueve ni en el mundo ni en pantalla; solo se mueve el borde"
+      ],
+      "status": "done",
+      "evidence": "src/features/stage/artboardResize.test.ts (7: asas, franja del borde, cursores, enteros, mínimo 1 px, Shift) y src/store/artboardResize.test.ts (5: bordes, desplazamiento de hijos y de keys x/y, mínimo 1, una entrada de undo); pnpm test: 437 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs artboard en Chrome real: cursor nwse-resize, Inspector 390x844 -> 451x874 en vivo, Ctrl+Z lo deshace de una vez, un lado solo cambia el ancho, Shift conserva la proporción y con el borde izquierdo el píxel del dibujo no cambia y su X sube lo que crece el artboard: evidence/40-artboard-redimensionar.png. Los scripts de comprobación esperan ahora el panel inferior tras Ctrl+4 (carrera de render)."
+    },
+    {
       "id": "F10",
       "name": "README en español",
       "acceptance": [

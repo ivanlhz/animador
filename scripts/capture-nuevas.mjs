@@ -92,7 +92,7 @@ const scenes = {
     await page.mouse.click(c.x - 200, c.y + 150);
     check('Clic en vacío sin arrastrar deselecciona', (await selectionCount()) === 0);
     // Rectángulo que toca los dos primeros (el segundo solo a medias: intersección) y deja fuera el tercero.
-    await drag({ x: c.x - 190, y: c.y - 160 }, { x: c.x - 20, y: c.y - 100 }, { hold: true });
+    await drag({ x: c.x - 180, y: c.y - 160 }, { x: c.x - 20, y: c.y - 100 }, { hold: true });
     await shot('37-marquee-stage-en-curso.png');
     await page.mouse.up();
     check('El rectángulo selecciona los 2 elementos que toca', (await selectionCount()) === 2, `${await selectionCount()}`);
@@ -146,6 +146,68 @@ const scenes = {
     const visible = await page.locator('.sm-graph').boundingBox();
     await page.mouse.click(visible.x + visible.width - 20, visible.y + visible.height - 20);
     check('Clic en el hueco del Graph deselecciona', (await page.locator('.sm-node--selected').count()) === 0);
+  },
+  async artboard() {
+    await fresh();
+    const box = await page.locator('.stage canvas').boundingBox();
+    const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    await page.keyboard.press('KeyR');
+    await drag({ x: c.x - 60, y: c.y - 40 }, { x: c.x + 60, y: c.y + 40 });
+    await page.mouse.click(c.x - 150, c.y + 300);
+    check('Sin selección el Inspector es el del artboard', (await page.locator('.inspector', { hasText: 'Presets' }).count()) === 1);
+    const size = async () => {
+      const row = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Size$/ }) }).locator('input');
+      return [Number(await row.nth(0).inputValue()), Number(await row.nth(1).inputValue())];
+    };
+    const [w0, h0] = await size();
+    const zoom = Number((await page.locator('.stage__zoom').textContent()).replace(/[^0-9]/g, '')) / 100;
+    const rectCenterPixel = () => page.evaluate(([x, y]) => {
+      const canvas = document.querySelector('.stage canvas');
+      const r = canvas.getBoundingClientRect();
+      const d = canvas.getContext('2d').getImageData(Math.round((x - r.left) * (canvas.width / r.width)), Math.round((y - r.top) * (canvas.height / r.height)), 1, 1).data;
+      return [d[0], d[1], d[2]];
+    }, [c.x, c.y]);
+    const colorBefore = await rectCenterPixel();
+    // El artboard está centrado en el Stage al abrir: sus esquinas salen del tamaño y el zoom.
+    const topLeft = { x: c.x - (w0 * zoom) / 2, y: c.y - (h0 * zoom) / 2 };
+    const bottomRight = { x: topLeft.x + w0 * zoom, y: topLeft.y + h0 * zoom };
+    await page.mouse.move(bottomRight.x, bottomRight.y);
+    await page.waitForTimeout(100);
+    check('El cursor sobre la esquina es de redimensionado diagonal', (await page.locator('.stage canvas').evaluate((el) => el.style.cursor)) === 'nwse-resize');
+    await drag(bottomRight, { x: bottomRight.x + 60, y: bottomRight.y + 30 }, { hold: true });
+    const [wMid, hMid] = await size();
+    check('El Inspector refleja el tamaño en vivo durante el arrastre', wMid > w0 && hMid > h0, `${w0}x${h0} -> ${wMid}x${hMid}`);
+    await shot('40-artboard-redimensionar.png');
+    await page.mouse.up();
+    const [w1, h1] = await size();
+    check('Arrastrar la esquina cambia ancho y alto (enteros)', Math.abs(w1 - (w0 + 60 / zoom)) <= 1 && Math.abs(h1 - (h0 + 30 / zoom)) <= 1 && Number.isInteger(w1) && Number.isInteger(h1), `${w1}x${h1}`);
+    await page.keyboard.press('Control+KeyZ');
+    await page.waitForTimeout(150);
+    const [w2, h2] = await size();
+    check('Un solo Ctrl+Z deshace el arrastre completo', w2 === w0 && h2 === h0, `${w2}x${h2}`);
+    // Lado derecho: solo cambia el ancho
+    const midRight = { x: bottomRight.x, y: topLeft.y + (h0 * zoom) / 2 };
+    await drag(midRight, { x: midRight.x - 40, y: midRight.y + 25 });
+    const [w3, h3] = await size();
+    check('Arrastrar un lado cambia solo esa dimensión', Math.abs(w3 - (w0 - 40 / zoom)) <= 1 && h3 === h0, `${w3}x${h3}`);
+    await page.keyboard.press('Control+KeyZ');
+    // Shift mantiene la proporción
+    await page.waitForTimeout(100);
+    await drag(bottomRight, { x: bottomRight.x + 100, y: bottomRight.y + 5 }, { shift: true });
+    const [w4, h4] = await size();
+    check('Shift mantiene la proporción', Math.abs(w4 / h4 - w0 / h0) < 0.01, `${w4}x${h4}`);
+    await page.keyboard.press('Control+KeyZ');
+    await page.waitForTimeout(100);
+    // Borde izquierdo hacia fuera: el dibujo no se mueve en pantalla y su X sube lo que crece el artboard
+    const midLeft = { x: topLeft.x, y: topLeft.y + (h0 * zoom) / 2 };
+    await drag(midLeft, { x: midLeft.x - 50, y: midLeft.y });
+    const [w5] = await size();
+    check('El borde izquierdo hacia fuera agranda el artboard', Math.abs(w5 - (w0 + 50 / zoom)) <= 1, `${w5}`);
+    const colorAfter = await rectCenterPixel();
+    check('El dibujo se queda quieto en pantalla al mover el borde izquierdo', JSON.stringify(colorAfter) === JSON.stringify(colorBefore), `${colorBefore} -> ${colorAfter}`);
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    const x = Number(await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Position$/ }) }).locator('input').first().inputValue());
+    check('La posición X del dibujo sube lo que se desplazó el borde (origen del artboard movido)', Math.abs(x - (w0 / 2 + 50 / zoom)) <= 1.5, `x=${x}`);
   },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();
