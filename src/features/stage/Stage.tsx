@@ -43,8 +43,9 @@ export function Stage() {
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
   const interaction = useStageInteraction(artboard, viewport);
   const textEdit = useEditor((s) => s.textEdit);
+  const originMode = useEditor((s) => s.originMode);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (selection.length === 0 || interaction.artboardHandle !== null), textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (selection.length === 0 || interaction.artboardHandle !== null), textEdit });
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -79,6 +80,11 @@ export function Stage() {
         {...interaction.handlers}
       />
       {textEdit && <textarea ref={textInput.ref} className="stage__text-input" aria-label="Texto en edición" wrap="off" spellCheck={false} {...textInput.handlers} />}
+      {originMode && (
+        <div className="stage__badge" role="status" aria-label="Modo origen activo">
+          Modo origen (Y): {selection.length === 1 ? 'las flechas mueven el pivote y el dibujo se queda quieto' : 'selecciona un solo objeto para mover su pivote'}. Y para salir
+        </div>
+      )}
       <div className="stage__hint">{hint}</div>
       <div className="stage__zoom">{Math.round(viewport.zoom * 100)} %</div>
     </main>

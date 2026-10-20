@@ -209,6 +209,100 @@ const scenes = {
     const x = Number(await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Position$/ }) }).locator('input').first().inputValue());
     check('La posición X del dibujo sube lo que se desplazó el borde (origen del artboard movido)', Math.abs(x - (w0 / 2 + 50 / zoom)) <= 1.5, `x=${x}`);
   },
+  async gizmo() {
+    await fresh();
+    const box = await page.locator('.stage canvas').boundingBox();
+    const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    const zoom = Number((await page.locator('.stage__zoom').textContent()).replace(/[^0-9]/g, '')) / 100;
+    const field = (row, index = 0) => page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('input').nth(index);
+    const num = async (row, index = 0) => Number(await field(row, index).inputValue());
+    const pixel = (x, y) =>
+      page.evaluate(([px, py]) => {
+        const canvas = document.querySelector('.stage canvas');
+        const r = canvas.getBoundingClientRect();
+        const d = canvas.getContext('2d').getImageData(Math.round((px - r.left) * (canvas.width / r.width)), Math.round((py - r.top) * (canvas.height / r.height)), 1, 1).data;
+        return [d[0], d[1], d[2]].join(',');
+      }, [x, y]);
+    const undo = async () => {
+      await page.keyboard.press('Control+KeyZ');
+      await page.waitForTimeout(100);
+    };
+    await page.keyboard.press('KeyR');
+    await drag({ x: c.x - 60, y: c.y - 40 }, { x: c.x + 60, y: c.y + 40 });
+    const x0 = await num('Position', 0);
+    const y0 = await num('Position', 1);
+    await shot('41-gizmo-ejes.png');
+
+    await drag({ x: c.x + 45, y: c.y }, { x: c.x + 95, y: c.y + 30 });
+    check('La flecha X mueve solo en X', Math.abs((await num('Position', 0)) - (x0 + 50 / zoom)) <= 1 && (await num('Position', 1)) === y0, `${await num('Position', 0)},${await num('Position', 1)}`);
+    await undo();
+    await drag({ x: c.x, y: c.y - 53 }, { x: c.x + 30, y: c.y - 83 });
+    check('La flecha Y mueve solo en Y (hacia arriba)', (await num('Position', 0)) === x0 && Math.abs((await num('Position', 1)) - (y0 - 30 / zoom)) <= 1, `${await num('Position', 0)},${await num('Position', 1)}`);
+    await undo();
+    await drag({ x: c.x + 22, y: c.y - 22 }, { x: c.x + 52, y: c.y + 8 });
+    check('El cuadrado de la esquina mueve libre', Math.abs((await num('Position', 0)) - (x0 + 30 / zoom)) <= 1 && Math.abs((await num('Position', 1)) - (y0 + 30 / zoom)) <= 1);
+    await undo();
+    await page.mouse.move(c.x + 45, c.y);
+    await page.waitForTimeout(100);
+    check('Con el puntero sobre una flecha el cursor lo indica', (await page.locator('.stage canvas').evaluate((el) => el.style.cursor)) === 'pointer');
+
+    // Modo origen: el pivote se mueve y el dibujo se queda quieto
+    const ox0 = await num('Origin', 0);
+    const inside = await pixel(c.x - 55, c.y + 20);
+    const outside = await pixel(c.x + 75, c.y + 20);
+    await page.keyboard.press('KeyY');
+    await page.waitForTimeout(100);
+    check('Y activa el modo origen con su aviso en el Stage', (await page.locator('.stage__badge').count()) === 1);
+    await shot('42-gizmo-modo-origen.png');
+    await drag({ x: c.x + 45, y: c.y }, { x: c.x + 85, y: c.y + 20 });
+    const ox1 = await num('Origin', 0);
+    check('En modo origen la flecha X mueve el origen en X', Math.abs(ox1 - (ox0 + 40 / zoom)) <= 1, `origen X ${ox0} -> ${ox1}`);
+    await page.mouse.move(c.x + 300, c.y + 300);
+    await page.waitForTimeout(100);
+    check('El dibujo no se mueve en pantalla al mover el origen', (await pixel(c.x - 55, c.y + 20)) === inside && (await pixel(c.x + 55, c.y + 20)) === inside && (await pixel(c.x + 75, c.y + 20)) === outside, `${inside} / ${outside}`);
+    await undo();
+    check('Un solo Ctrl+Z devuelve el origen', (await num('Origin', 0)) === ox0);
+    await page.keyboard.press('KeyY');
+    check('Y otra vez vuelve al modo normal', (await page.locator('.stage__badge').count()) === 0);
+
+    // Varios: las flechas salen del centro de la selección y mueven todos
+    await page.keyboard.press('KeyR');
+    await drag({ x: c.x + 140, y: c.y + 80 }, { x: c.x + 200, y: c.y + 140 });
+    await page.keyboard.press('KeyV');
+    await page.mouse.click(c.x - 250, c.y + 250);
+    await drag({ x: c.x - 110, y: c.y - 90 }, { x: c.x + 230, y: c.y + 170 });
+    check('Hay 2 seleccionados', (await page.locator('.inspector[data-multi="2"]').count()) === 1);
+    await shot('43-gizmo-multiseleccion.png');
+    const anchor = { x: c.x + 70, y: c.y + 50 };
+    await drag({ x: anchor.x + 45, y: anchor.y }, { x: anchor.x + 95, y: anchor.y });
+    const xs = [];
+    for (const index of [0, 1]) {
+      await page.locator('.tree__row:not(.tree__row--artboard)').nth(index).click();
+      await page.waitForTimeout(150);
+      xs.push(await num('Position', 0));
+    }
+    check('Con varios, la flecha X sale del centro de la selección y mueve todos', Math.abs(xs[1] - (x0 + 50 / zoom)) <= 2 && xs[0] > x0 + 100, `x=${xs}`);
+    await undo();
+
+    // Animate: mover con la flecha crea keys
+    await page.mouse.click(c.x - 40, c.y + 20);
+    await page.keyboard.press('Tab');
+    const addTimeline = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+    if (await addTimeline.count()) await addTimeline.click();
+    await page.keyboard.press('KeyY');
+    check('En Animate la tecla Y no activa el modo origen', (await page.locator('.stage__badge').count()) === 0);
+    const before = await page.locator('.keyframe:not(.keyframe--summary)').count();
+    await page.locator('.timeline__control', { hasText: 'Current' }).locator('input').fill('20');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    // Al aparecer el Timeline el Stage se hace más bajo y el dibujo se mantiene centrado: se recalcula el centro.
+    const box2 = await page.locator('.stage canvas').boundingBox();
+    const c2 = { x: Math.round(box2.x + box2.width / 2), y: Math.round(box2.y + box2.height / 2) };
+    await drag({ x: c2.x + 45, y: c2.y }, { x: c2.x + 95, y: c2.y });
+    await page.waitForTimeout(150);
+    const after = await page.locator('.keyframe:not(.keyframe--summary)').count();
+    check('En Animate la flecha crea keys de posición', after > before, `${before} -> ${after}`);
+  },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();
 check('Sin errores de página', errors.length === 0, errors.join(' | '));

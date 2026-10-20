@@ -3,6 +3,7 @@
 // solo traduzcan eventos a acciones.
 import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
 import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
+import { applyToVector, multiply, rotationDeg, scaling } from '../geometry/matrix';
 import { alignDeltas, type AlignAction } from '../model/align';
 import {
   canConnect,
@@ -128,6 +129,8 @@ export interface EditorState {
   selectedKeyIds: string[];
   showOnlySelected: boolean;
   sidebarTab: SidebarTab;
+  /** Modo origen (Y, el Freeze de Rive): las flechas del gizmo mueven el pivote y el dibujo no se mueve. */
+  originMode: boolean;
   dialog: DialogId;
   notice: Notice | null;
   assets: ImportedAsset[];
@@ -195,6 +198,7 @@ export class EditorStore {
       selectedKeyIds: [],
       showOnlySelected: false,
       sidebarTab: 'hierarchy',
+      originMode: false,
       dialog: null,
       notice: null,
       assets: [],
@@ -365,10 +369,20 @@ export class EditorStore {
   setMode(mode: EditorMode): void {
     if (mode === 'design') this.stopStateMachine();
     const patch: Partial<EditorState> = { mode, playing: false };
+    if (mode === 'animate') patch.originMode = false;
     if (mode === 'animate' && !this.animation) {
       patch.activeAnimationId = this.artboard.animations[0]?.id ?? null;
     }
     this.set(patch);
+  }
+
+  /** Tecla Y. El origen no se anima, así que solo se activa en Design. */
+  toggleOriginMode(): void {
+    if (this.state.mode !== 'design') {
+      this.notify('El origen se edita en Design', 'info');
+      return;
+    }
+    this.set({ originMode: !this.state.originMode });
   }
 
   toggleMode = () => this.setMode(this.state.mode === 'design' ? 'animate' : 'design');
@@ -612,8 +626,32 @@ export class EditorStore {
     }
   }
 
+  /**
+   * Mueve el origen (pivote) sin que el dibujo se mueva: el valor de diseño de x e y se compensa y
+   * también las keys de x e y de cada animación, con la rotación y la escala que tiene el nodo en
+   * cada key. Los hijos de un grupo no se tocan: su matriz en el mundo no cambia (Freeze). Si la
+   * rotación o la escala están animadas, entre keys el pivote nuevo ya no coincide con el viejo.
+   */
   setOrigin(nodeId: string, origin: Vec2, options?: { transient?: boolean }): void {
-    this.updateNode(nodeId, (node) => setOriginKeepingPosition(node.transform, origin), options);
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      if (!node) return;
+      const t = node.transform;
+      const shift: Vec2 = [origin[0] - t.originX, origin[1] - t.originY];
+      for (const animation of artboard.animations) {
+        for (const track of animation.tracks) {
+          if (track.nodeId !== nodeId || (track.property !== 'x' && track.property !== 'y')) continue;
+          for (const key of track.keyframes) {
+            const rotation = evaluateProperty(node, animation, 'rotation', key.frame) as number;
+            const scaleX = evaluateProperty(node, animation, 'scaleX', key.frame) as number;
+            const scaleY = evaluateProperty(node, animation, 'scaleY', key.frame) as number;
+            const moved = applyToVector(multiply(rotationDeg(rotation), scaling(scaleX, scaleY)), shift);
+            key.value = (key.value as number) + (track.property === 'x' ? moved[0] : moved[1]);
+          }
+        }
+      }
+      setOriginKeepingPosition(node.transform, origin);
+    }, options);
   }
 
   // ---- capas ----

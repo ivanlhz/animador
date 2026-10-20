@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AnimatableProperty, Geometry, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
-import { setOriginKeepingPosition } from '../../model/editing';
+import type { AnimatableProperty, Geometry, Rgba, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
@@ -143,16 +142,8 @@ export function Inspector() {
         </FieldRow>
         <FieldRow label={LABELS.origin}>
           <div className="field-pair" title={mode === 'animate' ? 'El origen se edita en Design' : LABELS.origin.hint}>
-            <NumberField
-              prefix="X"
-              value={t.originX}
-              onChange={(originX, transient) => updateDesign((n) => moveOrigin(n, originX, n.transform.originY), transient)}
-            />
-            <NumberField
-              prefix="Y"
-              value={t.originY}
-              onChange={(originY, transient) => updateDesign((n) => moveOrigin(n, n.transform.originX, originY), transient)}
-            />
+            <NumberField prefix="X" value={t.originX} onChange={(originX, transient) => editorStore.setOrigin(node.id, [originX, t.originY], { transient })} />
+            <NumberField prefix="Y" value={t.originY} onChange={(originY, transient) => editorStore.setOrigin(node.id, [t.originX, originY], { transient })} />
           </div>
         </FieldRow>
       </Section>
@@ -160,10 +151,6 @@ export function Inspector() {
       {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
     </aside>
   );
-}
-
-function moveOrigin(node: SceneNode, originX: number, originY: number): void {
-  setOriginKeepingPosition(node.transform, [originX, originY]);
 }
 
 interface ShapeSectionsProps {

@@ -112,6 +112,7 @@ export const SHORTCUTS: Shortcut[] = [
       else s.deleteSelection();
     },
   },
+  { combo: 'Y', description: 'Modo origen (Freeze): las flechas mueven el pivote y el dibujo se queda quieto', match: (e) => e.code === 'KeyY' && plain(e) && !e.shiftKey, run: (s) => s.toggleOriginMode() },
   { combo: 'F', description: 'Encuadrar la selección', match: (e) => e.code === 'KeyF' && plain(e) && !e.shiftKey, run: (s) => s.requestFrameSelection() },
   { combo: 'Esc', description: 'Seleccionar el padre', match: (e) => e.code === 'Escape' && plain(e), run: (s) => s.selectParent() },
   {

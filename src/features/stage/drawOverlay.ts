@@ -9,6 +9,7 @@ import type { EditorMode, TextEditState, ToolId, Viewport } from '../../store/ed
 import { caretBox, layoutText, selectionBoxes } from '../../text/layout';
 import { artboardHandlePoints } from './artboardResize';
 import { computeGizmo, viewMatrix } from './stageGeometry';
+import { gizmoGeometry, GIZMO, type GizmoPart } from './translateGizmo';
 import { canvasPalette } from '../../ui/theme';
 import type { PenDraft } from './usePenTool';
 
@@ -27,6 +28,8 @@ export interface OverlayInput {
   marquee: { start: Vec2; current: Vec2 } | null;
   /** Artboard seleccionado o con el puntero en su borde: se dibujan sus 8 asas. */
   artboardHandles: boolean;
+  /** Flechas de traslación: dónde nacen (pantalla), la que tiene el puntero y si se está en modo origen. */
+  translateGizmo: { anchor: Vec2; hover: GizmoPart | null; originMode: boolean } | null;
 }
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
@@ -123,6 +126,65 @@ function drawTextEdit(ctx: CanvasRenderingContext2D, artboard: Artboard, edit: T
   ctx.stroke();
 }
 
+const AXIS_COLORS = { x: '#ef4444', y: '#22c55e', origin: '#f59e0b' } as const;
+
+/** Flechas X (roja, a la derecha) e Y (verde, hacia arriba) y el cuadrado libre. En modo origen, todo naranja y discontinuo. */
+function drawTranslateGizmo(ctx: CanvasRenderingContext2D, gizmo: NonNullable<OverlayInput['translateGizmo']>): void {
+  const geometry = gizmoGeometry(gizmo.anchor);
+  const arrow = (part: 'x' | 'y') => {
+    const { from, to } = geometry[part];
+    const hovered = gizmo.hover === part;
+    const color = gizmo.originMode ? AXIS_COLORS.origin : AXIS_COLORS[part];
+    const dir: Vec2 = part === 'x' ? [1, 0] : [0, -1];
+    const side: Vec2 = [-dir[1], dir[0]];
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = hovered ? 6 : 4.5;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(from[0], from[1]);
+    ctx.lineTo(to[0], to[1]);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = hovered ? 3.5 : 2;
+    ctx.setLineDash(gizmo.originMode ? [5, 3] : []);
+    ctx.beginPath();
+    ctx.moveTo(from[0], from[1]);
+    ctx.lineTo(to[0], to[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const head = hovered ? GIZMO.head + 2 : GIZMO.head;
+    ctx.beginPath();
+    ctx.moveTo(to[0] + dir[0] * head, to[1] + dir[1] * head);
+    ctx.lineTo(to[0] + side[0] * head * 0.55, to[1] + side[1] * head * 0.55);
+    ctx.lineTo(to[0] - side[0] * head * 0.55, to[1] - side[1] * head * 0.55);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+  arrow('x');
+  arrow('y');
+  const [sx, sy] = geometry.square;
+  const half = GIZMO.square / 2;
+  ctx.fillStyle = gizmo.hover === 'xy' ? '#ffffff' : 'rgba(255,255,255,0.7)';
+  ctx.strokeStyle = gizmo.originMode ? AXIS_COLORS.origin : '#111827';
+  ctx.lineWidth = gizmo.hover === 'xy' ? 2.5 : 1.5;
+  ctx.fillRect(sx - half, sy - half, GIZMO.square, GIZMO.square);
+  ctx.strokeRect(sx - half, sy - half, GIZMO.square, GIZMO.square);
+  if (gizmo.originMode) {
+    // Anillo discontinuo alrededor del pivote: se nota de un vistazo que se está moviendo el origen.
+    ctx.strokeStyle = AXIS_COLORS.origin;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(gizmo.anchor[0], gizmo.anchor[1], 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput): void {
   const { artboard, viewport, selection, mode } = input;
   const view = viewMatrix(viewport);
@@ -195,6 +257,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
       ctx.stroke();
     }
   });
+
+  if (input.translateGizmo) drawTranslateGizmo(ctx, input.translateGizmo);
 
   if (input.textEdit) drawTextEdit(ctx, artboard, input.textEdit, view, palette.accent);
 

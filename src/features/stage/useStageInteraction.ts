@@ -8,10 +8,12 @@ import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
 import { computeGizmo, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
 import { artboardHandleCursor, hitArtboardHandle, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
+import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type GizmoPart, type TranslateAnchor } from './translateGizmo';
 import { usePenTool } from './usePenTool';
 
 type Drag =
-  | { kind: 'move'; start: Vec2; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
+  | { kind: 'move'; start: Vec2; axis: GizmoPart; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
+  | { kind: 'axisOrigin'; id: string; part: GizmoPart; start: Vec2; originWorld: Vec2; worldInverse: Matrix }
   | { kind: 'scale'; id: string; handle: HandleId; relative: Vec2; frameInverse: Matrix; sx0: number; sy0: number }
   | { kind: 'rotate'; id: string; center: Vec2; angle0: number; rotation0: number }
   | { kind: 'origin'; id: string; worldInverse: Matrix }
@@ -68,7 +70,20 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const pen = usePenTool(tool === 'pen', viewport.zoom);
   /** Borde o esquina del artboard bajo el puntero (o el que se arrastra): da el cursor y muestra las asas. */
   const [artboardHandle, setArtboardHandle] = useState<ArtboardHandle | null>(null);
+  /** Flecha del gizmo de traslación bajo el puntero (se resalta). */
+  const [axisHover, setAxisHover] = useState<GizmoPart | null>(null);
+  const textEditing = useEditor((s) => s.textEdit !== null);
+  const originOn = useEditor((s) => s.originMode);
   const primary = selection[selection.length - 1] ?? null;
+
+  /**
+   * Gizmo de traslación: con Select o Translate y algo seleccionable. En modo origen (Y) solo con un
+   * objeto y en Design: mueve el pivote en vez del objeto.
+   */
+  const originMode = originOn && mode === 'design' && selection.length === 1;
+  const movable = selection.filter((id) => !lockedNodeIds(displayed).has(id));
+  const gizmoAnchor: TranslateAnchor | null =
+    (tool === 'select' || tool === 'translate') && !smPlaying && !textEditing && movable.length > 0 && (!originMode || movable.length === 1) ? translateAnchor(displayed, movable, viewport) : null;
 
   const localPoint = (event: ReactPointerEvent): Vec2 => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -83,10 +98,11 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     return true;
   };
 
-  const startMove = (point: Vec2, ids: string[]) => {
+  const startMove = (point: Vec2, ids: string[], axis: GizmoPart = 'xy') => {
     drag.current = {
       kind: 'move',
       start: point,
+      axis,
       items: ids.flatMap((id) => {
         const node = findNode(displayed, id);
         const parent = parentMatrixOf(displayed, id);
@@ -189,6 +205,19 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         return;
       }
     }
+    // Los manejadores de escala, giro y origen tienen prioridad sobre las flechas donde se solapan (con el origen centrado, el de giro cae sobre la flecha Y).
+    const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen);
+    if (part) {
+      editorStore.beginTransaction();
+      if (originMode) {
+        const world = worldMatrixOf(displayed, selection[0]);
+        const originWorld = worldOrigin(displayed, selection[0]);
+        if (world && originWorld) drag.current = { kind: 'axisOrigin', id: selection[0], part, start: point, originWorld, worldInverse: invert(world) };
+      } else {
+        startMove(point, movable, part);
+      }
+      return;
+    }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
     if (tool === 'select') {
       // Sin selección el artboard está seleccionado y enseña sus 8 asas; con selección solo agarra el borde, si no hay una forma encima.
@@ -241,13 +270,21 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
     const current = drag.current;
     if (!current) {
+      const primaryGizmo = primary && !lockedNodeIds(displayed).has(primary) ? computeGizmo(displayed, primary, viewport) : null;
+      const onHandle = primaryGizmo !== null && hitHandle(primaryGizmo, screen, allowedHandle) !== null;
+      const over = gizmoAnchor && !onHandle ? hitTranslateGizmo(gizmoAnchor.point, screen) : null;
+      if (over !== axisHover) setAxisHover(over);
+      if (over) {
+        if (artboardHandle) setArtboardHandle(null);
+        return;
+      }
       if (tool !== 'select' || editorStore.getState().textEdit) {
         if (artboardHandle) setArtboardHandle(null);
         return;
       }
-      const over = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
-      const free = over !== null && (selection.length === 0 || hitTestShape(displayed, point, viewport.zoom) === null);
-      const next = free ? over : null;
+      const edge = hitArtboardHandle(displayed, viewport, screen, selection.length === 0);
+      const free = edge !== null && (selection.length === 0 || hitTestShape(displayed, point, viewport.zoom) === null);
+      const next = free ? edge : null;
       if (next !== artboardHandle) setArtboardHandle(next);
       return;
     }
@@ -265,8 +302,14 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       case 'pan':
         editorStore.setViewport({ ...current.viewport, panX: current.viewport.panX + screen[0] - current.start[0], panY: current.viewport.panY + screen[1] - current.start[1] });
         break;
+      case 'axisOrigin': {
+        // El mundo del objeto no cambia al mover su pivote, así que su inversa de al empezar sirve todo el arrastre.
+        const delta = constrainToAxis([point[0] - current.start[0], point[1] - current.start[1]], current.part);
+        editorStore.setOrigin(current.id, applyToPoint(current.worldInverse, [current.originWorld[0] + delta[0], current.originWorld[1] + delta[1]]));
+        break;
+      }
       case 'move': {
-        const delta: Vec2 = [point[0] - current.start[0], point[1] - current.start[1]];
+        const delta = constrainToAxis([point[0] - current.start[0], point[1] - current.start[1]], current.axis);
         for (const item of current.items) {
           const local = applyToVector(item.parentInverse, delta);
           editorStore.setProperties(item.id, { x: item.x0 + local[0], y: item.y0 + local[1] });
@@ -424,7 +467,8 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     draftRect,
     marquee,
     artboardHandle,
-    cursor: artboardHandle ? artboardHandleCursor(artboardHandle) : null,
+    translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode },
+    cursor: axisHover ? 'pointer' : artboardHandle ? artboardHandleCursor(artboardHandle) : null,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };
