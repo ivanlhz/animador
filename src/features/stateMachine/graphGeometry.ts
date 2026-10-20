@@ -144,6 +144,11 @@ export function statesInRect(states: PlacedState[], a: Vec2, b: Vec2): string[] 
   return states.filter(({ position: [x, y] }) => x <= maxX && x + NODE_WIDTH >= minX && y <= maxY && y + NODE_HEIGHT >= minY).map((s) => s.id);
 }
 
+/** Estados que arrastra un gesto: solo los que quedan seleccionados (un Shift+clic que quita el estado pulsado no lo mueve). */
+export function draggedStates<T extends { id: string }>(states: T[], selectedIds: string[]): T[] {
+  return states.filter((s) => selectedIds.includes(s.id));
+}
+
 /** Hueco mínimo entre cajas para que una transición de ida y otra de vuelta se lean con su indicador. */
 const SLOT_GAP = 80;
 const SLOT_STEP: Vec2 = [NODE_WIDTH + 100, NODE_HEIGHT + 100];

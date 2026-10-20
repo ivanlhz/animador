@@ -5,3 +5,6 @@ evidence/*.tmp
 
 # worktrees de agentes
 .claude/
+
+# captura del catch de check-state-machine
+evidence/state-machine-fallo.png

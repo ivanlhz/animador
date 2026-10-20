@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Mous
 import { canConnect } from '../../model/stateMachine';
 import type { StateMachineLayer, Vec2 } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, type HandleSpot, type MenuPlacement } from './graphGeometry';
+import { freeStatePosition, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates, type HandleSpot, type MenuPlacement } from './graphGeometry';
 
 /** Tipo MIME con el que la lista de Animations arrastra una animación al Graph. */
 export const ANIMATION_DRAG_TYPE = 'application/x-animador-animation';
@@ -110,7 +110,8 @@ export function useGraphInteraction(layer: StateMachineLayer | null) {
     // Shift suma o quita el estado; pulsar uno que ya forma parte de varios los arrastra a todos.
     if (event.shiftKey) editorStore.toggleGraphState(stateId);
     else if (!selected.includes(stateId)) editorStore.selectGraph({ kind: 'state', id: stateId });
-    const moving = layer.states.filter((s) => editorStore.getState().graphStates.includes(s.id) || s.id === stateId);
+    const moving = draggedStates(layer.states, editorStore.getState().graphStates);
+    if (moving.length === 0) return;
     drag.current = { kind: 'move', start: [event.clientX, event.clientY], items: moving.map((s) => ({ id: s.id, origin: s.position })), moved: false };
   };
 

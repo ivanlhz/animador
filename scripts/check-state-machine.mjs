@@ -82,6 +82,8 @@ await page.getByRole('button', { name: 'File' }).click();
 const chooser = page.waitForEvent('filechooser');
 await page.getByRole('button', { name: /^Open/ }).click();
 await (await chooser).setFiles(EXAMPLE);
+// La carga es asíncrona y loadDocument vuelve a Design: se espera al aviso «abierto» antes de Ctrl+4.
+await page.getByText('abierto').first().waitFor();
 await page.keyboard.press('Control+Digit4');
 await page.waitForSelector('.bottom-panel .list-row');
 const rows = await page.locator('.list-row .list-row__name').allTextContents();

@@ -253,9 +253,9 @@ const scenes = {
     await page.keyboard.press('KeyY');
     await page.waitForTimeout(100);
     check('Y activa el modo origen con su aviso en el Stage', (await page.locator('.stage__badge').count()) === 1);
-    await shot('42-gizmo-modo-origen.png');
     await drag({ x: c.x + 45, y: c.y }, { x: c.x + 85, y: c.y + 20 });
     const ox1 = await num('Origin', 0);
+    await shot('42-gizmo-modo-origen.png');
     check('En modo origen la flecha X mueve el origen en X', Math.abs(ox1 - (ox0 + 40 / zoom)) <= 1, `origen X ${ox0} -> ${ox1}`);
     await page.mouse.move(c.x + 300, c.y + 300);
     await page.waitForTimeout(100);
@@ -331,6 +331,7 @@ const scenes = {
     check('← retrocede un frame', (await frame()) === 2);
     await tap('Shift+ArrowRight');
     check('Shift+→ salta 10 frames', (await frame()) === 12, `${await frame()}`);
+    await shot('44-flechas-playhead.png');
     await tap('End');
     const duration = Number(await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').inputValue());
     check('Fin va al último frame', (await frame()) === duration, `${await frame()} de ${duration}`);
@@ -351,7 +352,6 @@ const scenes = {
     await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').blur();
     await tap('Control+ArrowUp');
     check('Ctrl+↑ (orden de capas) no mueve el playhead', (await frame()) === 0);
-    await shot('44-flechas-playhead.png');
   },
 };
 for (const [name, run] of Object.entries(scenes)) if (!only || only === name) await run();

@@ -208,12 +208,15 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     // Los manejadores de escala, giro y origen tienen prioridad sobre las flechas donde se solapan (con el origen centrado, el de giro cae sobre la flecha Y).
     const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen);
     if (part) {
-      editorStore.beginTransaction();
       if (originMode) {
         const world = worldMatrixOf(displayed, selection[0]);
         const originWorld = worldOrigin(displayed, selection[0]);
-        if (world && originWorld) drag.current = { kind: 'axisOrigin', id: selection[0], part, start: point, originWorld, worldInverse: invert(world) };
+        if (world && originWorld) {
+          editorStore.beginTransaction();
+          drag.current = { kind: 'axisOrigin', id: selection[0], part, start: point, originWorld, worldInverse: invert(world) };
+        }
       } else {
+        editorStore.beginTransaction();
         startMove(point, movable, part);
       }
       return;

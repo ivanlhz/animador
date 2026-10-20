@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../../model/types';
-import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect } from './graphGeometry';
+import { draftEnd, EDGE_INDICATOR_RADIUS, edgeGeometry, freeStatePosition, graphExtent, HANDLE_REACH, HANDLE_SIZE, handleNear, NODE_HEIGHT, NODE_WIDTH, placeMenu, stateAtPoint, statesInRect, draggedStates } from './graphGeometry';
 
 describe('edgeGeometry', () => {
   it('une los bordes de las cajas, no los centros', () => {
@@ -127,6 +127,19 @@ describe('stateAtPoint', () => {
     expect(stateAtPoint(states, [60, 20])).toBe('b');
     expect(stateAtPoint(states, [10, 10])).toBe('a');
     expect(stateAtPoint(states, [500, 500])).toBeNull();
+  });
+});
+
+describe('draggedStates', () => {
+  const states = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  it('arrastra solo los seleccionados', () => {
+    expect(draggedStates(states, ['a', 'c'])).toEqual([{ id: 'a' }, { id: 'c' }]);
+  });
+
+  it('un Shift+clic que quita el estado pulsado deja la lista sin él: no se mueve', () => {
+    expect(draggedStates(states, ['a', 'c']).map((s) => s.id)).not.toContain('b');
+    expect(draggedStates(states, [])).toEqual([]);
   });
 });
 
