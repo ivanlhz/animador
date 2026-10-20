@@ -93,7 +93,7 @@ config.resolver.assetExts.push('riv');
 module.exports = config;
 ```
 
-**En táctil no hay hover.** Al poner el dedo, el runtime manda Pointer Enter (el estado de hover se ve como "pulsado") y, al levantarlo, Pointer Up y Pointer Exit a la vez: un listener de **Click** (que se dispara al soltar) pierde contra la transición de salida y el estado de click no llega. Para botones de móvil, dispara la acción con **Pointer Down**, como hace el tutorial de Rive.
+**En táctil no hay hover.** En la prueba, poner el dedo llevó al estado de hover (se ve como "pulsado") y levantarlo a `no hover`, pero el estado de click, disparado por un listener de **Click** (al soltar), no llegó nunca. La explicación probable (sin confirmar) es que al soltar llegan Pointer Up y Pointer Exit juntos y gana la salida. Para botones de móvil, dispara la acción con **Pointer Down**, como hace el tutorial de Rive.
 
 ```tsx
 import { useRef } from 'react';
