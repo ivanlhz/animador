@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { saveAutosave } from '../../persistence/autosave';
+import { noteEdit, saveAutosave } from '../../persistence/autosave';
 import { editorStore, useEditor } from '../../store/useEditor';
 
 const AUTOSAVE_DELAY_MS = 800;
@@ -10,9 +10,15 @@ const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
  * pasa con una imagen grande), en IndexedDB. Se avisa cuando pasa a IndexedDB y cuando no cabe en ninguno, una vez por racha.
  */
 export function useAutosave(): void {
-  const document = useEditor((s) => s.history.present);
+  const history = useEditor((s) => s.history);
+  const document = history.present;
+  const previous = useRef(history);
   const state = useRef<'localStorage' | 'indexedDB' | 'failed'>('localStorage');
   useEffect(() => {
+    // Una edición real (no deshacer ni rehacer) es lo que permite escribir sobre la copia que Abrirlo acaba de abrir.
+    const before = previous.current;
+    previous.current = history;
+    if (before !== history) noteEdit(document, history.present === before.past[before.past.length - 1] || history.present === before.future[0]);
     const timer = window.setTimeout(() => {
       void saveAutosave(document).then((result) => {
         const next = result.where ?? 'failed';
@@ -26,5 +32,5 @@ export function useAutosave(): void {
       });
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [document]);
+  }, [history, document]);
 }

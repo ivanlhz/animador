@@ -119,6 +119,18 @@ try {
       await sane.keyboard.press('Control+z');
       await sane.waitForTimeout(200);
       check('secuencia, arranque 2: Ctrl+Z vuelve a lo anterior', !(await sane.locator('body').innerText()).includes(NAME));
+      await sane.waitForTimeout(1500);
+      const kept = await sane.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const request = indexedDB.open('animador', 1);
+            request.onsuccess = () => {
+              const get = request.result.transaction('autosave').objectStore('autosave').get('document');
+              get.onsuccess = () => resolve(get.result ?? '');
+            };
+          }),
+      );
+      check('secuencia, arranque 2: tras Abrirlo y Ctrl+Z, el autoguardado no ha borrado la copia abierta', kept.includes(NAME));
       check('secuencia: sin errores de página', failedPageErrors.length === 0, failedPageErrors.join(' | '));
     } finally {
       await context.close();

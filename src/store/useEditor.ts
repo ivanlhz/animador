@@ -11,15 +11,16 @@ import { EditorStore, type EditorState } from './editorStore';
  * Se espera a que llegue (con tope de 1,5 s para IndexedDB) en vez de pintar y aplicarlo después: el store se crea con su
  * documento inicial y su historial, y sustituirlo más tarde borraría lo que el usuario hubiera hecho entre medias.
  */
-const { project: restored, warning: restoreWarning, offer, late } = await restoreAutosave();
+const { project: restored, warning: restoreWarning, offers, late } = await restoreAutosave();
 export const editorStore = new EditorStore(restored?.document);
 subscribeImages(() => editorStore.markImagesDecoded());
 subscribeImageErrors((message) => editorStore.notify(message, 'error'));
 if (restoreWarning) editorStore.notify(restoreWarning, 'error');
 if (restored?.notes.length) editorStore.notify(`Autoguardado restaurado. ${restored.notes.join(' ')}`, 'error');
 
-/** Otra copia buena que no es la abierta: se ofrece abrirla (con deshacer) o descartarla; hasta entonces no se pisa. */
-function offerRecovery(found: RecoveryOffer): void {
+/** Otras copias buenas que no son la abierta: se ofrecen de una en una (abrirla con deshacer o descartarla); hasta resolverlas no se pisan. */
+function offerRecoveries([found, ...rest]: RecoveryOffer[]): void {
+  if (!found) return;
   const when = new Date(found.savedAt).toLocaleString('es-ES');
   const text =
     found.kind === 'late'
@@ -30,15 +31,23 @@ function offerRecovery(found: RecoveryOffer): void {
       label: 'Abrirlo',
       run: () => {
         editorStore.replaceDocumentUndoable(found.project.document);
-        found.keep();
+        found.keep(editorStore.document);
         editorStore.notify('Autoguardado abierto: Ctrl+Z vuelve a lo que había');
+        offerRecoveries(rest);
       },
     },
-    { label: 'Descartar', run: () => void found.discard() },
+    {
+      label: 'Descartar',
+      run: () =>
+        found.discard().then(
+          () => offerRecoveries(rest),
+          (error) => editorStore.notify(`No se pudo descartar el autoguardado (${error instanceof Error ? error.message : String(error)}); se conserva`, 'error'),
+        ),
+    },
   ]);
 }
-if (offer) offerRecovery(offer);
-void late?.then((found) => found && offerRecovery(found));
+offerRecoveries(offers);
+void late?.then((found) => found && offerRecoveries(found));
 
 /** Suscribe el componente a una parte del estado. El selector debe devolver referencias estables. */
 export function useEditor<T>(selector: (state: EditorState) => T): T {
