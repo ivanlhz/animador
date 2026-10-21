@@ -5,10 +5,19 @@
   "description": "Editor de animaciones vectoriales con exportación a Lottie y .riv",
   "license": "MIT",
   "author": "Iván López Hdez",
+  "homepage": "https://github.com/usuario-github/animador",
+  "main": "dist-electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && tsc -p tsconfig.scripts.json && vite build",
+    "build": "tsc -b && tsc -p tsconfig.scripts.json && tsc -p tsconfig.electron.json && vite build",
+    "build:electron": "vite build -c vite.electron.config.ts",
+    "desktop:build": "pnpm build && pnpm build:electron && node scripts/make-icon.mjs",
+    "electron:dev": "node scripts/electron-dev.mjs",
+    "electron:start": "pnpm desktop:build && electron .",
+    "dist:win": "pnpm desktop:build && electron-builder --win",
+    "dist:mac": "pnpm desktop:build && electron-builder --mac",
+    "dist:linux": "pnpm desktop:build && electron-builder --linux",
     "test": "vitest run",
     "test:watch": "vitest",
     "examples": "vite-node scripts/build-examples.ts",
@@ -22,7 +31,8 @@
     "check:grupo": "node scripts/check-doble-clic-grupo.mjs",
     "check:imagenes": "node scripts/check-imagenes.mjs",
     "check:arranque": "node scripts/check-arranque.mjs",
-    "notices": "node scripts/gen-third-party-notices.mjs"
+    "notices": "node scripts/gen-third-party-notices.mjs",
+    "check:electron": "node scripts/check-electron.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",

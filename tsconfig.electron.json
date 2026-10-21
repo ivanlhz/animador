@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["electron", "src/appInfo.ts", "src/platform/desktopApi.ts", "src/platform/menuModel.ts"]
+}
