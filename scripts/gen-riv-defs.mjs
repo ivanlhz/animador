@@ -23,6 +23,7 @@ const USED = [
   'BindablePropertyBoolean', 'BindablePropertyNumber', 'BindablePropertyString', 'BindablePropertyEnum', 'BindablePropertyTrigger', 'DataBindContext',
   'TransitionViewModelCondition', 'TransitionPropertyViewModelComparator', 'TransitionSelfComparator', 'TransitionValueBooleanComparator', 'TransitionValueNumberComparator', 'TransitionValueStringComparator', 'TransitionValueEnumComparator', 'ListenerViewModelChange', 'DataConverterBooleanNegate',
   'Text', 'TextStylePaint', 'TextValueRun', 'FontAsset', 'FileAssetContents',
+  'Image', 'ImageAsset',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).

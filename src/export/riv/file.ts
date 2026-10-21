@@ -102,7 +102,8 @@ function textOrBytes(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    return new TextDecoder('latin1').decode(bytes);
+    // TextDecoder('latin1') es windows-1252 y cambia los bytes 0x80..0x9f: aquí un carácter es exactamente un byte.
+    return Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
   }
 }
 

@@ -17,7 +17,7 @@ export function collectFonts(document: AnimDocument): FontExport {
   const visit = (nodes: SceneNode[]) => {
     for (const node of nodes) {
       if (node.type === 'group') visit(node.children);
-      else if (node.geometry.kind === 'text') {
+      else if (node.type === 'shape' && node.geometry.kind === 'text') {
         const face = faceOf(node.geometry);
         if (indexByKey.has(face.key)) continue;
         const index = indexByKey.size;

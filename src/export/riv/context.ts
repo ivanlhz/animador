@@ -35,6 +35,8 @@ export class RivContext {
     readonly property: (propertyId: string) => PropertyRef | null = () => null,
     /** Posición del FontAsset de la fuente del texto entre los assets del archivo. */
     readonly fontIndex: (geometry: TextGeometry) => number = () => 0,
+    /** Posición del ImageAsset de un asset de imagen del documento entre los assets del archivo. */
+    readonly imageIndex: (assetId: string) => number | undefined = () => undefined,
   ) {}
 
   add(object: RivObject): number {

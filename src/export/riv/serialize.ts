@@ -11,6 +11,8 @@ import { encodeRiv, rivObject, type RivObject } from './file';
 import { syncDocumentFonts } from '../../text/fonts';
 import { licenseWarnings } from '../../text/license';
 import { collectFonts } from './fonts';
+import { addImage } from './image';
+import { collectImages } from './images';
 import { addShape, type TransformFields } from './shapes';
 import { addText } from './text';
 import { exportStateMachine, transitionExported } from './stateMachine';
@@ -38,8 +40,8 @@ const DEG_TO_RAD = Math.PI / 180;
 
 const TRIM_PROPERTIES: readonly AnimatableProperty[] = ['trimStart', 'trimEnd', 'trimOffset'];
 
-function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, warn: (message: string) => void): RivObject[] {
-  const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId), fontIndex);
+function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, imageIndex: (assetId: string) => number | undefined, warn: (message: string) => void): RivObject[] {
+  const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId), fontIndex, imageIndex);
   ctx.add(rivObject('Artboard', { name: artboard.name, width: artboard.width, height: artboard.height, clip: true, originX: 0, originY: 0, viewModelId: artboard.viewModelId === null ? undefined : viewModelIds.get(artboard.viewModelId) }));
   const backgroundColor = visibleBackground(artboard);
   if (backgroundColor) {
@@ -69,6 +71,10 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
       addNodes(node.children, childParent, hidden);
       return;
     }
+    if (node.type === 'image') {
+      addImage(ctx, node, transform, hidden);
+      return;
+    }
     if (node.geometry.kind === 'text') {
       addText(ctx, { ...node, geometry: node.geometry }, transform, { hidden, trimAnimated: false });
       return;
@@ -94,9 +100,11 @@ export function exportRiv(document: AnimDocument): RivExport {
   const warnings: string[] = licenseWarnings(document, document.artboards, 'el .riv');
   const data = exportViewModels(document);
   const fonts = collectFonts(document);
-  const objects: RivObject[] = [rivObject('Backboard'), ...data.objects, ...fonts.objects];
+  // Fuentes e imágenes comparten la numeración de assets del archivo: las imágenes van detrás de las fuentes.
+  const images = collectImages(document, fonts.objects.length / 2);
+  const objects: RivObject[] = [rivObject('Backboard'), ...data.objects, ...fonts.objects, ...images.objects];
   for (const artboard of document.artboards) {
-    objects.push(...buildArtboard(document, artboard, data.viewModelIndex, fonts.indexOf, (message) => warnings.push(`${artboard.name}: ${message}`)));
+    objects.push(...buildArtboard(document, artboard, data.viewModelIndex, fonts.indexOf, images.indexOf, (message) => warnings.push(`${artboard.name}: ${message}`)));
   }
   const notes = document.artboards.some((artboard) => artboard.viewModelId !== null && usesViewModel(artboard)) ? [VIEW_MODEL_NOTE] : [];
   return { bytes: encodeRiv(objects), warnings, notes };
