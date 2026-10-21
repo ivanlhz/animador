@@ -77,21 +77,31 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const HEADER_CHARS = 64 * 1024;
 
 const decodeBase64 = (data: string) => new Uint8Array(base64ToBytes(data));
+const nativeFromBase64 = () => (Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
 
-/** Base64 completo y sin caracteres ajenos. Con el decodificador nativo (Chrome 140+) es 4 veces más rápido que la expresión regular en un PNG de 13 MB. */
-function isBase64(data: string): boolean {
-  if (data.length % 4 !== 0) return false;
-  const native = (Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
-  if (typeof native !== 'function') return BASE64.test(data);
+/**
+ * Criterio único de base64 válido: longitud múltiplo de 4, solo el alfabeto estándar y relleno `=` solo al final (sin espacios
+ * ni saltos de línea). El decodificador nativo (Chrome 140+) ignora los espacios en blanco, y atob también, así que se rechazan
+ * aparte. Devuelve los bytes si ya los ha decodificado (la vía nativa: una sola pasada, 4 veces más rápida que la expresión regular
+ * en un PNG de 13 MB), o `undefined` si no hacía falta; `null` si no es base64 válido.
+ */
+function checkBase64(data: string): Uint8Array | undefined | null {
+  if (data.length % 4 !== 0) return null;
+  const native = nativeFromBase64();
+  if (typeof native !== 'function') return BASE64.test(data) ? undefined : null;
+  let bytes: Uint8Array;
   try {
-    native(data);
-    return true;
+    bytes = native.call(Uint8Array, data);
   } catch {
-    return false;
+    return null;
   }
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+  // Si el nativo se ha saltado espacios en blanco, salen menos bytes de los que dice la longitud.
+  return bytes.length === (data.length / 4) * 3 - padding ? bytes : null;
 }
 
-function headerOf(data: string): ImageInfo {
+function headerOf(data: string, decoded: Uint8Array | undefined): ImageInfo {
+  if (decoded) return readImageInfo(decoded);
   if (data.length > HEADER_CHARS) {
     try {
       return readImageInfo(decodeBase64(data.slice(0, HEADER_CHARS)));
@@ -105,10 +115,11 @@ function headerOf(data: string): ImageInfo {
 function judge(asset: ImageAsset): string | null {
   const { data } = asset;
   if (data === '') return 'no tiene contenido';
-  if (!isBase64(data)) return 'su contenido no es base64 válido (está incompleto o alterado)';
+  const decoded = checkBase64(data);
+  if (decoded === null) return 'su contenido no es base64 válido (está incompleto o alterado)';
   let info: ImageInfo;
   try {
-    info = headerOf(data);
+    info = headerOf(data, decoded);
   } catch (error) {
     return error instanceof Error && error.message.includes('tamaño') ? error.message.toLowerCase() : 'sus bytes no son un PNG, JPG o WebP válido (cabecera ausente o truncada)';
   }

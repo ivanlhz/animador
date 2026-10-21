@@ -15,12 +15,37 @@ export interface TextSlot {
 const DB_NAME = 'animador';
 const STORE = 'autosave';
 
+/** Tope para que IndexedDB responda al abrir: si un navegador la deja colgada, el arranque no puede esperar para siempre. */
+export const IDB_TIMEOUT_MS = 1500;
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      settled = true;
+      reject(new Error(`IndexedDB no respondió en ${IDB_TIMEOUT_MS} ms`));
+    }, IDB_TIMEOUT_MS);
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB no está disponible'));
+    request.onsuccess = () => {
+      // Si llega tarde, nadie la espera: se cierra para no dejar la conexión abierta (bloquearía futuros upgrades).
+      if (settled) return request.result.close();
+      settled = true;
+      clearTimeout(timer);
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(request.error ?? new Error('IndexedDB no está disponible'));
+    };
+    request.onblocked = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error('IndexedDB bloqueada por otra pestaña con una versión anterior abierta'));
+    };
   });
 }
 
@@ -103,32 +128,55 @@ export function saveAutosave(document: AnimDocument, storage: Storage | undefine
 
 const savedAtOf = (text: string) => /"savedAt":\s*"([^"]+)"/.exec(text.slice(0, 400))?.[1] ?? '';
 
-/** La copia más reciente entre localStorage e IndexedDB, ya validada; null si no hay o está corrupta. Nunca rechaza. */
-export async function loadAutosave(storage: Storage | undefined = globalThis.localStorage, slot: TextSlot | undefined = indexedDbSlot()): Promise<ParsedProject | null> {
+export interface AutosaveRestore {
+  project: ParsedProject | null;
+  /** Si IndexedDB no respondió o falló, por qué: puede haber una copia que no se ha podido recuperar. */
+  warning?: string;
+}
+
+const afterMs = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no respondió en ${ms} ms`)), ms));
+
+/**
+ * La copia más reciente entre localStorage e IndexedDB, ya validada. Nunca rechaza ni espera más de `timeoutMs` a IndexedDB:
+ * si se cuelga o falla, se arranca con lo que haya en localStorage (o sin nada) y `warning` lo cuenta.
+ */
+export async function restoreAutosave(
+  storage: Storage | undefined = globalThis.localStorage,
+  slot: TextSlot | undefined = indexedDbSlot(),
+  timeoutMs = IDB_TIMEOUT_MS,
+): Promise<AutosaveRestore> {
   const candidates: string[] = [];
+  let warning: string | undefined;
   try {
     const text = storage?.getItem(AUTOSAVE_KEY);
     if (text) candidates.push(text);
   } catch {
     // Sin localStorage.
   }
-  try {
-    const text = await slot?.read();
-    if (text) {
-      candidates.push(text);
-      current = 'indexedDB';
+  if (slot) {
+    try {
+      const text = await Promise.race([slot.read(), afterMs(timeoutMs)]);
+      if (text) {
+        candidates.push(text);
+        current = 'indexedDB';
+      }
+    } catch (error) {
+      warning = `No se pudo leer el autoguardado de IndexedDB (${describe(error)}): se arranca sin él.`;
     }
-  } catch {
-    // Sin IndexedDB.
   }
   // La más reciente primero; si la primera está corrupta, la otra todavía sirve.
   candidates.sort((a, b) => savedAtOf(b).localeCompare(savedAtOf(a)));
   for (const text of candidates) {
     try {
-      return parseProjectWithNotes(text);
+      return { project: parseProjectWithNotes(text), warning };
     } catch {
       // Se prueba con la siguiente.
     }
   }
-  return null;
+  return { project: null, warning };
+}
+
+/** Como restoreAutosave, sin el aviso; null si no hay copia o está corrupta. */
+export async function loadAutosave(storage?: Storage, slot?: TextSlot): Promise<ParsedProject | null> {
+  return (await restoreAutosave(storage, slot)).project;
 }

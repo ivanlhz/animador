@@ -17,7 +17,8 @@
     "check:riv": "node scripts/check-riv.mjs",
     "check:boton": "node scripts/check-boton-plimbi.mjs",
     "check:grupo": "node scripts/check-doble-clic-grupo.mjs",
-    "check:imagenes": "node scripts/check-imagenes.mjs"
+    "check:imagenes": "node scripts/check-imagenes.mjs",
+    "check:arranque": "node scripts/check-arranque.mjs"
   },
   "dependencies": {
     "lottie-web": "^5.13.0",

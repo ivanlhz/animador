@@ -71,7 +71,7 @@ export function useLottieTest(artboard: Artboard, animation: Animation | null, i
       };
       if (probe.isLoaded) run();
       else probe.addEventListener('DOMLoaded', run);
-    });
+    }).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
     return () => {
       cancelled = true;
       item?.destroy();

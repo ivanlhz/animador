@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createArtboard, createGroup, createImage, createShape } from '../model/factory';
-import { translation } from './matrix';
+import { applyToPoint, invert, multiply, transformToMatrix, translation, type Matrix } from './matrix';
 import { hitImagePixels, hitTestNode, IMAGE_ALPHA_HIT, pointInPolygons, solidMaskFromAlpha } from './hitTest';
 
 describe('pointInPolygons (regla nonzero)', () => {
@@ -120,5 +120,54 @@ describe('hit-test de imágenes con la máscara de bits', () => {
   it('la máscara ocupa un octavo que el alfa por píxel (2 MB en vez de 16 MB para 4096 x 4096)', () => {
     expect(solidMaskFromAlpha(new Uint8Array(4096 * 4096)).byteLength).toBe(2 * 1024 * 1024);
     expect(solidMaskFromAlpha(new Uint8Array(9)).byteLength).toBe(2);
+  });
+
+  describe('con giro, escala no uniforme y grupos', () => {
+    const width = 37;
+    const height = 23;
+    let seed = 777;
+    const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const alpha = new Uint8Array(width * height).map(() => (random() < 0.7 ? 0 : 255));
+    // La imagen mide el doble que su bitmap: la máscara también tiene que respetar esa proporción.
+    const asset = { id: 'a', name: 'a.png', format: 'png' as const, width: width * 2, height: height * 2, data: '' };
+    const bitmap = { solid: solidMaskFromAlpha(alpha), width, height };
+
+    /** Un byte de alfa por píxel y el mismo recorrido del punto: referencia independiente de la máscara de bits. */
+    function referenceHit(imageWidth: number, imageHeight: number, matrix: Matrix, point: [number, number], screenScale: number): boolean {
+      const [lx, ly] = applyToPoint(invert(matrix), point);
+      if (lx < 0 || ly < 0 || lx >= imageWidth || ly >= imageHeight) return false;
+      const radius = Math.min(6, Math.round(1 / ((Math.hypot(matrix[0], matrix[1]) || 1) * screenScale)));
+      return reference(alpha, width, height, Math.floor((lx / imageWidth) * width), Math.floor((ly / imageHeight) * height), radius);
+    }
+
+    const cases: Array<{ name: string; image: Parameters<typeof createImage>[1]; group?: Parameters<typeof createGroup>[1] }> = [
+      { name: 'giro de 30 grados', image: { x: 40, y: 25, rotation: 30 } },
+      { name: 'giro de 90 grados', image: { x: 40, y: 25, rotation: 90 } },
+      { name: 'escala no uniforme', image: { x: 10, y: 5, scaleX: 2.5, scaleY: 0.6 } },
+      { name: 'giro de 30 grados con escala no uniforme', image: { x: 10, y: 5, rotation: 30, scaleX: 1.7, scaleY: 0.5 } },
+      { name: 'dentro de un grupo con giro, escala y desplazamiento', image: { x: 5, y: -3, rotation: -40, scaleX: 0.8 }, group: { x: 60, y: 30, rotation: 90, scaleX: 1.5, scaleY: 0.75 } },
+    ];
+
+    for (const { name, image: transform, group: groupTransform } of cases) {
+      it(`${name}: responde igual que el alfa por píxel en cada punto de la rejilla`, () => {
+        const image = createImage(asset, transform);
+        const group = groupTransform ? createGroup([image], groupTransform) : undefined;
+        const matrix = multiply(group ? transformToMatrix(group.transform) : translation(0, 0), transformToMatrix(image.transform));
+        let hits = 0;
+        let misses = 0;
+        for (const zoom of [0.5, 1, 3]) {
+          for (let y = -60; y <= 160; y += 1.3) {
+            for (let x = -60; x <= 200; x += 1.7) {
+              const expected = referenceHit(asset.width, asset.height, matrix, [x, y], zoom);
+              expect(hitImagePixels(image, bitmap, matrix, [x, y], zoom), `zoom ${zoom} en ${x},${y}`).toBe(expected);
+              if (expected) hits++;
+              else misses++;
+            }
+          }
+        }
+        expect(hits).toBeGreaterThan(100);
+        expect(misses).toBeGreaterThan(100);
+      });
+    }
   });
 });

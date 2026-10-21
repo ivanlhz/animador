@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument } from '../model/factory';
-import { loadAutosave, saveAutosave, type TextSlot } from './autosave';
+import { IDB_TIMEOUT_MS, indexedDbSlot, loadAutosave, restoreAutosave, saveAutosave, type TextSlot } from './autosave';
 import { AUTOSAVE_KEY, serializeProject } from './projectFile';
 
 function memorySlot(options: { failWrites?: boolean } = {}): TextSlot & { value: string | null } {
@@ -112,5 +112,107 @@ describe('autoguardado en el navegador', () => {
     const { storage } = limitedStorage(1_000_000);
     const slot: TextSlot = { read: async () => Promise.reject(new Error('boom')), write: async () => undefined, clear: async () => undefined };
     expect(await loadAutosave(storage, slot)).toBeNull();
+  });
+});
+
+describe('arranque con IndexedDB colgada, lenta, rota o ausente', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const withLocalCopy = () => {
+    const { storage, items } = limitedStorage(1_000_000);
+    const document = createDocument();
+    document.artboards[0].name = 'de localStorage';
+    items.set(AUTOSAVE_KEY, serializeProject(document));
+    return storage;
+  };
+  const neverSlot: TextSlot = { read: () => new Promise<string | null>(() => undefined), write: async () => undefined, clear: async () => undefined };
+
+  it('colgada: arranca a los pocos ms con lo de localStorage y avisa', async () => {
+    const started = Date.now();
+    const result = await restoreAutosave(withLocalCopy(), neverSlot, 40);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(result.project?.document.artboards[0].name).toBe('de localStorage');
+    expect(result.warning).toContain('IndexedDB');
+    expect(result.warning).toContain('40 ms');
+  });
+
+  it('colgada y sin localStorage: arranca vacío con aviso', async () => {
+    const { storage } = limitedStorage(1_000_000);
+    const result = await restoreAutosave(storage, neverSlot, 40);
+    expect(result.project).toBeNull();
+    expect(result.warning).toBeDefined();
+  });
+
+  it('lenta pero dentro del tope: se restaura sin aviso', async () => {
+    const recent = createDocument();
+    recent.artboards[0].name = 'lenta';
+    const text = serializeProject(recent);
+    const slow: TextSlot = { ...neverSlot, read: () => new Promise((resolve) => setTimeout(() => resolve(text), 30)) };
+    const result = await restoreAutosave(limitedStorage(1_000_000).storage, slow, 500);
+    expect(result.project?.document.artboards[0].name).toBe('lenta');
+    expect(result.warning).toBeUndefined();
+  });
+
+  it('con error: arranca con lo de localStorage y avisa del motivo', async () => {
+    const broken: TextSlot = { ...neverSlot, read: () => Promise.reject(new Error('boom')) };
+    const result = await restoreAutosave(withLocalCopy(), broken, 500);
+    expect(result.project).not.toBeNull();
+    expect(result.warning).toContain('boom');
+  });
+
+  it('ausente: arranca sin avisar', async () => {
+    const result = await restoreAutosave(withLocalCopy(), undefined, 500);
+    expect(result.project).not.toBeNull();
+    expect(result.warning).toBeUndefined();
+  });
+
+  describe('indexedDbSlot con un indexedDB falso', () => {
+    const stubOpen = (behave: (request: Record<string, unknown>) => void) => {
+      const request: Record<string, unknown> = {};
+      vi.stubGlobal('indexedDB', { open: () => (queueMicrotask(() => behave(request)), request) });
+      return request;
+    };
+    const callback = (request: Record<string, unknown>, name: string) => (request[name] as (() => void) | undefined)?.();
+
+    it('open que nunca responde: read rechaza al pasar el tope', async () => {
+      vi.useFakeTimers();
+      stubOpen(() => undefined);
+      const outcome = indexedDbSlot()!.read().then(() => 'resolvió', (error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 1);
+      expect(await outcome).toContain('no respondió');
+    });
+
+    it('open bloqueada por otra pestaña: rechaza enseguida, sin esperar al tope', async () => {
+      stubOpen((request) => callback(request, 'onblocked'));
+      await expect(indexedDbSlot()!.read()).rejects.toThrow('bloqueada');
+    });
+
+    it('open con error: rechaza con el error', async () => {
+      stubOpen((request) => {
+        request.error = new Error('privado');
+        callback(request, 'onerror');
+      });
+      await expect(indexedDbSlot()!.read()).rejects.toThrow('privado');
+    });
+
+    it('open que llega tarde: se cierra la conexión para no dejarla abierta', async () => {
+      vi.useFakeTimers();
+      const close = vi.fn();
+      const request = stubOpen(() => undefined);
+      const outcome = indexedDbSlot()!.read().catch(() => 'rechazó');
+      await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 1);
+      expect(await outcome).toBe('rechazó');
+      request.result = { close };
+      callback(request, 'onsuccess');
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('sin indexedDB no hay almacén', () => {
+      vi.stubGlobal('indexedDB', undefined);
+      expect(indexedDbSlot()).toBeUndefined();
+    });
   });
 });

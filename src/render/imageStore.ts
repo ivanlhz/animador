@@ -111,7 +111,9 @@ async function decode(asset: ImageAsset): Promise<void> {
     // Sin conversión de perfil de color ni giro por EXIF: Rive tampoco los aplica, y así los píxeles y el tamaño coinciden con lo que lee readImageInfo.
     source = await createImageBitmap(new Blob([base64ToBytes(asset.data)], { type: IMAGE_MIME[asset.format] }), { colorSpaceConversion: 'none', imageOrientation: 'none' });
     const image: DecodedImage = { source, width: source.width, height: source.height, solid: await solidMaskOf(source) };
-    if (known.get(asset.id) !== asset) {
+    // Quitar el asset y deshacer mientras se decodifica lanza una segunda decodificación del mismo asset: la que llega
+    // después no sustituye a la ya guardada (el renderer puede estar usándola), se cierra.
+    if (known.get(asset.id) !== asset || decoded.has(asset.id)) {
       source.close();
       return;
     }
