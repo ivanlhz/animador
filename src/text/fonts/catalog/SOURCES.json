@@ -1,0 +1,459 @@
+{
+  "fontsource": "5.3.0",
+  "googleFontsCommit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+  "fonts": [
+    {
+      "family": "Nunito",
+      "weight": 400,
+      "file": "nunito-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/nunito@5.3.0/files/nunito-latin-400-normal.woff",
+      "bytes": 20332,
+      "sha256": "b51e76356535ea73d5701b541f89a4f062a4d6c829c7d2d237ceb8a0a8f77123"
+    },
+    {
+      "family": "Nunito",
+      "weight": 700,
+      "file": "nunito-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/nunito@5.3.0/files/nunito-latin-700-normal.woff",
+      "bytes": 19988,
+      "sha256": "ce9107dc33f5d3bb8237776799400f28b96aed4b114773d4fd7fbacb3b218509"
+    },
+    {
+      "family": "Fredoka",
+      "weight": 400,
+      "file": "fredoka-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5.3.0/files/fredoka-latin-400-normal.woff",
+      "bytes": 20124,
+      "sha256": "fa766c68579a2b7345a706210be3077fc7c3c42846b7d9bfd0d112c8b7340aab"
+    },
+    {
+      "family": "Fredoka",
+      "weight": 700,
+      "file": "fredoka-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/fredoka@5.3.0/files/fredoka-latin-700-normal.woff",
+      "bytes": 19812,
+      "sha256": "931dcf080063f94fcf3db314e09a0fa3238fe612cc1ccb6d0af1c2e68ac13b62"
+    },
+    {
+      "family": "Poppins",
+      "weight": 400,
+      "file": "poppins-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.0/files/poppins-latin-400-normal.woff",
+      "bytes": 10532,
+      "sha256": "6076b418803564833cde2aece96c51b29927ab0a98dfbe727774d1a6c6e6c445"
+    },
+    {
+      "family": "Poppins",
+      "weight": 700,
+      "file": "poppins-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/poppins@5.3.0/files/poppins-latin-700-normal.woff",
+      "bytes": 10432,
+      "sha256": "927ba66258ea405f06205be694080f1126d186633c3c69cb839cfd0cfc5ee8ff"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 400,
+      "file": "montserrat-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.3.0/files/montserrat-latin-400-normal.woff",
+      "bytes": 20648,
+      "sha256": "6a7d6a30d2b8cdc9dd4092918ad2d9a45006f19987300b6a1c1f7a2bde5b0ea3"
+    },
+    {
+      "family": "Montserrat",
+      "weight": 700,
+      "file": "montserrat-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5.3.0/files/montserrat-latin-700-normal.woff",
+      "bytes": 20672,
+      "sha256": "ff51c769e51acaa5ffbb8091441ff4e365e41ff21f7e4c05d1cd5650514d6fd3"
+    },
+    {
+      "family": "Open Sans",
+      "weight": 400,
+      "file": "open-sans-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/open-sans@5.3.0/files/open-sans-latin-400-normal.woff",
+      "bytes": 17252,
+      "sha256": "8b3c81a3240d7c8cc9877cf5233d97051aa07730947217db840e500470a4d44a"
+    },
+    {
+      "family": "Open Sans",
+      "weight": 700,
+      "file": "open-sans-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/open-sans@5.3.0/files/open-sans-latin-700-normal.woff",
+      "bytes": 16684,
+      "sha256": "397ccaf840827f6c84ebadf664b6494338d4ea39440ab22811829868014c43f5"
+    },
+    {
+      "family": "Lato",
+      "weight": 400,
+      "file": "lato-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/lato@5.3.0/files/lato-latin-400-normal.woff",
+      "bytes": 17452,
+      "sha256": "f55abc76e10cc86d799a7189e64e3c6e4cc6ced19b2474b1852a808be46232a8"
+    },
+    {
+      "family": "Lato",
+      "weight": 700,
+      "file": "lato-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/lato@5.3.0/files/lato-latin-700-normal.woff",
+      "bytes": 17624,
+      "sha256": "98149dd994189af57b3867d308874c7acb05edd3351663ccca860b87044479db"
+    },
+    {
+      "family": "Roboto",
+      "weight": 400,
+      "file": "roboto-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.3.0/files/roboto-latin-400-normal.woff",
+      "bytes": 21060,
+      "sha256": "6cff12116b83321230347db75d0721e70c27c6ec69eccca93ca4b1556eaaf67f"
+    },
+    {
+      "family": "Roboto",
+      "weight": 700,
+      "file": "roboto-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/roboto@5.3.0/files/roboto-latin-700-normal.woff",
+      "bytes": 21216,
+      "sha256": "19e78b1c5f2c683c28800f84dd6d453ddb67987b0079060a4cbe50c7bdded148"
+    },
+    {
+      "family": "Raleway",
+      "weight": 400,
+      "file": "raleway-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/raleway@5.3.0/files/raleway-latin-400-normal.woff",
+      "bytes": 22460,
+      "sha256": "b57c24f082aec6ab1daa4aec034e79b95a0381bd929f03baf4795d724650c2bb"
+    },
+    {
+      "family": "Raleway",
+      "weight": 700,
+      "file": "raleway-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/raleway@5.3.0/files/raleway-latin-700-normal.woff",
+      "bytes": 22800,
+      "sha256": "98824b8cc9217c887d7be6d01a0156fb11d2938c55cd3c12baa7253ba24b262f"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 400,
+      "file": "quicksand-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/quicksand@5.3.0/files/quicksand-latin-400-normal.woff",
+      "bytes": 20040,
+      "sha256": "1586298c0d1beed18edf6ed382607a41a95b537e446e8228f0c11bfca9886e01"
+    },
+    {
+      "family": "Quicksand",
+      "weight": 700,
+      "file": "quicksand-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/quicksand@5.3.0/files/quicksand-latin-700-normal.woff",
+      "bytes": 18992,
+      "sha256": "4fc2dd512b5c9bbfebba245fcd2c04a1209381b5f1836020b048b8810d0196be"
+    },
+    {
+      "family": "Baloo 2",
+      "weight": 400,
+      "file": "baloo-2-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5.3.0/files/baloo-2-latin-400-normal.woff",
+      "bytes": 23112,
+      "sha256": "c19fc8bfc4789c9d3020613bb67b4531bd5354ef827004b6e4caf2819d963dcd"
+    },
+    {
+      "family": "Baloo 2",
+      "weight": 700,
+      "file": "baloo-2-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/baloo-2@5.3.0/files/baloo-2-latin-700-normal.woff",
+      "bytes": 23408,
+      "sha256": "f1fcdf0b18ee5099fcc4fcd46e1ea0eaef63bc18ea85d4b1ba946ec29a88fe85"
+    },
+    {
+      "family": "DM Sans",
+      "weight": 400,
+      "file": "dm-sans-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.0/files/dm-sans-latin-400-normal.woff",
+      "bytes": 18356,
+      "sha256": "38702875fe179437d200e7ba6f7fab4d497ffe48117ef332029b2081751186ad"
+    },
+    {
+      "family": "DM Sans",
+      "weight": 700,
+      "file": "dm-sans-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/dm-sans@5.3.0/files/dm-sans-latin-700-normal.woff",
+      "bytes": 18504,
+      "sha256": "af422a448ac00679a8dbb13532db3616829c5a35b58d3eeea5903ce17ad2e36a"
+    },
+    {
+      "family": "Outfit",
+      "weight": 400,
+      "file": "outfit-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/outfit@5.3.0/files/outfit-latin-400-normal.woff",
+      "bytes": 18232,
+      "sha256": "f329dc36d2d9285431fb8322f5e951def9cac4a42c1cada679747f7c64b04916"
+    },
+    {
+      "family": "Outfit",
+      "weight": 700,
+      "file": "outfit-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/outfit@5.3.0/files/outfit-latin-700-normal.woff",
+      "bytes": 18344,
+      "sha256": "fb730df77799be655b0028de3ff2952a6ebcd3ca85d32cbf188c6f3ea66f82b7"
+    },
+    {
+      "family": "Oswald",
+      "weight": 400,
+      "file": "oswald-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/oswald@5.3.0/files/oswald-latin-400-normal.woff",
+      "bytes": 15692,
+      "sha256": "5f3966ed3a8e59e0db0e44b18b1b143df55d6fabc9497764e1b5a8612a6a196d"
+    },
+    {
+      "family": "Oswald",
+      "weight": 700,
+      "file": "oswald-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/oswald@5.3.0/files/oswald-latin-700-normal.woff",
+      "bytes": 16076,
+      "sha256": "c11372171aeba96be006be958454d0a5556793eb3cdd526f421813c28a88d99a"
+    },
+    {
+      "family": "Bebas Neue",
+      "weight": 400,
+      "file": "bebas-neue-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5.3.0/files/bebas-neue-latin-400-normal.woff",
+      "bytes": 11180,
+      "sha256": "144f4a2feb4f333e5960703ef6a09bfe6633abbfe1b204e3ee512803eeffeb67"
+    },
+    {
+      "family": "Comfortaa",
+      "weight": 400,
+      "file": "comfortaa-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.3.0/files/comfortaa-latin-400-normal.woff",
+      "bytes": 17372,
+      "sha256": "956ac799174f494b9e67e7ba97e4e95eea4b2b6942c3a3fda5f637f2f3798f66"
+    },
+    {
+      "family": "Comfortaa",
+      "weight": 700,
+      "file": "comfortaa-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/comfortaa@5.3.0/files/comfortaa-latin-700-normal.woff",
+      "bytes": 17188,
+      "sha256": "7548c64efc0f0e2e345b444a93848032991eec2f1c94752f7249d137b7d234ae"
+    },
+    {
+      "family": "Playfair Display",
+      "weight": 400,
+      "file": "playfair-display-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5.3.0/files/playfair-display-latin-400-normal.woff",
+      "bytes": 26900,
+      "sha256": "3afd64d114a27e2f6604684c30f72d6dbb6ba3e6f6b1675f15a942efc7a56410"
+    },
+    {
+      "family": "Playfair Display",
+      "weight": 700,
+      "file": "playfair-display-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5.3.0/files/playfair-display-latin-700-normal.woff",
+      "bytes": 28296,
+      "sha256": "648a046ddf99139a09b0ef25eb21890ea95c6323eead5285fdb4c9797a0bfc18"
+    },
+    {
+      "family": "Merriweather",
+      "weight": 400,
+      "file": "merriweather-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/merriweather@5.3.0/files/merriweather-latin-400-normal.woff",
+      "bytes": 66996,
+      "sha256": "68f5bdf7a1f608fbcbdef6d9d9311491e79b3e39f94fc16b5798b805db67d89b"
+    },
+    {
+      "family": "Merriweather",
+      "weight": 700,
+      "file": "merriweather-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/merriweather@5.3.0/files/merriweather-latin-700-normal.woff",
+      "bytes": 66668,
+      "sha256": "fc0faa60ded2ce579b56e069b13802e5f2c08047e60cc5d1b7b5b1038e9775af"
+    },
+    {
+      "family": "Lobster",
+      "weight": 400,
+      "file": "lobster-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/lobster@5.3.0/files/lobster-latin-400-normal.woff",
+      "bytes": 21856,
+      "sha256": "256deab80b17190f594a7daa66c58373d528d7fb0468adab04094b7253e0e6ff"
+    },
+    {
+      "family": "Pacifico",
+      "weight": 400,
+      "file": "pacifico-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/pacifico@5.3.0/files/pacifico-latin-400-normal.woff",
+      "bytes": 27100,
+      "sha256": "4fd3a495c0b99e9279bc36da2bc82d827daa8eaea1974094a8ef97131acbcb03"
+    },
+    {
+      "family": "Press Start 2P",
+      "weight": 400,
+      "file": "press-start-2p-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5.3.0/files/press-start-2p-latin-400-normal.woff",
+      "bytes": 6328,
+      "sha256": "5639ed14ba3e96401f71dcf399e6e64bbcfa4110250d61ba6a9fcb969c9cc74f"
+    },
+    {
+      "family": "JetBrains Mono",
+      "weight": 400,
+      "file": "jetbrains-mono-latin-400-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.3.0/files/jetbrains-mono-latin-400-normal.woff",
+      "bytes": 27496,
+      "sha256": "658b9ee07b0249cf910a8d6f3d812d46c962bae81d7379a0355b1db35c61586f"
+    },
+    {
+      "family": "JetBrains Mono",
+      "weight": 700,
+      "file": "jetbrains-mono-latin-700-normal.woff",
+      "url": "https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.3.0/files/jetbrains-mono-latin-700-normal.woff",
+      "bytes": 28208,
+      "sha256": "5e7319f25a5ef89d2c01c323029ef0bedefad204108e601455ff6f8ae12ca3ff"
+    }
+  ],
+  "licenses": [
+    {
+      "family": "Nunito",
+      "file": "OFL-Nunito.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/nunito/OFL.txt",
+      "sha256": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65",
+      "copyright": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)"
+    },
+    {
+      "family": "Fredoka",
+      "file": "OFL-Fredoka.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/fredoka/OFL.txt",
+      "sha256": "5c9e7eee5c6b25f4b05b8d53b2e470ea4962f9ced742d044a98f7d95d1375bab",
+      "copyright": "Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)"
+    },
+    {
+      "family": "Poppins",
+      "file": "OFL-Poppins.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/poppins/OFL.txt",
+      "sha256": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
+      "copyright": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)"
+    },
+    {
+      "family": "Montserrat",
+      "file": "OFL-Montserrat.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/montserrat/OFL.txt",
+      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+      "copyright": "Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)"
+    },
+    {
+      "family": "Open Sans",
+      "file": "OFL-OpenSans.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/opensans/OFL.txt",
+      "sha256": "fbbbcfef55318de350562559b671360de6d597112ecc5c73881b05092db89602",
+      "copyright": "Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)"
+    },
+    {
+      "family": "Lato",
+      "file": "OFL-Lato.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/lato/OFL.txt",
+      "sha256": "74ba064d03f1f1c4a952da936c3eb71866c34404916734de3cae73b34357e59e",
+      "copyright": "Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name \"Lato\""
+    },
+    {
+      "family": "Roboto",
+      "file": "OFL-Roboto.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/roboto/OFL.txt",
+      "sha256": "061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41",
+      "copyright": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)"
+    },
+    {
+      "family": "Raleway",
+      "file": "OFL-Raleway.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/raleway/OFL.txt",
+      "sha256": "7e946cf1171784d1015279e7dc35f827957a6b5d1f1f659ae0c98e5f5e37ed9b",
+      "copyright": "Copyright 2010 The Raleway Project Authors (impallari@gmail.com), with Reserved Font Name \"Raleway\"."
+    },
+    {
+      "family": "Quicksand",
+      "file": "OFL-Quicksand.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/quicksand/OFL.txt",
+      "sha256": "14d28541780d90f6577bb7abcc6f005bf6969614294e75c82abb8758a696ad46",
+      "copyright": "Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”."
+    },
+    {
+      "family": "Baloo 2",
+      "file": "OFL-Baloo2.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/baloo2/OFL.txt",
+      "sha256": "ad09b05dc8bc678c9daf7c4c5f7ef1f55e5726127f4330b2e98e40b9dffcb860",
+      "copyright": "Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)"
+    },
+    {
+      "family": "DM Sans",
+      "file": "OFL-DMSans.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/dmsans/OFL.txt",
+      "sha256": "9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1",
+      "copyright": "Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)"
+    },
+    {
+      "family": "Outfit",
+      "file": "OFL-Outfit.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/outfit/OFL.txt",
+      "sha256": "c676351bf8576b9aba743cd5eaa8c0e7ee0d51f805d720447b4df4ddb6a2e416",
+      "copyright": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)"
+    },
+    {
+      "family": "Oswald",
+      "file": "OFL-Oswald.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/oswald/OFL.txt",
+      "sha256": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+      "copyright": "Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)"
+    },
+    {
+      "family": "Bebas Neue",
+      "file": "OFL-BebasNeue.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/bebasneue/OFL.txt",
+      "sha256": "72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341",
+      "copyright": "Copyright © 2010 by Dharma Type."
+    },
+    {
+      "family": "Comfortaa",
+      "file": "OFL-Comfortaa.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/comfortaa/OFL.txt",
+      "sha256": "bc85bae0b512b799bbfb2b916e4d0a34cfd963d09778cd783e248b479e67760a",
+      "copyright": "Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name \"Comfortaa\"."
+    },
+    {
+      "family": "Playfair Display",
+      "file": "OFL-PlayfairDisplay.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/playfairdisplay/OFL.txt",
+      "sha256": "566be814f8e96e93dfa16101331557eb6b5467e9e03f627c0910fe93ca12300e",
+      "copyright": "Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name \"Playfair Display\""
+    },
+    {
+      "family": "Merriweather",
+      "file": "OFL-Merriweather.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/merriweather/OFL.txt",
+      "sha256": "715bd349bfa6116f99e351e1548321dcfa25b91df65502d22ca8d624557697d2",
+      "copyright": "Copyright 2020 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name \"Merriweather\"."
+    },
+    {
+      "family": "Lobster",
+      "file": "OFL-Lobster.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/lobster/OFL.txt",
+      "sha256": "88aece7d90f2bb7049719f11619a560af22af3451af141f12aa4f46bb157a99b",
+      "copyright": "Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name \"Lobster\"."
+    },
+    {
+      "family": "Pacifico",
+      "file": "OFL-Pacifico.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/pacifico/OFL.txt",
+      "sha256": "a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204",
+      "copyright": "Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)"
+    },
+    {
+      "family": "Press Start 2P",
+      "file": "OFL-PressStart2P.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/pressstart2p/OFL.txt",
+      "sha256": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0",
+      "copyright": "Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name \"Press Start 2P\"."
+    },
+    {
+      "family": "JetBrains Mono",
+      "file": "OFL-JetBrainsMono.txt",
+      "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/jetbrainsmono/OFL.txt",
+      "sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+      "copyright": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
+    }
+  ]
+}

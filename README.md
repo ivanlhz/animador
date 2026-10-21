@@ -26,6 +26,8 @@ Otros comandos:
 | `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas 26 y 27 en `evidence\` y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
 | `node scripts\check-tutorial-button.mjs` | Reproduce por la interfaz el botón de "Rive 101 - Build a simple button" (grupos, timelines, View Model, dos layers y listeners). Lo prueba con el ratón real, midiendo color y tamaño en los píxeles del Stage, y comprueba lo que descarga File > Save. Con `$env:UPDATE_EXAMPLES='1'` lo copia además a `examples\boton-rive101.anim.json`. Deja las capturas 29 a 33 en `evidence\` y sale con código 1 si algo falla. Paso a paso en `docs\tutorial-boton.md` |
 | `node scripts\check-fase-rapida.mjs` | Fondo transparente (ojo y tablero de cuadros), curva Elastic en Interpolation y presets nuevos, por la interfaz en Chrome; capturas en `evidence\` y código 1 si algo falla (con `pnpm dev` arrancado) |
+| `node scriptsetch-catalog-fonts.mjs` | Descarga (o comprueba) el catálogo de fuentes libres en `src	extonts\catalog` con su URL y SHA-256; falla si cambia un hash (`--update` lo acepta) |
+| `node scripts\measure-startup.mjs <dist>` | Mide el arranque de un build: bytes, peticiones de fuentes y tiempo hasta pintar el Stage, con caché vacía |
 | `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align, tema con contraste medido y texto (T, edición en el lienzo, fuente y peso, deshacer y fuente local); capturas 34 en `evidence\`; sale con código 1 si alguna falla |
 
 ## Cómo se usa
@@ -58,8 +60,8 @@ Otros comandos:
     - Con **T**, un clic crea un texto de ancho Auto y arrastrar uno de ancho fijo con ajuste de línea. Nace en edición con `Text` seleccionado: lo que escribes lo sustituye. Enter mete un salto de línea y **Esc** o un clic fuera terminan. Crear y escribir es un solo paso de deshacer.
     - **Doble clic** sobre un texto lo edita en el lienzo, con caret y selección (Shift+flechas, doble clic para una palabra), sin tocar su posición, giro ni escala.
     - En el Inspector, la sección **Text**: Font, Weight, Size, Line Height (Auto o px), Letter Spacing, Align y Width (Auto o Fixed). Debajo, Fill y Stroke como en cualquier forma. Se anima como una forma: posición, escala, rotación, opacidad y colores.
-    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src\text\fonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente local (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB puede no caber en el autoguardado del navegador. Assets la lista y la papelera la quita.
-    - **Fuentes del sistema (solo OFL)**: la última entrada del desplegable Font, **Buscar fuentes OFL del sistema…**, pide permiso al navegador (Local Font Access API, solo Chrome y Edge) y lista, agrupadas por familia, las fuentes instaladas cuya tabla `name` declara la SIL Open Font License (nameID 13 y 14: "SIL Open Font License", "OFL", scripts.sil.org/OFL u openfontlicense.org). De cada archivo se lee solo el directorio de tablas, `name` y `OS/2`, con unas pocas lecturas a la vez, y el resultado se recuerda mientras dure la sesión. Elegir una familia la embebe en el documento y la aplica al texto; los pesos que solo tiene el sistema aparecen en Weight y se embeben al elegirlos. Sin la API o sin permiso, un mensaje remite a Assets > Load font…. Una fuente cargada a mano que no declara la OFL se embebe igual pero avisa, y exportar a Lottie o .riv con una fuente embebida no OFL avisa de que su licencia puede no permitir distribuirla (no se bloquea nada).
+    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src	extonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente propia (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB puede no caber en el autoguardado del navegador. Assets la lista y la papelera la quita. Si la fuente propia no declara la SIL OFL (tabla `name`, nameID 13 y 14), se embebe igual pero avisa, y exportar a Lottie o .riv con una fuente embebida no OFL avisa de que su licencia puede no permitir distribuirla (no se bloquea nada).
+    - **Catálogo de fuentes libres** (solo SIL OFL 1.1, para poder distribuirlas en tus apps): el selector Font agrupa por estilo (Sans, Serif, Display, Redondeadas, Mono y Pixel) y enseña cada nombre en su propia fuente. Los archivos están en `src	extonts\catalog` y **no engordan el arranque**: se descargan al abrir el selector (solo el Regular de cada familia, para la vista previa), al elegir una familia (todos sus pesos) o al abrir un documento que la usa. Exportan bien: Lottie lleva los contornos y el .riv la fuente embebida como FontAsset (convertida a .ttf). Cada familia tiene Regular y, si la tiene, Bold; las de un solo peso (Bebas Neue, Lobster, Pacifico, Press Start 2P) solo Regular. Son los `.woff` estáticos latinos de Fontsource 5.3.0 (la fuente variable de google/fonts, instanciada en pesos fijos: el modelo de texto y el .riv usan un archivo por peso, sin ejes). `node scriptsetch-catalog-fonts.mjs` los vuelve a bajar y falla si algún hash cambia; `src	extonts\catalog\SOURCES.json` guarda la URL, el tamaño y el SHA-256 de cada archivo y de su `OFL-*.txt` (el de google/fonts en un commit fijado).
     - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al **.riv** va como Text de Rive con su fuente embebida y su run con nombre (ver "Usar el .riv en una app").
     - Limitaciones: un estilo por texto, sin ligaduras ni shaping (un glifo por carácter; el kerning de pares sí se aplica, leído del GPOS de la fuente, también el de clases dentro de Extension que opentype.js no lee), sin texto de derecha a izquierda y sin emojis en color.
 
@@ -73,6 +75,36 @@ Otros comandos:
     - Tutorial con todo esto: `docs\tutorial-boton.md`.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).
+
+## Fuentes incluidas: atribución y licencias
+
+Todas bajo la SIL Open Font License 1.1 (texto completo en `src	extonts\OFL-*.txt` y `src	extonts\catalog\OFL-*.txt`, tomado del `OFL.txt` de cada familia en [google/fonts](https://github.com/google/fonts) y verificado con su `METADATA.pb`). Las copias de `.woff` vienen de [Fontsource](https://fontsource.org) 5.3.0. La licencia permite usarlas, incluirlas y distribuirlas (también dentro de un Lottie o un .riv); no se pueden vender solas. Los nombres reservados de cada fuente siguen siendo de sus autores.
+
+| Familia | Estilo | Copyright (primera línea de su OFL.txt) |
+|---|---|---|
+| Inter | Sans | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) |
+| Space Grotesk | Sans | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |
+| Nunito | Redondeadas | Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) |
+| Fredoka | Redondeadas | Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One) |
+| Poppins | Sans | Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins) |
+| Montserrat | Sans | Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git) |
+| Open Sans | Sans | Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans) |
+| Lato | Sans | Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato" |
+| Roboto | Sans | Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic) |
+| Raleway | Sans | Copyright 2010 The Raleway Project Authors (impallari@gmail.com), with Reserved Font Name "Raleway". |
+| Quicksand | Redondeadas | Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”. |
+| Baloo 2 | Redondeadas | Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2) |
+| DM Sans | Sans | Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) |
+| Outfit | Sans | Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts) |
+| Oswald | Display | Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont) |
+| Bebas Neue | Display | Copyright © 2010 by Dharma Type. |
+| Comfortaa | Redondeadas | Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name "Comfortaa". |
+| Playfair Display | Serif | Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display" |
+| Merriweather | Serif | Copyright 2020 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name "Merriweather". |
+| Lobster | Display | Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster". |
+| Pacifico | Display | Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico) |
+| Press Start 2P | Pixel | Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P". |
+| JetBrains Mono | Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) |
 
 ## Usar el .riv en una app
 

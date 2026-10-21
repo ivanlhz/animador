@@ -692,17 +692,13 @@
     },
     {
       "id": "F55",
-      "name": "Fuentes del sistema, solo OFL, y aviso de licencia",
+      "name": "Fuentes propias con aviso de licencia (el escaneo de fuentes del sistema se retiró)",
       "acceptance": [
-        "El desplegable Font del texto tiene la entrada \"Buscar fuentes OFL del sistema…\": pide permiso con window.queryLocalFonts() y lista, agrupadas por familia, solo las fuentes cuya tabla name (nameID 13 y 14) declara la SIL Open Font License",
-        "Elegir una familia del sistema la embebe en el documento con addFontAsset y la aplica al texto; el peso que solo tiene el sistema aparece en Weight y se embebe al elegirlo",
-        "Rápido con cientos de fuentes: de cada archivo se lee solo el directorio de tablas, name y OS/2, con 8 lecturas a la vez y cediendo el hilo entre tandas; el resultado se cachea por postScriptName durante la sesión",
-        "Sin la API o con el permiso denegado, un mensaje claro remite a Assets > Load font…",
         "Cargar a mano una fuente que no declara la OFL, y exportar Lottie o .riv con una fuente embebida no OFL que usa un texto, muestra un aviso (puede que su licencia no permita distribuirla); no se bloquea nada"
       ],
       "status": "done",
-      "evidence": "pnpm test: 562 pasan (537 antes; 25 nuevos en license.test.ts, systemFonts.test.ts y TextFields.test.tsx: las 7 fuentes OFL del repositorio, una tabla name sintética no OFL, fuentes reales con la tabla name cambiada, lecturas parciales, caché, agrupación, API ausente y permiso denegado, y el desplegable de punta a punta); pnpm build sin errores; pnpm check:riv 1478 OK; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284",
-      "notes": "queryLocalFonts pide un permiso real y no se puede ejercitar en un navegador sin interfaz: las pruebas la simulan con un mock que devuelve FontData construidos con las fuentes del repositorio; no se ha probado con permiso real en un Chrome con interfaz. Las colecciones .ttc y los .woff locales se descartan (no se pueden embeber tal cual). Las fuentes del repositorio (Fontsource) declaran la OFL solo en la URL del nameID 14. El aviso al exportar solo cuenta las fuentes embebidas que usa algún texto de lo exportado."
+      "evidence": "Ver F67 (catálogo) y src/text/license.test.ts (aviso de licencia)",
+      "notes": "Retirado el 21/10/2026 a petición de Iván: la entrada Buscar fuentes OFL del sistema… del desplegable Font (window.queryLocalFonts, systemFonts.ts y su interfaz) ya no existe, y con ella la casilla pendiente de probarla con permiso real. Se mantiene Load font… (TTF, OTF y WOFF) con el aviso de licencia sin bloquear de src/text/license.ts, que avisa al cargar una fuente que no declara la OFL y al exportar a Lottie o .riv. Sustituido por el catálogo local de F67."
     },
     {
       "id": "F56",
@@ -840,6 +836,23 @@
       ],
       "status": "pending",
       "notes": "Sirve para sombras suaves y recortes; solo depende de F60 para recortar imágenes. Prueba contra el runtime oficial: escenas con feather de varias fuerzas y con un clipping sobre una imagen: se comparan píxeles del runtime con los del Stage con una tolerancia anotada para el desenfoque."
+    },
+    {
+      "id": "F67",
+      "name": "Catálogo de fuentes libres (SIL OFL 1.1) con carga perezosa",
+      "acceptance": [
+        "El proyecto incluye 21 familias de la lista pedida (Nunito, Fredoka, Poppins, Montserrat, Open Sans, Lato, Roboto, Raleway, Quicksand, Baloo 2, DM Sans, Outfit, Oswald, Bebas Neue, Comfortaa, Playfair Display, Merriweather, Lobster, Pacifico, Press Start 2P y JetBrains Mono), todas con licencia SIL OFL 1.1 verificada con su OFL.txt y su METADATA.pb de google/fonts en un commit fijado; ninguna se descartó (Roboto actual es OFL)",
+        "Regular y Bold de cada familia (solo Regular en Bebas Neue, Lobster, Pacifico y Press Start 2P, que no tienen más); son archivos .woff estáticos, sin fuentes variables",
+        "scripts/fetch-catalog-fonts.mjs las descarga de Fontsource 5.3.0 y guarda en SOURCES.json la URL, el tamaño y el SHA-256 de cada archivo y de cada OFL; falla si un hash cambia; un test comprueba que archivos, catálogo y SOURCES.json coinciden y que cada tabla name declara la OFL",
+        "Carga perezosa: el arranque no descarga ninguna (medido: 7 peticiones de fuentes y 174.968 bytes antes y después; JS principal 798.152 -> 803.660 bytes; tiempo hasta pintar el Stage 647 -> 637 ms de mediana). Se bajan los Regular al abrir el selector, todos los pesos al elegir la familia, y las de un documento al abrirlo o antes de exportar",
+        "El selector de fuentes del Inspector de texto agrupa por estilo (Sans, Serif, Display, Redondeadas, Mono, Pixel) y enseña cada nombre en su propia fuente; las fuentes propias embebidas van en su grupo",
+        "Se exportan a Lottie (contornos) y al .riv (FontAsset con su .ttf); check-riv las mide en el runtime web con 8 fuentes del catálogo (Roboto Bold, JetBrains Mono, Press Start 2P, Fredoka Bold, Playfair Display Bold, Bebas Neue, Montserrat) y Pacifico aparte",
+        "Se quita el escaneo de fuentes del sistema (queryLocalFonts, systemFonts.ts, sus tests, textos de interfaz y README) y se mantiene la fuente propia con el aviso de licencia sin bloquear de license.ts",
+        "README con la atribución y las licencias de cada familia"
+      ],
+      "status": "done",
+      "evidence": "pnpm vitest run: 790 pasan (scripts/catalog.test.ts, src/text/catalog.test.ts, src/export/catalogFonts.test.ts y src/features/inspector/TextFields.test.tsx nuevos); pnpm check:riv: 1832 OK, 0 FALLO, con las escenas fuentes-catalogo (0,002 % de píxeles distintos, límite 0,05 %) y fuentes-pacifico (1,35 %, límite 2 %); node scripts/check-fase-rapida.mjs sección D (0 peticiones al catálogo en el arranque, 21 Regular al abrir el selector); node scripts/measure-startup.mjs; pnpm build sin errores; evidence/60-selector-fuentes-catalogo.png, 61-texto-pacifico.png y riv-fuentes-catalogo.png",
+      "notes": "Por qué Fontsource y no los TTF de google/fonts: google/fonts publica la mayoría como fuente variable ([wght].ttf) y ni opentype.js ni el runtime de Rive aplican ejes; el modelo de texto y el .riv necesitan un archivo por peso. Fontsource instancia esos pesos de las mismas fuentes (mismo paquete y versión que ya usaban Inter y Space Grotesk, subconjunto latino con el español completo). La licencia se verifica en google/fonts, la fuente oficial, y en la tabla name de cada archivo. Pacifico se aparta en check-riv porque sus alternativas contextuales de HarfBuzz desplazan 1 o 2 px glifos de 'fico 400' (limitación de shaping ya documentada). Una fuente de un solo peso pasa un texto en Bold a su Regular."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

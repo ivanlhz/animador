@@ -6,6 +6,7 @@ import path from 'node:path';
 import '../register-fonts-node';
 import { frameAtTime, resolveArtboard } from '../../src/engine/evaluate';
 import { StateMachineInstance } from '../../src/engine/stateMachine';
+import { documentFamilies } from '../../src/text/fonts';
 import { exportRiv } from '../../src/export/riv/serialize';
 import { multiply, translation, type Matrix } from '../../src/geometry/matrix';
 import { worldMatrixOf } from '../../src/render/scene';
@@ -19,6 +20,7 @@ import { scenesR3 } from './scenes-r3';
 import { scenesR3Extra } from './scenes-r3-extra';
 import { scenesElastic } from './scenes-elastic';
 import { scenesFondo } from './scenes-fondo';
+import { scenesFuentes } from './scenes-fuentes';
 import { scenesPresets } from './scenes-presets';
 import { scenesR4 } from './scenes-r4';
 import type { ProbeDef, Scene, Step } from './scene';
@@ -103,7 +105,7 @@ const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets()];
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets(), ...scenesFuentes()];
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);
@@ -117,6 +119,7 @@ const manifest = scenes.map((scene) => {
     size: [artboard.width, artboard.height],
     background: artboard.background,
     fonts: scene.document.fonts ?? [],
+    families: documentFamilies(scene.document),
     warnings,
     expectedWarnings: scene.warnings ?? [],
     pixelFraction: scene.pixelFraction,

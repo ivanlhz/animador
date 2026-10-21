@@ -26,7 +26,7 @@ async function inPage(scene) {
   const file = await rive.load(new Uint8Array(await (await fetch(`/scene/${scene.riv}`)).arrayBuffer()));
   if (!file) return { loaded: false };
   const [width, height] = scene.size;
-  await window.animador.prepare(scene.fonts);
+  await window.animador.prepare(scene.fonts, scene.families);
 
   const runtimeCanvas = document.createElement('canvas');
   const ourCanvas = document.createElement('canvas');

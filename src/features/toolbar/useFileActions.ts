@@ -73,7 +73,8 @@ export function useFileActions() {
     if (file) insertSvg(file.name, await file.text(), true);
   }, []);
 
-  const exportLottieFile = useCallback(() => {
+  const exportLottieFile = useCallback(async () => {
+    await editorStore.ensureDocumentFonts();
     const animation = editorStore.animation;
     const artboard = editorStore.artboard;
     const json = exportLottie(artboard, animation);
@@ -84,7 +85,8 @@ export function useFileActions() {
     else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
   }, []);
 
-  const exportRivFile = useCallback(() => {
+  const exportRivFile = useCallback(async () => {
+    await editorStore.ensureDocumentFonts();
     const { bytes, warnings, notes } = exportRiv(editorStore.document);
     download(`${safeName(editorStore.artboard.name)}.riv`, bytes, 'application/octet-stream');
     if (warnings.length) editorStore.notify(`.riv exportado con avisos. ${[...warnings, ...notes].join(' ')}`, 'error');

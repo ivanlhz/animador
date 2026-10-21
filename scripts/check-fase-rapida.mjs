@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
+const APP_URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
 const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].filter(Boolean).find((p) => existsSync(p));
 await mkdir(OUT, { recursive: true });
@@ -36,7 +36,7 @@ const stagePixel = (x, y) =>
     [x, y],
   );
 
-await page.goto(URL);
+await page.goto(APP_URL);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForSelector('.stage canvas');
@@ -130,6 +130,49 @@ for (const label of ['Bounce In', 'Heartbeat', 'Fade Out']) {
 }
 const body = await page.locator('body').textContent();
 check('C: las tres animaciones de preset existen en Animations', ['Bounce In', 'Heartbeat', 'Fade Out'].every((l) => body.includes(`${l} - `)));
+
+// ---- D. Catálogo de fuentes: selector agrupado y carga perezosa ----
+const catalogRequests = [];
+page.on('request', (request) => {
+  if (/\/fonts\/catalog\/[^?]+\.woff$/.test(request.url())) catalogRequests.push(new URL(request.url()).pathname.split('/').pop());
+});
+await page.reload();
+await page.waitForSelector('.stage canvas');
+check('D: el arranque no descarga ninguna fuente del catálogo', catalogRequests.length === 0, `${catalogRequests.length} peticiones`);
+await page.keyboard.press('KeyT');
+await page.mouse.click(c.x - 80, c.y - 40);
+await page.keyboard.type('Hola Plimbi');
+await page.keyboard.press('Escape');
+const picker = page.locator('button[aria-label="Font"]');
+await picker.waitFor();
+check('D: el Inspector de texto tiene el selector de fuentes con Inter', (await picker.textContent()) === 'Inter');
+check('D: con el selector cerrado seguimos sin peticiones al catálogo', catalogRequests.length === 0, `${catalogRequests.length}`);
+await picker.click();
+await page.locator('[role="listbox"]').waitFor();
+await page.waitForFunction(() => document.fonts.check('16px "Pacifico"') && document.fonts.check('16px "Press Start 2P"'), null, { timeout: 15000 });
+const groupLabels = await page.locator('[role="listbox"] [role="group"]').evaluateAll((groups) => groups.map((g) => g.getAttribute('aria-label')));
+check('D: el catálogo está agrupado por estilo', groupLabels.join(',') === 'Sans,Serif,Display,Redondeadas,Mono,Pixel', groupLabels.join(','));
+const optionCount = await page.locator('[role="option"]').count();
+check('D: ofrece Inter, Space Grotesk y las 21 del catálogo', optionCount === 23, `${optionCount} opciones`);
+const previewOk = await page.locator('[role="option"]').evaluateAll((options) => options.every((o) => o.style.fontFamily.includes(o.textContent)));
+check('D: cada nombre se pinta en su propia fuente', previewOk);
+check('D: al abrir solo se bajan los Regular para la vista previa (una petición por familia, ninguna Bold)', catalogRequests.length === 21 && catalogRequests.every((f) => f.includes('-400-')), `${catalogRequests.length} peticiones`);
+await page.screenshot({ path: path.join(OUT, '60-selector-fuentes-catalogo.png') });
+const before = await page.evaluate(() => {
+  const canvas = document.querySelector('.stage canvas');
+  return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0);
+});
+await page.locator('[role="option"]', { hasText: /^Pacifico$/ }).click();
+await page.waitForFunction(() => document.querySelector('button[aria-label="Font"]')?.textContent === 'Pacifico');
+await page.waitForTimeout(300);
+const after = await page.evaluate(() => {
+  const canvas = document.querySelector('.stage canvas');
+  return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.reduce((sum, v, i) => (i % 4 === 3 ? sum : sum + v), 0);
+});
+check('D: elegir Pacifico repinta el texto en el Stage con otra fuente', before !== after, `${before} -> ${after}`);
+await page.screenshot({ path: path.join(OUT, '61-texto-pacifico.png') });
+const weights = await page.locator('select[aria-label="Weight"] option').allTextContents();
+check('D: Weight solo ofrece Regular para una fuente de un solo peso', weights.length === 1 && weights[0].startsWith('400'), weights.join(','));
 
 check('Sin errores en la página', errors.length === 0, errors.join(' | '));
 await browser.close();

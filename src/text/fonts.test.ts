@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FontAsset } from '../model/types';
+import { CATALOG } from './catalog';
 import { BUNDLED_FONTS, bundledFontBytes as fontBytes, bytesToBase64, fontFamilies, readFontFile, resolveFont, syncDocumentFonts } from './fonts';
 import interLicense from './fonts/OFL-Inter.txt?raw';
 import spaceGroteskLicense from './fonts/OFL-SpaceGrotesk.txt?raw';
@@ -75,10 +76,10 @@ describe('fuente local', () => {
     expect(resolveFont('Inter', 400).key).toBe('bundled:inter-latin-400-normal.woff');
   });
 
-  it('fontFamilies junta las incluidas y las del documento con sus pesos', () => {
+  it('fontFamilies junta las incluidas, las del catálogo y las del documento con sus pesos', () => {
     const families = fontFamilies([asset(), asset({ id: 'font_b', weight: 400 })]);
-    expect(families.map((f) => f.family)).toEqual(['Inter', 'Space Grotesk', 'Mi Display']);
-    expect(families[0]).toEqual({ family: 'Inter', weights: [400, 500, 600, 700], embedded: false });
-    expect(families[2]).toEqual({ family: 'Mi Display', weights: [400, 700], embedded: true });
+    expect(families.map((f) => f.family)).toEqual(['Inter', 'Space Grotesk', ...CATALOG.map((c) => c.family), 'Mi Display']);
+    expect(families[0]).toEqual({ family: 'Inter', weights: [400, 500, 600, 700], embedded: false, category: 'sans' });
+    expect(families[families.length - 1]).toEqual({ family: 'Mi Display', weights: [400, 700], embedded: true });
   });
 });

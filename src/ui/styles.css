@@ -830,6 +830,52 @@ button {
   align-items: center;
 }
 
+.font-picker {
+  min-width: 0;
+}
+
+.font-picker__button {
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.font-picker__list {
+  width: 260px;
+  padding: 4px 0;
+}
+
+.font-picker__heading {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-family: inherit;
+}
+
+.font-picker__option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.font-picker__option:hover {
+  background: var(--paper-soft);
+}
+
+.font-picker__option--selected {
+  color: var(--accent);
+}
+
 .icon-btn--small {
   width: 30px;
   height: 30px;

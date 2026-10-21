@@ -4,12 +4,13 @@ import { IDENTITY } from '../../src/geometry/matrix';
 import type { Artboard } from '../../src/model/types';
 import { drawArtboard } from '../../src/render/canvasRenderer';
 import type { FontAsset } from '../../src/model/types';
-import { loadBundledFonts, syncDocumentFonts } from '../../src/text/fonts';
+import { loadBundledFonts, loadCatalogFamily, syncDocumentFonts } from '../../src/text/fonts';
 
 (window as unknown as { animador: unknown }).animador = {
-  /** Las fuentes incluidas y las embebidas del documento, antes de pintar texto. */
-  async prepare(fonts: FontAsset[]) {
+  /** Las fuentes incluidas, las del catálogo que usa el documento y las embebidas, antes de pintar texto. */
+  async prepare(fonts: FontAsset[], families: string[] = []) {
     await loadBundledFonts();
+    await Promise.all(families.map((family) => loadCatalogFamily(family)));
     syncDocumentFonts(fonts);
   },
   draw(canvas: HTMLCanvasElement, artboard: Artboard) {

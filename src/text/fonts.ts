@@ -2,8 +2,10 @@
 // usuario embebe en el documento. Todo se lee con opentype.js de forma síncrona,
 // así el Stage, el hit-test y el exportador miden con los mismos datos y sin red.
 import { parse, type Font, type Glyph } from 'opentype.js/dist/opentype.mjs';
-import type { FontAsset, FontFormat } from '../model/types';
+import type { AnimDocument, FontAsset, FontFormat } from '../model/types';
+import { BUNDLED_CATEGORY, CATALOG, catalogFamily, catalogFileName, type FontCategory } from './catalog';
 import { gposKerning } from './kerning';
+import { walkNodes } from '../model/tree';
 
 export interface FontFace {
   /** Identifica la fuente concreta en las cachés de layout. */
@@ -22,6 +24,10 @@ export interface FontFamily {
   weights: number[];
   /** true si viene de una fuente cargada por el usuario. */
   embedded: boolean;
+  /** Estilo con el que el selector agrupa las fuentes incluidas y las del catálogo. */
+  category?: FontCategory;
+  /** Del catálogo: sus archivos se descargan al usarla (no están en el arranque). */
+  catalog?: boolean;
 }
 
 export const DEFAULT_FONT_FAMILY = 'Inter';
@@ -40,6 +46,10 @@ export const BUNDLED_FONTS = [
   { family: 'Space Grotesk', weight: 500, file: 'space-grotesk-latin-500-normal.woff' },
   { family: 'Space Grotesk', weight: 700, file: 'space-grotesk-latin-700-normal.woff' },
 ] as const;
+
+/** Las del catálogo (src/text/catalog.ts): un archivo por peso, descargado solo cuando se necesita. */
+export const CATALOG_FONTS = CATALOG.flatMap((entry) => entry.weights.map((weight) => ({ family: entry.family, weight, file: catalogFileName(entry.family, weight) })));
+const CATALOG_LOADERS = import.meta.glob<string>('./fonts/catalog/*.woff', { query: '?url', import: 'default' });
 
 export function bytesToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -128,6 +138,67 @@ export function bundledFontBytes(file: string): ArrayBuffer {
   return bytes;
 }
 
+const isCatalogFamily = (family: string) => catalogFamily(family) !== undefined;
+
+/** Los archivos de esa familia del catálogo ya están descargados (una familia que no es del catálogo no espera nada). */
+export function isFamilyLoaded(family: string): boolean {
+  return !isCatalogFamily(family) || CATALOG_FONTS.filter((entry) => entry.family === family).every((entry) => bundledBytes.has(entry.file));
+}
+
+const pending = new Map<string, Promise<void>>();
+
+/** Descarga un archivo del catálogo (una sola vez aunque se pida varias veces a la vez). */
+function loadCatalogFile(file: string): Promise<void> {
+  if (bundledBytes.has(file)) return Promise.resolve();
+  let load = pending.get(file);
+  if (!load) {
+    load = (async () => {
+      const loader = CATALOG_LOADERS[`./fonts/catalog/${file}`];
+      if (!loader) throw new Error(`Falta el archivo de la fuente ${file}`);
+      const response = await fetch(await loader());
+      if (!response.ok) throw new Error(`No se pudo cargar la fuente ${file}: ${response.status}`);
+      registerBundledFont(file, await response.arrayBuffer());
+    })().finally(() => pending.delete(file));
+    pending.set(file, load);
+  }
+  return load;
+}
+
+/** Descarga los archivos de una familia del catálogo: todos sus pesos o, con `weights`, solo esos. */
+export async function loadCatalogFamily(family: string, weights?: readonly number[]): Promise<void> {
+  await Promise.all(CATALOG_FONTS.filter((entry) => entry.family === family && (!weights || weights.includes(entry.weight))).map((entry) => loadCatalogFile(entry.file)));
+}
+
+/** Familias de texto que usa el documento (para descargar antes de pintar las del catálogo). */
+export function documentFamilies(document: AnimDocument): string[] {
+  const families = new Set<string>();
+  for (const artboard of document.artboards) {
+    walkNodes(artboard.children, (node) => {
+      if (node.type === 'shape' && node.geometry.kind === 'text') families.add(node.geometry.fontFamily);
+    });
+  }
+  return [...families];
+}
+
+const previewed = new Set<string>();
+
+/**
+ * Registra la familia en el navegador (FontFace) para que el selector enseñe su nombre en su propia fuente.
+ * Solo descarga el peso Regular de la familia del catálogo; sin FontFace (tests) no hace nada.
+ */
+export async function loadFontPreview(family: string): Promise<void> {
+  if (previewed.has(family) || typeof FontFace === 'undefined' || !document.fonts) return;
+  previewed.add(family);
+  try {
+    await loadCatalogFamily(family, [400]);
+    const face = resolveFont(family, 400);
+    if (face.family !== family) return;
+    document.fonts.add(await new FontFace(family, face.bytes.slice(0)).load());
+  } catch {
+    previewed.delete(family);
+  }
+}
+
 function createFace(key: string, family: string, weight: number, bytes: ArrayBuffer, font: Font = parse(bytes)): FontFace {
   const gpos = gposKerning(bytes);
   return { key, family, weight, font, bytes, kerning: gpos ? (left, right) => gpos(left.index, right.index) : (left, right) => font.getKerningValue(left, right) };
@@ -135,7 +206,7 @@ function createFace(key: string, family: string, weight: number, bytes: ArrayBuf
 
 const bundledFaces = new Map<string, FontFace>();
 
-function bundledFace(entry: (typeof BUNDLED_FONTS)[number]): FontFace {
+function bundledFace(entry: { family: string; weight: number; file: string }): FontFace {
   const key = `bundled:${entry.file}`;
   let face = bundledFaces.get(key);
   if (!face) {
@@ -183,19 +254,27 @@ export function resolveFont(family: string, weight: number): FontFace {
   const candidates = [
     ...documentFaces.filter((face) => face.family === family),
     ...BUNDLED_FONTS.filter((entry) => entry.family === family).map(bundledFace),
+    // Las del catálogo cuentan cuando ya están descargadas; mientras tanto se pinta con Inter.
+    ...CATALOG_FONTS.filter((entry) => entry.family === family && bundledBytes.has(entry.file)).map(bundledFace),
   ];
   return nearest(candidates.length ? candidates : BUNDLED_FONTS.filter((entry) => entry.family === DEFAULT_FONT_FAMILY).map(bundledFace), weight);
 }
 
-/** Familias disponibles para el Inspector: las incluidas y las embebidas en el documento. */
+/** Familias disponibles para el Inspector: las incluidas, las del catálogo y las embebidas en el documento. */
 export function fontFamilies(assets: readonly FontAsset[] | undefined): FontFamily[] {
   const families: FontFamily[] = [];
-  const add = (family: string, weight: number, embedded: boolean) => {
+  const add = (family: string, weight: number, embedded: boolean, catalog = false) => {
     let entry = families.find((f) => f.family === family && f.embedded === embedded);
-    if (!entry) families.push((entry = { family, weights: [], embedded }));
+    if (!entry) {
+      entry = { family, weights: [], embedded };
+      if (!embedded) entry.category = BUNDLED_CATEGORY[family] ?? catalogFamily(family)?.category;
+      if (catalog) entry.catalog = true;
+      families.push(entry);
+    }
     if (!entry.weights.includes(weight)) entry.weights = [...entry.weights, weight].sort((a, b) => a - b);
   };
   for (const entry of BUNDLED_FONTS) add(entry.family, entry.weight, false);
+  for (const entry of CATALOG_FONTS) add(entry.family, entry.weight, false, true);
   for (const asset of assets ?? []) add(asset.family, asset.weight, true);
   return families;
 }

@@ -64,7 +64,7 @@ import {
   setEnumOptions,
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
-import { bytesToBase64, fontFamilies, readFontFile, syncDocumentFonts } from '../text/fonts';
+import { bytesToBase64, documentFamilies, fontFamilies, isFamilyLoaded, loadCatalogFamily, readFontFile, syncDocumentFonts } from '../text/fonts';
 import { fontLicense, nonOflWarning } from '../text/license';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
 
@@ -118,6 +118,8 @@ export interface StateMachinePlayback {
 
 export interface EditorState {
   history: History<AnimDocument>;
+  /** Sube cuando termina de descargarse una fuente del catálogo: el Stage y el layout se rehacen con ella. */
+  fontsVersion: number;
   activeArtboardId: string;
   selection: string[];
   /** Última fila de Hierarchy pulsada: origen del rango con Shift+clic. */
@@ -186,6 +188,7 @@ export class EditorStore {
   constructor(document: AnimDocument = createDocument()) {
     this.state = EditorStore.initialState(document);
     syncDocumentFonts(document.fonts);
+    void this.loadCatalogFonts(documentFamilies(document));
   }
 
   private static initialState(document: AnimDocument): EditorState {
@@ -215,6 +218,7 @@ export class EditorStore {
       graphSelection: null, graphStates: [], graphTransitions: [],
       smPlayback: null,
       textEdit: null,
+      fontsVersion: 0,
     };
   }
 
@@ -362,6 +366,26 @@ export class EditorStore {
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
     syncDocumentFonts(document.fonts);
     this.listeners.forEach((listener) => listener());
+    void this.loadCatalogFonts(documentFamilies(document));
+  }
+
+  /**
+   * Descarga las familias del catálogo que aún no están (los textos del documento las usan, o se acaba de elegir una)
+   * y repinta. Devuelve cuando están o ha fallado (el fallo se avisa y se sigue pintando con Inter).
+   */
+  async loadCatalogFonts(families: readonly string[]): Promise<void> {
+    const missing = [...new Set(families)].filter((family) => !isFamilyLoaded(family));
+    if (missing.length === 0) return;
+    const results = await Promise.allSettled(missing.map((family) => loadCatalogFamily(family)));
+    results.forEach((result, i) => {
+      if (result.status === 'rejected') this.notify(`No se pudo cargar la fuente ${missing[i]}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`, 'error');
+    });
+    this.set({ fontsVersion: this.state.fontsVersion + 1 });
+  }
+
+  /** Antes de exportar: las fuentes del catálogo que usa el documento tienen que estar descargadas. */
+  ensureDocumentFonts(): Promise<void> {
+    return this.loadCatalogFonts(documentFamilies(this.document));
   }
 
   // ---- interfaz ----
