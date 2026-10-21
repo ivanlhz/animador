@@ -90,7 +90,7 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(view[4], view[5], overlay.artboard.width * view[0], overlay.artboard.height * view[3]);
     ctx.restore();
-    drawArtboard(ctx, overlay.artboard, [view[0] * dpr, 0, 0, view[3] * dpr, view[4] * dpr, view[5] * dpr]);
+    drawArtboard(ctx, overlay.artboard, [view[0] * dpr, 0, 0, view[3] * dpr, view[4] * dpr, view[5] * dpr], true, true);
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawOverlay(ctx, { ...overlay, viewport });

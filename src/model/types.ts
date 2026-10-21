@@ -222,6 +222,8 @@ export interface Artboard {
   width: number;
   height: number;
   background: Rgba;
+  /** Fill del fondo quitado (false); ausente = puesto. El color se conserva para recuperarlo. */
+  backgroundEnabled?: boolean;
   /** Cadena de proporción del Size del artboard; ausente = desactivada. */
   lockAspect?: boolean;
   children: SceneNode[];

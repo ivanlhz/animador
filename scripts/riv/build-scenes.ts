@@ -17,6 +17,7 @@ import { scenesR2 } from './scenes-r2';
 import { scenesR2Extra } from './scenes-r2-extra';
 import { scenesR3 } from './scenes-r3';
 import { scenesR3Extra } from './scenes-r3-extra';
+import { scenesFondo } from './scenes-fondo';
 import { scenesR4 } from './scenes-r4';
 import type { ProbeDef, Scene, Step } from './scene';
 
@@ -100,7 +101,7 @@ const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4()];
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo()];
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);
@@ -117,6 +118,7 @@ const manifest = scenes.map((scene) => {
     warnings,
     expectedWarnings: scene.warnings ?? [],
     pixelFraction: scene.pixelFraction,
+    backdrop: scene.backdrop,
     probes: scene.probes.map((probe) => (probe.kind === 'animation' ? animationProbe(artboard, probe) : probe.kind === 'textRun' ? textRunProbe(artboard, probe) : machineProbe(scene.document, artboard, probe))),
   };
 });

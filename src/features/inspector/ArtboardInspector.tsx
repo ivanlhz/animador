@@ -2,6 +2,7 @@ import { EASING_PRESETS } from '../../engine/easing';
 import { ARTBOARD_PRESETS } from '../../model/factory';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
+import { Icon } from '../common/icons';
 import { ColorField } from './ColorField';
 import { AspectLock, FieldRow, NumberField } from './fields';
 
@@ -13,6 +14,7 @@ export function ArtboardInspector() {
   const viewModels = useEditor((s) => s.history.present.viewModels);
   const assigned = viewModels.find((vm) => vm.id === artboard.viewModelId);
   const update = (recipe: Parameters<typeof editorStore.updateActiveArtboard>[0], transient = false) => editorStore.updateActiveArtboard(recipe, { transient });
+  const backgroundOn = artboard.backgroundEnabled !== false;
   const currentPreset = EASING_PRESETS.find((p) => JSON.stringify(p.interpolation) === JSON.stringify(defaultInterpolation))?.id ?? 'custom';
 
   return (
@@ -60,7 +62,31 @@ export function ArtboardInspector() {
           </div>
         </FieldRow>
         <FieldRow label={LABELS.background}>
-          <ColorField value={artboard.background} onChange={(color, t) => update((a) => (a.background = color), t)} />
+          <div className="color-field">
+            <button
+              className={`icon-btn icon-btn--small ${backgroundOn ? '' : 'icon-btn--active'}`}
+              aria-label={backgroundOn ? 'Quitar el fondo' : 'Poner el fondo'}
+              aria-pressed={!backgroundOn}
+              title={backgroundOn ? 'Quitar el Fill del fondo (transparente)' : 'Poner el Fill del fondo con su último color'}
+              onClick={() =>
+                update((a) => {
+                  if (a.backgroundEnabled === false) {
+                    a.backgroundEnabled = undefined;
+                    if (a.background[3] <= 0) a.background = [a.background[0], a.background[1], a.background[2], 1];
+                  } else {
+                    a.backgroundEnabled = false;
+                  }
+                })
+              }
+            >
+              <Icon name={backgroundOn ? 'eye' : 'eyeOff'} size={14} />
+            </button>
+            {backgroundOn ? (
+              <ColorField value={artboard.background} onChange={(color, t) => update((a) => (a.background = color), t)} />
+            ) : (
+              <span className="empty">Sin fondo (transparente)</span>
+            )}
+          </div>
         </FieldRow>
         <FieldRow label={LABELS.viewModel}>
           <select className="select" aria-label="View Model del artboard" value={artboard.viewModelId ?? ''} onChange={(event) => editorStore.assignViewModel(event.target.value || null)}>

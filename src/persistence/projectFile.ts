@@ -259,6 +259,7 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], path: string
   if (!isObject(artboard) || typeof artboard.id !== 'string' || !isNumber(artboard.width) || !isNumber(artboard.height)) {
     throw new Error(`Artboard no válido en ${path}`);
   }
+  if (artboard.backgroundEnabled !== undefined && typeof artboard.backgroundEnabled !== 'boolean') throw new Error(`Fondo no válido en ${path}`);
   if (artboard.lockAspect !== undefined && typeof artboard.lockAspect !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`));

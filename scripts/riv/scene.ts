@@ -61,6 +61,11 @@ export interface Scene {
   pixelFraction?: number;
   /** Avisos que el exportador debe dar, exactamente (por defecto, ninguno). */
   warnings?: string[];
+  /**
+   * Fondo de color sobre el que se compone lo que pinta el runtime: se mide en píxeles concretos
+   * (rgb de 0 a 255) lo que se ve a través del artboard. Sirve para el fondo transparente.
+   */
+  backdrop?: { color: [number, number, number]; samples: { label: string; point: [number, number]; rgb: [number, number, number] }[] };
 }
 
 export const BACKGROUND: Rgba = [0.92, 0.92, 0.92, 1];

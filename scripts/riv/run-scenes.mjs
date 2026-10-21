@@ -13,6 +13,8 @@ const LINEAR_TOLERANCE = 0.002;
 const TRANSLATION_TOLERANCE = 0.02;
 /** Un píxel cuenta como distinto si algún canal difiere más que esto (de 255). */
 const PIXEL_THRESHOLD = 40;
+/** Diferencia máxima por canal (de 255) al componer sobre un fondo de color: el alpha del runtime es de 8 bits. */
+const BACKDROP_TOLERANCE = 3;
 /** Fracción máxima de píxeles distintos: los bordes con antialiasing y las constantes de curva dan algunos. */
 const PIXEL_FRACTION = 0.0001;
 
@@ -182,6 +184,26 @@ async function inPage(scene) {
     }
   }
 
+  // Fondo de color tras el artboard: lo que el runtime pinta, compuesto sobre él, en píxeles concretos.
+  const backdropSamples = [];
+  if (scene.backdrop) {
+    const artboard = file.artboardByName(scene.artboard);
+    artboard.advance(0);
+    paintRuntime(artboard);
+    const composite = document.createElement('canvas');
+    composite.width = width;
+    composite.height = height;
+    const compositeContext = composite.getContext('2d', { willReadFrequently: true });
+    compositeContext.fillStyle = `rgb(${scene.backdrop.color.join(',')})`;
+    compositeContext.fillRect(0, 0, width, height);
+    compositeContext.drawImage(runtimeCanvas, 0, 0);
+    for (const sample of scene.backdrop.samples) {
+      const [r, g, b] = compositeContext.getImageData(sample.point[0], sample.point[1], 1, 1).data;
+      backdropSamples.push({ label: sample.label, got: [r, g, b], expected: sample.rgb });
+    }
+    artboard.delete();
+  }
+
   // Hoja de evidencia: una fila por muestra (nuestro motor | runtime | diferencia), a media escala.
   const scale = 0.5;
   const sheet = document.createElement('canvas');
@@ -208,7 +230,7 @@ async function inPage(scene) {
     put(row.runtime, cellW + 20, y);
     put(row.diff, cellW * 2 + 40, y);
   });
-  return { loaded: true, results, sheet: sheet.toDataURL('image/png') };
+  return { loaded: true, results, backdropSamples, sheet: sheet.toDataURL('image/png') };
 }
 
 export async function runScenes({ page, manifest, check, evidenceDir }) {
@@ -260,6 +282,10 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
         const wrong = Object.entries(result.inputs).filter(([name, value]) => value !== result.expectedInputs[name]);
         check(`${label}: inputs`, wrong.length === 0, wrong.length ? wrong.map(([name, value]) => `${name}: runtime ${value}, motor ${result.expectedInputs[name]}`).join('; ') : JSON.stringify(result.inputs));
       }
+    }
+    for (const sample of observed.backdropSamples) {
+      const off = Math.max(...sample.got.map((value, i) => Math.abs(value - sample.expected[i])));
+      check(`${scene.name}: sobre fondo de color, ${sample.label}`, off <= BACKDROP_TOLERANCE, `runtime rgb(${sample.got}), esperado rgb(${sample.expected})`);
     }
     if (evidenceDir) {
       mkdirSync(evidenceDir, { recursive: true });

@@ -2,6 +2,7 @@
 // formas con grupos anidados: así la opacidad de los grupos se hereda igual que
 // en el motor propio (los null layers de Lottie no propagan opacidad).
 import { reverseInterpolation } from '../engine/easing';
+import { visibleBackground } from '../model/background';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
 import { geometryToPaths, roundCorners } from '../geometry/shapes';
@@ -477,7 +478,7 @@ export function exportLottie(artboard: Artboard, animation: Animation | null, op
 
   const shapes = [...artboard.children].reverse().flatMap((node) => nodeToGroup(node, animation, timeline) ?? []);
   const content: LottieShapeLayer = { ddd: 0, ind: 1, ty: 4, nm: artboard.name, sr: 1, ks: staticLayerTransform(), ao: 0, shapes, ip: 0, op, st: 0, bm: 0 };
-  const includeBackground = options.includeBackground ?? artboard.background[3] > 0;
+  const includeBackground = options.includeBackground ?? visibleBackground(artboard) !== null;
 
   return {
     v: '5.7.0',

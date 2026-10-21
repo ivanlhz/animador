@@ -2,6 +2,7 @@
 //
 // Lo que todavía no se exporta no rompe el fichero: se omite y queda en warnings.
 import type { AnimatableProperty, AnimDocument, Artboard, SceneNode, StateMachine, TextGeometry } from '../../model/types';
+import { visibleBackground } from '../../model/background';
 import { rgbaToArgb } from './binary';
 import { exportAnimation } from './animation';
 import { exportViewModels, resolveProperty } from './data';
@@ -40,8 +41,11 @@ const TRIM_PROPERTIES: readonly AnimatableProperty[] = ['trimStart', 'trimEnd', 
 function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, warn: (message: string) => void): RivObject[] {
   const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId), fontIndex);
   ctx.add(rivObject('Artboard', { name: artboard.name, width: artboard.width, height: artboard.height, clip: true, originX: 0, originY: 0, viewModelId: artboard.viewModelId === null ? undefined : viewModelIds.get(artboard.viewModelId) }));
-  const background = ctx.add(rivObject('Fill', { parentId: 0, isVisible: true }));
-  ctx.add(rivObject('SolidColor', { parentId: background, colorValue: rgbaToArgb(artboard.background) }));
+  const backgroundColor = visibleBackground(artboard);
+  if (backgroundColor) {
+    const background = ctx.add(rivObject('Fill', { parentId: 0, isVisible: true }));
+    ctx.add(rivObject('SolidColor', { parentId: background, colorValue: rgbaToArgb(backgroundColor) }));
+  }
 
   const trimAnimated = new Set<string>();
   for (const animation of artboard.animations) {

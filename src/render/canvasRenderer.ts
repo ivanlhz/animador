@@ -2,6 +2,7 @@ import { tracePaths } from '../geometry/pathOps';
 import type { Matrix } from '../geometry/matrix';
 import type { Artboard, Paint, Rgba, ShapeNode } from '../model/types';
 import { layoutText, placedGlyphs, type PlacedGlyph, type TextLayout } from '../text/layout';
+import { backgroundIsTranslucent, visibleBackground } from '../model/background';
 import { buildRenderList } from './scene';
 
 // Un texto se pinta glifo a glifo con un Path2D por glifo colocado: un único trazado con
@@ -54,15 +55,32 @@ function paintStyle(ctx: CanvasRenderingContext2D, paint: Paint): string | Canva
   return gradient;
 }
 
+/** Tablero de cuadros de 8 px de pantalla (en coordenadas de artboard) que enseña la transparencia del fondo. */
+function drawCheckerboard(ctx: CanvasRenderingContext2D, width: number, height: number, scale: number): void {
+  const cell = 8 / Math.max(scale, 0.0001);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#c9ccd1';
+  for (let row = 0; row * cell < height; row++) {
+    for (let col = row % 2; col * cell < width; col += 2) {
+      ctx.fillRect(col * cell, row * cell, Math.min(cell, width - col * cell), Math.min(cell, height - row * cell));
+    }
+  }
+}
+
 /**
  * Pinta el artboard (ya resuelto para un fotograma) en el contexto.
  * `view` lleva coordenadas de artboard a píxeles del canvas.
  */
-export function drawArtboard(ctx: CanvasRenderingContext2D, artboard: Artboard, view: Matrix, clip = true): void {
+export function drawArtboard(ctx: CanvasRenderingContext2D, artboard: Artboard, view: Matrix, clip = true, checkerboard = false): void {
   ctx.save();
   ctx.setTransform(...view);
-  ctx.fillStyle = rgbaToCss(artboard.background);
-  ctx.fillRect(0, 0, artboard.width, artboard.height);
+  if (checkerboard && backgroundIsTranslucent(artboard)) drawCheckerboard(ctx, artboard.width, artboard.height, view[0]);
+  const background = visibleBackground(artboard);
+  if (background) {
+    ctx.fillStyle = rgbaToCss(background);
+    ctx.fillRect(0, 0, artboard.width, artboard.height);
+  }
   if (clip) {
     ctx.beginPath();
     ctx.rect(0, 0, artboard.width, artboard.height);
