@@ -238,25 +238,28 @@ describe('doble clic en un grupo', () => {
       expect(descendTarget(store.artboard, lone, [lone])).toBeNull();
     });
 
-    it('usa el último elemento de una selección múltiple como nivel actual', () => {
+    it('con selección múltiple cuenta el seleccionado que contiene la forma, esté en la posición que esté', () => {
       const store = new EditorStore();
       const a = rect(store, 100, 100);
       const b = rect(store, 160, 100);
       const g = group(store, [a, b]);
       const lone = rect(store, 500, 500);
       expect(descendTarget(store.artboard, b, [lone, g])).toBe(b);
+      expect(descendTarget(store.artboard, b, [g, lone])).toBe(b);
+      expect(descendTarget(store.artboard, a, [g, lone])).toBe(a);
+      expect(descendTarget(store.artboard, a, [lone, g])).toBe(a);
     });
 
-    it('con varias selecciones solo cuenta la última: la primera se ignora aunque contenga la forma', () => {
+    it('con dos seleccionados en la misma cadena manda el más profundo, en cualquier orden', () => {
       const store = new EditorStore();
       const a = rect(store, 100, 100);
       const b = rect(store, 160, 100);
-      const g = group(store, [a, b]);
-      const lone = rect(store, 500, 500);
-      // g es el primero de la selección pero no el último: se entra por el primer nivel igual que sin selección.
-      expect(descendTarget(store.artboard, a, [g, lone])).toBe(g);
-      // Con g el último, se baja un nivel.
-      expect(descendTarget(store.artboard, a, [lone, g])).toBe(a);
+      const inner = group(store, [a, b]);
+      const c = rect(store, 300, 100);
+      const outer = group(store, [inner, c]);
+      expect(descendTarget(store.artboard, a, [outer, inner])).toBe(a);
+      expect(descendTarget(store.artboard, a, [inner, outer])).toBe(a);
+      expect(descendTarget(store.artboard, a, [outer])).toBe(inner);
     });
   });
 });
