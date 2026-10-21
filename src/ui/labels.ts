@@ -79,6 +79,7 @@ export const LABELS = {
   exportRiv: label('Export .riv', 'Descargar el archivo como .riv de Rive: formas, trazados, pintura, texto con su fuente, animaciones, State Machines y View Models'),
   testLottie: label('Test Lottie', 'Reproducir el Lottie exportado con lottie-web y compararlo con el editor'),
   preview: label('Preview', 'Ver la animación dentro de un marco de móvil'),
+  recover: label('Recuperar…', 'Copias de autoguardado de sesiones anteriores: abrir una (se puede deshacer) o borrarla'),
   shortcuts: label('Shortcuts', 'Lista de atajos (Shift+/)'),
   undo: label('Undo', 'Deshacer (Ctrl+Z)'),
   redo: label('Redo', 'Rehacer (Ctrl+Shift+Z)'),

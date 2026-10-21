@@ -36,6 +36,7 @@ export function FileMenu() {
           {item('testLottie', () => editorStore.openDialog('lottie'))}
           {item('exportRiv', actions.exportRivFile)}
           <div className="menu__separator" />
+          {item('recover', () => editorStore.openDialog('recover'))}
           {item('shortcuts', () => editorStore.openDialog('shortcuts'))}
         </div>
       )}

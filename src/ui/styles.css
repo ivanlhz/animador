@@ -2302,3 +2302,49 @@ button {
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* ---------- File > Recuperar ---------- */
+.recover {
+  min-width: min(760px, 86vw);
+}
+
+.recover__help {
+  color: var(--ink-soft);
+  margin: 0 0 14px;
+}
+
+.recover__problem {
+  color: var(--danger);
+}
+
+.recover__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.recover__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.recover__when {
+  min-width: 160px;
+}
+
+.recover__name {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recover__size,
+.recover__tag {
+  color: var(--ink-soft);
+  min-width: 70px;
+}

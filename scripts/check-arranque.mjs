@@ -1,8 +1,8 @@
 // Arranque de la app con un IndexedDB que no funciona, en Chrome real. Un IndexedDB colgado no puede dejar #root vacío:
 // con tope de 1,5 s (IDB_TIMEOUT_MS) el editor se pinta sin el autoguardado de IndexedDB y avisa de que no se pudo recuperar.
 // Escenarios: normal, ausente, open que lanza, que falla en async, bloqueado (onblocked), que nunca responde y que tarda 3 s.
-// Además, la secuencia de dos arranques en el mismo perfil: el 1.º con IndexedDB colgada (la sesión autoguarda un documento
-// vacío) y el 2.º con IndexedDB sana. La copia buena de IndexedDB no se puede perder: tiene que verse el aviso y poder abrirse.
+// Además, secuencias en el mismo perfil: un arranque con IndexedDB colgada y otro sano (la copia buena tiene que seguir en
+// File > Recuperar, abrirse con deshacer y no borrarse al editar) y dos pestañas reales a la vez que no se pisan.
 // Uso: pnpm dev (en otra terminal) y después node scripts/check-arranque.mjs   (pnpm check:arranque)
 // Con otro puerto: $env:ANIMADOR_URL='http://127.0.0.1:5281/'. Código 1 si algo falla.
 import { chromium } from 'playwright-core';
@@ -63,79 +63,102 @@ try {
     }
   }
 
-  // Secuencia de dos arranques sobre el mismo perfil (localStorage e IndexedDB persisten entre páginas del contexto).
+  // Secuencias en el mismo perfil: localStorage e IndexedDB persisten entre las páginas de un contexto.
+  const failedPageErrors = [];
+  const openApp = async (context, init) => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => failedPageErrors.push(e.message));
+    if (init) await page.addInitScript(init);
+    await page.goto(APP_URL);
+    await page.waitForSelector('.stage canvas', { timeout: 8000 });
+    return page;
+  };
+  // Edita el documento con el store de la app (el autoguardado sale del mismo camino que una edición del usuario).
+  const rename = (page, name) =>
+    page.evaluate(async (value) => {
+      const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/src/store/useEditor.ts')) ?? '/src/store/useEditor.ts';
+      const { editorStore } = await import(url);
+      editorStore.updateDocument((d) => void (d.artboards[0].name = value));
+    }, name);
+  // Nombres de las copias que hay en IndexedDB, leídos con el indexedDB real (en una página sin parche).
+  const stored = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open('animador', 1);
+          request.onsuccess = () => {
+            const get = request.result.transaction('autosave').objectStore('autosave').getAll(IDBKeyRange.bound('meta:', 'meta:￿'));
+            get.onsuccess = () => resolve(get.result.map((m) => m.name));
+          };
+        }),
+    );
+  const bodyText = (page) => page.locator('body').innerText();
+
   {
     const NAME = 'COPIA-BUENA-DE-ANTES';
     const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     try {
-      const open = async (init) => {
-        const page = await context.newPage();
-        page.on('pageerror', (e) => failedPageErrors.push(e.message));
-        if (init) await page.addInitScript(init);
-        await page.goto(APP_URL);
-        await page.waitForSelector('.stage canvas', { timeout: 8000 });
-        return page;
-      };
-      const failedPageErrors = [];
-      // Arranque 0: crea la base y deja la copia buena en IndexedDB (clave 'document') con fecha antigua; fuera de localStorage.
-      const seed = await open(null);
-      await seed.waitForTimeout(1200);
-      await seed.evaluate(async (name) => {
-        const file = JSON.parse(localStorage.getItem('animador:autosave'));
-        file.savedAt = '2020-01-01T00:00:00.000Z';
-        file.document.artboards[0].name = name;
-        const db = await new Promise((resolve, reject) => {
-          const request = indexedDB.open('animador', 1);
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction('autosave', 'readwrite');
-          tx.objectStore('autosave').put(JSON.stringify(file), 'document');
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-        db.close();
-        localStorage.removeItem('animador:autosave');
-      }, NAME);
-      await seed.close();
+      // Arranque 0: sano; una edición deja la copia buena en IndexedDB.
+      const first = await openApp(context, null);
+      await rename(first, NAME);
+      await first.waitForTimeout(1500);
+      check('secuencia, arranque 0: la edición queda como copia en IndexedDB', (await stored(first)).includes(NAME), (await stored(first)).join(', '));
+      await first.close();
 
-      // Arranque 1: IndexedDB colgada. El editor se pinta vacío y a los 800 ms autoguarda.
-      const hung = await open(`window.indexedDB.open = () => ({});`);
-      await hung.waitForTimeout(1500);
-      const stored = await hung.evaluate(() => ({ main: localStorage.getItem('animador:autosave'), session: localStorage.getItem('animador:autosave-session') !== null }));
-      check('secuencia, arranque 1 (colgada): el autoguardado no escribe en la copia principal', stored.main === null && stored.session, stored.session ? 'copia de sesión escrita' : 'sin copia de sesión');
+      // Arranque 1: IndexedDB colgada. La sesión edita y guarda en su respaldo de localStorage, sin tocar la copia buena.
+      const hung = await openApp(context, `window.indexedDB.open = () => ({});`);
+      await rename(hung, 'VACIA-DE-LA-SESION-COLGADA');
+      await hung.waitForTimeout(3600);
+      const fallback = await hung.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('animador:autosave:')));
+      check('secuencia, arranque 1 (colgada): el autoguardado va al respaldo propio de localStorage', fallback.length === 1, fallback.join(', '));
       await hung.close();
 
-      // Arranque 2: IndexedDB sana. Gana la sesión (más reciente) y se avisa de la buena, que se puede abrir.
-      const sane = await open(null);
+      // Arranque 2: sano. Se avisa de las copias, y la buena se abre desde File > Recuperar sin que se borre nada.
+      const sane = await openApp(context, null);
       const toast = await sane.locator('.toast').innerText().catch(() => '');
-      check('secuencia, arranque 2 (sano): avisa de la otra copia con Abrirlo / Descartar', toast.includes('Hay otro autoguardado') && toast.includes('Abrirlo') && toast.includes('Descartar'), toast.split(String.fromCharCode(10)).join(' | '));
+      check('secuencia, arranque 2 (sano): avisa de las copias recuperables con Ver', toast.includes('recuperable') && toast.includes('Ver'), toast.split(String.fromCharCode(10)).join(' | '));
       check('secuencia, arranque 2: el aviso no se cierra solo', await sane.waitForTimeout(5000).then(() => sane.locator('.toast').count()).then((n) => n === 1));
-      check('secuencia, arranque 2: aún no se ve la copia buena', !(await sane.locator('body').innerText()).includes(NAME));
-      await sane.getByRole('button', { name: 'Abrirlo' }).click();
+      await sane.locator('.toast__action').click();
+      const dialog = sane.getByRole('dialog', { name: /Recuperar/ });
+      await dialog.waitFor({ timeout: 5000 });
+      const row = dialog.locator('.recover__row', { hasText: NAME });
+      await row.waitFor({ timeout: 5000 });
+      check('secuencia, arranque 2: el diálogo lista la copia buena y la de la sesión colgada', (await dialog.locator('.recover__row').allInnerTexts()).some((t) => t.includes('VACIA-DE-LA-SESION-COLGADA')));
+      await row.getByRole('button', { name: 'Borrar', exact: true }).click();
+      check('secuencia, arranque 2: borrar pide confirmación dentro del diálogo', await row.getByRole('button', { name: 'Borrar para siempre' }).isVisible());
+      await row.getByRole('button', { name: 'Cancelar' }).click();
+      await row.getByRole('button', { name: 'Abrir' }).click();
       await sane.waitForTimeout(300);
-      check('secuencia, arranque 2: Abrirlo muestra la copia buena', (await sane.locator('body').innerText()).includes(NAME));
+      check('secuencia, arranque 2: Abrir muestra la copia buena', (await bodyText(sane)).includes(NAME));
       await sane.keyboard.press('Control+z');
       await sane.waitForTimeout(200);
-      check('secuencia, arranque 2: Ctrl+Z vuelve a lo anterior', !(await sane.locator('body').innerText()).includes(NAME));
-      await sane.waitForTimeout(1500);
-      const kept = await sane.evaluate(
-        () =>
-          new Promise((resolve) => {
-            const request = indexedDB.open('animador', 1);
-            request.onsuccess = () => {
-              const get = request.result.transaction('autosave').objectStore('autosave').get('document');
-              get.onsuccess = () => resolve(get.result ?? '');
-            };
-          }),
-      );
-      check('secuencia, arranque 2: tras Abrirlo y Ctrl+Z, el autoguardado no ha borrado la copia abierta', kept.includes(NAME));
-      check('secuencia: sin errores de página', failedPageErrors.length === 0, failedPageErrors.join(' | '));
+      check('secuencia, arranque 2: Ctrl+Z vuelve a lo anterior', !(await bodyText(sane)).includes(NAME));
+      await rename(sane, 'EDICION-DESPUES-DE-DESHACER');
+      await sane.waitForTimeout(1600);
+      const names = await stored(sane);
+      check('secuencia, arranque 2: tras abrir, deshacer y editar, la copia buena sigue en el historial', names.includes(NAME) && names.includes('EDICION-DESPUES-DE-DESHACER'), names.join(', '));
     } finally {
       await context.close();
     }
   }
+
+  // Dos pestañas reales a la vez: cada una guarda en lo suyo y no se pisan.
+  {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    try {
+      const [tabA, tabB] = [await openApp(context, null), await openApp(context, null)];
+      await rename(tabA, 'PESTANA-A-1');
+      await rename(tabB, 'PESTANA-B-1');
+      await tabA.waitForTimeout(1500);
+      await rename(tabA, 'PESTANA-A-2');
+      await tabA.waitForTimeout(1500);
+      const names = await stored(tabB);
+      check('dos pestañas: la B conserva lo suyo y la A su última edición, sin pisarse', names.includes('PESTANA-B-1') && names.includes('PESTANA-A-2') && !names.includes('PESTANA-A-1'), names.join(', '));
+    } finally {
+      await context.close();
+    }
+  }
+  check('secuencias: sin errores de página', failedPageErrors.length === 0, failedPageErrors.join(' | '));
 } finally {
   await browser.close();
 }

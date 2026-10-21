@@ -84,7 +84,24 @@ try {
   };
   const autosave = async () => {
     await page.waitForTimeout(1100);
-    return JSON.parse(await page.evaluate(() => localStorage.getItem('animador:autosave'))).document;
+    // La copia de esta sesión: la entrada más reciente del historial de IndexedDB.
+    const text = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('animador', 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const store = open.result.transaction('autosave').objectStore('autosave');
+            const metas = store.getAll(IDBKeyRange.bound('meta:', 'meta:￿'));
+            metas.onsuccess = () => {
+              const newest = metas.result.sort((x, y) => y.savedAt.localeCompare(x.savedAt))[0];
+              const read = store.get(`text:${newest.id}`);
+              read.onsuccess = () => resolve(read.result);
+            };
+          };
+        }),
+    );
+    return JSON.parse(text).document;
   };
   const drag = async (from, to) => {
     await page.mouse.move(...from);
@@ -426,12 +443,28 @@ try {
   check('Sin errores en la página de comparación', compareErrors.length === 0, compareErrors.join(' | '));
 
   // ---- 9. Errores: una imagen dañada no tumba el proyecto ----
-  const damagedName = await page.evaluate(() => {
-    const file = JSON.parse(localStorage.getItem('animador:autosave'));
-    file.document.images[0].data = 'A';
-    localStorage.setItem('animador:autosave', JSON.stringify(file));
-    return file.document.images[0].name;
-  });
+  const damagedName = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('animador', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('autosave', 'readwrite');
+          const store = tx.objectStore('autosave');
+          const metas = store.getAll(IDBKeyRange.bound('meta:', 'meta:￿'));
+          metas.onsuccess = () => {
+            const newest = metas.result.sort((x, y) => y.savedAt.localeCompare(x.savedAt))[0];
+            const read = store.get(`text:${newest.id}`);
+            read.onsuccess = () => {
+              const file = JSON.parse(read.result);
+              file.document.images[0].data = 'A';
+              store.put(JSON.stringify(file), `text:${newest.id}`);
+              tx.oncomplete = () => resolve(file.document.images[0].name);
+            };
+          };
+        };
+      }),
+  );
   await page.reload();
   await page.waitForSelector('.stage canvas');
   await page.locator('.toast span').first().waitFor();
@@ -457,7 +490,7 @@ try {
   const blockedLottie = await page.locator('.toast span').first().innerText();
   check('Exportar el Lottie con la imagen dañada en uso tampoco', blockedLottie.includes('No se pudo exportar el Lottie') && blockedLottie.includes(`"${damagedName}"`), blockedLottie);
 
-  // ---- 10. Un proyecto que no cabe en localStorage se autoguarda en IndexedDB ----
+  // ---- 10. Un proyecto que no cabe en localStorage se autoguarda en IndexedDB (su entrada del historial) ----
   const noise = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(1400, 1400);
     const context = canvas.getContext('2d');
@@ -471,21 +504,20 @@ try {
   const noiseChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: /Import Image/ }).click();
   await (await noiseChooser).setFiles({ name: 'ruido.png', mimeType: 'image/png', buffer: Buffer.from(noise) });
-  await page.waitForFunction(() => document.querySelector('.toast span')?.textContent?.includes('IndexedDB'), null, { timeout: 15000 }).catch(() => {});
-  const bigNotice = await page.locator('.toast span').first().innerText().catch(() => '');
+  await page.waitForTimeout(3000);
   const stored = await page.evaluate(async () => ({
-    local: localStorage.getItem('animador:autosave'),
+    local: Object.keys(localStorage).filter((k) => k.startsWith('animador:autosave')).length === 0 ? null : 'ocupado',
     idb: await new Promise((resolve) => {
       const open = indexedDB.open('animador');
       open.onsuccess = () => {
-        const request = open.result.transaction('autosave').objectStore('autosave').get('document');
-        request.onsuccess = () => resolve(request.result?.length ?? 0);
+        const request = open.result.transaction('autosave').objectStore('autosave').getAll(IDBKeyRange.bound('text:', 'text:￿'));
+        request.onsuccess = () => resolve(Math.max(0, ...request.result.map((text) => text.length)));
         request.onerror = () => resolve(-1);
       };
       open.onerror = () => resolve(-1);
     }),
   }));
-  check(`Una imagen de ${(noise.length / 1048576).toFixed(1)} MB no cabe en localStorage: se avisa y el autoguardado va a IndexedDB`, bigNotice.includes('IndexedDB') && stored.local === null && stored.idb > noise.length, `${bigNotice} | localStorage ${stored.local === null ? 'vacío' : 'ocupado'}, IndexedDB ${(stored.idb / 1048576).toFixed(1)} MB`);
+  check(`Una imagen de ${(noise.length / 1048576).toFixed(1)} MB no cabe en localStorage: el autoguardado va a IndexedDB sin respaldo`, stored.local === null && stored.idb > noise.length, `localStorage ${stored.local === null ? 'vacío' : 'ocupado'}, IndexedDB ${(stored.idb / 1048576).toFixed(1)} MB`);
   await page.reload();
   await page.waitForSelector('.stage canvas');
   check('Al recargar, el proyecto vuelve de IndexedDB con la imagen grande', (await rows()).includes('ruido'), (await rows()).join());

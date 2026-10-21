@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { resolveArtboard } from '../engine/evaluate';
-import { restoreAutosave, type RecoveryOffer } from '../persistence/autosave';
+import { restoreAutosave } from '../persistence/autosave';
 import type { Animation, Artboard, StateMachine, StateMachineLayer, ViewModelProperty } from '../model/types';
 import { artboardDataContext } from '../model/viewModel';
 import { subscribeImageErrors, subscribeImages } from '../render/imageStore';
@@ -11,43 +11,20 @@ import { EditorStore, type EditorState } from './editorStore';
  * Se espera a que llegue (con tope de 1,5 s para IndexedDB) en vez de pintar y aplicarlo después: el store se crea con su
  * documento inicial y su historial, y sustituirlo más tarde borraría lo que el usuario hubiera hecho entre medias.
  */
-const { project: restored, warning: restoreWarning, offers, late } = await restoreAutosave();
+const { project: restored, warning: restoreWarning, recoverable, late } = await restoreAutosave();
 export const editorStore = new EditorStore(restored?.document);
 subscribeImages(() => editorStore.markImagesDecoded());
 subscribeImageErrors((message) => editorStore.notify(message, 'error'));
 if (restoreWarning) editorStore.notify(restoreWarning, 'error');
 if (restored?.notes.length) editorStore.notify(`Autoguardado restaurado. ${restored.notes.join(' ')}`, 'error');
 
-/** Otras copias buenas que no son la abierta: se ofrecen de una en una (abrirla con deshacer o descartarla); hasta resolverlas no se pisan. */
-function offerRecoveries([found, ...rest]: RecoveryOffer[]): void {
-  if (!found) return;
-  const when = new Date(found.savedAt).toLocaleString('es-ES');
-  const text =
-    found.kind === 'late'
-      ? `Hay un autoguardado de ${when} que no se pudo cargar al abrir.`
-      : `Hay otro autoguardado de ${when} distinto del que se ha abierto.`;
-  editorStore.notify(text, 'error', [
-    {
-      label: 'Abrirlo',
-      run: () => {
-        editorStore.replaceDocumentUndoable(found.project.document);
-        found.keep(editorStore.document);
-        editorStore.notify('Autoguardado abierto: Ctrl+Z vuelve a lo que había');
-        offerRecoveries(rest);
-      },
-    },
-    {
-      label: 'Descartar',
-      run: () =>
-        found.discard().then(
-          () => offerRecoveries(rest),
-          (error) => editorStore.notify(`No se pudo descartar el autoguardado (${error instanceof Error ? error.message : String(error)}); se conserva`, 'error'),
-        ),
-    },
-  ]);
+/** Hay copias recuperables nuevas: un solo aviso con acceso directo al diálogo File > Recuperar. */
+function announceRecoverable(count: number): void {
+  if (count <= 0) return;
+  editorStore.notify(`Hay ${count} ${count === 1 ? 'copia recuperable' : 'copias recuperables'}.`, 'error', [{ label: 'Ver', run: () => editorStore.openDialog('recover') }]);
 }
-offerRecoveries(offers);
-void late?.then((found) => found && offerRecoveries(found));
+announceRecoverable(recoverable);
+void late?.then(announceRecoverable);
 
 /** Suscribe el componente a una parte del estado. El selector debe devolver referencias estables. */
 export function useEditor<T>(selector: (state: EditorState) => T): T {

@@ -32,8 +32,8 @@ interface ProjectFile {
   document: AnimDocument;
 }
 
-export function serializeProject(document: AnimDocument): string {
-  const file: ProjectFile = { format: PROJECT_FORMAT, version: 1, savedAt: new Date().toISOString(), document };
+export function serializeProject(document: AnimDocument, savedAt = new Date().toISOString()): string {
+  const file: ProjectFile = { format: PROJECT_FORMAT, version: 1, savedAt, document };
   return JSON.stringify(file, null, 2);
 }
 

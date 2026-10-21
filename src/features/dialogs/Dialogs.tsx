@@ -3,6 +3,7 @@ import { editorStore, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { LottieTestDialog } from './LottieTestDialog';
 import { PreviewDialog } from './PreviewDialog';
+import { RecoverDialog } from './RecoverDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
 export function Dialog({ title, children }: { title: string; children: ReactNode }) {
@@ -25,6 +26,7 @@ export function Dialogs() {
   const dialog = useEditor((s) => s.dialog);
   if (dialog === 'preview') return <Dialog title={LABELS.preview.text}><PreviewDialog /></Dialog>;
   if (dialog === 'lottie') return <Dialog title={LABELS.testLottie.text}><LottieTestDialog /></Dialog>;
+  if (dialog === 'recover') return <Dialog title={LABELS.recover.text}><RecoverDialog /></Dialog>;
   if (dialog === 'shortcuts') return <Dialog title={LABELS.shortcuts.text}><ShortcutsDialog /></Dialog>;
   return null;
 }
