@@ -31,6 +31,7 @@ export function FileMenu() {
           {item('save', actions.save)}
           <div className="menu__separator" />
           {item('importSvg', () => void actions.importSvgFile())}
+          {item('importImage', () => void actions.importImageFile())}
           {item('exportLottie', actions.exportLottieFile)}
           {item('testLottie', () => editorStore.openDialog('lottie'))}
           {item('exportRiv', actions.exportRivFile)}

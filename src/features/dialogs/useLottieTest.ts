@@ -3,7 +3,7 @@ import type { AnimationItem, LottiePlayer } from 'lottie-web';
 import { exportLottie } from '../../export/lottie';
 import { compareFrames, sampleFrames, type ComparisonRow } from '../../export/lottieComparison';
 import { createDomProbe } from '../../export/lottieDomProbe';
-import type { Animation, Artboard } from '../../model/types';
+import type { Animation, Artboard, ImageAsset } from '../../model/types';
 
 // lottie-web se carga solo al abrir Test Lottie: es grande y el editor no lo necesita.
 const loadLottie = () => import('lottie-web/build/player/lottie_svg').then((m) => m.default as unknown as LottiePlayer);
@@ -12,10 +12,10 @@ const loadLottie = () => import('lottie-web/build/player/lottie_svg').then((m) =
  * Exporta la animación, la reproduce con lottie-web y, en un segundo
  * reproductor oculto, compara fotogramas con el motor propio.
  */
-export function useLottieTest(artboard: Artboard, animation: Animation | null, restartKey: number) {
+export function useLottieTest(artboard: Artboard, animation: Animation | null, images: readonly ImageAsset[] | undefined, restartKey: number) {
   const playerRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
-  const json = useMemo(() => exportLottie(artboard, animation), [artboard, animation]);
+  const json = useMemo(() => exportLottie(artboard, animation, { images }), [artboard, animation, images]);
   const [rows, setRows] = useState<ComparisonRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const bytes = useMemo(() => new Blob([JSON.stringify(json)]).size, [json]);

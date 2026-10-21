@@ -10,6 +10,7 @@ import { useHierarchySelection } from './useHierarchySelection';
 const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'polygon', star: 'star', path: 'pen', text: 'text' } as const;
 
 function nodeIcon(node: SceneNode) {
+  if (node.type === 'image') return 'image';
   return node.type === 'group' ? 'group' : GEOMETRY_ICONS[node.geometry.kind];
 }
 
@@ -182,7 +183,7 @@ export function HierarchyPanel() {
                   <div className={`tree__tail ${drag.target?.nodeId === TAIL_DROP ? 'tree__tail--drop' : ''}`} {...drag.tailProps} />
                 </>
               ) : (
-                <p className="empty">Vacío. Dibuja con R (Rectangle), O (Ellipse) o P (Pen), o importa un SVG desde File.</p>
+                <p className="empty">Vacío. Dibuja con R (Rectangle), O (Ellipse) o P (Pen), importa un SVG o una imagen desde File o arrastra un PNG al Stage.</p>
               ))}
           </li>
         ))}

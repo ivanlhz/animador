@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AnimatableProperty, Geometry, Rgba, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
+import type { AnimatableProperty, Geometry, ImageNode, Rgba, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
@@ -108,7 +108,7 @@ export function Inspector() {
 
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
-      <Section title={node.type === 'group' ? 'Group' : node.geometry.kind === 'text' ? 'Text' : 'Shape'} hint={node.name}>
+      <Section title={node.type === 'group' ? 'Group' : node.type === 'image' ? 'Image' : node.geometry.kind === 'text' ? 'Text' : 'Shape'} hint={node.name}>
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
         {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
@@ -155,8 +155,34 @@ export function Inspector() {
         </FieldRow>
       </Section>
 
+      {node.type === 'image' && <ImageSection node={node} />}
       {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
     </aside>
+  );
+}
+
+/** Datos del bitmap: su tamaño original (el que Rive usa como tamaño de la imagen) y el asset del que sale. */
+function ImageSection({ node }: { node: ImageNode }) {
+  const asset = useEditor((s) => s.history.present.images?.find((image) => image.id === node.assetId));
+  const shown = (size: number) => Math.round(size * 100) / 100;
+  return (
+    <Section title={LABELS.imageSection.text} hint={LABELS.imageSection.hint}>
+      <FieldRow label={LABELS.originalSize}>
+        <p className="inspector__readout" aria-label="Tamaño original">
+          {node.width} × {node.height} px
+        </p>
+      </FieldRow>
+      <FieldRow label={LABELS.renderedSize}>
+        <p className="inspector__readout" aria-label="Tamaño en el artboard">
+          {shown(node.width * Math.abs(node.transform.scaleX))} × {shown(node.height * Math.abs(node.transform.scaleY))} px
+        </p>
+      </FieldRow>
+      <FieldRow label={LABELS.imageAsset}>
+        <p className="inspector__readout" title={asset?.name}>
+          {asset ? `${asset.name} (${Math.round((asset.data.length * 3) / 4 / 1024)} KB)` : 'Sin asset'}
+        </p>
+      </FieldRow>
+    </Section>
   );
 }
 

@@ -752,6 +752,15 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
+.inspector__readout {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .field-row {
   display: grid;
   grid-template-columns: 96px 1fr;

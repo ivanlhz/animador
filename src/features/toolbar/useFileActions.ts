@@ -6,6 +6,7 @@ import { createDocument } from '../../model/factory';
 import { licenseWarnings } from '../../text/license';
 import { parseProjectWithNotes, PROJECT_EXTENSION, serializeProject } from '../../persistence/projectFile';
 import { editorStore } from '../../store/useEditor';
+import { IMAGE_ACCEPT, importImageFiles } from './imageImport';
 
 function download(filename: string, content: string | Uint8Array<ArrayBuffer>, type = 'application/json'): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -16,14 +17,19 @@ function download(filename: string, content: string | Uint8Array<ArrayBuffer>, t
   URL.revokeObjectURL(url);
 }
 
-function pickFile(accept: string): Promise<File | null> {
+function pickFiles(accept: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
-    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.multiple = multiple;
+    input.onchange = () => resolve(Array.from(input.files ?? []));
     input.click();
   });
+}
+
+async function pickFile(accept: string): Promise<File | null> {
+  return (await pickFiles(accept))[0] ?? null;
 }
 
 const safeName = (name: string) => name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'animacion';
@@ -73,14 +79,18 @@ export function useFileActions() {
     if (file) insertSvg(file.name, await file.text(), true);
   }, []);
 
+  const importImageFile = useCallback(async () => {
+    await importImageFiles(await pickFiles(IMAGE_ACCEPT, true));
+  }, []);
+
   const exportLottieFile = useCallback(async () => {
     await editorStore.ensureDocumentFonts();
     const animation = editorStore.animation;
     const artboard = editorStore.artboard;
-    const json = exportLottie(artboard, animation);
+    const json = exportLottie(artboard, animation, { images: editorStore.document.images });
     const name = safeName(animation ? `${artboard.name}-${animation.name}` : artboard.name);
     download(`${name}.json`, JSON.stringify(json));
-    const warnings = [...exportWarnings(animation), ...licenseWarnings(editorStore.document, [artboard], 'el Lottie')];
+    const warnings = [...exportWarnings(animation, artboard), ...licenseWarnings(editorStore.document, [artboard], 'el Lottie')];
     if (warnings.length) editorStore.notify(`Lottie exportado con avisos. ${warnings.join(' ')}`, 'error');
     else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
   }, []);
@@ -99,7 +109,7 @@ export function useFileActions() {
     if (file) editorStore.addFontAsset(file.name, await file.arrayBuffer(), applyTo);
   }, []);
 
-  return { newFile, save, open, importSvgFile, loadFontFile, exportLottieFile, exportRivFile };
+  return { newFile, save, open, importSvgFile, importImageFile, loadFontFile, exportLottieFile, exportRivFile };
 }
 
 /** Ctrl+S guarda y Ctrl+O abre. Se monta una sola vez (en App). */

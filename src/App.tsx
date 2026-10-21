@@ -3,6 +3,7 @@ import { useAutosave } from './features/persistence/useAutosave';
 import { usePlayback } from './features/timeline/usePlayback';
 import { useKeyboardShortcuts } from './features/shortcuts/useKeyboardShortcuts';
 import { Toolbar } from './features/toolbar/Toolbar';
+import { useImagePaste } from './features/toolbar/imageImport';
 import { useFileShortcuts } from './features/toolbar/useFileActions';
 import { Sidebar } from './features/sidebar/Sidebar';
 import { Stage } from './features/stage/Stage';
@@ -23,6 +24,7 @@ export function App() {
   usePlayback();
   useStateMachinePlayback();
   useFileShortcuts();
+  useImagePaste();
   const mode = useEditor((s) => s.mode);
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
 

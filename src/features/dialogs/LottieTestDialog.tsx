@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { exportWarnings } from '../../export/lottie';
 import { OPACITY_TOLERANCE, POSITION_TOLERANCE } from '../../export/lottieComparison';
-import { useActiveAnimation, useActiveArtboard } from '../../store/useEditor';
+import { useActiveAnimation, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { useFileActions } from '../toolbar/useFileActions';
 import { useCanvasPlayer } from './useCanvasPlayer';
 import { useLottieTest } from './useLottieTest';
@@ -14,7 +14,8 @@ export function LottieTestDialog() {
   const animation = useActiveAnimation();
   const [runId, setRunId] = useState(0);
   const engine = useCanvasPlayer(artboard, animation, SCREEN_WIDTH, true, runId);
-  const test = useLottieTest(artboard, animation, runId);
+  const images = useEditor((s) => s.history.present.images);
+  const test = useLottieTest(artboard, animation, images, runId);
   const { exportLottieFile } = useFileActions();
   const failures = test.rows.filter((r) => !r.ok).length;
 
@@ -51,7 +52,7 @@ export function LottieTestDialog() {
               Descargar JSON
             </button>
           </div>
-          {exportWarnings(animation).map((warning) => (
+          {exportWarnings(animation, artboard).map((warning) => (
             <p key={warning} className="status-bad" data-testid="export-warning" style={{ lineHeight: 1.5 }}>
               {warning}
             </p>
