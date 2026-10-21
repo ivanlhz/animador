@@ -110,13 +110,20 @@ export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): bo
 /** Alfa (de 255) a partir del cual un píxel de una imagen cuenta como sólido al seleccionarla en el Stage. */
 export const IMAGE_ALPHA_HIT = 10;
 
+/** Máscara de bits (un bit por píxel, por filas) de los píxeles con alfa >= IMAGE_ALPHA_HIT, a partir del alfa de cada píxel. */
+export function solidMaskFromAlpha(alpha: ArrayLike<number>): Uint8Array {
+  const solid = new Uint8Array(Math.ceil(alpha.length / 8));
+  for (let pixel = 0; pixel < alpha.length; pixel++) if (alpha[pixel] >= IMAGE_ALPHA_HIT) solid[pixel >> 3] |= 1 << (pixel & 7);
+  return solid;
+}
+
 /**
  * ¿Cae el punto (coordenadas de artboard) sobre un píxel opaco de la imagen? Es el hit-test del Stage
  * (clic, doble clic): se elige lo que se ve, así que los píxeles transparentes del PNG dejan pasar el clic
  * a lo de detrás. Se mira una ventana de ±1 px de pantalla para poder pulsar trazos finos. Sin bitmap
  * decodificado todavía, cuenta el rectángulo entero (que es lo que hace el runtime de Rive).
  */
-export function hitImagePixels(image: ImageNode, bitmap: { alpha: Uint8Array; width: number; height: number } | undefined, matrix: Matrix, point: Vec2, screenScale: number): boolean {
+export function hitImagePixels(image: ImageNode, bitmap: { solid: Uint8Array; width: number; height: number } | undefined, matrix: Matrix, point: Vec2, screenScale: number): boolean {
   const local = applyToPoint(invert(matrix), point);
   if (local[0] < 0 || local[1] < 0 || local[0] >= image.width || local[1] >= image.height) return false;
   if (!bitmap) return true;
@@ -126,7 +133,8 @@ export function hitImagePixels(image: ImageNode, bitmap: { alpha: Uint8Array; wi
   const y = Math.floor((local[1] / image.height) * bitmap.height);
   for (let row = Math.max(0, y - radius); row <= Math.min(bitmap.height - 1, y + radius); row++) {
     for (let col = Math.max(0, x - radius); col <= Math.min(bitmap.width - 1, x + radius); col++) {
-      if (bitmap.alpha[row * bitmap.width + col] >= IMAGE_ALPHA_HIT) return true;
+      const pixel = row * bitmap.width + col;
+      if ((bitmap.solid[pixel >> 3] >> (pixel & 7)) & 1) return true;
     }
   }
   return false;

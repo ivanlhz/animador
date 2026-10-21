@@ -1,6 +1,5 @@
-import { useEffect, type DragEvent } from 'react';
-import { importImageFiles } from '../toolbar/imageImport';
-import { screenToArtboard } from './stageGeometry';
+import { useEffect } from 'react';
+import { useImageDrop } from '../toolbar/imageImport';
 import { useDisplayedArtboard, useEditor } from '../../store/useEditor';
 import type { ToolId } from '../../store/editorStore';
 import { useStageCanvas } from './useStageCanvas';
@@ -50,20 +49,7 @@ export function Stage() {
   const textInput = useTextEditor(artboard, viewport);
   const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
 
-  /** Arrastrar archivos de imagen al Stage: caen centrados bajo el puntero. */
-  const onDragOver = (event: DragEvent<HTMLElement>) => {
-    if (event.dataTransfer.types.includes('Files')) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
-    }
-  };
-  const onDrop = (event: DragEvent<HTMLElement>) => {
-    const files = Array.from(event.dataTransfer.files);
-    if (files.length === 0 || !canvasRef.current) return;
-    event.preventDefault();
-    const rect = canvasRef.current.getBoundingClientRect();
-    void importImageFiles(files, screenToArtboard(viewport, [event.clientX - rect.left, event.clientY - rect.top]));
-  };
+  const imageDrop = useImageDrop(canvasRef, viewport);
 
   const { handleWheel } = interaction;
   useEffect(() => {
@@ -89,7 +75,7 @@ export function Stage() {
             : 'Clic para seleccionar. Arrastra desde un hueco: rectángulo de selección (Shift suma). Arrastra un borde del artboard para cambiar su tamaño (Shift: proporción). Ctrl+clic: Deep Select. Doble clic en un texto: editarlo. Ctrl+rueda: zoom. Botón derecho: desplazar'));
 
   return (
-    <main className="stage" aria-label="Stage" onScroll={textInput.onStageScroll} onDragOver={onDragOver} onDrop={onDrop}>
+    <main className="stage" aria-label="Stage" onScroll={textInput.onStageScroll} {...imageDrop}>
       <canvas
         ref={canvasRef}
         data-sm-playing={smPlaying || undefined}

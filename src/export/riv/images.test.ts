@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makePng, makeTestPng } from '../../importers/testing/pngFixture';
 import { createAnimation, createArtboard, createGroup, createImage, createShape, createText } from '../../model/factory';
 import { upsertKeyframe } from '../../model/keyframes';
-import { base64ToBytes, bytesToBase64 } from '../../text/fonts';
-import type { AnimDocument, ImageAsset, SceneNode } from '../../model/types';
+import { base64ToBytes, bundledFontBytes, bytesToBase64 } from '../../text/fonts';
+import type { AnimDocument, FontAsset, ImageAsset, SceneNode } from '../../model/types';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv } from './file';
@@ -124,5 +124,22 @@ describe('imágenes en el .riv', () => {
     const contents = objects.find((o) => o.type === 'FileAssetContents')!.get('FileAssetContents', 'bytes') as string;
     expect(Uint8Array.from(contents, (c) => c.charCodeAt(0))).toEqual(new Uint8Array(base64ToBytes(brazo.data)));
   });
-});
 
+  it('las imágenes se numeran detrás de las fuentes usadas, no de las embebidas sin usar: 2 fuentes + 1 sin usar + 2 imágenes', () => {
+    const text = (content: string, fontFamily: string, fontWeight: number) => {
+      const node = createText(content, {}, null);
+      if (node.geometry.kind === 'text') Object.assign(node.geometry, { fontFamily, fontWeight });
+      return node;
+    };
+    const unused: FontAsset = { id: 'font_sin_usar', name: 'sin-usar.woff', family: 'Fuente Sin Usar', weight: 400, format: 'woff', data: bytesToBase64(bundledFontBytes('inter-latin-700-normal.woff')) };
+    const artboard = createArtboard('A', 400, 300);
+    artboard.children.push(text('Uno', 'Inter', 400), text('Dos', 'Space Grotesk', 700), createImage(cuerpo, {}, 'cuerpo'), createImage(brazo, {}, 'brazo'));
+    const document: AnimDocument = { version: 1, fonts: [unused], images: [cuerpo, brazo], viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+    const objects = decodeRiv(exportRiv(document).bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
+    expect(objects.filter((o) => o.type === 'FontAsset').map((o) => o.get('FontAsset', 'name'))).toEqual(['Inter 400', 'Space Grotesk 700']);
+    const imageAssets = objects.filter((o) => o.type === 'ImageAsset');
+    expect(imageAssets.map((o) => [o.get('ImageAsset', 'name'), o.get('ImageAsset', 'assetId')])).toEqual([['cuerpo.png', 2], ['brazo.png', 3]]);
+    // Rive pinta lo primero encima: brazo (el último de la lista) sale primero.
+    expect(objects.filter((o) => o.type === 'Image').map((o) => [o.get('Image', 'name'), o.get('Image', 'assetId')])).toEqual([['brazo', 3], ['cuerpo', 2]]);
+  });
+});

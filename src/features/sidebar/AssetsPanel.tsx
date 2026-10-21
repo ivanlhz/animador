@@ -1,3 +1,4 @@
+import { inspectImageAsset } from '../../importers/imageFile';
 import { walkNodes } from '../../model/tree';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
@@ -13,6 +14,8 @@ export function AssetsPanel() {
   const selectedText = useEditor((s) => s.selection[s.selection.length - 1] ?? null);
   const images = useEditor((s) => s.history.present.images);
   const usage = useEditor((s) => s.history.present.artboards);
+  // Un asset puede descubrirse dañado al decodificarlo (después de abrir el documento): imagesVersion repinta el panel.
+  useEditor((s) => s.imagesVersion);
   const { importSvgFile, importImageFile, loadFontFile } = useFileActions();
   const usedBy = (assetId: string) => {
     let count = 0;
@@ -48,13 +51,15 @@ export function AssetsPanel() {
           </h3>
           {images.map((image) => {
             const uses = usedBy(image.id);
+            const damage = inspectImageAsset(image);
             return (
-              <div key={image.id} className="list-row" title={`${image.name}, ${image.width} × ${image.height} px`}>
+              <div key={image.id} className="list-row" data-damaged={damage ? true : undefined} title={damage ? `${image.name} está dañada: ${damage}` : `${image.name}, ${image.width} × ${image.height} px`}>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{image.name}</span>
+                {damage && <strong className="status-bad">Dañada</strong>}
                 <span className="assets__meta">
                   {image.width}×{image.height} · {kilobytes(image.data)} KB · {uses} {uses === 1 ? 'uso' : 'usos'}
                 </span>
-                <button className="btn" title="Añadir otra capa con esta imagen (sin duplicar sus bytes)" onClick={() => editorStore.addImageFromAsset(image.id)}>
+                <button className="btn" disabled={damage !== null} title={damage ? 'No se puede insertar: la imagen está dañada' : 'Añadir otra capa con esta imagen (sin duplicar sus bytes)'} onClick={() => editorStore.addImageFromAsset(image.id)}>
                   Insertar
                 </button>
                 <button

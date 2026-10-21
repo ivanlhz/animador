@@ -12,6 +12,7 @@ import { syncDocumentFonts } from '../../text/fonts';
 import { licenseWarnings } from '../../text/license';
 import { collectFonts } from './fonts';
 import { addImage } from './image';
+import { assertImagesExportable } from '../imageCheck';
 import { collectImages } from './images';
 import { addShape, type TransformFields } from './shapes';
 import { addText } from './text';
@@ -95,13 +96,14 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
 }
 
 export function exportRiv(document: AnimDocument): RivExport {
+  assertImagesExportable(document.artboards, document.images);
   // Las fuentes del documento tienen que estar registradas para saber cuál usa cada texto.
   syncDocumentFonts(document.fonts);
   const warnings: string[] = licenseWarnings(document, document.artboards, 'el .riv');
   const data = exportViewModels(document);
   const fonts = collectFonts(document);
   // Fuentes e imágenes comparten la numeración de assets del archivo: las imágenes van detrás de las fuentes.
-  const images = collectImages(document, fonts.objects.length / 2);
+  const images = collectImages(document, fonts.assetCount);
   const objects: RivObject[] = [rivObject('Backboard'), ...data.objects, ...fonts.objects, ...images.objects];
   for (const artboard of document.artboards) {
     objects.push(...buildArtboard(document, artboard, data.viewModelIndex, fonts.indexOf, images.indexOf, (message) => warnings.push(`${artboard.name}: ${message}`)));

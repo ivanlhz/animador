@@ -41,7 +41,8 @@ export function LottieTestDialog() {
         <div style={{ minWidth: 360 }}>
           <p className="eyebrow">Exportación</p>
           <p style={{ lineHeight: 1.7, margin: '6px 0 14px' }}>
-            {animation ? animation.name : 'Sin animación (Lottie estático)'} · {test.json.fr} fps · frames {test.json.ip} a {test.json.op}
+            {animation ? animation.name : 'Sin animación (Lottie estático)'}
+            {test.json && ` · ${test.json.fr} fps · frames ${test.json.ip} a ${test.json.op}`}
             {animation?.loop === 'pingPong' ? ' (Ping-Pong horneado: ida y vuelta)' : ''} · {(test.bytes / 1024).toFixed(1)} KB
           </p>
           <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
@@ -57,6 +58,7 @@ export function LottieTestDialog() {
               {warning}
             </p>
           ))}
+          {test.exportError && <p className="status-bad">No se puede exportar el Lottie: {test.exportError}</p>}
           {test.error && <p className="status-bad">Error de lottie-web: {test.error}</p>}
           <p className="eyebrow">Comparación de fotogramas</p>
           {test.rows.length === 0 ? (

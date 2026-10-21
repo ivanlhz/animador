@@ -65,8 +65,8 @@ import {
   setEnumOptions,
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
-import { syncImages } from '../render/imageStore';
-import { readImageInfo } from '../importers/imageFile';
+import { forgetDecodedImages, releaseDecodedImage, syncImages } from '../render/imageStore';
+import { inspectImageAsset, readImageInfo } from '../importers/imageFile';
 import { bytesToBase64, documentFamilies, fontFamilies, isFamilyLoaded, loadCatalogFamily, readFontFile, syncDocumentFonts } from '../text/fonts';
 import { fontLicense, nonOflWarning } from '../text/license';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
@@ -379,6 +379,8 @@ export class EditorStore {
     this.aspectBaseline = null;
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
     syncDocumentFonts(document.fonts);
+    // Los bitmaps del documento anterior se cierran antes de decodificar los del nuevo: no se acumulan al abrir y abrir.
+    forgetDecodedImages();
     void syncImages(document.images);
     this.listeners.forEach((listener) => listener());
     void this.loadCatalogFonts(documentFamilies(document));
@@ -983,7 +985,7 @@ export class EditorStore {
         problems.push(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
-      const data = bytesToBase64(file.bytes.slice().buffer);
+      const data = bytesToBase64(file.bytes);
       let asset = known.find((candidate) => candidate.data === data);
       if (asset) reused.push(file.name);
       else {
@@ -1015,7 +1017,7 @@ export class EditorStore {
   /** Otra capa Image con un asset que el documento ya tiene (Insertar en Assets): no duplica los bytes. */
   addImageFromAsset(assetId: string, at?: Vec2): string | null {
     const asset = this.document.images?.find((image) => image.id === assetId);
-    if (!asset) return null;
+    if (!asset || inspectImageAsset(asset)) return null;
     const center: Vec2 = at ?? [this.artboard.width / 2, this.artboard.height / 2];
     const node = createImage(asset, { x: center[0], y: center[1] });
     this.insertNode(node);
@@ -1036,6 +1038,8 @@ export class EditorStore {
       draft.images = draft.images!.filter((image) => image.id !== assetId);
       if (draft.images.length === 0) delete draft.images;
     });
+    // Deshacer lo devuelve al documento y syncImages lo vuelve a decodificar.
+    releaseDecodedImage(assetId);
     return true;
   }
 

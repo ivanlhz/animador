@@ -12,7 +12,7 @@ pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5280. El proyecto se autoguarda en el navegador (localStorage); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
+Abre http://localhost:5280. El proyecto se autoguarda en el navegador (localStorage y, si no cabe, IndexedDB; ver Imágenes grandes y errores); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
 
 Otros comandos:
 
@@ -30,6 +30,7 @@ Otros comandos:
 | `node scriptsetch-catalog-fonts.mjs` | Descarga (o comprueba) el catálogo de fuentes libres en `src	extonts\catalog` con su URL y SHA-256; falla si cambia un hash (`--update` lo acepta) |
 | `node scripts\measure-startup.mjs <dist>` | Mide el arranque de un build: bytes, peticiones de fuentes y tiempo hasta pintar el Stage, con caché vacía |
 | `node scripts\check-imagenes.mjs` | Imágenes en Chrome, de principio a fin (`pnpm check:imagenes`): genera PNG con alfa con el canvas del navegador, los suelta en el Stage (uno y varios a la vez, con eventos drop y `File` reales), los importa con File > Import Image (selector de archivos real) y pegándolos, comprueba Hierarchy, Inspector, Assets (un solo asset por imagen distinta), deshacer y rehacer, la selección por píxeles opacos (el clic sobre lo transparente pasa a lo de detrás), el marquee, el candado, el doble clic en un grupo, mover con el ratón y animar posición, escala, giro y opacidad en Animate. Después guarda y exporta (.anim.json, Lottie y .riv) y reproduce lo exportado en otra página: el Lottie con lottie-web (canvas) y el .riv con el runtime oficial de Rive, comparando sus píxeles con los del editor en cuatro fotogramas. Las descargas van a una carpeta temporal y las capturas a `evidence\` (ignorada); código 1 si algo falla |
+| `node scripts\measure-imagenes.mjs` | Mide el coste de una imagen grande en Chrome (`SIDE=4096` por defecto): importar, decodificar, cuánto bloquea el hilo principal, memoria de la máscara del hit-test, autoguardado en localStorage o IndexedDB y que la máscara coincide con el alfa completo. Imprime un JSON; sirve para repetir la tabla de `docs\rive-flujo.md` (5.10) |
 | `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align, tema con contraste medido y texto (T, edición en el lienzo, fuente y peso, deshacer y fuente local); capturas en `evidence\` (ignorada); sale con código 1 si alguna falla |
 
 ## Cómo se usa
@@ -85,6 +86,12 @@ Otros comandos:
     - **Assets**: la lista **Images** enseña cada asset con su tamaño, su peso y cuántas capas lo usan; **Insertar** añade otra capa con el mismo asset sin duplicar los bytes, y la papelera lo quita si ninguna capa lo usa.
     - **Se guarda** dentro del `.anim.json` (`images` a nivel de documento, el archivo original en base64, sin recodificar; las capas lo referencian por id). Importar el mismo archivo dos veces, duplicar una imagen o Insertar comparten un solo asset. Los documentos anteriores abren igual. Se avisa de un archivo de más de 1 MB: pesa un 33 % más en base64 y el autoguardado del navegador (unos 5 MB) puede no caber, guarda con File > Save.
     - **Exportación**: el `.riv` lleva un `ImageAsset` con su `FileAssetContents` (el PNG tal cual) y un `Image` por capa, y se mide contra el runtime oficial con `pnpm check:riv` (0,000 % de píxeles distintos, también con transformación animada y alfa parcial). Lottie lleva una capa de imagen (`ty` 2) con el asset en un data URI; dentro de un grupo, o con x/y o escala que no se pueden emparejar, se hornea la transformación fotograma a fotograma, y una imagen dentro de un grupo con escala no uniforme y giro pierde la inclinación (se avisa). Detalles y medidas en `docs\rive-flujo.md` (5.10).
+    - **Imágenes grandes y errores**:
+        - Decodificar un PNG de 4096 × 4096 ya no bloquea el hilo principal: la decodificación va con `createImageBitmap` y la máscara del hit-test se lee por franjas de ~1 Mpx, cediendo el hilo entre una y otra. La máscara es de 1 bit por píxel (2 MB en vez de 16 MB) y da exactamente lo mismo que el alfa completo (el script lo comprueba píxel a píxel). Al cambiar de documento (New, Open) y al quitar un asset se cierran los `ImageBitmap`. Mediciones repetibles con `node scripts\measure-imagenes.mjs` (antes y después en `docs
+ive-flujo.md`, 5.10).
+        - El autoguardado usa localStorage (~5 MB) y, si el proyecto no cabe, IndexedDB; se avisa de a cuál va y, si no cabe en ninguno, de por qué (File > Save sigue siendo el guardado seguro). Al arrancar manda la copia más reciente.
+        - Una imagen dañada (base64 de longitud inválida, bytes que no son PNG/JPG/WebP, cabecera truncada, formato o tamaño que no coinciden con los bytes, o un archivo que el navegador no puede decodificar) no tumba el proyecto: se abre, avisa de cuál es, Assets la marca como **Dañada** y el Stage dibuja en su sitio una caja roja discontinua con una cruz. Si una capa la usa, **no se exporta** (ni .riv ni Lottie): el mensaje dice qué imágenes son y qué hacer; una dañada que nadie usa no estorba. Un fallo del navegador al decodificar se avisa una sola vez, no en cada fotograma.
+        - Todas las acciones de archivo (New, Save, Open, importar SVG, imagen o fuente, exportar Lottie y .riv, arrastrar y pegar imágenes) capturan sus errores y los muestran en una notificación con lo que se intentaba y por qué falló; cancelar el selector de archivos ya no deja la acción colgada.
     - Todavía no: mesh (F62), Auto Trace (F63), bones (F61), recorte (F66) ni propiedades de imagen en el View Model.
 
 La lista completa de atajos está en File > Shortcuts (Shift+/).

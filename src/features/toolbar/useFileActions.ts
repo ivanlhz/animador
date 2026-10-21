@@ -24,12 +24,28 @@ function pickFiles(accept: string, multiple = false): Promise<File[]> {
     input.accept = accept;
     input.multiple = multiple;
     input.onchange = () => resolve(Array.from(input.files ?? []));
+    // Sin esto, cancelar el selector dejaba la promesa pendiente para siempre.
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }
 
 async function pickFile(accept: string): Promise<File | null> {
   return (await pickFiles(accept))[0] ?? null;
+}
+
+/**
+ * Toda acción de archivo pasa por aquí: lo que falle (un archivo ilegible, una exportación imposible, la memoria) se
+ * avisa con una notificación que dice qué se intentaba y por qué falló. Nunca rechaza, así que `void accion()` es seguro.
+ */
+function guarded<A extends unknown[]>(attempt: string, action: (...args: A) => void | Promise<void>): (...args: A) => Promise<void> {
+  return async (...args) => {
+    try {
+      await action(...args);
+    } catch (error) {
+      editorStore.notify(`${attempt}: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    }
+  };
 }
 
 const safeName = (name: string) => name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'animacion';
@@ -50,64 +66,89 @@ export function insertSvg(name: string, text: string, registerAsset: boolean): v
 }
 
 export function useFileActions() {
-  const newFile = useCallback(() => {
-    if (!window.confirm('¿Empezar un archivo nuevo? Lo que no hayas guardado se perderá.')) return;
-    editorStore.loadDocument(createDocument());
-  }, []);
+  const newFile = useCallback(
+    guarded('No se pudo empezar un archivo nuevo', () => {
+      if (!window.confirm('¿Empezar un archivo nuevo? Lo que no hayas guardado se perderá.')) return;
+      editorStore.loadDocument(createDocument());
+    }),
+    [],
+  );
 
-  const save = useCallback(() => {
-    const name = safeName(editorStore.artboard.name);
-    download(`${name}${PROJECT_EXTENSION}`, serializeProject(editorStore.document));
-    editorStore.notify('Proyecto guardado');
-  }, []);
+  const save = useCallback(
+    guarded('No se pudo guardar el proyecto', () => {
+      const name = safeName(editorStore.artboard.name);
+      download(`${name}${PROJECT_EXTENSION}`, serializeProject(editorStore.document));
+      editorStore.notify('Proyecto guardado');
+    }),
+    [],
+  );
 
-  const open = useCallback(async () => {
-    const file = await pickFile(`${PROJECT_EXTENSION},.json`);
-    if (!file) return;
-    try {
-      const { document, notes } = parseProjectWithNotes(await file.text());
-      editorStore.loadDocument(document);
-      if (notes.length) editorStore.notify(`${file.name} abierto. ${notes.join(' ')}`, 'error');
+  const open = useCallback(
+    guarded('No se pudo abrir el archivo', async () => {
+      const file = await pickFile(`${PROJECT_EXTENSION},.json`);
+      if (!file) return;
+      let opened: ReturnType<typeof parseProjectWithNotes>;
+      try {
+        opened = parseProjectWithNotes(await file.text());
+      } catch (error) {
+        throw new Error(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      editorStore.loadDocument(opened.document);
+      if (opened.notes.length) editorStore.notify(`${file.name} abierto. ${opened.notes.join(' ')}`, 'error');
       else editorStore.notify(`${file.name} abierto`);
-    } catch (error) {
-      editorStore.notify(error instanceof Error ? error.message : 'No se pudo abrir el archivo', 'error');
-    }
-  }, []);
+    }),
+    [],
+  );
 
-  const importSvgFile = useCallback(async () => {
-    const file = await pickFile('.svg,image/svg+xml');
-    if (file) insertSvg(file.name, await file.text(), true);
-  }, []);
+  const importSvgFile = useCallback(
+    guarded('No se pudo importar el SVG', async () => {
+      const file = await pickFile('.svg,image/svg+xml');
+      if (file) insertSvg(file.name, await file.text(), true);
+    }),
+    [],
+  );
 
-  const importImageFile = useCallback(async () => {
-    await importImageFiles(await pickFiles(IMAGE_ACCEPT, true));
-  }, []);
+  const importImageFile = useCallback(
+    guarded('No se pudo importar la imagen', async () => {
+      await importImageFiles(await pickFiles(IMAGE_ACCEPT, true));
+    }),
+    [],
+  );
 
-  const exportLottieFile = useCallback(async () => {
-    await editorStore.ensureDocumentFonts();
-    const animation = editorStore.animation;
-    const artboard = editorStore.artboard;
-    const json = exportLottie(artboard, animation, { images: editorStore.document.images });
-    const name = safeName(animation ? `${artboard.name}-${animation.name}` : artboard.name);
-    download(`${name}.json`, JSON.stringify(json));
-    const warnings = [...exportWarnings(animation, artboard), ...licenseWarnings(editorStore.document, [artboard], 'el Lottie')];
-    if (warnings.length) editorStore.notify(`Lottie exportado con avisos. ${warnings.join(' ')}`, 'error');
-    else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
-  }, []);
+  const exportLottieFile = useCallback(
+    guarded('No se pudo exportar el Lottie', async () => {
+      await editorStore.ensureDocumentFonts();
+      const animation = editorStore.animation;
+      const artboard = editorStore.artboard;
+      const json = exportLottie(artboard, animation, { images: editorStore.document.images });
+      const name = safeName(animation ? `${artboard.name}-${animation.name}` : artboard.name);
+      download(`${name}.json`, JSON.stringify(json));
+      const warnings = [...exportWarnings(animation, artboard), ...licenseWarnings(editorStore.document, [artboard], 'el Lottie')];
+      if (warnings.length) editorStore.notify(`Lottie exportado con avisos. ${warnings.join(' ')}`, 'error');
+      else editorStore.notify(animation ? `Lottie de "${animation.name}" exportado` : 'Sin animación seleccionada: Lottie estático exportado');
+    }),
+    [],
+  );
 
-  const exportRivFile = useCallback(async () => {
-    await editorStore.ensureDocumentFonts();
-    const { bytes, warnings, notes } = exportRiv(editorStore.document);
-    download(`${safeName(editorStore.artboard.name)}.riv`, bytes, 'application/octet-stream');
-    if (warnings.length) editorStore.notify(`.riv exportado con avisos. ${[...warnings, ...notes].join(' ')}`, 'error');
-    else editorStore.notify(['.riv exportado', ...notes].join('. '));
-  }, []);
+  const exportRivFile = useCallback(
+    guarded('No se pudo exportar el .riv', async () => {
+      await editorStore.ensureDocumentFonts();
+      const { bytes, warnings, notes } = exportRiv(editorStore.document);
+      download(`${safeName(editorStore.artboard.name)}.riv`, bytes, 'application/octet-stream');
+      if (warnings.length) editorStore.notify(`.riv exportado con avisos. ${[...warnings, ...notes].join(' ')}`, 'error');
+      else editorStore.notify(['.riv exportado', ...notes].join('. '));
+    }),
+    [],
+  );
 
   /** Fuente local embebida en el documento; con applyTo, se aplica a ese texto en el mismo paso. */
-  const loadFontFile = useCallback(async (applyTo?: string) => {
-    const file = await pickFile('.ttf,.otf,.woff,font/ttf,font/otf,font/woff');
-    if (file) editorStore.addFontAsset(file.name, await file.arrayBuffer(), applyTo);
-  }, []);
+  const loadFontFile = useCallback(
+    guarded('No se pudo cargar la fuente', async (applyTo?: string) => {
+      const file = await pickFile('.ttf,.otf,.woff,font/ttf,font/otf,font/woff');
+      if (file) editorStore.addFontAsset(file.name, await file.arrayBuffer(), applyTo);
+    }),
+    [],
+  );
 
   return { newFile, save, open, importSvgFile, importImageFile, loadFontFile, exportLottieFile, exportRivFile };
 }
@@ -120,7 +161,7 @@ export function useFileShortcuts(): void {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return;
       if (event.code === 'KeyS') {
         event.preventDefault();
-        save();
+        void save();
       } else if (event.code === 'KeyO') {
         event.preventDefault();
         void open();

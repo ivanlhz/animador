@@ -7,6 +7,8 @@ import { toSfnt } from './font';
 
 export interface FontExport {
   objects: RivObject[];
+  /** Cuántos assets de fuente emite (cada uno son dos objetos): las imágenes se numeran a continuación. */
+  assetCount: number;
   indexOf: (geometry: TextGeometry) => number;
 }
 
@@ -27,5 +29,5 @@ export function collectFonts(document: AnimDocument): FontExport {
     }
   };
   for (const artboard of document.artboards) visit(artboard.children);
-  return { objects, indexOf: (geometry) => indexByKey.get(faceOf(geometry).key) ?? 0 };
+  return { objects, assetCount: indexByKey.size, indexOf: (geometry) => indexByKey.get(faceOf(geometry).key) ?? 0 };
 }

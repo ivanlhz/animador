@@ -15,14 +15,22 @@ const loadLottie = () => import('lottie-web/build/player/lottie_svg').then((m) =
 export function useLottieTest(artboard: Artboard, animation: Animation | null, images: readonly ImageAsset[] | undefined, restartKey: number) {
   const playerRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
-  const json = useMemo(() => exportLottie(artboard, animation, { images }), [artboard, animation, images]);
+  // Exportar puede fallar (una imagen dañada en uso): el diálogo lo muestra en vez de romper el render.
+  const exported = useMemo(() => {
+    try {
+      return { json: exportLottie(artboard, animation, { images }), exportError: null };
+    } catch (cause) {
+      return { json: null, exportError: cause instanceof Error ? cause.message : String(cause) };
+    }
+  }, [artboard, animation, images]);
+  const { json, exportError } = exported;
   const [rows, setRows] = useState<ComparisonRow[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const bytes = useMemo(() => new Blob([JSON.stringify(json)]).size, [json]);
+  const bytes = useMemo(() => (json ? new Blob([JSON.stringify(json)]).size : 0), [json]);
 
   useEffect(() => {
     const container = playerRef.current;
-    if (!container) return;
+    if (!container || !json) return;
     setError(null);
     let item: AnimationItem | null = null;
     let cancelled = false;
@@ -44,7 +52,7 @@ export function useLottieTest(artboard: Artboard, animation: Animation | null, i
 
   useEffect(() => {
     const container = probeRef.current;
-    if (!container || !animation) {
+    if (!container || !animation || !json) {
       setRows([]);
       return;
     }
@@ -70,5 +78,5 @@ export function useLottieTest(artboard: Artboard, animation: Animation | null, i
     };
   }, [json, artboard, animation]);
 
-  return { playerRef, probeRef, json, rows, error, bytes };
+  return { playerRef, probeRef, json, rows, error, exportError, bytes };
 }

@@ -1,7 +1,8 @@
 // Lee del propio archivo (sin decodificarlo) el formato y el tamaño de una imagen. El bitmap se
 // guarda tal cual en el documento y Rive lo decodifica con sus decodificadores; aquí solo hace falta
 // saber cuánto mide y de qué tipo es.
-import type { ImageFormat } from '../model/types';
+import { base64ToBytes } from '../text/fonts';
+import type { ImageAsset, ImageFormat } from '../model/types';
 
 export interface ImageInfo {
   format: ImageFormat;
@@ -69,4 +70,71 @@ export function readImageInfo(bytes: Uint8Array): ImageInfo {
   if (!info) throw new Error('No es una imagen que animador pueda importar: usa PNG, JPG o WebP');
   if (!(info.width > 0 && info.height > 0)) throw new Error('La imagen no tiene un tamaño válido');
   return info;
+}
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+/** La cabecera casi siempre cabe en los primeros 48 KB; si no (un JPEG con mucho EXIF), se decodifica entero. */
+const HEADER_CHARS = 64 * 1024;
+
+const decodeBase64 = (data: string) => new Uint8Array(base64ToBytes(data));
+
+/** Base64 completo y sin caracteres ajenos. Con el decodificador nativo (Chrome 140+) es 4 veces más rápido que la expresión regular en un PNG de 13 MB. */
+function isBase64(data: string): boolean {
+  if (data.length % 4 !== 0) return false;
+  const native = (Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
+  if (typeof native !== 'function') return BASE64.test(data);
+  try {
+    native(data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function headerOf(data: string): ImageInfo {
+  if (data.length > HEADER_CHARS) {
+    try {
+      return readImageInfo(decodeBase64(data.slice(0, HEADER_CHARS)));
+    } catch {
+      // Cabecera más allá del primer trozo: se vuelve a leer con todo el contenido.
+    }
+  }
+  return readImageInfo(decodeBase64(data));
+}
+
+function judge(asset: ImageAsset): string | null {
+  const { data } = asset;
+  if (data === '') return 'no tiene contenido';
+  if (!isBase64(data)) return 'su contenido no es base64 válido (está incompleto o alterado)';
+  let info: ImageInfo;
+  try {
+    info = headerOf(data);
+  } catch (error) {
+    return error instanceof Error && error.message.includes('tamaño') ? error.message.toLowerCase() : 'sus bytes no son un PNG, JPG o WebP válido (cabecera ausente o truncada)';
+  }
+  if (info.format !== asset.format) return `el contenido es ${info.format.toUpperCase()} pero el proyecto lo declara como ${asset.format.toUpperCase()}`;
+  if (info.width !== asset.width || info.height !== asset.height) return `la cabecera dice ${info.width}×${info.height} px y el proyecto ${asset.width}×${asset.height} px`;
+  return null;
+}
+
+const verdicts = new WeakMap<ImageAsset, string | null>();
+
+/**
+ * Por qué un asset no es utilizable (null si lo es): base64 válido, cabecera de PNG, JPEG o WebP legible y
+ * formato y tamaño que coinciden con los del asset. Es barato (solo mira la cabecera) y el veredicto se recuerda
+ * por asset, que es inmutable; también guarda lo que el Stage descubre al decodificar (markImageDamaged).
+ */
+export function inspectImageAsset(asset: ImageAsset): string | null {
+  if (!verdicts.has(asset)) verdicts.set(asset, judge(asset));
+  return verdicts.get(asset)!;
+}
+
+/** El decodificador del navegador rechazó un asset cuya cabecera parecía buena (cuerpo truncado o corrupto). */
+export function markImageDamaged(asset: ImageAsset, reason: string): void {
+  verdicts.set(asset, reason);
+}
+
+/** Frase para avisar al usuario: qué imagen y qué le pasa. */
+export function imageDamageMessage(asset: ImageAsset, reason: string): string {
+  return `La imagen "${asset.name}" está dañada: ${reason}`;
 }

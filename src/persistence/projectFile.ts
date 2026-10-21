@@ -1,4 +1,5 @@
 // Formato de proyecto .anim.json y autoguardado en localStorage.
+import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode } from '../model/tree';
 import {
@@ -69,8 +70,10 @@ function assertFont(font: unknown, path: string): void {
   if (!valid) throw new Error(`Fuente no válida en ${path}`);
 }
 
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-
+/**
+ * Solo la forma: un asset cuyo contenido no se puede leer (base64 incompleto, bytes que no son una imagen, formato o
+ * tamaño que no cuadran) no tumba el proyecto; se abre marcado como dañado (inspectImageAsset) y se avisa en las notas.
+ */
 function assertImageAsset(asset: unknown, path: string): void {
   const valid =
     isObject(asset) &&
@@ -79,9 +82,7 @@ function assertImageAsset(asset: unknown, path: string): void {
     (IMAGE_FORMATS as readonly unknown[]).includes(asset.format) &&
     isPositive(asset.width) &&
     isPositive(asset.height) &&
-    typeof asset.data === 'string' &&
-    asset.data !== '' &&
-    BASE64.test(asset.data);
+    typeof asset.data === 'string';
   if (!valid) throw new Error(`Imagen no válida en ${path}`);
 }
 
@@ -368,7 +369,14 @@ export function parseProjectWithNotes(text: string): ParsedProject {
   document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, imageAssets, `artboards[${i}]`));
   const parsed = document as unknown as AnimDocument;
   const result: AnimDocument = { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
-  return { document: result, notes: migrateHoldTransitions(result) };
+  return { document: result, notes: [...migrateHoldTransitions(result), ...damagedImageNotes(result)] };
+}
+
+function damagedImageNotes(document: AnimDocument): string[] {
+  return (document.images ?? []).flatMap((image) => {
+    const reason = inspectImageAsset(image);
+    return reason ? [`${imageDamageMessage(image, reason)}. Se ve como un marcador en el Stage y figura como dañada en Assets; el resto del proyecto funciona. Quítala o impórtala otra vez.`] : [];
+  });
 }
 
 /** Guarda en localStorage. Devuelve false si el navegador lo impide (cuota, modo privado). */

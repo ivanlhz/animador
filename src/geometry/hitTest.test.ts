@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createArtboard, createGroup, createShape } from '../model/factory';
-import { hitTestNode, pointInPolygons } from './hitTest';
+import { createArtboard, createGroup, createImage, createShape } from '../model/factory';
+import { translation } from './matrix';
+import { hitImagePixels, hitTestNode, IMAGE_ALPHA_HIT, pointInPolygons, solidMaskFromAlpha } from './hitTest';
 
 describe('pointInPolygons (regla nonzero)', () => {
   const square: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
@@ -82,5 +83,42 @@ describe('hitTestNode', () => {
     artboard.children.push(rect);
     expect(hitTestNode(artboard, rect.id, [50, 50])).toBe(true);
     expect(hitTestNode(artboard, 'nada', [50, 50])).toBe(false);
+  });
+});
+
+describe('hit-test de imágenes con la máscara de bits', () => {
+  /** La versión anterior, con un byte de alfa por píxel: referencia para comprobar que la máscara da lo mismo. */
+  function reference(alpha: Uint8Array, width: number, height: number, x: number, y: number, radius: number): boolean {
+    for (let row = Math.max(0, y - radius); row <= Math.min(height - 1, y + radius); row++) {
+      for (let col = Math.max(0, x - radius); col <= Math.min(width - 1, x + radius); col++) if (alpha[row * width + col] >= IMAGE_ALPHA_HIT) return true;
+    }
+    return false;
+  }
+
+  it('responde igual que el alfa completo en cada punto, con la ventana de +-1 px de pantalla, a varios zoom', () => {
+    // 37 x 23: ni el ancho ni el total son múltiplos de 8, así que hay bits sueltos al final de cada byte.
+    const width = 37;
+    const height = 23;
+    let seed = 12345;
+    const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const alpha = new Uint8Array(width * height).map(() => (random() < 0.9 ? 0 : Math.floor(random() * 256)));
+    alpha[9] = IMAGE_ALPHA_HIT - 1;
+    alpha[10] = IMAGE_ALPHA_HIT;
+    const bitmap = { solid: solidMaskFromAlpha(alpha), width, height };
+    const image = createImage({ id: 'a', name: 'a.png', format: 'png', width, height, data: '' });
+    for (const zoom of [0.25, 0.5, 1, 4]) {
+      const radius = Math.min(6, Math.round(1 / zoom));
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const matrix = translation(0, 0);
+          expect(hitImagePixels(image, bitmap, matrix, [x + 0.5, y + 0.5], zoom), `zoom ${zoom} en ${x},${y}`).toBe(reference(alpha, width, height, x, y, radius));
+        }
+      }
+    }
+  });
+
+  it('la máscara ocupa un octavo que el alfa por píxel (2 MB en vez de 16 MB para 4096 x 4096)', () => {
+    expect(solidMaskFromAlpha(new Uint8Array(4096 * 4096)).byteLength).toBe(2 * 1024 * 1024);
+    expect(solidMaskFromAlpha(new Uint8Array(9)).byteLength).toBe(2);
   });
 });

@@ -3,7 +3,7 @@ import type { Matrix } from '../geometry/matrix';
 import type { Artboard, Paint, Rgba, ShapeNode } from '../model/types';
 import { layoutText, placedGlyphs, type PlacedGlyph, type TextLayout } from '../text/layout';
 import { backgroundIsTranslucent, visibleBackground } from '../model/background';
-import { getDecodedImage } from './imageStore';
+import { getDecodedImage, isImageDamaged } from './imageStore';
 import { buildRenderList, type ImageRenderItem } from './scene';
 
 // Un texto se pinta glifo a glifo con un Path2D por glifo colocado: un único trazado con
@@ -81,13 +81,36 @@ function toCanvas(view: Matrix, m: Matrix): Matrix {
   ];
 }
 
-/** El bitmap de la imagen con su alfa; si aún se está decodificando, no se pinta nada. */
+/** Marcador de un asset dañado: la caja de la imagen con borde discontinuo y una cruz, en rojo, con grosor constante en pantalla. */
+function drawDamagedImage(ctx: CanvasRenderingContext2D, item: ImageRenderItem, canvasMatrix: Matrix): void {
+  const { width, height } = item.image;
+  const pixel = 1 / (Math.hypot(canvasMatrix[0], canvasMatrix[1]) || 1);
+  ctx.fillStyle = 'rgba(220, 60, 60, 0.14)';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = 'rgba(220, 60, 60, 0.95)';
+  ctx.lineWidth = 2 * pixel;
+  ctx.setLineDash([6 * pixel, 4 * pixel]);
+  ctx.strokeRect(0, 0, width, height);
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(width, height);
+  ctx.moveTo(width, 0);
+  ctx.lineTo(0, height);
+  ctx.stroke();
+}
+
+/** El bitmap de la imagen; si aún se está decodificando, no se pinta nada, y si está dañado, un marcador. */
 function drawImageItem(ctx: CanvasRenderingContext2D, item: ImageRenderItem, view: Matrix): void {
+  if (item.opacity <= 0) return;
   const bitmap = getDecodedImage(item.image.assetId);
-  if (!bitmap || item.opacity <= 0) return;
-  ctx.setTransform(...toCanvas(view, item.matrix));
+  const damaged = !bitmap && isImageDamaged(item.image.assetId);
+  if (!bitmap && !damaged) return;
+  const matrix = toCanvas(view, item.matrix);
+  ctx.setTransform(...matrix);
   ctx.globalAlpha = item.opacity;
-  ctx.drawImage(bitmap.source, 0, 0, item.image.width, item.image.height);
+  if (bitmap) ctx.drawImage(bitmap.source, 0, 0, item.image.width, item.image.height);
+  else drawDamagedImage(ctx, item, matrix);
 }
 
 /**

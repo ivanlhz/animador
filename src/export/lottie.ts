@@ -4,6 +4,7 @@
 import { easeProgress, reverseInterpolation } from '../engine/easing';
 import { resolveArtboard } from '../engine/evaluate';
 import { applyToPoint, decompose, multiply, rotationDeg, scaling, translation } from '../geometry/matrix';
+import { assertImagesExportable } from './imageCheck';
 import { IMAGE_MIME } from '../importers/imageFile';
 import { worldMatrixOf } from '../render/scene';
 import { locateNode } from '../model/tree';
@@ -714,6 +715,7 @@ export interface LottieExportOptions {
  * Playback Speed positivo se traduce en fr; Work Area no se exporta (es del editor).
  */
 export function exportLottie(artboard: Artboard, animation: Animation | null, options: LottieExportOptions = {}): LottieAnimation {
+  assertImagesExportable([artboard], options.images);
   const duration = Math.max(1, animation?.durationFrames ?? 1);
   const pingPong = animation?.loop === 'pingPong';
   const timeline: ExportTimeline = { duration, pingPong };

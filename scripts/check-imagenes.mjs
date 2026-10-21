@@ -6,6 +6,8 @@
 //   4. Animar posición, escala, giro y opacidad en Animate, guardar, exportar a Lottie y a .riv.
 //   5. Lo exportado se reproduce en una segunda página: el Lottie con lottie-web (canvas) y el .riv con el runtime
 //      oficial de Rive, y sus píxeles se comparan con los de nuestro renderer a varios fotogramas.
+//   6. Errores: un proyecto con una imagen dañada se abre con aviso, marcador en el Stage y en Assets, y no se exporta; un proyecto
+//      que no cabe en localStorage se autoguarda en IndexedDB y vuelve al recargar.
 // Los PNG se generan aquí mismo (canvas del navegador): no hay imágenes versionadas ni capturas commiteadas.
 // El arrastre de archivos se simula con eventos dragover/drop y un DataTransfer con File reales (Playwright no
 // puede arrastrar desde el explorador del sistema); File > Import Image usa el selector de archivos de verdad.
@@ -422,6 +424,71 @@ try {
     check(`.riv en el runtime de Rive, frame ${row.frame}: píxeles del editor y del runtime`, row.riv.bad <= 0.002, `${(row.riv.bad * 100).toFixed(3)} % distintos (máx. canal ${row.riv.max})`);
   }
   check('Sin errores en la página de comparación', compareErrors.length === 0, compareErrors.join(' | '));
+
+  // ---- 9. Errores: una imagen dañada no tumba el proyecto ----
+  const damagedName = await page.evaluate(() => {
+    const file = JSON.parse(localStorage.getItem('animador:autosave'));
+    file.document.images[0].data = 'A';
+    localStorage.setItem('animador:autosave', JSON.stringify(file));
+    return file.document.images[0].name;
+  });
+  await page.reload();
+  await page.waitForSelector('.stage canvas');
+  await page.locator('.toast span').first().waitFor();
+  const restoredNotice = await page.locator('.toast span').first().innerText();
+  check('Abrir un proyecto con una imagen dañada avisa de cuál es y lo abre', restoredNotice.includes(`"${damagedName}"`) && restoredNotice.includes('dañada') && (await rows()).length > 0, restoredNotice);
+  await page.keyboard.press('Control+3');
+  check('Assets marca la imagen dañada y la otra no', (await page.locator('.list-row[data-damaged]').count()) === 1 && (await page.locator('.list-row[data-damaged]').innerText()).includes('Dañada'));
+  await page.keyboard.press('Control+1');
+  /** Píxeles con el relleno del marcador (rojo al 14 % sobre el fondo): solo existen si el Stage pinta el placeholder. */
+  const markerPixels = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector('.stage canvas');
+      const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i] - 250) <= 3 && Math.abs(data[i + 1] - 228) <= 3 && Math.abs(data[i + 2] - 228) <= 3) count++;
+      return count;
+    });
+  check('El Stage pinta un marcador visible en el sitio de la imagen dañada', (await markerPixels()) > 1000, `${await markerPixels()} píxeles de relleno del marcador`);
+  await fileMenu(/Export \.riv/);
+  const blocked = await page.locator('.toast span').first().innerText();
+  check('Exportar el .riv con la imagen dañada en uso no descarga y explica por qué', blocked.includes('No se pudo exportar el .riv') && blocked.includes(`"${damagedName}"`), blocked);
+  await fileMenu(/Export for Runtime/);
+  const blockedLottie = await page.locator('.toast span').first().innerText();
+  check('Exportar el Lottie con la imagen dañada en uso tampoco', blockedLottie.includes('No se pudo exportar el Lottie') && blockedLottie.includes(`"${damagedName}"`), blockedLottie);
+
+  // ---- 10. Un proyecto que no cabe en localStorage se autoguarda en IndexedDB ----
+  const noise = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(1400, 1400);
+    const context = canvas.getContext('2d');
+    const pixels = context.createImageData(1400, 1400);
+    let seed = 7;
+    for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = i % 4 === 3 ? 255 : ((seed = (seed * 1664525 + 1013904223) >>> 0) >>> 24);
+    context.putImageData(pixels, 0, 0);
+    return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+  });
+  await page.getByRole('button', { name: 'File' }).click();
+  const noiseChooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: /Import Image/ }).click();
+  await (await noiseChooser).setFiles({ name: 'ruido.png', mimeType: 'image/png', buffer: Buffer.from(noise) });
+  await page.waitForFunction(() => document.querySelector('.toast span')?.textContent?.includes('IndexedDB'), null, { timeout: 15000 }).catch(() => {});
+  const bigNotice = await page.locator('.toast span').first().innerText().catch(() => '');
+  const stored = await page.evaluate(async () => ({
+    local: localStorage.getItem('animador:autosave'),
+    idb: await new Promise((resolve) => {
+      const open = indexedDB.open('animador');
+      open.onsuccess = () => {
+        const request = open.result.transaction('autosave').objectStore('autosave').get('document');
+        request.onsuccess = () => resolve(request.result?.length ?? 0);
+        request.onerror = () => resolve(-1);
+      };
+      open.onerror = () => resolve(-1);
+    }),
+  }));
+  check(`Una imagen de ${(noise.length / 1048576).toFixed(1)} MB no cabe en localStorage: se avisa y el autoguardado va a IndexedDB`, bigNotice.includes('IndexedDB') && stored.local === null && stored.idb > noise.length, `${bigNotice} | localStorage ${stored.local === null ? 'vacío' : 'ocupado'}, IndexedDB ${(stored.idb / 1048576).toFixed(1)} MB`);
+  await page.reload();
+  await page.waitForSelector('.stage canvas');
+  check('Al recargar, el proyecto vuelve de IndexedDB con la imagen grande', (await rows()).includes('ruido'), (await rows()).join());
 
   await page.screenshot({ path: path.join(OUT, 'imagenes-03-final.png') });
   check('Sin errores en la página', errors.length === 0, errors.join(' | '));

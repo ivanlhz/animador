@@ -51,8 +51,11 @@ export const BUNDLED_FONTS = [
 export const CATALOG_FONTS = CATALOG.flatMap((entry) => entry.weights.map((weight) => ({ family: entry.family, weight, file: catalogFileName(entry.family, weight) })));
 const CATALOG_LOADERS = import.meta.glob<string>('./fonts/catalog/*.woff', { query: '?url', import: 'default' });
 
-export function bytesToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
+export function bytesToBase64(buffer: ArrayBuffer | Uint8Array): string {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  // Chrome 140+: nativo, unas 20 veces más rápido que armar la cadena a trozos (un PNG de 13 MB tarda ~400 ms por la vía lenta).
+  const native = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
+  if (typeof native === 'function') return native.call(bytes);
   let binary = '';
   const CHUNK = 0x8000;
   for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
@@ -60,6 +63,8 @@ export function bytesToBase64(buffer: ArrayBuffer): string {
 }
 
 export function base64ToBytes(base64: string): ArrayBuffer {
+  const native = (Uint8Array as unknown as { fromBase64?: (text: string) => Uint8Array<ArrayBuffer> }).fromBase64;
+  if (typeof native === 'function') return native(base64).buffer;
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);

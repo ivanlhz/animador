@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolveArtboard } from '../engine/evaluate';
-import { hitImagePixels, hitTestNode } from '../geometry/hitTest';
+import { hitImagePixels, hitTestNode, solidMaskFromAlpha } from '../geometry/hitTest';
 import { makePng, makeTestPng } from '../importers/testing/pngFixture';
 import { boundsInParent } from '../model/editing';
 import { findNode, walkNodes } from '../model/tree';
@@ -190,7 +190,7 @@ describe('selección y hit-test', () => {
   const halfOpaque = (store: EditorStore) => {
     const [id] = store.addImages([file('mitad.png', makePng(8, 8, (x) => (x < 4 ? [255, 0, 0, 255] : [0, 0, 0, 0])))], [50, 50]);
     const node = findNode(store.artboard, id) as ImageNode;
-    const bitmap = { alpha: new Uint8Array(64).map((_, i) => (i % 8 < 4 ? 255 : 0)), width: 8, height: 8 };
+    const bitmap = { solid: solidMaskFromAlpha(new Uint8Array(64).map((_, i) => (i % 8 < 4 ? 255 : 0))), width: 8, height: 8 };
     registerDecodedImage(node.assetId, { source: {} as CanvasImageSource, ...bitmap });
     return { id, node, bitmap };
   };
@@ -246,14 +246,14 @@ describe('guardar y abrir', () => {
     expect(parseProject(text).images).toBeUndefined();
   });
 
-  it('rechaza una imagen sin su asset o un asset corrupto con un error legible', () => {
+  it('rechaza una imagen sin su asset o un asset sin forma con un error legible (el contenido dañado no: ver damagedImages.test.ts)', () => {
     const store = new EditorStore();
     store.addImages([file('a.png')]);
     const broken = JSON.parse(serializeProject(store.document));
     broken.document.images = [];
     expect(() => parseProject(JSON.stringify(broken))).toThrow('Imagen sin su asset');
     const corrupt = JSON.parse(serializeProject(store.document));
-    corrupt.document.images[0].data = 'no es base64!';
+    corrupt.document.images[0].width = 0;
     expect(() => parseProject(JSON.stringify(corrupt))).toThrow('Imagen no válida');
   });
 });
