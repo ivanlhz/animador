@@ -144,7 +144,7 @@ describe('secuencias aleatorias', () => {
       let clock = Date.UTC(2026, 5, 1);
       const now = () => new Date((clock += 1000)).toISOString();
       // Política estrecha para que la poda entre en juego en pocas sesiones.
-      const policy = { keepRecent: 2, keepDays: 2, maxTotalBytes: pick([Infinity, 5_000]) };
+      const policy = { keepRecent: 2, keepDays: 2, maxTotalBytes: pick([Infinity, 5_000, 2_500]) };
       const open = (id: string, mode: StoreMode) => {
         const view = b.view(mode);
         return { view, app: new Autosave(view.store, b.storage, { id, now, policy }) };
@@ -251,6 +251,8 @@ describe('secuencias aleatorias', () => {
           if (result.where !== null) {
             if (action === 'trivial') live.delete(key);
             else live.set(key, edited.artboards[0].name);
+            // La entrada que acaba de escribir esta sesión no la quita ni su propia poda, ni siquiera por el tope de tamaño y esté vista o no.
+            if (action !== 'trivial' && !(await observer().list(false)).entries.some((e) => e.name === edited.artboards[0].name)) fail(`la entrada propia ${key} desapareció al guardar`);
           }
         } else if (needsHealthy && usable.length === 0) {
           continue; // un almacén colgado no contesta ni al diálogo

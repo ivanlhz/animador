@@ -75,7 +75,10 @@ describe('arranque', () => {
     const first = await session(b, 'C').tab.restore();
     expect(nameOf(first.project)).toBe('reciente');
     expect(first.recoverable).toBe(1);
-    expect((await session(b, 'D').tab.restore()).recoverable).toBe(0);
+    // Avisar no la marca vista: el aviso se repite hasta que el usuario mira File > Recuperar.
+    expect((await session(b, 'D').tab.restore()).recoverable).toBe(1);
+    await session(b, 'E').tab.list();
+    expect((await session(b, 'F').tab.restore()).recoverable).toBe(0);
   });
 
   it('si la más reciente está corrupta, sirve la anterior', async () => {
@@ -99,7 +102,7 @@ describe('arranque', () => {
     const r = await session(b, 'sana').tab.restore();
     expect(nameOf(r.project)).toBe('buena-');
     expect(r.recoverable).toBe(1);
-    expect((await session(b, 'otra-vez').tab.restore()).recoverable).toBe(0);
+    expect((await session(b, 'otra-vez').tab.restore()).recoverable).toBe(1);
   });
 
   it('un clic que deja el documento vacío (trivial) no se restaura ni se avisa', async () => {
@@ -120,6 +123,60 @@ describe('arranque', () => {
     await blind.restore(10);
     await blind.save(named('de-ciega'));
     expect(nameOf((await session(b, 'sana').tab.restore()).project)).toBe('de-ciega');
+  });
+
+  it('el aviso no marca vista la copia: tras 8 días y 11 sesiones sigue ahí', async () => {
+    const b = fakeBrowser();
+    b.metas.set('buena', { id: 'buena', savedAt: '2026-05-20T00:00:00.000Z', name: 'buena-', bytes: 10, trivial: false });
+    b.texts.set('buena', serializeProject(named('buena-'), '2026-05-20T00:00:00.000Z'));
+    await session(b, 'reciente').tab.save(named('reciente'));
+    expect((await session(b, 'avisa').tab.restore()).recoverable).toBe(1);
+    for (let i = 0; i < 11; i++) {
+      const next = session(b, `sesion${i}`).tab;
+      await next.restore();
+      await next.save(named(`otra${i}`));
+    }
+    expect(b.texts.get('buena')).toContain('buena-');
+  });
+
+  it('en cambio, si el usuario la ve en File > Recuperar, ya se puede podar', async () => {
+    const b = fakeBrowser();
+    b.metas.set('buena', { id: 'buena', savedAt: '2026-05-20T00:00:00.000Z', name: 'buena-', bytes: 10, trivial: false });
+    b.texts.set('buena', serializeProject(named('buena-'), '2026-05-20T00:00:00.000Z'));
+    await session(b, 'reciente').tab.save(named('reciente'));
+    await session(b, 'mira').tab.list();
+    for (let i = 0; i < 11; i++) {
+      const next = session(b, `sesion${i}`).tab;
+      await next.restore();
+      await next.save(named(`otra${i}`));
+    }
+    expect(b.texts.has('buena')).toBe(false);
+  });
+
+  it('cuando la lectura tardía llega, las copias de la sesión dejan de ser a ciegas', async () => {
+    const b = fakeBrowser();
+    await session(b, 'antes').tab.save(named('buena-'));
+    const hung = session(b, 'colgada', 'hang');
+    const restored = await hung.tab.restore(10);
+    await hung.tab.save(named('a-ciegas'));
+    b.arrive(hung.view);
+    await restored.late;
+    await hung.tab.save(named('con-historial'));
+    expect(b.metas.get('colgada')?.blind).toBeUndefined();
+    expect(b.metas.get('colgada.ls')?.blind).toBe(true);
+  });
+
+  it('la ruta tardía no cuenta como recuperable la copia que ya está abierta (migrada con otro id)', async () => {
+    const b = fakeBrowser();
+    await session(b, 'otra').tab.save(named('otra-'));
+    const blind = session(b, 'rota', 'fail').tab;
+    await blind.restore(10);
+    await blind.save(named('abierta-'));
+    const hung = session(b, 'colgada', 'hang');
+    const restored = await hung.tab.restore(10);
+    expect(nameOf(restored.project)).toBe('abierta-');
+    b.arrive(hung.view);
+    expect(await restored.late).toBe(1);
   });
 
   it('listar en File > Recuperar marca las copias como vistas', async () => {

@@ -170,6 +170,14 @@ export function isTrivialDocument(document: AnimDocument, textLength: number): b
   return textLength < 20_000 && normalized(document) === EMPTY_DOCUMENT;
 }
 
+/** Los ids con los que puede aparecer una copia ya abierta tras migrarla a IndexedDB. */
+const aliasesOf = (meta: EntryMeta): string[] => {
+  if (meta.id.startsWith(LOCAL_PREFIX)) return [meta.id, `${meta.id.slice(LOCAL_PREFIX.length)}.ls`];
+  if (LEGACY_LOCAL_KEYS.includes(meta.id)) return [meta.id, `legacy-${meta.id}-${meta.savedAt}`];
+  if (meta.id.startsWith('legacy:')) return [meta.id, `legacy-${meta.id.slice('legacy:'.length)}-${meta.savedAt}`];
+  return [meta.id];
+};
+
 const newestFirst = <T extends { savedAt: string; id: string }>(entries: T[]) =>
   [...entries].sort((a, b) => b.savedAt.localeCompare(a.savedAt) || b.id.localeCompare(a.id));
 
@@ -446,7 +454,7 @@ export class Autosave {
    * Restaura y avisa. Regla: se restaura la copia NO TRIVIAL más reciente de una sesión que arrancó viendo el historial;
    * las de sesiones que arrancaron a ciegas (IndexedDB colgada o rota) se ofrecen pero no se restauran a ciegas mientras
    * haya otra (si no hay ninguna, se restaura la más reciente). Se avisa de toda copia no trivial, distinta de la abierta,
-   * que no se haya visto todavía (una vez: avisar o listarla en File > Recuperar la marca). Nunca rechaza ni espera más
+   * que no se haya visto todavía (se marca vista al restaurarla o al listarla en File > Recuperar, no al avisar: un aviso tapado no la vuelve podable). Nunca rechaza ni espera más
    * de `timeoutMs` a IndexedDB: si se cuelga o falla, el editor arranca con lo que haya en localStorage (o vacío),
    * `warning` lo cuenta y `late` informa si una lectura posterior sí encuentra copias.
    */
@@ -454,6 +462,8 @@ export class Autosave {
     const candidates: { meta: EntryMeta; source: AutosaveWhere; text?: string }[] = [];
     const warnings: string[] = [];
     let late: Promise<number> | undefined;
+    let settleRestored!: (ids: string[]) => void;
+    const restoredIds = new Promise<string[]>((resolve) => (settleRestored = resolve));
     if (this.store) {
       try {
         const { entries, failures, stranded } = await withTimeout(this.importAndList(timeoutMs), timeoutMs);
@@ -464,11 +474,13 @@ export class Autosave {
       } catch (error) {
         this.blind = true;
         warnings.push(`No se pudo leer el autoguardado de IndexedDB (${describe(error)}): se arranca sin él. Lo que hagas se guarda en una copia nueva y no toca las anteriores; File > Recuperar las muestra si IndexedDB vuelve.`);
-        late = this.importAndList(IDB_LATE_TIMEOUT_MS).then(
-          ({ entries }) => {
-            const fresh = this.announceable(entries, undefined);
-            this.markSeen(fresh.map((e) => e.id), entries.map((e) => e.id));
-            return fresh.length;
+        // La lectura posterior sí vio el historial: desde ahora las copias de esta sesión ya no son "a ciegas". Solo se cuenta
+        // (no se marca vista) lo que se avisa; la copia que está abierta, aunque llegue migrada con otro id, se da por vista.
+        late = Promise.all([this.importAndList(IDB_LATE_TIMEOUT_MS), restoredIds]).then(
+          ([{ entries }, mine]) => {
+            this.blind = false;
+            this.markSeen(mine, entries.map((e) => e.id));
+            return this.announceable(entries, mine).length;
           },
           () => 0,
         );
@@ -479,7 +491,7 @@ export class Autosave {
     for (const entry of this.localEntries()) candidates.push({ meta: this.localMeta(entry), source: 'localStorage', text: entry.text });
     const nonTrivial = newestFirst(candidates.map((c) => ({ ...c, id: c.meta.id, savedAt: c.meta.savedAt }))).filter((c) => !c.meta.trivial);
     let project: ParsedProject | null = null;
-    let restoredId: string | undefined;
+    let restored: EntryMeta | undefined;
     // Primero las de sesiones que veían el historial; las de sesiones a ciegas solo si ninguna de esas se puede leer.
     for (const { meta, source, text: known } of [...nonTrivial.filter((c) => !c.meta.blind), ...nonTrivial.filter((c) => c.meta.blind)]) {
       try {
@@ -489,20 +501,24 @@ export class Autosave {
         warnings.push(`No se pudo leer la copia de ${meta.savedAt} (${describe(error)}).`);
       }
       if (project) {
-        restoredId = meta.id;
+        restored = meta;
         break;
       }
     }
     const all = candidates.map((c) => c.meta);
-    const fresh = this.announceable(all, restoredId);
-    if (warnings.length === 0) this.markSeen([...(restoredId ? [restoredId] : []), ...fresh.map((e) => e.id)], all.map((e) => e.id));
+    const mine = restored ? aliasesOf(restored) : [];
+    const fresh = this.announceable(all, mine);
+    // Solo la copia abierta cuenta como vista. Las avisadas se marcan cuando el usuario mira File > Recuperar (list): un aviso
+    // que se tapa o se ignora no las vuelve podables.
+    if (warnings.length === 0) this.markSeen(mine, all.map((e) => e.id));
+    settleRestored(mine);
     return { project, warning: warnings.join(' ') || undefined, recoverable: fresh.length, late };
   }
 
   /** Copias no triviales, de otra sesión, distintas de la restaurada y aún sin ver. */
-  private announceable(entries: EntryMeta[], restoredId: string | undefined): EntryMeta[] {
+  private announceable(entries: EntryMeta[], restoredIds: string[]): EntryMeta[] {
     const seen = this.seenSet();
-    return entries.filter((e) => !e.trivial && e.id !== restoredId && !belongsTo(e.id, this.sessionId) && !seen.has(e.id));
+    return entries.filter((e) => !e.trivial && !restoredIds.includes(e.id) && !belongsTo(e.id, this.sessionId) && !seen.has(e.id));
   }
 
   /** Las copias que hay, de la más reciente a la más antigua, para File > Recuperar. Listarlas las marca como vistas. */
