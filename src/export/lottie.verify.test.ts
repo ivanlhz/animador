@@ -433,5 +433,5 @@ describe('esquinas redondeadas en el Lottie', () => {
     const lines: string[] = [];
     for (const [name, geometry, sharp, radius] of cases) lines.push(`${name}: ${(await rdDeviation(geometry, sharp, radius)).toFixed(3)} px`);
     console.log(`rd de lottie-web frente a Rive\n${lines.join('\n')}`);
-  });
+  }, 30_000); // lottie-web mide varias figuras: con la máquina cargada pasa de los 5 s por defecto
 });

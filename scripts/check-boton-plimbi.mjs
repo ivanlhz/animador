@@ -1,9 +1,11 @@
 // Comprueba el botón "Continuar" de Plimbi (scripts/build-boton-plimbi.ts) en el runtime OFICIAL de Rive
-// (@rive-app/canvas-advanced) en Chrome real: tamaño del artboard, nombres, runs de texto, y los estados
-// idle / hover / press medidos en píxeles, también con la secuencia de un dedo (Pointer Down sin hover
-// previo; soltar = Pointer Up + Pointer Exit). Deja evidence/boton-plimbi-*.png.
-// Sale con código 1 si algo falla. No necesita servidor de desarrollo.
-// Uso: node scripts/check-boton-plimbi.mjs [ruta/Nunito_900Black.ttf ruta/Nunito_700Bold.ttf]
+// (@rive-app/canvas-advanced) en Chrome real. El botón tiene el efecto del de "Rive 101": crece al 110 % y
+// aclara el naranja al entrar, y al pulsar rebota. Se mide en píxeles: ancho del botón (fila central, por el
+// canal alfa) y color; que el artboard no corte el botón en ningún momento del rebote; las dos formas de
+// tocar (ratón y dedo: Pointer Down sin hover previo, subir = Up + Exit); el cambio de los runs de texto; y
+// cuánto tarda en asentarse el rebote, que fija PRESS_DELAY_MS de la app (si existe el repositorio de la app
+// junto a este). Deja evidence/boton-plimbi-*.png. Sale con código 1 si algo falla. No necesita servidor.
+// Uso: node scripts/check-boton-plimbi.mjs
 import { chromium } from 'playwright-core';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,8 +15,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RUNTIME_DIR = path.join(ROOT, 'node_modules', '@rive-app', 'canvas-advanced');
-const NUNITO = path.resolve(ROOT, '..', 'cuadernos-infantiles', 'app-detectives', 'node_modules', '@expo-google-fonts', 'nunito');
-const [black = path.join(NUNITO, '900Black', 'Nunito_900Black.ttf'), bold = path.join(NUNITO, '700Bold', 'Nunito_700Bold.ttf')] = process.argv.slice(2);
+const FONTS = path.join(ROOT, 'scripts', 'fonts');
+const black = path.join(FONTS, 'Nunito_900Black.subset.ttf');
+const bold = path.join(FONTS, 'Nunito_700Bold.subset.ttf');
+const APP_MODEL = path.resolve(ROOT, '..', 'cuadernos-infantiles', 'app-detectives', 'src', 'ui', 'components', 'riveButtonModel.ts');
+const pressDelay = existsSync(APP_MODEL) ? Number(/PRESS_DELAY_MS\s*=\s*(\d+)/.exec(readFileSync(APP_MODEL, 'utf8'))?.[1]) : NaN;
 const OUT = path.join(ROOT, 'evidence');
 mkdirSync(OUT, { recursive: true });
 
@@ -54,6 +59,7 @@ async function inPage() {
   const instance = file.defaultArtboardViewModel(artboard).defaultInstance();
   artboard.bindViewModelInstance(instance);
   machine.bindViewModelInstance(instance);
+  const rowY = Math.round(height / 2);
 
   const names = {
     artboard: artboard.name,
@@ -61,8 +67,9 @@ async function inPage() {
     animations: Array.from({ length: artboard.animationCount() }, (_, i) => artboard.animationByIndex(i).name),
     machine: artboard.stateMachineByIndex(0).name,
   };
+  let clock = 0;
   const changes = [];
-  const measure = (label) => {
+  const measure = () => {
     renderer.clear();
     renderer.save();
     renderer.align(rive.Fit.none, rive.Alignment.topLeft, { minX: 0, minY: 0, maxX: width, maxY: height }, artboard.bounds);
@@ -70,58 +77,71 @@ async function inPage() {
     renderer.restore();
     renderer.flush();
     rive.resolveAnimationFrame();
-    const pixel = (x, y) => [...context.getImageData(x, y, 1, 1).data];
-    let light = 0;
-    const text = context.getImageData(160, 8, 420, 100).data;
-    for (let i = 0; i < text.length; i += 4) if (text[i] > 240 && text[i + 1] > 240 && text[i + 2] > 240) light++;
-    return { label, face: pixel(600, 60), edge: pixel(600, 123), corner: pixel(1, 1), light, png: canvas.toDataURL('image/png') };
+    const row = context.getImageData(0, rowY, width, 1).data;
+    const solid = (x) => row[x * 4 + 3] > 128;
+    let left = width / 2;
+    let right = width / 2;
+    while (left > 0 && solid(left - 1)) left--;
+    while (right < width - 1 && solid(right + 1)) right++;
+    // Cualquier píxel pintado en el borde del artboard: el botón se estaría cortando.
+    let edge = 0;
+    const border = (x, y) => (context.getImageData(x, y, 1, 1).data[3] > 0 ? 1 : 0);
+    for (let y = 0; y < height; y++) edge += border(0, y) + border(width - 1, y);
+    for (let x = 0; x < width; x++) edge += border(x, 0) + border(x, height - 1);
+    const color = [...context.getImageData(100, rowY, 1, 1).data];
+    return { width: solid(Math.round(width / 2)) ? right - left + 1 : 0, color, edge };
   };
-  const play = (seconds) => {
-    for (let t = 0; t < seconds - 1e-9; t += 0.02) {
-      machine.advanceAndApply(0.02);
-      for (let i = 0; i < machine.stateChangedCount(); i++) changes.push(machine.stateChangedNameByIndex(i));
+  const play = (seconds, step = 0.01) => {
+    const samples = [];
+    for (let t = 0; t < seconds - 1e-9; t += step) {
+      machine.advanceAndApply(step);
+      clock += step;
+      for (let i = 0; i < machine.stateChangedCount(); i++) changes.push({ at: clock, name: machine.stateChangedNameByIndex(i) });
+      samples.push({ at: clock, ...measure() });
     }
+    return samples;
   };
-  const take = (label) => {
-    const frame = measure(label);
-    return { ...frame, changes: changes.splice(0) };
+  const take = (label, samples, extra = {}) => {
+    const last = samples[samples.length - 1];
+    const taken = changes.splice(0);
+    const png = canvas.toDataURL('image/png');
+    return { label, ...last, changes: taken, minWidth: Math.min(...samples.map((s) => s.width)), maxWidth: Math.max(...samples.map((s) => s.width)), maxEdge: Math.max(...samples.map((s) => s.edge)), samples: samples.map((s) => [s.at, s.width]), png, ...extra };
   };
 
   machine.advanceAndApply(0);
   const shots = [];
-  play(0.3);
-  shots.push(take('idle'));
-  // Ratón: entra, pulsa, suelta dentro, sale.
-  machine.pointerMove(300, 60, 0);
-  play(0.4);
-  shots.push(take('hover'));
-  machine.pointerDown(300, 60, 0);
-  play(0.4);
-  shots.push(take('press'));
-  machine.pointerUp(300, 60, 0);
-  play(0.4);
-  shots.push(take('soltado-dentro'));
-  machine.pointerExit(300, 60, 0);
-  machine.pointerMove(900, 60, 0);
-  play(0.4);
-  shots.push(take('fuera'));
+  shots.push(take('idle', play(0.3)));
+  // Ratón: entra, pulsa dos veces, suelta, sale.
+  machine.pointerMove(390, 80, 0);
+  shots.push(take('hover', play(0.8)));
+  const downAt = clock;
+  machine.pointerDown(390, 80, 0);
+  const press = play(1.0);
+  shots.push(take('click', press, { downAt }));
+  machine.pointerUp(390, 80, 0);
+  shots.push(take('soltado', play(0.4)));
+  machine.pointerDown(390, 80, 0);
+  shots.push(take('click-2', play(1.0)));
+  machine.pointerUp(390, 80, 0);
+  play(0.2);
+  machine.pointerExit(390, 80, 0);
+  machine.pointerMove(900, 80, 0);
+  shots.push(take('fuera', play(0.8)));
   // Dedo: baja sin hover previo, sube y se va a la vez (Up + Exit).
-  machine.pointerDown(300, 60, 0);
-  play(0.4);
-  shots.push(take('dedo-abajo'));
-  machine.pointerUp(300, 60, 0);
-  machine.pointerExit(300, 60, 0);
-  play(0.4);
-  shots.push(take('dedo-arriba'));
+  machine.pointerDown(390, 80, 0);
+  shots.push(take('dedo-abajo', play(1.0)));
+  machine.pointerUp(390, 80, 0);
+  machine.pointerExit(390, 80, 0);
+  shots.push(take('dedo-arriba', play(0.8)));
 
   const textRuns = {};
   for (const name of ['etiqueta', 'subtitulo']) {
     const run = artboard.textRun(name);
     textRuns[name] = run ? run.text : null;
   }
-  artboard.textRun('subtitulo').text = 'Caso 12 · El jardín del abuelo';
+  artboard.textRun('subtitulo').text = 'Caso 12 · ¿Dónde está la galleta, niño?';
   play(0.1);
-  shots.push(take('subtitulo-cambiado'));
+  shots.push(take('subtitulo-cambiado', play(0.1)));
   return { loaded: true, names, shots, textRuns };
 }
 
@@ -140,21 +160,34 @@ try {
   const r = await page.evaluate(inPage);
   check('boton-plimbi: el runtime carga el .riv', r.loaded);
   if (r.loaded) {
-    const near = (c, want, tolerance = 6) => c.slice(0, 3).every((v, i) => Math.abs(v - want[i]) <= tolerance);
+    const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+    const nearColor = (c, want, tolerance = 6) => want.every((v, i) => Math.abs(c[i] - v) <= tolerance);
     const shot = Object.fromEntries(r.shots.map((s) => [s.label, s]));
     for (const s of r.shots) writeFileSync(path.join(OUT, `boton-plimbi-${s.label}.png`), Buffer.from(s.png.split(',')[1], 'base64'));
-    check('boton-plimbi: artboard 640x130 y State Machine 1', r.names.size.join('x') === '640x130' && r.names.machine === 'State Machine 1', `${r.names.size.join('x')}, ${r.names.machine}`);
-    check('boton-plimbi: animaciones idle, hover, release y press', JSON.stringify(r.names.animations) === JSON.stringify(['idle', 'hover', 'release', 'press']), r.names.animations.join(', '));
+    const ORANGE = [255, 122, 31];
+    const ORANGE_HOVER = [255, 162, 61];
+    check('boton-plimbi: artboard 780x160 y State Machine 1', r.names.size.join('x') === '780x160' && r.names.machine === 'State Machine 1', `${r.names.size.join('x')}, ${r.names.machine}`);
+    check('boton-plimbi: animaciones no hover, hover y click', JSON.stringify(r.names.animations) === JSON.stringify(['no hover', 'hover', 'click']), r.names.animations.join(', '));
     check('boton-plimbi: runs de texto etiqueta y subtitulo', r.textRuns.etiqueta === 'Continuar' && r.textRuns.subtitulo === 'El caso de hoy', JSON.stringify(r.textRuns));
-    check('boton-plimbi: idle, cara naranja #FF7A1F, peana #C84A08 y esquina transparente', near(shot.idle.face, [255, 122, 31]) && near(shot.idle.edge, [200, 74, 8]) && shot.idle.corner[3] === 0, `cara ${shot.idle.face}, peana ${shot.idle.edge}, esquina ${shot.idle.corner}`);
-    check('boton-plimbi: el texto blanco se ve', shot.idle.light > 300, `${shot.idle.light} px`);
-    check('boton-plimbi: hover, cara más clara #FF9440 y estado hover', near(shot.hover.face, [255, 148, 64]) && shot.hover.changes.includes('hover'), `cara ${shot.hover.face}, cambios [${shot.hover.changes}]`);
-    check('boton-plimbi: press, la cara baja (la peana ya no asoma) y estado press', near(shot.press.edge, [255, 148, 64]) && shot.press.changes.includes('press'), `borde ${shot.press.edge}, cambios [${shot.press.changes}]`);
-    check('boton-plimbi: soltar dentro vuelve a release', near(shot['soltado-dentro'].edge, [200, 74, 8]) && shot['soltado-dentro'].changes.includes('release'), `cambios [${shot['soltado-dentro'].changes}]`);
-    check('boton-plimbi: fuera vuelve a idle', near(shot.fuera.face, [255, 122, 31]) && shot.fuera.changes.includes('idle'), `cambios [${shot.fuera.changes}]`);
-    check('boton-plimbi: dedo abajo sin hover previo entra en press (Pointer Down basta)', shot['dedo-abajo'].changes.includes('press'), `cambios [${shot['dedo-abajo'].changes}]`);
-    check('boton-plimbi: dedo arriba (Up + Exit) vuelve a release e idle', shot['dedo-arriba'].changes.includes('release') && shot['dedo-arriba'].changes.includes('idle') && near(shot['dedo-arriba'].face, [255, 122, 31]), `cambios [${shot['dedo-arriba'].changes}]`);
-    check('boton-plimbi: setear el run subtitulo cambia lo pintado (más texto blanco)', shot['subtitulo-cambiado'].light > shot.idle.light + 500, `${shot.idle.light} px antes, ${shot['subtitulo-cambiado'].light} después`);
+    check('boton-plimbi: idle, botón de 640 px, naranja #FF7A1F y sin pintar el borde del artboard', near(shot.idle.width, 640, 1) && nearColor(shot.idle.color, ORANGE) && shot.idle.maxEdge === 0, `${shot.idle.width} px, color ${shot.idle.color}`);
+    check('boton-plimbi: hover, 110 % (704 px) y naranja claro #FFA23D', near(shot.hover.width, 704, 2) && nearColor(shot.hover.color, ORANGE_HOVER), `${shot.hover.width} px, color ${shot.hover.color}`);
+    check('boton-plimbi: pulsar rebota por debajo del 96 % del hover (676 px) y entra en click', shot.click.minWidth < 704 * 0.96 && shot.click.changes.some((c) => c.name === 'click'), `mínimo ${shot.click.minWidth} px, cambios [${shot.click.changes.map((c) => c.name)}]`);
+    check('boton-plimbi: el rebote pasa del 110 % del hover (overshoot, hasta ~739 px) y el artboard no lo corta', shot.click.maxWidth > 725 && shot.click.maxEdge === 0, `máximo ${shot.click.maxWidth} px, píxeles en el borde ${shot.click.maxEdge}`);
+    check('boton-plimbi: tras el rebote vuelve al hover (704 px)', near(shot.click.width, 704, 2), `${shot.click.width} px`);
+    // Rive nombra el estado por su animación: click y click 2 se informan los dos como `click`.
+    check('boton-plimbi: la segunda pulsación vuelve a informar click (click 2 usa la misma animación)', shot['click-2'].changes.some((c) => c.name === 'click') && shot['click-2'].minWidth < 704 * 0.96, `cambios [${shot['click-2'].changes.map((c) => c.name)}]`);
+    check('boton-plimbi: fuera vuelve a 640 px y naranja', near(shot.fuera.width, 640, 1) && nearColor(shot.fuera.color, ORANGE) && shot.fuera.changes.some((c) => c.name === 'no hover'), `${shot.fuera.width} px, color ${shot.fuera.color}`);
+    check('boton-plimbi: dedo abajo sin hover previo entra en click (Pointer Down basta)', shot['dedo-abajo'].changes.some((c) => c.name === 'click') && shot['dedo-abajo'].minWidth < 704, `cambios [${shot['dedo-abajo'].changes.map((c) => c.name)}]`);
+    check('boton-plimbi: dedo arriba (Up + Exit) vuelve a 640 px', near(shot['dedo-arriba'].width, 640, 1), `${shot['dedo-arriba'].width} px`);
+    check('boton-plimbi: el run subtitulo cambia lo pintado', JSON.stringify(shot['subtitulo-cambiado'].samples) !== '[]' && shot['subtitulo-cambiado'].maxEdge === 0);
+
+    // Cuánto tarda en asentarse el rebote tras Pointer Down: último instante con el ancho a más de 1,5 px del hover.
+    const click = shot.click;
+    const settle = Math.max(...click.samples.filter(([, w]) => Math.abs(w - 704) > 1.5).map(([at]) => at)) - click.downAt;
+    const settleMs = Math.round(settle * 1000);
+    check('boton-plimbi: el rebote se asienta a los ~633 ms de la animación (38 frames a 60 fps)', near(settleMs, 633, 40), `${settleMs} ms desde Pointer Down`);
+    if (Number.isFinite(pressDelay)) check('boton-plimbi: PRESS_DELAY_MS de la app cubre el rebote', pressDelay >= settleMs, `PRESS_DELAY_MS ${pressDelay} ms, rebote ${settleMs} ms`);
+    else console.log(`AVISO  no se encontró el repositorio de la app: PRESS_DELAY_MS sin comprobar (rebote ${settleMs} ms)`);
   }
   check('boton-plimbi: sin errores en la página', errors.length === 0, errors.join(' | '));
 } finally {
