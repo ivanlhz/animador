@@ -11,7 +11,7 @@
         "Se pueden crear varios artboards (atajo A) y elegir el activo desde Hierarchy"
       ],
       "status": "done",
-      "evidence": "src/model/factory.ts ARTBOARD_PRESETS; evidence/14-artboard-nuevo.png; interacciones.log",
+      "evidence": "src/model/factory.ts ARTBOARD_PRESETS; interacciones.log",
       "notes": "El Stage muestra solo el artboard activo (Rive los muestra todos a la vez)"
     },
     {
@@ -24,7 +24,7 @@
         "Fill y Stroke sólidos o con degradado lineal"
       ],
       "status": "done",
-      "evidence": "src/geometry, src/importers (svgImport.test.ts); evidence/07-pluma.png, 08-svg-importado.png, 15-degradado.png",
+      "evidence": "src/geometry, src/importers (svgImport.test.ts)",
       "notes": "Text (herramienta T) llegó en la fase 2d: F34 a F38"
     },
     {
@@ -36,7 +36,7 @@
         "Punto de origen editable sin desplazar la forma"
       ],
       "status": "done",
-      "evidence": "src/model/editing.ts, editorStore.test.ts; evidence/12-origen-movido.png; interacciones.log; check-interactions.mjs (orden de pestañas Hierarchy, Assets, Animations)"
+      "evidence": "src/model/editing.ts, editorStore.test.ts; interacciones.log; check-interactions.mjs (orden de pestañas Hierarchy, Assets, Animations)"
     },
     {
       "id": "F04",
@@ -48,7 +48,7 @@
         "En modo Animate, cambiar una propiedad crea o actualiza el keyframe en el playhead"
       ],
       "status": "done",
-      "evidence": "src/engine/evaluate.test.ts, editorStore.test.ts; evidence/03-preset-pop-timeline.png; interacciones.log; check-interactions.mjs (atajos con foco en checkbox)"
+      "evidence": "src/engine/evaluate.test.ts, editorStore.test.ts; interacciones.log; check-interactions.mjs (atajos con foco en checkbox)"
     },
     {
       "id": "F05",
@@ -58,7 +58,7 @@
         "Presets: ease-in, ease-out, ease-in-out, back y bounce aproximados con béziers"
       ],
       "status": "done",
-      "evidence": "src/engine/easing.test.ts; evidence/04-interpolation-panel.png, 13-curva-editada.png",
+      "evidence": "src/engine/easing.test.ts",
       "notes": "Back y Bounce son aproximaciones con una sola cúbica; el rebote real está en el preset Pop con varias keys"
     },
     {
@@ -69,7 +69,7 @@
         "Se aplican a la capa seleccionada en una animación nueva o en la actual desde el playhead"
       ],
       "status": "done",
-      "evidence": "src/presets/animationPresets.ts; lottie.verify.test.ts (cada preset contra lottie-web); evidence/03, 06"
+      "evidence": "src/presets/animationPresets.ts; lottie.verify.test.ts (cada preset contra lottie-web)"
     },
     {
       "id": "F07",
@@ -79,7 +79,7 @@
         "Ctrl+Z / Ctrl+Shift+Z (y Ctrl+Y) deshacen y rehacen cualquier cambio de documento; los arrastres cuentan como un solo paso"
       ],
       "status": "done",
-      "evidence": "evidence/09-preview-movil.png; editorStore.test.ts (un arrastre = un paso); recorrido.log"
+      "evidence": "editorStore.test.ts (un arrastre = un paso); recorrido.log"
     },
     {
       "id": "F08",
@@ -103,7 +103,7 @@
         "La comparación falla si lottie-web no pinta una capa animada; degradados lineal y radial y Trim Path de los presets comparados contra lottie-web"
       ],
       "status": "done",
-      "evidence": "src/export/lottie.test.ts, lottie.verify.test.ts, src/examples/examples.verify.test.ts; evidence/05-test-lottie.png, 11-ejemplo-*.png; examples/"
+      "evidence": "src/export/lottie.test.ts, lottie.verify.test.ts, src/examples/examples.verify.test.ts; examples/"
     },
     {
       "id": "F11",
@@ -115,7 +115,7 @@
         "Un arrastre del selector (cuadrado, tono o alpha) es un solo paso de deshacer"
       ],
       "status": "done",
-      "evidence": "src/ui/color.test.ts; check-interactions.mjs (arrastre = un Ctrl+Z, HEX, RGB, HSL, Stroke, stops, fondo, key en Animate); evidence/18-color-picker-oscuro.png, 18-color-picker-claro.png",
+      "evidence": "src/ui/color.test.ts; check-interactions.mjs (arrastre = un Ctrl+Z, HEX, RGB, HSL, Stroke, stops, fondo, key en Animate)",
       "notes": "Sin cuentagotas. El selector se abre a la izquierda de la muestra y se cierra con Esc, un clic fuera o al cambiar el tamaño de la ventana"
     },
     {
@@ -128,7 +128,7 @@
         "El estado se guarda en el .anim.json (campo locked)"
       ],
       "status": "done",
-      "evidence": "src/store/editorStore.test.ts (bloquear capas), src/persistence/projectFile.test.ts; check-interactions.mjs; evidence/19-candado-oscuro.png",
+      "evidence": "src/store/editorStore.test.ts (bloquear capas), src/persistence/projectFile.test.ts; check-interactions.mjs",
       "notes": "El bloqueo de un grupo se hereda al leer (no se copia a los hijos): al desbloquear el grupo, los hijos vuelven a su estado propio. Align actúa también sobre capas bloqueadas porque es una edición del Inspector"
     },
     {
@@ -143,7 +143,7 @@
         "Los extremos no crean pasos de deshacer; varias capas seleccionadas conservan su orden relativo"
       ],
       "status": "done",
-      "evidence": "src/store/editorStore.test.ts (orden de capas); check-interactions.mjs (atajos, menú contextual y tres arrastres); evidence/21-orden-capas.png, 22-menu-contextual-orden.png",
+      "evidence": "src/store/editorStore.test.ts (orden de capas); check-interactions.mjs (atajos, menú contextual y tres arrastres)",
       "notes": "No se reprodujo en Chrome un fallo de Ctrl+[ con teclado US. Lo que no se podía hacer era soltar una fila por debajo de la última (arrastre): corregido. Los atajos se comparan por la tecla física (event.code), así que en un teclado español el corchete cae en la tecla ` / ^ y el ] en la tecla + / *, y con AltGr (que Windows entrega como Ctrl+Alt) se escribe el carácter: por eso se ignora getModifierState('AltGraph') y existen Ctrl+flechas. Ctrl+flechas no chocan con el empuje de la selección, que exige que no haya Ctrl (flecha sola, con Shift = 10)"
     },
     {
@@ -157,7 +157,7 @@
         "En Animate, alinear crea keys de posición, en un solo paso de deshacer"
       ],
       "status": "done",
-      "evidence": "src/model/align.test.ts; check-interactions.mjs; evidence/20-alinear-oscuro.png",
+      "evidence": "src/model/align.test.ts; check-interactions.mjs",
       "notes": "Distribute deja fijos los extremos e iguala los espacios entre bordes: con 2 elementos no hay nada que repartir, por eso el botón se desactiva con menos de 3. Se miden las cajas visibles incluido el trazo; una forma girada cuenta con su caja envolvente. Rive no documenta atajo de Distribute: no se inventa. Origin (Alt+W/S/A/D/H/V) sigue sin implementar"
     },
     {
@@ -170,7 +170,7 @@
         "Contraste revisado en Timeline, Inspector, Hierarchy, Stage y selector de color en los dos temas"
       ],
       "status": "done",
-      "evidence": "src/ui/theme.test.ts; check-interactions.mjs (contraste WCAG medido en unos 20 elementos por tema, System, persistencia, localStorage bloqueado); evidence/16-tema-oscuro.png, 16-tema-oscuro-animate.png, 17-tema-claro-animate.png",
+      "evidence": "src/ui/theme.test.ts; check-interactions.mjs (contraste WCAG medido en unos 20 elementos por tema, System, persistencia, localStorage bloqueado)",
       "notes": "Texto >= 4.5:1 y selección en el Stage >= 3:1 en los dos temas. Lo que se pinta en canvas lee las variables CSS del tema activo. index.html fija data-theme antes del primer pintado. El marco del móvil de Preview y Test Lottie es oscuro en ambos temas a propósito"
     },
     {
@@ -185,7 +185,7 @@
         "Esc en el menú contextual lo cierra sin ejecutar Seleccionar padre"
       ],
       "status": "done",
-      "evidence": "src/features/sidebar/HierarchyContextMenu.test.tsx; src/store/editorStore.test.ts (candado heredado y selección por rango: hacia arriba, hacia abajo, cruzando grupos y con plegados); check-interactions.mjs; node scripts/capture-hierarchy.mjs (sale con código 1 si falla); evidence/24-jerarquia-*.png (reposo, hover, selección múltiple y arrastre, en los dos temas)"
+      "evidence": "src/features/sidebar/HierarchyContextMenu.test.tsx; src/store/editorStore.test.ts (candado heredado y selección por rango: hacia arriba, hacia abajo, cruzando grupos y con plegados); check-interactions.mjs; node scripts/capture-hierarchy.mjs (sale con código 1 si falla) (reposo, hover, selección múltiple y arrastre, en los dos temas)"
     },
     {
       "id": "F17",
@@ -199,7 +199,7 @@
         "Los manejadores de escala del Stage respetan lockScale igual que Shift, también los de un solo eje; un valor como 1024.5 se lee entero en Size"
       ],
       "status": "done",
-      "evidence": "src/store/editorStore.test.ts (cadena de proporción); check-interactions.mjs (sección Cadena de proporción, con ratón real sobre el manejador lateral); evidence/25-cadena-proporcion-oscuro.png",
+      "evidence": "src/store/editorStore.test.ts (cadena de proporción); check-interactions.mjs (sección Cadena de proporción, con ratón real sobre el manejador lateral)",
       "notes": "Scale y Size tienen cadenas independientes (lockScale y lockAspect): con un solo campo, pulsar una movía la otra. La proporción se fija al empezar la edición (valor inicial del otro por nuevo/inicial de este), como sx0 * factor en el Stage: un scrub que pasa por 0 y vuelve recupera la proporción; si el inicial de este eje es 0, el otro no se toca"
     },
     {
@@ -258,7 +258,7 @@
         "El menú del clic derecho del Graph se queda dentro de la ventana: se abre hacia arriba o hacia la izquierda si no cabe y hace scroll si es más alto que la ventana"
       ],
       "status": "done",
-      "evidence": "scripts/check-state-machine.mjs (+ State Machine, Graph en lugar del Timeline, arrastrar Idle al Graph, clic derecho > Add State, mover nodo, asa Entry->Idle e Idle->Hover, contador 2, Supr, transición a Entry rechazada, layers +/renombrar/reordenar/borrar, contraste en los dos temas); evidence/26-sm-graph-oscuro.png, 26-sm-graph-claro.png; src/features/stateMachine/graphGeometry.test.ts (placeMenu); check-state-machine.mjs (clic derecho en la esquina inferior derecha del Graph a 1600x1000 y 1366x768: menú e items dentro de la ventana y pulsables); evidence/28-sm-menu-1366.png"
+      "evidence": "scripts/check-state-machine.mjs (+ State Machine, Graph en lugar del Timeline, arrastrar Idle al Graph, clic derecho > Add State, mover nodo, asa Entry->Idle e Idle->Hover, contador 2, Supr, transición a Entry rechazada, layers +/renombrar/reordenar/borrar, contraste en los dos temas); src/features/stateMachine/graphGeometry.test.ts (placeMenu); check-state-machine.mjs (clic derecho en la esquina inferior derecha del Graph a 1600x1000 y 1366x768: menú e items dentro de la ventana y pulsables)"
     },
     {
       "id": "F22",
@@ -270,7 +270,7 @@
         "En el Name del estado y del listener, Enter o salir del campo guardan y Esc cancela"
       ],
       "status": "done",
-      "evidence": "scripts/check-state-machine.mjs (+ Input > Boolean y renombrar, + Condition hover == true, Duration, + Listener con la capa de Hierarchy como target, Pointer Enter, + Input Change = true); src/store/stateMachineStore.test.ts; evidence/26-sm-listener.png; src/features/inspector/NameField.test.tsx (Esc cancela, Enter guarda)"
+      "evidence": "scripts/check-state-machine.mjs (+ Input > Boolean y renombrar, + Condition hover == true, Duration, + Listener con la capa de Hierarchy como target, Pointer Enter, + Input Change = true); src/store/stateMachineStore.test.ts; src/features/inspector/NameField.test.tsx (Esc cancela, Enter guarda)"
     },
     {
       "id": "F23",
@@ -282,7 +282,7 @@
         "El Graph resalta el estado activo de cada layer y la transición en curso"
       ],
       "status": "done",
-      "evidence": "scripts/check-state-machine.mjs (Play SM, ratón real sobre el botón -> Hover, Shift+Space, Pointer Down -> Press, vuelta a Hover por exit time, Pointer Exit -> Idle, checkbox hover en vivo, Fire en el panel); src/store/stateMachineStore.test.ts (Play SM, puntero, inputs en vivo, Shift+Space, Space con el Graph, editar para la reproducción); evidence/27-sm-reproduccion-creada.png, 27-sm-reproduccion-press.png, 27-sm-reproduccion-ejemplo.png",
+      "evidence": "scripts/check-state-machine.mjs (Play SM, ratón real sobre el botón -> Hover, Shift+Space, Pointer Down -> Press, vuelta a Hover por exit time, Pointer Exit -> Idle, checkbox hover en vivo, Fire en el panel); src/store/stateMachineStore.test.ts (Play SM, puntero, inputs en vivo, Shift+Space, Space con el Graph, editar para la reproducción)",
       "notes": "Editar el documento, deshacer o pasar a Design paran la reproducción: la instancia se construyó con el documento anterior"
     },
     {
@@ -301,10 +301,10 @@
       "name": "Comprobación en Chrome de la State Machine",
       "acceptance": [
         "scripts/check-state-machine.mjs crea la máquina por la interfaz, añade estados y una transición con condición, pasa el ratón sobre el botón del ejemplo y comprueba el cambio de estado; sale con código 1 si algo falla",
-        "Capturas del Graph en los dos temas y del modo de reproducción en evidence/"
+        "Las capturas del Graph y de la reproducción las deja el check en evidence/ (ignorada)"
       ],
       "status": "done",
-      "evidence": "node scripts/check-state-machine.mjs con ANIMADOR_URL=http://127.0.0.1:5281/: 47 comprobaciones, código 0 (y check-interactions.mjs sigue en 168 OK, screenshots.mjs y capture-hierarchy.mjs a 0); evidence/26-*.png, 27-*.png y 28-sm-menu-1366.png"
+      "evidence": "node scripts/check-state-machine.mjs con ANIMADOR_URL=http://127.0.0.1:5281/: 47 comprobaciones, código 0 (y check-interactions.mjs sigue en 168 OK, screenshots.mjs y capture-hierarchy.mjs a 0)"
     },
     {
       "id": "F26",
@@ -356,7 +356,7 @@
         "En el Inspector del artboard, View Model e Instance asignados"
       ],
       "status": "done",
-      "evidence": "src/store/dataBindingStore.test.ts (View Models, propiedades, valores, Enum, instancias, asignación; Ctrl+1 a Ctrl+4); scripts/check-interactions.mjs (orden de pestañas y Ctrl+2/3/4/1 en Chrome, 169 OK); scripts/check-tutorial-button.mjs (Add View Model Property, renombrar, casilla bool en vivo durante Play y la instancia guardada intacta al parar); evidence/32-panel-data-oscuro.png y 32-panel-data-claro.png"
+      "evidence": "src/store/dataBindingStore.test.ts (View Models, propiedades, valores, Enum, instancias, asignación; Ctrl+1 a Ctrl+4); scripts/check-interactions.mjs (orden de pestañas y Ctrl+2/3/4/1 en Chrome, 169 OK); scripts/check-tutorial-button.mjs (Add View Model Property, renombrar, casilla bool en vivo durante Play y la instancia guardada intacta al parar)"
     },
     {
       "id": "F30",
@@ -367,7 +367,7 @@
         "En Animations, el icono junto a cada State Machine despliega sus listeners con +, como en la documentación actual; el panel lateral del Graph mantiene Listeners e Inputs (legacy)"
       ],
       "status": "done",
-      "evidence": "src/store/dataBindingStore.test.ts (+ Condition con propiedad o Input, cambio de fuente, acción por defecto, Input Change aparte, cambio de propiedad de la acción, listeners desde Animations); scripts/check-tutorial-button.mjs (condiciones bool == true / false y trig, View Model Change true / false / Fire, listener exit creado desde el icono de Animations); scripts/check-state-machine.mjs (archivo antiguo: + Condition usa el Input y Input Change (deprecated) desde el panel Actions, 47 OK); evidence/26-sm-listener.png"
+      "evidence": "src/store/dataBindingStore.test.ts (+ Condition con propiedad o Input, cambio de fuente, acción por defecto, Input Change aparte, cambio de propiedad de la acción, listeners desde Animations); scripts/check-tutorial-button.mjs (condiciones bool == true / false y trig, View Model Change true / false / Fire, listener exit creado desde el icono de Animations); scripts/check-state-machine.mjs (archivo antiguo: + Condition usa el Input y Input Change (deprecated) desde el panel Actions, 47 OK)"
     },
     {
       "id": "F31",
@@ -382,7 +382,7 @@
         "Al crear una State Machine con animaciones, la primera ya viene unida a Entry (como en Rive); + State deja al menos 80 px de hueco con los demás estados"
       ],
       "status": "done",
-      "evidence": "src/features/stateMachine/graphGeometry.test.ts (handleNear, HANDLE_SIZE 16, stateAtPoint, draftEnd, freeStatePosition, flechas en el borde real y separadas, ángulo del indicador); scripts/check-tutorial-button.mjs (asa de 16 px al acercar el cursor, flecha provisional y destino resaltado, asa a media opacidad sin salidas, + State, arrastre desde Animations, ida y vuelta a 28 px, pista del Graph vacío); scripts/check-state-machine.mjs (transiciones con el asa por proximidad, clic derecho, menú dentro de la ventana); evidence/29-graph-vacio-*.png, 30-asa-al-acercar-el-cursor-*.png, 31-flecha-provisional-*.png; src/model/stateMachine.test.ts y src/store/stateMachineStore.test.ts (Entry unida a la primera animación); graphGeometry.test.ts (80 px de hueco entre seis + State seguidos); check-tutorial-button.mjs (no hover unida a Entry al crear la máquina, click 2 a 80 px o más de click)"
+      "evidence": "src/features/stateMachine/graphGeometry.test.ts (handleNear, HANDLE_SIZE 16, stateAtPoint, draftEnd, freeStatePosition, flechas en el borde real y separadas, ángulo del indicador); scripts/check-tutorial-button.mjs (asa de 16 px al acercar el cursor, flecha provisional y destino resaltado, asa a media opacidad sin salidas, + State, arrastre desde Animations, ida y vuelta a 28 px, pista del Graph vacío); scripts/check-state-machine.mjs (transiciones con el asa por proximidad, clic derecho, menú dentro de la ventana); src/model/stateMachine.test.ts y src/store/stateMachineStore.test.ts (Entry unida a la primera animación); graphGeometry.test.ts (80 px de hueco entre seis + State seguidos); check-tutorial-button.mjs (no hover unida a Entry al crear la máquina, click 2 a 80 px o más de click)"
     },
     {
       "id": "F32",
@@ -391,11 +391,11 @@
         "scripts/check-tutorial-button.mjs construye por la interfaz en Chrome el botón del vídeo (grupos hover > click, timelines no hover, hover al 110 % en azul y click con rebote, ViewModel con bool y trig, layers hover y click con transiciones de 500 ms y condiciones, listeners Pointer Enter / Exit / Down con View Model Change) y lo prueba en Play con el ratón real; sale con código distinto de 0 si algo falla",
         "examples/boton-rive101.anim.json guardado con File > Save desde ese recorrido; el script solo lo reescribe con UPDATE_EXAMPLES=1",
         "docs/tutorial-boton.md: cada paso del vídeo con su equivalente en animador y los que no lo tienen",
-        "Capturas en evidence/ del panel Data, del asa al acercar el cursor, de la flecha provisional y del botón en Play, en tema claro y oscuro",
+        "El check deja capturas en evidence/ (ignorada) del panel Data, del asa, de la flecha provisional y del botón en Play, en tema claro y oscuro",
         "Shift+clic en un rombo de la fila resumen del Timeline solo añade sus keys; el panel Interpolation cuenta solo keys reales"
       ],
       "status": "done",
-      "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/33-boton-en-play-hover-oscuro.png, 33-boton-en-play-hover-claro.png, 33-boton-en-play-click.png; evidence/tutorial-boton.log; src/store/editorStore.test.ts (extendKeySelection: el resumen solo añade) y check-tutorial-button.mjs (Shift+clic en todas las keys y en los rombos resumen deja '12 keys')",
+      "evidence": "node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5283/: 48 comprobaciones OK, código 0 (incluye medición en píxeles: x1.094 de ancho y azul en hover, rebote por debajo de x0.96, vuelta a negro); examples/boton-rive101.anim.json (guardado con File > Save) y src/examples/tutorialButton.test.ts (el archivo abre y su máquina hace hover al 110 % y alterna click / click 2 con trig); docs/tutorial-boton.md; evidence/tutorial-boton.log; src/store/editorStore.test.ts (extendKeySelection: el resumen solo añade) y check-tutorial-button.mjs (Shift+clic en todas las keys y en los rombos resumen deja '12 keys')",
       "notes": "El texto \"button\" llegó con F38. Sin selección múltiple de transiciones: la condición trig se pone en las tres una a una"
     },
     {
@@ -448,7 +448,7 @@
         "Escribir una línea muy ancha no desplaza el Stage: el campo de edición se queda dentro y el lienzo se sigue viendo"
       ],
       "status": "done",
-      "evidence": "node scripts/check-interactions.mjs con ANIMADOR_URL=http://127.0.0.1:5284/, código 0: T activa la herramienta, clic crea un texto en edición con 'Text' seleccionado, Enter y escritura al lienzo, Esc y clic fuera terminan, ancho Auto con clic y Fixed con arrastre (W = lo arrastrado), Ctrl+Z / Ctrl+Y de crear y escribir, doble clic edita con todo seleccionado sin mover el texto, Shift+flechas seleccionan, Font Space Grotesk con pesos 400/500/700, deshacer y rehacer fuente y peso, icono propio en Hierarchy; src/store/textStore.test.ts (un paso de deshacer, texto vacío desaparece, no edita formas ni capas bloqueadas, Ctrl+Z durante la edición la termina, setTextStyle y peso más cercano al cambiar de familia, T en SHORTCUTS y fuera de MISSING_SHORTCUTS); evidence/34-texto-lienzo-*.png, 34-texto-edicion-*.png, 34-texto-edicion-caret-oscuro.png, 34-texto-inspector-*.png; docs/rive-flujo.md §2, §4 y §8; check-interactions.mjs (línea muy ancha: scroll 0,0 y lienzo en su sitio; con la corrección quitada el Stage se desplazaba 8756 px y la comprobación falla)"
+      "evidence": "node scripts/check-interactions.mjs con ANIMADOR_URL=http://127.0.0.1:5284/, código 0: T activa la herramienta, clic crea un texto en edición con 'Text' seleccionado, Enter y escritura al lienzo, Esc y clic fuera terminan, ancho Auto con clic y Fixed con arrastre (W = lo arrastrado), Ctrl+Z / Ctrl+Y de crear y escribir, doble clic edita con todo seleccionado sin mover el texto, Shift+flechas seleccionan, Font Space Grotesk con pesos 400/500/700, deshacer y rehacer fuente y peso, icono propio en Hierarchy; src/store/textStore.test.ts (un paso de deshacer, texto vacío desaparece, no edita formas ni capas bloqueadas, Ctrl+Z durante la edición la termina, setTextStyle y peso más cercano al cambiar de familia, T en SHORTCUTS y fuera de MISSING_SHORTCUTS); docs/rive-flujo.md §2, §4 y §8; check-interactions.mjs (línea muy ancha: scroll 0,0 y lienzo en su sitio; con la corrección quitada el Stage se desplazaba 8756 px y la comprobación falla)"
     },
     {
       "id": "F37",
@@ -471,7 +471,7 @@
         "examples/ trae un ejemplo con texto animado y su Lottie, verificado contra lottie-web como el resto de ejemplos"
       ],
       "status": "done",
-      "evidence": "docs/tutorial-boton.md (00:04 y 00:33 con el texto); node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5284/ y UPDATE_EXAMPLES=1: 55 comprobaciones OK, código 0 (tinta del texto a -0.2 / -0.4 px del centro del botón medida en píxeles, jerarquía hover > click > Text > button, archivo guardado con el texto blanco en click); examples/boton-rive101.anim.json regenerado; examples/texto-animado.anim.json y texto-animado-entrada.lottie.json (src/examples/examples.verify.test.ts contra lottie-web en 40 fotogramas; scripts/screenshots.mjs: 'Coinciden las 18 muestras' en Test Lottie, evidence/11-ejemplo-texto-animado.png)"
+      "evidence": "docs/tutorial-boton.md (00:04 y 00:33 con el texto); node scripts/check-tutorial-button.mjs con ANIMADOR_URL=http://127.0.0.1:5284/ y UPDATE_EXAMPLES=1: 55 comprobaciones OK, código 0 (tinta del texto a -0.2 / -0.4 px del centro del botón medida en píxeles, jerarquía hover > click > Text > button, archivo guardado con el texto blanco en click); examples/boton-rive101.anim.json regenerado; examples/texto-animado.anim.json y texto-animado-entrada.lottie.json (src/examples/examples.verify.test.ts contra lottie-web en 40 fotogramas; scripts/screenshots.mjs: 'Coinciden las 18 muestras' en Test Lottie)"
     },
     {
       "id": "F39",
@@ -484,7 +484,7 @@
         "Los checks e2e (ui, sm, tutorial del botón) siguen pasando con el nuevo layout"
       ],
       "status": "done",
-      "evidence": "pnpm test: 405 pasan (src/store/dataBindingStore.test.ts cubre Ctrl+1..3 y Ctrl+4); pnpm build sin errores; pnpm check:ui, check:sm y check:tutorial (55 comprobaciones) con código 0 sobre http://127.0.0.1:5284/; node scripts/capture-nuevas.mjs layout mide que el panel inferior mide 1600 px de ancho y que la lista de animaciones empieza en su borde izquierdo: evidence/35-layout-jerarquia-y-animaciones.png. El panel inferior no era redimensionable antes y sigue sin serlo (altura fija LAYOUT.timelineHeight)."
+      "evidence": "pnpm test: 405 pasan (src/store/dataBindingStore.test.ts cubre Ctrl+1..3 y Ctrl+4); pnpm build sin errores; pnpm check:ui, check:sm y check:tutorial (55 comprobaciones) con código 0 sobre http://127.0.0.1:5284/; node scripts/capture-nuevas.mjs layout mide que el panel inferior mide 1600 px de ancho y que la lista de animaciones empieza en su borde izquierdo. El panel inferior no era redimensionable antes y sigue sin serlo (altura fija LAYOUT.timelineHeight)."
     },
     {
       "id": "F40",
@@ -497,7 +497,7 @@
         "Timeline, curva, State Machine y Data no muestran escala (comprobado), así que no hay más sitios que convertir"
       ],
       "status": "done",
-      "evidence": "src/features/inspector/scalePercent.test.tsx (4 tests: conversión, Inspector real en Design y en Animate); pnpm test: 409 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0 tras pasar sus valores de escala a % (p. ej. 2 -> 200); node scripts/capture-nuevas.mjs escala: Scale X 150 % y el documento guardado lleva scaleX 1.5: evidence/36-escala-en-porcentaje.png"
+      "evidence": "src/features/inspector/scalePercent.test.tsx (4 tests: conversión, Inspector real en Design y en Animate); pnpm test: 409 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0 tras pasar sus valores de escala a % (p. ej. 2 -> 200); node scripts/capture-nuevas.mjs escala: Scale X 150 % y el documento guardado lleva scaleX 1.5"
     },
     {
       "id": "F41",
@@ -511,7 +511,7 @@
         "Inspector del Graph con varios estados: «N estados seleccionados», la velocidad común de los de animación (Mixto si difiere) y Borrar los estados"
       ],
       "status": "done",
-      "evidence": "Tests nuevos: src/features/stage/marquee.test.ts (3), src/features/stateMachine/graphGeometry.test.ts (statesInRect), src/store/stateMachineStore.test.ts (selección múltiple, mover y borrar con un deshacer), src/features/inspector/commonValue.test.ts y MultiInspector.test.tsx (Mixto, aplicar a todos, un deshacer, keys en Animate, grupos mezclados); pnpm test: 425 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs marquee y smMarquee comprueban en Chrome real el rectángulo, Shift, edición de 3 elementos con un Ctrl+Z, mover 5 estados juntos y deseleccionar: evidence/37-marquee-stage-en-curso.png, evidence/38-multiseleccion-inspector.png (Mixto en Position), evidence/39-marquee-state-machine.png"
+      "evidence": "Tests nuevos: src/features/stage/marquee.test.ts (3), src/features/stateMachine/graphGeometry.test.ts (statesInRect), src/store/stateMachineStore.test.ts (selección múltiple, mover y borrar con un deshacer), src/features/inspector/commonValue.test.ts y MultiInspector.test.tsx (Mixto, aplicar a todos, un deshacer, keys en Animate, grupos mezclados); pnpm test: 425 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs marquee y smMarquee comprueban en Chrome real el rectángulo, Shift, edición de 3 elementos con un Ctrl+Z, mover 5 estados juntos y deseleccionar"
     },
     {
       "id": "F42",
@@ -523,7 +523,7 @@
         "Decisión: el artboard siempre tiene su origen arriba a la izquierda. Al arrastrar el borde izquierdo o el superior, los hijos de primer nivel (y las keys de x e y de sus animaciones) se desplazan lo contrario y la vista se recoloca: lo dibujado no se mueve ni en el mundo ni en pantalla; solo se mueve el borde"
       ],
       "status": "done",
-      "evidence": "src/features/stage/artboardResize.test.ts (7: asas, franja del borde, cursores, enteros, mínimo 1 px, Shift) y src/store/artboardResize.test.ts (5: bordes, desplazamiento de hijos y de keys x/y, mínimo 1, una entrada de undo); pnpm test: 437 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs artboard en Chrome real: cursor nwse-resize, Inspector 390x844 -> 451x874 en vivo, Ctrl+Z lo deshace de una vez, un lado solo cambia el ancho, Shift conserva la proporción y con el borde izquierdo el píxel del dibujo no cambia y su X sube lo que crece el artboard: evidence/40-artboard-redimensionar.png. Los scripts de comprobación esperan ahora el panel inferior tras Ctrl+4 (carrera de render)."
+      "evidence": "src/features/stage/artboardResize.test.ts (7: asas, franja del borde, cursores, enteros, mínimo 1 px, Shift) y src/store/artboardResize.test.ts (5: bordes, desplazamiento de hijos y de keys x/y, mínimo 1, una entrada de undo); pnpm test: 437 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs artboard en Chrome real: cursor nwse-resize, Inspector 390x844 -> 451x874 en vivo, Ctrl+Z lo deshace de una vez, un lado solo cambia el ancho, Shift conserva la proporción y con el borde izquierdo el píxel del dibujo no cambia y su X sube lo que crece el artboard. Los scripts de comprobación esperan ahora el panel inferior tras Ctrl+4 (carrera de render)."
     },
     {
       "id": "F43",
@@ -534,10 +534,10 @@
         "Tecla Y (Ctrl+Y sigue siendo Rehacer): activa o desactiva el modo origen, solo en Design y con un único objeto (pasar a Animate lo apaga). Con el modo activo las flechas y el cuadrado mueven el pivote y el dibujo no se mueve, en un solo paso de deshacer; indicador: flechas, cuadrado y anillo del pivote en naranja y discontinuos, y un aviso naranja arriba en el Stage",
         "Mover el origen compensa la posición de diseño y las keys de x e y de todas las animaciones (con la rotación y la escala del nodo en cada key); los hijos de un grupo no se mueven nunca (Freeze): su matriz en el mundo no cambia. El Inspector (Origin X/Y) usa la misma operación",
         "Límite conocido: si la rotación o la escala están animadas, entre keys el pivote nuevo ya no coincide con el viejo, porque el origen no se anima (como en Rive)",
-        "Sustituido en parte por F45: el manejador de giro sobre la caja ya no existe (ahora es un anillo naranja en el gizmo), el modo origen pasó de naranja a violeta y las capturas 41-43 son históricas (las vigentes son la 45 y la 46)"
+        "Sustituido en parte por F45: el manejador de giro sobre la caja ya no existe (ahora es un anillo naranja en el gizmo), el modo origen pasó de naranja a violeta"
       ],
       "status": "done",
-      "evidence": "src/store/originMove.test.ts (7: el objeto no se mueve en el mundo con rotación y escala distintas de 1 y dentro de un grupo girado, los hijos quietos, varios pasos con un deshacer, keys de x e y compensadas en 5 fotogramas, el Lottie exportado coincide con lottie-web tras mover el origen y sus esquinas en 12 fotogramas son las de antes, tecla Y) y src/features/stage/translateGizmo.test.ts (6: ancla en el origen o en el centro de la selección, tamaño constante, zonas, ejes); pnpm test: 450 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs gizmo en Chrome real: flecha X solo en X, Y solo en Y, cuadrado libre, cursor, modo origen con aviso (origen X 0 -> 41,2 y los píxeles del dibujo idénticos), un Ctrl+Z, varios desde el centro de la selección y keys en Animate: evidence/41-gizmo-ejes.png, evidence/42-gizmo-modo-origen.png, evidence/43-gizmo-multiseleccion.png"
+      "evidence": "src/store/originMove.test.ts (7: el objeto no se mueve en el mundo con rotación y escala distintas de 1 y dentro de un grupo girado, los hijos quietos, varios pasos con un deshacer, keys de x e y compensadas en 5 fotogramas, el Lottie exportado coincide con lottie-web tras mover el origen y sus esquinas en 12 fotogramas son las de antes, tecla Y) y src/features/stage/translateGizmo.test.ts (6: ancla en el origen o en el centro de la selección, tamaño constante, zonas, ejes); pnpm test: 450 pasan; pnpm build sin errores; check:ui, check:sm y check:tutorial con código 0; node scripts/capture-nuevas.mjs gizmo en Chrome real: flecha X solo en X, Y solo en Y, cuadrado libre, cursor, modo origen con aviso (origen X 0 -> 41,2 y los píxeles del dibujo idénticos), un Ctrl+Z, varios desde el centro de la selección y keys en Animate"
     },
     {
       "id": "F44",
@@ -549,7 +549,7 @@
         "Sin choques: Ctrl+↑ / ↓ (orden de capas) y Ctrl+Shift+↑ / ↓ siguen igual, , y . siguen moviendo el playhead, y con el foco en un campo de texto o número las flechas son del campo. Los atajos viven en src/ui/shortcuts.ts y se listan en el panel de ayuda (Shift+/)"
       ],
       "status": "done",
-      "evidence": "src/features/shortcuts/playheadArrows.test.ts (13: pasos de 1 y 10, límites, Inicio y Fin, la posición no cambia, Design y Graph siguen empujando, ↑ ↓ y Alt, Ctrl+↑ y Ctrl+→, Period); pnpm test: 463 pasan; pnpm build sin errores; check:ui, check:sm, check:tutorial y screenshots.mjs con código 0; node scripts/capture-nuevas.mjs frames en Chrome real (→ x3 = frame 3, ← = 2, Shift+→ = 12, Fin = último, Inicio = 0, ↓ crea keys, Alt+→ empuja, foco en un campo no mueve el playhead): evidence/44-flechas-playhead.png. Criterios documentados en docs/rive-flujo.md, sección «Decisiones de interfaz de Animador»"
+      "evidence": "src/features/shortcuts/playheadArrows.test.ts (13: pasos de 1 y 10, límites, Inicio y Fin, la posición no cambia, Design y Graph siguen empujando, ↑ ↓ y Alt, Ctrl+↑ y Ctrl+→, Period); pnpm test: 463 pasan; pnpm build sin errores; check:ui, check:sm, check:tutorial y screenshots.mjs con código 0; node scripts/capture-nuevas.mjs frames en Chrome real (→ x3 = frame 3, ← = 2, Shift+→ = 12, Fin = último, Inicio = 0, ↓ crea keys, Alt+→ empuja, foco en un campo no mueve el playhead). Criterios documentados en docs/rive-flujo.md, sección «Decisiones de interfaz de Animador»"
     },
     {
       "id": "F45",
@@ -562,7 +562,7 @@
         "Con varios seleccionados no hay anillo (el giro múltiple no existía): las flechas salen del centro de la selección. La herramienta W sigue girando arrastrando en cualquier punto"
       ],
       "status": "done",
-      "evidence": "src/features/stage/translateGizmo.test.ts (anillo: franja, ángulos, solo si se pide, prioridades) ; pnpm test: 469 pasan; pnpm build sin errores; check:ui (195 OK, con la comprobación de giro pasada al anillo), check:sm (46 OK, dos runs), check:tutorial (55 OK) con código 0; node scripts/capture-nuevas.mjs rotacion en Chrome real: anillo naranja presente, cursor url(svg), +90 grados, un Ctrl+Z, Shift a 30, la flecha gana en su punta, modo origen sin anillo y con flechas violetas, key de rotation en Animate: evidence/45-rotacion-anillo.png (tras girar 90 grados) y evidence/46-modo-origen-violeta.png (tras mover el origen). Prioridades y colores en docs/rive-flujo.md"
+      "evidence": "src/features/stage/translateGizmo.test.ts (anillo: franja, ángulos, solo si se pide, prioridades) ; pnpm test: 469 pasan; pnpm build sin errores; check:ui (195 OK, con la comprobación de giro pasada al anillo), check:sm (46 OK, dos runs), check:tutorial (55 OK) con código 0; node scripts/capture-nuevas.mjs rotacion en Chrome real: anillo naranja presente, cursor url(svg), +90 grados, un Ctrl+Z, Shift a 30, la flecha gana en su punta, modo origen sin anillo y con flechas violetas, key de rotation en Animate. Prioridades y colores en docs/rive-flujo.md"
     },
     {
       "id": "F46",
@@ -575,7 +575,7 @@
         "El marquee del Stage no cambia: sigue al nivel de la selección actual (decisión de Iván, anotada en docs/rive-flujo.md)"
       ],
       "status": "done",
-      "evidence": "src/features/stateMachine/graphGeometry.test.ts (transitionsInRect: dentro, roce, todas las de una flecha, fuera) y src/store/stateMachineStore.test.ts (7: selectGraphItems, Shift, Supr con un deshacer y Entry intacto, solo transiciones, solo fijos con aviso, mover grupo, updateTransitions); pnpm test: 479 pasan; pnpm build sin errores; check:ui 195 OK, check:sm 46 OK en tres runs seguidos y check:tutorial 55 OK, todos con código 0; node scripts/capture-nuevas.mjs smTransiciones en Chrome real (rozar un círculo selecciona la transición y ningún estado, Shift la quita, el rectángulo grande coge 5/5 estados y 3/3 flechas con el resumen «5 estados, 3 transiciones», mover el grupo desplaza los círculos, Supr deja solo Entry/Any State/Exit y un Ctrl+Z lo devuelve): evidence/47-marquee-estados-y-transiciones-en-curso.png, evidence/48-seleccion-mixta-inspector.png, evidence/49-tras-borrar-seleccion-mixta.png"
+      "evidence": "src/features/stateMachine/graphGeometry.test.ts (transitionsInRect: dentro, roce, todas las de una flecha, fuera) y src/store/stateMachineStore.test.ts (7: selectGraphItems, Shift, Supr con un deshacer y Entry intacto, solo transiciones, solo fijos con aviso, mover grupo, updateTransitions); pnpm test: 479 pasan; pnpm build sin errores; check:ui 195 OK, check:sm 46 OK en tres runs seguidos y check:tutorial 55 OK, todos con código 0; node scripts/capture-nuevas.mjs smTransiciones en Chrome real (rozar un círculo selecciona la transición y ningún estado, Shift la quita, el rectángulo grande coge 5/5 estados y 3/3 flechas con el resumen «5 estados, 3 transiciones», mover el grupo desplaza los círculos, Supr deja solo Entry/Any State/Exit y un Ctrl+Z lo devuelve)"
     },
     {
       "id": "F10",
@@ -607,7 +607,7 @@
         "scripts/check-riv.mjs compara en el runtime oficial 2.45.0, a varios tiempos y con tolerancia, la matriz de mundo de cada nodo y los píxeles del canvas contra nuestro motor, en cinco escenas (formas, pluma, pintura, trim, jerarquia); sale con código 1 si algo falla"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv: 139 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (matrices de mundo con error máx. 8e-8 y 0,0000 px; píxeles distintos 0,000 a 0,001 % con límite 0,05 %); pnpm test: 494 pasan (11 nuevas en src/export/riv/shapes.test.ts); pnpm build sin errores; pruebas de mutación que hacen fallar check:riv: tangentes in/out cruzadas (pluma, 4,5 % de píxeles), modos de trim cruzados (trim, 0,8 a 1,1 %), sin flag Hidden (jerarquia, 5 %), degradado sin el desplazamiento del origen (pintura, 4,2 %) y radio interior de la estrella fijo (formas, 1,5 %); evidence/riv-formas.png, riv-pluma.png, riv-pintura.png, riv-trim.png y riv-jerarquia.png (motor | runtime | diferencia)",
+      "evidence": "pnpm check:riv: 139 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (matrices de mundo con error máx. 8e-8 y 0,0000 px; píxeles distintos 0,000 a 0,001 % con límite 0,05 %); pnpm test: 494 pasan (11 nuevas en src/export/riv/shapes.test.ts); pnpm build sin errores; pruebas de mutación que hacen fallar check:riv: tangentes in/out cruzadas (pluma, 4,5 % de píxeles), modos de trim cruzados (trim, 0,8 a 1,1 %), sin flag Hidden (jerarquia, 5 %), degradado sin el desplazamiento del origen (pintura, 4,2 %) y radio interior de la estrella fijo (formas, 1,5 %) (motor | runtime | diferencia)",
       "notes": "El modelo solo tiene un relleno y un trazo por forma: no hay varios fills/strokes que exportar. El texto sigue omitido con aviso (R4). La State Machine con Data Binding sigue omitida con aviso (R3). Un canvas de GPU antialiasea distinto del de software: la comparación de píxeles crea los dos por software. Ver docs/rive-flujo.md §5.5"
     },
     {
@@ -619,7 +619,7 @@
         "Las diferencias que salgan entre motor y runtime se corrigen en el motor si el motor se equivocaba, y se avisan en el exportador si el runtime no puede (duración fraccionaria; Hold en transiciones se quitó después en F50)"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv: 925 comprobaciones OK, código 0 contra @rive-app/canvas-advanced 2.45.0; pnpm test: 511 pasan (483 al empezar R1, 494 tras R1); pnpm build sin errores; check:ui 195 OK, check:sm 46 OK y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: click con otro tipo de listener, operadores <= y >= cruzados, sin Allow Exit, duración en % como ms, toggle como set true y sin velocidad de estado; evidence/riv-bucles.png, riv-sm-*.png",
+      "evidence": "pnpm check:riv: 925 comprobaciones OK, código 0 contra @rive-app/canvas-advanced 2.45.0; pnpm test: 511 pasan (483 al empezar R1, 494 tras R1); pnpm build sin errores; check:ui 195 OK, check:sm 46 OK y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: click con otro tipo de listener, operadores <= y >= cruzados, sin Allow Exit, duración en % como ms, toggle como set true y sin velocidad de estado",
       "notes": "Corregido en el motor: velocidad negativa (arranca en el final, bucle hacia atrás en (inicio, final]), apply del estado antes de buscar transiciones (un One Shot que sale a Exit deja su último fotograma) y hit-testing como Rive (ventana de 4x4 px sobre el relleno; sin trazo ni visibilidad; una línea abierta no se pulsa). Hold en una transición no existe en el runtime: lo quitó F50. Ver docs/rive-flujo.md §5.6"
     },
     {
@@ -645,7 +645,7 @@
         "scripts/check-riv.mjs compara motor y runtime en seis escenas nuevas (vm-condiciones, vm-acciones, vm-triggers, vm-instancias, vm-ajenas, boton-tutorial) y mide en píxeles, en el botón del tutorial exportado, el hover (110 %, azul #2563EB), el rebote de cada una de tres pulsaciones (click / click 2 con el Trigger) y que sin enlazar el View Model no hay hover"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv: 1411 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (botón: 240 px negro en reposo, 264 px y 37,99,235 con hover, rebote mínimo de 238 px en las tres pulsaciones y vuelta a 264 px); pnpm test: 526 pasan (515 al empezar R3); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: toggle sin conversor, enlaces de condición hacia el origen, enum comparado siempre con el primero, instancia activa que no va primera y ruta con la propiedad desplazada; evidence/riv-vm-*.png y riv-boton-tutorial.png",
+      "evidence": "pnpm check:riv: 1411 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0 (botón: 240 px negro en reposo, 264 px y 37,99,235 con hover, rebote mínimo de 238 px en las tres pulsaciones y vuelta a 264 px); pnpm test: 526 pasan (515 al empezar R3); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: toggle sin conversor, enlaces de condición hacia el origen, enum comparado siempre con el primero, instancia activa que no va primera y ruta con la propiedad desplazada",
       "notes": "El runtime exige enlazar una instancia (bindViewModelInstance en el artboard y en la máquina). El texto del botón sigue sin exportarse (R4). Sin implementar porque el modelo no lo tiene: DataBind de propiedades de elementos, conversores, Color, List, Image, Artboard y View Model anidado. Corregido en el motor: tiempo derramado al cambiar de estado (m_spilledTime). Ver docs/rive-flujo.md §5.4 y §5.7"
     },
     {
@@ -673,7 +673,7 @@
         "File > Export .riv ya no es beta; los avisos son solo de lo que se omite o aproxima y la nota del autoBind va aparte; README con el uso en rive-react-native; lo que el modelo no tiene queda anotado en F54"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv: 1475 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0, con las escenas texto (0,004 % de píxeles distintos), texto-casos (límite 0,05 %: kerning y alternativas contextuales de HarfBuzz; 0,018 % medido), texto-run (artboard.textRun(nombre).text), texto-fuente (fuente embebida), sm-texto-listener y boton-tutorial con su texto Aceptar y sin avisos; pnpm test: 537 pasan (528 al empezar R4); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: left y right cruzados, interlineado propio ignorado, siempre la primera fuente, run sin el nombre del nodo y fuente WOFF sin convertir; evidence/riv-texto.png, riv-texto-casos.png, riv-texto-run.png, riv-texto-fuente.png, riv-sm-texto-listener.png y riv-boton-tutorial.png",
+      "evidence": "pnpm check:riv: 1475 comprobaciones OK, código 0, contra @rive-app/canvas-advanced 2.45.0, con las escenas texto (0,004 % de píxeles distintos), texto-casos (límite 0,05 %: kerning y alternativas contextuales de HarfBuzz; 0,018 % medido), texto-run (artboard.textRun(nombre).text), texto-fuente (fuente embebida), sm-texto-listener y boton-tutorial con su texto Aceptar y sin avisos; pnpm test: 537 pasan (528 al empezar R4); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: left y right cruzados, interlineado propio ignorado, siempre la primera fuente, run sin el nombre del nodo y fuente WOFF sin convertir",
       "notes": "Corregido en el motor: la primera línea base de un texto está siempre en el ascenso de la fuente (el interlineado propio solo separa líneas; Auto ya no suma el lineGap; cambio visible en documentos existentes con interlineado propio: el Subtítulo de examples/texto-animado.anim.json sube 2,11 px, paridad con Rive aceptada por Iván) y los espacios al final de un párrafo cuentan para centrar y alinear a la derecha. exportRiv sincroniza las fuentes del documento antes de elegir la de cada texto. El run se llama como el nodo de texto. Ver docs/rive-flujo.md §5.8"
     },
     {
@@ -712,7 +712,7 @@
         "Inspector: campo Corner en polígono y estrella; en un trazado, selector Vertex, radio del vértice (desactivado si es curvo o extremo abierto) y botón All"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv: 1486 OK, 0 FALLO contra @rive-app/canvas-advanced 2.45.0; la escena esquinas da 0,000 % de píxeles distintos (máx. canal 37) en t = 0, 0,4 y 1 s; pnpm test: 581 pasan (562 antes; 19 nuevos en cornerRadius.test.ts, shapes.test.ts del .riv, lottie.test.ts, lottie.verify.test.ts, projectFile.test.ts y PathCorners.test.tsx); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: radio sin recortar a la mitad del lado, controles con una constante en vez de la fórmula de Rive y extremos abiertos con radio; evidence/riv-esquinas.png",
+      "evidence": "pnpm check:riv: 1486 OK, 0 FALLO contra @rive-app/canvas-advanced 2.45.0; la escena esquinas da 0,000 % de píxeles distintos (máx. canal 37) en t = 0, 0,4 y 1 s; pnpm test: 581 pasan (562 antes; 19 nuevos en cornerRadius.test.ts, shapes.test.ts del .riv, lottie.test.ts, lottie.verify.test.ts, projectFile.test.ts y PathCorners.test.tsx); pnpm build sin errores; check:ui 195, check:sm 46 y check:tutorial 55 OK contra un dev server propio en 5284; mutaciones que hacen fallar check:riv: radio sin recortar a la mitad del lado, controles con una constante en vez de la fórmula de Rive y extremos abiertos con radio",
       "notes": "Elección para Lottie (medida en lottie.verify.test.ts): rd frente a Rive, triángulo r 14 = 0,15 px, triángulo r 40 que no cabe = 0,42, estrella r 6 = 0,62, hexágono r 10 = 1,20, estrella r 20 que no cabe = 1,79; solo coincide a 90º, así que se hornea. El radio no es animable (el del rectángulo tampoco). Sin modo de edición de vértices en el Stage: el vértice se elige en el Inspector. No se admiten radios negativos. Ver docs/rive-flujo.md §5.9"
     },
     {
@@ -726,7 +726,7 @@
         "Se guarda en el .anim.json (backgroundEnabled, ausente = puesto) y los documentos antiguos siguen teniendo fondo; README documenta las filas nuevas"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv todo OK con las escenas fondo-quitado, fondo-alfa0 y fondo-semitransparente (esquina rgb(30,100,200), rgb(30,100,200) y rgb(133,168,218) sobre fondo rgb(30,100,200), el cuadro rojo rgb(220,40,40) sigue pintado); pnpm vitest run: 592 pasan (6 nuevos en ArtboardBackground.test.tsx); node scripts/check-fase-rapida.mjs: tablero medido en píxeles del Stage (celdas blanco / rgb(201,204,209) alternas); evidence/57-fondo-transparente-tablero.png y 57-fondo-semitransparente-tablero.png",
+      "evidence": "pnpm check:riv todo OK con las escenas fondo-quitado, fondo-alfa0 y fondo-semitransparente (esquina rgb(30,100,200), rgb(30,100,200) y rgb(133,168,218) sobre fondo rgb(30,100,200), el cuadro rojo rgb(220,40,40) sigue pintado); pnpm vitest run: 592 pasan (6 nuevos en ArtboardBackground.test.tsx); node scripts/check-fase-rapida.mjs: tablero medido en píxeles del Stage (celdas blanco / rgb(201,204,209) alternas)",
       "notes": "Elección: un campo backgroundEnabled en el artboard (no se pierde el color al quitar el Fill) y el .riv omite el Fill en vez de escribirlo con alfa 0. Escena en scripts/riv/scenes-fondo.ts."
     },
     {
@@ -740,7 +740,7 @@
         "Presets con nombre de curvas Cubic de Rive: la documentación pública no los lista, así que no se añade ninguno"
       ],
       "status": "done",
-      "evidence": "pnpm check:riv todo OK con la escena elastic (matrices de mundo con error máx. 1,1e-7 y 0,0000 px, píxeles 0,000 % distintos); mutación que intercambia Ease In y Ease Out en el exportador hace fallar la escena (error de 307 px); pnpm vitest run: 612 pasan (elasticBake.test.ts, riv/elastic.test.ts, ElasticPanel.test.tsx, easing, lottie y lottie.verify contra lottie-web); node scripts/check-fase-rapida.mjs sección B; evidence/58-elastic-editor-interpolacion.png",
+      "evidence": "pnpm check:riv todo OK con la escena elastic (matrices de mundo con error máx. 1,1e-7 y 0,0000 px, píxeles 0,000 % distintos); mutación que intercambia Ease In y Ease Out en el exportador hace fallar la escena (error de 307 px); pnpm vitest run: 612 pasan (elasticBake.test.ts, riv/elastic.test.ts, ElasticPanel.test.tsx, easing, lottie y lottie.verify contra lottie-web); node scripts/check-fase-rapida.mjs sección B",
       "notes": "Horneado: unas 67 keys por tramo con amplitud 1, periodo 0,5 y Ease Out; 94 en In Out; 151 con amplitud 2 y periodo 0,3; 372 con periodo 0,1. El último punto se pone 0,001 frames antes de la key para repetir el salto 1 ± 2^-10 del runtime. Un Elastic en color puede salirse de 0..1: el renderer recorta. F9 en Rive es Cubic Value, que animador no tiene; solo se añade F10. Las transiciones de State Machine también exportan Elastic, pero el desplegable de curvas de una transición sigue ofreciendo solo Linear y cúbicas."
     },
     {
@@ -754,7 +754,7 @@
         "Se aplican por el botón Presets de la interfaz, cuyo menú tiene scroll"
       ],
       "status": "done",
-      "evidence": "pnpm vitest run: 689 pasan (ya incluye 77 nuevos de animationPresets.test.ts y las comparaciones con lottie-web por preset); pnpm check:riv: 1816 OK, 0 FALLO, con la escena presets (23 presets, 6 instantes cada uno, matrices de mundo y píxeles); node scripts/check-fase-rapida.mjs sección C; evidence/59-presets-menu.png",
+      "evidence": "pnpm vitest run: 689 pasan (ya incluye 77 nuevos de animationPresets.test.ts y las comparaciones con lottie-web por preset); pnpm check:riv: 1816 OK, 0 FALLO, con la escena presets (23 presets, 6 instantes cada uno, matrices de mundo y píxeles); node scripts/check-fase-rapida.mjs sección C",
       "notes": "Draw Stroke se mide en el runtime sobre una elipse: sobre un rectángulo redondeado el Trim Path difiere 0,14 % de píxeles (distinto reparto de la longitud en las esquinas, no es del preset). Heartbeat es un doble latido en bucle; Like Heartbeat (el de siempre) es de una sola vez y tiñe de rojo."
     },
     {
@@ -851,7 +851,7 @@
         "README con la atribución y las licencias de cada familia"
       ],
       "status": "done",
-      "evidence": "pnpm vitest run: 790 pasan (scripts/catalog.test.ts, src/text/catalog.test.ts, src/export/catalogFonts.test.ts y src/features/inspector/TextFields.test.tsx nuevos); pnpm check:riv: 1832 OK, 0 FALLO, con las escenas fuentes-catalogo (0,002 % de píxeles distintos, límite 0,05 %) y fuentes-pacifico (1,35 %, límite 2 %); node scripts/check-fase-rapida.mjs sección D (0 peticiones al catálogo en el arranque, 21 Regular al abrir el selector); node scripts/measure-startup.mjs; pnpm build sin errores; evidence/60-selector-fuentes-catalogo.png, 61-texto-pacifico.png y riv-fuentes-catalogo.png",
+      "evidence": "pnpm vitest run: 790 pasan (scripts/catalog.test.ts, src/text/catalog.test.ts, src/export/catalogFonts.test.ts y src/features/inspector/TextFields.test.tsx nuevos); pnpm check:riv: 1832 OK, 0 FALLO, con las escenas fuentes-catalogo (0,002 % de píxeles distintos, límite 0,05 %) y fuentes-pacifico (1,35 %, límite 2 %); node scripts/check-fase-rapida.mjs sección D (0 peticiones al catálogo en el arranque, 21 Regular al abrir el selector); node scripts/measure-startup.mjs; pnpm build sin errores",
       "notes": "Por qué Fontsource y no los TTF de google/fonts: google/fonts publica la mayoría como fuente variable ([wght].ttf) y ni opentype.js ni el runtime de Rive aplican ejes; el modelo de texto y el .riv necesitan un archivo por peso. Fontsource instancia esos pesos de las mismas fuentes (mismo paquete y versión que ya usaban Inter y Space Grotesk, subconjunto latino con el español completo). La licencia se verifica en google/fonts, la fuente oficial, y en la tabla name de cada archivo. Pacifico se aparta en check-riv porque sus alternativas contextuales de HarfBuzz desplazan 1 o 2 px glifos de 'fico 400' (limitación de shaping ya documentada). Una fuente de un solo peso pasa un texto en Bold a su Regular."
     }
   ],

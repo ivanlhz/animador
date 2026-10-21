@@ -6,5 +6,6 @@ evidence/*.tmp
 # worktrees de agentes
 .claude/
 
-# captura del catch de check-state-machine
-evidence/state-machine-fallo.png
+# capturas de los checks: nunca al repo (los logs .log y .json de evidence sí)
+evidence/*.png
+evidence/**/*.png

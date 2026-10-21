@@ -1,11 +1,12 @@
 // Capturas del panel Hierarchy en reposo, con hover, selección múltiple y a mitad de un arrastre, en los dos temas.
 // Uso: pnpm dev (en otra terminal) y después node scripts/capture-hierarchy.mjs
 import { chromium } from 'playwright-core';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
+mkdirSync(OUT, { recursive: true });
 const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe'].filter(Boolean).find((p) => existsSync(p));
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });

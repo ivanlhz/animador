@@ -1,11 +1,12 @@
 // Capturas de las funciones nuevas (layout del panel inferior, escala en %, marquee, multi-selección...).
 // Uso: pnpm dev y después ANIMADOR_URL=... node scripts/capture-nuevas.mjs [layout|escala|marquee|...]
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
+mkdirSync(OUT, { recursive: true });
 const EXAMPLE = path.resolve('examples', 'boton-rive101.anim.json');
 const executablePath = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => existsSync(p));
 const only = process.argv[2];
