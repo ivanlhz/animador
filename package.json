@@ -15,7 +15,8 @@
     "check:tutorial": "node scripts/check-tutorial-button.mjs",
     "riv:spike": "vite-node scripts/build-riv-spike.ts",
     "check:riv": "node scripts/check-riv.mjs",
-    "check:boton": "node scripts/check-boton-plimbi.mjs"
+    "check:boton": "node scripts/check-boton-plimbi.mjs",
+    "check:grupo": "node scripts/check-doble-clic-grupo.mjs"
   },
   "dependencies": {
     "lottie-web": "^5.13.0",

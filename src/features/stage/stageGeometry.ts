@@ -155,6 +155,23 @@ export function selectableNode(artboard: Artboard, shapeId: string, currentSelec
   return chain[0];
 }
 
+/**
+ * Doble clic sobre `shapeId` (la forma visible bajo el puntero): el hijo del nodo seleccionado que
+ * contiene esa forma, es decir, un nivel más hacia dentro, como en Figma y Rive. Cada doble clic baja
+ * un nivel en grupos anidados. Devuelve null si no hay nada que bajar: la forma ya es la selección
+ * (entonces el doble clic edita, p. ej. un texto). Si lo seleccionado no está en la cadena de la
+ * forma, entra por el nivel superior, como un clic normal.
+ */
+export function descendTarget(artboard: Artboard, shapeId: string, currentSelection: string[]): string | null {
+  const location = locateNode(artboard, shapeId);
+  if (!location) return null;
+  const chain = [...location.ancestors.map((a) => a.id), shapeId];
+  const current = currentSelection[currentSelection.length - 1];
+  const index = current ? chain.indexOf(current) : -1;
+  if (index < 0) return chain[0];
+  return index + 1 < chain.length ? chain[index + 1] : null;
+}
+
 /** Caja alineada con los ejes que ocupa el nodo en el artboard (con la rotación y la escala de toda su cadena). */
 export function worldBounds(artboard: Artboard, nodeId: string): Bounds | null {
   const node = findNode(artboard, nodeId);

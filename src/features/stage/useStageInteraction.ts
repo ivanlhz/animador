@@ -6,7 +6,7 @@ import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
-import { computeGizmo, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
+import { computeGizmo, descendTarget, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
 import { artboardHandleCursor, hitArtboardHandle, hitArtboardLabel, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
 import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type GizmoPart, type TranslateAnchor } from './translateGizmo';
 import { usePenTool } from './usePenTool';
@@ -451,7 +451,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     editorStore.endTransaction();
   };
 
-  /** Doble clic: edita un texto en el lienzo; si ya se está editando, selecciona la palabra. */
+  /** Doble clic: baja un nivel dentro del grupo seleccionado; en una forma ya seleccionada edita su texto (si ya se edita, selecciona la palabra). */
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     if (smPlaying || event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -464,7 +464,16 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       return;
     }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
-    if (shapeId) editorStore.startTextEdit(shapeId);
+    if (!shapeId) return;
+    // Con Select o Translate, entra en el grupo seleccionado: elige lo que hay bajo el puntero un nivel más abajo.
+    if (tool === 'select' || tool === 'translate') {
+      const inner = descendTarget(displayed, shapeId, editorStore.getState().selection);
+      if (inner) {
+        editorStore.select([inner]);
+        return;
+      }
+    }
+    editorStore.startTextEdit(shapeId);
   };
 
   /** Rueda: desplaza; con Ctrl, zoom hacia el cursor. Se engancha como listener nativo (no pasivo). */

@@ -853,6 +853,20 @@
       "status": "done",
       "evidence": "pnpm vitest run: 790 pasan (scripts/catalog.test.ts, src/text/catalog.test.ts, src/export/catalogFonts.test.ts y src/features/inspector/TextFields.test.tsx nuevos); pnpm check:riv: 1832 OK, 0 FALLO, con las escenas fuentes-catalogo (0,002 % de píxeles distintos, límite 0,05 %) y fuentes-pacifico (1,35 %, límite 2 %); node scripts/check-fase-rapida.mjs sección D (0 peticiones al catálogo en el arranque, 21 Regular al abrir el selector); node scripts/measure-startup.mjs; pnpm build sin errores",
       "notes": "Por qué Fontsource y no los TTF de google/fonts: google/fonts publica la mayoría como fuente variable ([wght].ttf) y ni opentype.js ni el runtime de Rive aplican ejes; el modelo de texto y el .riv necesitan un archivo por peso. Fontsource instancia esos pesos de las mismas fuentes (mismo paquete y versión que ya usaban Inter y Space Grotesk, subconjunto latino con el español completo). La licencia se verifica en google/fonts, la fuente oficial, y en la tabla name de cada archivo. Pacifico se aparta en check-riv porque sus alternativas contextuales de HarfBuzz desplazan 1 o 2 px glifos de 'fico 400' (limitación de shaping ya documentada). Una fuente de un solo peso pasa un texto en Bold a su Regular."
+    },
+    {
+      "id": "F68",
+      "name": "Doble clic en un grupo del Stage: entrar y seleccionar el hijo bajo el puntero",
+      "acceptance": [
+        "Con Select o Translate, un doble clic sobre un grupo entra en él y selecciona la forma que hay bajo el puntero (la de más arriba en el orden de capas), no la primera ni la última del grupo",
+        "Con grupos anidados cada doble clic baja un nivel hacia la forma bajo el puntero (grupo exterior, interior, forma); en la hoja no hay nada que bajar",
+        "Ya dentro, un clic elige entre los hermanos de ese nivel y el marquee trabaja a ese nivel (decisión previa); un clic en el vacío deselecciona y Esc sube al padre, o al artboard en el primer nivel",
+        "Un doble clic sobre un texto ya seleccionado lo edita como antes; el doble clic no mueve nada",
+        "Tests unitarios de descendTarget, de la secuencia clic y doble clic con el hit-test de Rive y de Esc; scripts/check-doble-clic-grupo.mjs con ratón real en Chrome"
+      ],
+      "status": "done",
+      "evidence": "pnpm vitest run: 797 pasan (7 nuevos en src/features/stage/doubleClickSelection.test.ts); node scripts/check-doble-clic-grupo.mjs (pnpm check:grupo): 18 comprobaciones OK, código 0 (tres hijos solapados: solo A, A y B solapados gana B, solo B, B y C gana C, solo C; anidado: G2 > G1 > A en dos dobles clics; Esc C > G1 > G2 > artboard; marquee al nivel de C); con la bajada de nivel desactivada el check falla en 12 comprobaciones",
+      "notes": "Antes el doble clic solo editaba un texto (startTextEdit), no había lógica a medias para grupos. descendTarget (stageGeometry.ts) toma la cadena de ancestros de la forma bajo el puntero y devuelve el hijo siguiente al nodo seleccionado; si lo seleccionado no está en la cadena entra por el primer nivel. El primer clic de un doble clic ya selecciona al nivel de la selección actual (selectableNode, sin cambios), así que el evento dblclick solo baja un nivel más. Esc ya existía (selectParent) y no cambia. Rive entra a editar vértices con doble clic en un trazado; animador aún no edita vértices (usePenTool solo dibuja), así que ahí no hace nada: queda para cuando exista esa edición."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
