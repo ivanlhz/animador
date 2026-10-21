@@ -1,184 +1,254 @@
-# Animador
+# animador
 
-Editor de animaciones vectoriales, en el navegador y como app de escritorio (Windows, macOS y Linux), con un flujo de trabajo inspirado en el de Rive (Design / Animate, Hierarchy, Inspector, Timeline, keys e Interpolation). Exporta a Lottie para usarlas en apps móviles y al formato `.riv`.
+Vector animation editor, in the browser and as a desktop app (Windows, macOS and Linux), with a workflow inspired by Rive's (Design / Animate, Hierarchy, Inspector, Timeline, keys and Interpolation). It exports Lottie (verified against lottie-web) for mobile apps and the `.riv` format (verified against the Rive runtime).
 
-> **Aviso de marca.** animador es un proyecto independiente, no afiliado ni respaldado por Rive, Inc. Rive es una marca de sus respectivos titulares. animador exporta al formato .riv usando el runtime abierto de Rive. No usa código, logos ni formatos internos de Rive; los nombres de la interfaz (Artboard, State Machine, View Model...) y las menciones a Rive en estas páginas son descriptivas.
+Documentación en español: [README.es.md](README.es.md)
 
-Licencia [MIT](LICENSE). Las fuentes incluidas van bajo la SIL Open Font License y las dependencias con la suya: ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Para colaborar, [CONTRIBUTING.md](CONTRIBUTING.md); para avisar de una vulnerabilidad, [SECURITY.md](SECURITY.md).
+![animador editor, dark theme](docs/media/hero-dark.png)
 
-## Instalar la app de escritorio
+> **Trademark notice.** animador is an independent project, not affiliated with or endorsed by Rive, Inc. Rive is a trademark of its respective owners. animador exports to the .riv format using Rive's open-source runtime. It does not use Rive's code, logos or internal file formats; interface names (Artboard, State Machine, View Model...) and the mentions of Rive in these pages are descriptive.
 
-Descarga el instalador de tu sistema desde la página de [Releases](https://github.com/usuario-github/animador/releases) (el usuario de GitHub es un placeholder hasta que se publique el repositorio).
+Licensed under [MIT](LICENSE). The bundled fonts are under the SIL Open Font License and the dependencies under their own: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md); to report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-| Sistema | Archivo | Cómo instalar |
+## Features
+
+- Artboards with mobile presets (iPhone, Android, Icon) and transparent background.
+- Rectangles, ellipses, polygons, stars and a pen tool with rounded corners.
+- Fill, stroke and gradients with a custom color picker.
+- On-canvas text with a catalog of free fonts (SIL OFL).
+- PNG, JPG and WebP image import.
+- Layer tree with groups, lock, ordering and multi-select.
+- Move, rotate and scale gizmo with aspect lock; align and distribute.
+- Timeline with per-key easing, including Rive's Elastic.
+- One-click animation presets.
+- Visual State Machine with inputs, transitions and listeners.
+- Data Binding with View Models.
+- Phone-frame preview.
+- Undo and redo.
+- Lottie export verified with lottie-web.
+- `.riv` export verified with the Rive runtime.
+- `.animador` project files.
+- Autosave with version history and recovery.
+- Light, dark and system theme.
+- Desktop app with native menu and auto-updates.
+
+## See it in action
+
+### Draw and inspect
+
+![Drawing shapes](docs/media/draw-and-inspect.gif)
+
+Drawing a rectangle, an ellipse and a star, changing a fill with the color picker and rotating with the gizmo.
+
+### Timeline and keys
+
+![Timeline and keys](docs/media/timeline-keyframes.gif)
+
+In Animate mode, the diamonds in the Inspector set the first keys at frame 0; moving the shape at frame 30 creates the next ones, and then the animation plays back.
+
+### Presets
+
+![Presets](docs/media/presets.gif)
+
+The Presets menu applies a one-click animation made of regular keys (editable afterwards).
+
+### State Machine
+
+![State Machine](docs/media/state-machine.gif)
+
+The State Machine graph of the example button: with Play SM, hover and click drive the states.
+
+### Text tool
+
+![Text tool](docs/media/text-tool.gif)
+
+The text tool: typing on the canvas and changing the font and size in the Inspector.
+
+### Preview and export
+
+![Preview and export](docs/media/preview-and-export.gif)
+
+Phone-frame Preview, Test Lottie comparing with lottie-web, and the File menu with Export for Runtime (Lottie) and Export .riv.
+
+The editor also comes in a light theme (Light, Dark or System, see Theme in "How to use"):
+
+![animador editor, light theme](docs/media/hero-light.png)
+
+## Install the desktop app
+
+Download the installer for your system from the [Releases](https://github.com/usuario-github/animador/releases) page (the GitHub user is a placeholder until the repository is published).
+
+| System | File | How to install |
 |---|---|---|
-| Windows | `animador-Setup-<versión>-x64.exe` | Instalador por usuario, sin administrador: eliges carpeta y listo. `animador-Portable-<versión>-x64.exe` no instala nada: se ejecuta tal cual |
-| macOS (Intel y Apple Silicon) | `animador-<versión>-mac-x64.dmg` o `-arm64.dmg` | Abre el dmg y arrastra animador a Aplicaciones |
-| Linux | `animador-<versión>-linux-x86_64.AppImage`, `.deb` o `.rpm` | AppImage: `chmod +x` y ejecuta. deb: `sudo apt install ./animador-….deb`. rpm: `sudo dnf install ./animador-….rpm` |
+| Windows | `animador-Setup-<version>-x64.exe` | Per-user installer, no administrator needed: pick a folder and you are done. `animador-Portable-<version>-x64.exe` installs nothing: it runs as is |
+| macOS (Intel and Apple Silicon) | `animador-<version>-mac-x64.dmg` or `-arm64.dmg` | Open the dmg and drag animador to Applications |
+| Linux | `animador-<version>-linux-x86_64.AppImage`, `.deb` or `.rpm` | AppImage: `chmod +x` and run. deb: `sudo apt install ./animador-….deb`. rpm: `sudo dnf install ./animador-….rpm` |
 
-Las builds todavía **no están firmadas** (la firma de pago no está contratada), así que los sistemas avisan:
+The builds are **not signed yet** (paid code signing is not set up), so the systems warn you:
 
-- **Windows (SmartScreen):** al abrir el instalador sale "Windows protegió tu PC". Pulsa **Más información** y después **Ejecutar de todas formas**. Desaparecerá cuando haya firma (ver Firma, más abajo).
-- **macOS (Gatekeeper):** la app lleva solo una firma ad hoc y no está notarizada. La primera vez, ábrela desde **Ajustes del Sistema > Privacidad y seguridad**, baja hasta el aviso de animador y pulsa **Abrir igualmente**. También sirve quitar la cuarentena desde la terminal: `xattr -dr com.apple.quarantine /Applications/animador.app`.
-- **Linux:** no hay aviso. El AppImage necesita FUSE (`libfuse2`) en algunas distribuciones; si no arranca, `./animador-….AppImage --appimage-extract-and-run`.
+- **Windows (SmartScreen):** opening the installer shows "Windows protected your PC". Click **More info** and then **Run anyway**. This goes away once there is a signature (see Signing, below).
+- **macOS (Gatekeeper):** the app only carries an ad hoc signature and is not notarized. The first time, open it from **System Settings > Privacy & Security**, scroll down to the animador warning and click **Open Anyway**. Removing the quarantine from the terminal also works: `xattr -dr com.apple.quarantine /Applications/animador.app`.
+- **Linux:** no warning. On some distributions the AppImage needs FUSE (`libfuse2`); if it does not start, run `./animador-….AppImage --appimage-extract-and-run`.
 
-**Actualizaciones.** En Windows (instalador) y Linux (AppImage) la app busca versiones nuevas al arrancar, las descarga y las instala al cerrar. En macOS (sin firma no es posible), con el portable de Windows y con deb/rpm solo avisa de que hay una versión nueva, con un enlace a su página. En desarrollo no hace nada.
+**Updates.** On Windows (installer) and Linux (AppImage) the app looks for new versions at startup, downloads them and installs them when you close it. On macOS (not possible without a signature), with the Windows portable build and with deb/rpm it only tells you a new version exists, with a link to its page. In development it does nothing.
 
-**Archivos `.animador`.** Es el mismo JSON que el antiguo `.anim.json`: File > Open abre los dos y se guarda por defecto como `.animador`. El instalador asocia `.animador` (doble clic para abrir; con la app ya abierta, el archivo se abre en la misma ventana). `.anim.json` no se asocia porque registraría todos los `.json`. El menú File > Open Recent lista los últimos proyectos.
+**`.animador` files.** It is the same JSON as the old `.anim.json`: File > Open opens both and the default when saving is `.animador`. The installer associates `.animador` (double-click to open; with the app already open, the file opens in the same window). `.anim.json` is not associated because it would register every `.json`. The File > Open Recent menu lists the latest projects.
 
-## Arrancar (desarrollo)
+## Development
 
-Requisitos: Node 22 y pnpm.
+### Run (development)
+
+Requirements: Node 22 and pnpm.
 
 ```powershell
 pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5280. El proyecto se autoguarda en el navegador (IndexedDB, con localStorage de respaldo; ver Imágenes grandes y errores). Para guardarlo en disco usa File > Save (Ctrl+S): con la File System Access API (Chrome y Edge), File > Save As… elige el archivo y los Save siguientes escriben en él; sin ella, descarga un `.animador`.
+Open http://localhost:5280. The project is autosaved in the browser (IndexedDB, with localStorage as a fallback; see Large images and errors). To save it to disk use File > Save (Ctrl+S): with the File System Access API (Chrome and Edge), File > Save As… picks the file and the following Saves write to it; without it, it downloads an `.animador`.
 
-### App de escritorio en desarrollo
-
-```powershell
-pnpm electron:dev     # Vite con HMR en el puerto 5291 y Electron apuntando a él
-pnpm electron:start   # build completo y Electron cargando app://animador/ (como la app empaquetada)
-pnpm check:electron   # prueba de humo con Playwright (hace falta pnpm desktop:build antes)
-```
-
-### Compilar los instaladores en local
+### Desktop app in development
 
 ```powershell
-pnpm dist:win     # release\animador-Setup-<versión>-x64.exe y animador-Portable-<versión>-x64.exe
-pnpm dist:mac     # solo en macOS: dmg x64 y arm64
-pnpm dist:linux   # solo en Linux: AppImage, deb y rpm (el rpm necesita el paquete rpm)
+pnpm electron:dev     # Vite with HMR on port 5291 and Electron pointing at it
+pnpm electron:start   # full build and Electron loading app://animador/ (like the packaged app)
+pnpm check:electron   # smoke test with Playwright (run pnpm desktop:build first)
 ```
 
-Cada uno hace `pnpm build`, compila el proceso principal (`dist-electron\`), genera `build\icon.png` y llama a electron-builder (salida en `release\`). Con el antivirus de Windows activo, la descompresión de Electron puede fallar con `EPERM ... rename`: usa la copia local con `pnpm dist:win -c.electronDist=node_modules/electron/dist`. macOS y Linux se compilan en CI (no se pueden empaquetar desde Windows). Antes de publicar, `pnpm notices` regenera THIRD_PARTY_NOTICES.md si cambiaron las dependencias o las fuentes.
+### Build the installers locally
 
-### Publicar una versión
+```powershell
+pnpm dist:win     # release\animador-Setup-<version>-x64.exe and animador-Portable-<version>-x64.exe
+pnpm dist:mac     # macOS only: dmg x64 and arm64
+pnpm dist:linux   # Linux only: AppImage, deb and rpm (rpm needs the rpm package)
+```
 
-1. Sube la versión en `package.json` y haz commit.
-2. Crea y sube la etiqueta: `git tag v0.1.0` y `git push origin v0.1.0`.
-3. El workflow [release.yml](.github/workflows/release.yml) compila en Windows, macOS y Linux y sube los instaladores a una **release en borrador** de GitHub. Revísala y pulsa Publicar. También se puede lanzar a mano desde Actions > Release > Run workflow.
+Each one runs `pnpm build`, compiles the main process (`dist-electron\`), generates `build\icon.png` and calls electron-builder (output in `release\`). With Windows antivirus active, unpacking Electron can fail with `EPERM ... rename`: use the local copy with `pnpm dist:win -c.electronDist=node_modules/electron/dist`. macOS and Linux are built in CI (they cannot be packaged from Windows). Before publishing, `pnpm notices` regenerates THIRD_PARTY_NOTICES.md if the dependencies or the fonts changed.
 
-El `appId` (`io.github.<usuario>.animador`) y el destino de la release salen del dueño del repositorio en CI; para compilar en local con tu usuario cambia `usuario-github` en `electron-builder.yml`, en `homepage` de `package.json` y en `APP_REPOSITORY_URL` de `src\appInfo.ts`. El workflow [ci.yml](.github/workflows/ci.yml) pasa los tests y el build en cada pull request.
+### Publish a release
 
-### Firma
+1. Bump the version in `package.json` and commit.
+2. Create and push the tag: `git tag v0.1.0` and `git push origin v0.1.0`.
+3. The [release.yml](.github/workflows/release.yml) workflow builds on Windows, macOS and Linux and uploads the installers to a GitHub **draft release**. Review it and click Publish. It can also be started by hand from Actions > Release > Run workflow.
 
-Hoy no hay firma de pago. El plan:
+The `appId` (`io.github.<user>.animador`) and the release target come from the repository owner in CI; to build locally with your user, change `usuario-github` in `electron-builder.yml`, in `homepage` of `package.json` and in `APP_REPOSITORY_URL` of `src\appInfo.ts`. The [ci.yml](.github/workflows/ci.yml) workflow runs the tests and the build on every pull request.
 
-- **Windows:** pedir la firma gratuita de [SignPath Foundation](https://signpath.org/) para proyectos de código abierto cuando el repositorio sea público (exige repositorio público, licencia OSI y las releases construidas en CI), y, si compensa, publicar también en la Microsoft Store, que firma ella misma.
-- **macOS:** seguir con firma ad hoc hasta tener una cuenta de Apple Developer (99 USD al año) para firmar y notarizar.
-- **Linux:** no hace falta.
+### Signing
 
-Otros comandos:
+There is no paid signing today. The plan:
 
-| Comando | Qué hace |
+- **Windows:** apply for the free signature from [SignPath Foundation](https://signpath.org/) for open-source projects once the repository is public (it requires a public repository, an OSI license and releases built in CI) and, if worthwhile, also publish to the Microsoft Store, which signs by itself.
+- **macOS:** keep the ad hoc signature until there is an Apple Developer account (99 USD a year) to sign and notarize.
+- **Linux:** not needed.
+
+Other commands:
+
+| Command | What it does |
 |---|---|
-| `pnpm test` | Tests (motor, easings, geometría, SVG, exportador Lottie verificado contra lottie-web, store, ejemplos) |
-| `pnpm build` | Type-check y build de producción en `dist\` |
-| `pnpm notices` | Regenera `THIRD_PARTY_NOTICES.md` (dependencias de producción y las 23 fuentes OFL con su copyright y Reserved Font Name); con `--check` solo comprueba que está al día (lo usa el CI) |
-| `pnpm check:electron` | Prueba de humo de la app de escritorio con Playwright `_electron.launch` (Electron sin empaquetar tras `pnpm desktop:build`, o `node scripts\check-electron.mjs --exe <animador.exe>` contra una app empaquetada): aislamiento y origen `app://animador`, el Stage pinta, crear una forma, Guardar / Guardar como / Abrir (`.animador` y `.anim.json`), título con `*`, menú nativo, Abrir reciente, Acerca de, exports Lottie y `.riv` (validado con el runtime de Rive), confirmación al cerrar con cambios, autoguardado tras "actualizar" (otra ruta y versión) y abrir con argumento o segunda instancia. Los diálogos nativos se mockean en el proceso principal; código 1 si algo falla |
-| `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
-| `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (ignorada) (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
-| `node scripts\capture-hierarchy.mjs` | Capturas de Hierarchy (reposo, hover, selección múltiple y arrastre) en los dos temas en `evidence\` (ignorada); sale con código 1 si algo falla |
-| `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas en `evidence\` (ignorada) y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
-| `pnpm check:boton` | El botón "Continuar" (`scripts\build-boton-continuar.ts`) en el runtime oficial de Rive. Con `PRESS_DELAY_MODEL=<fichero>` comprueba además el `PRESS_DELAY_MS` que declare una app |
-| `node scripts\check-tutorial-button.mjs` | Reproduce por la interfaz el botón de "Rive 101 - Build a simple button" (grupos, timelines, View Model, dos layers y listeners). Lo prueba con el ratón real, midiendo color y tamaño en los píxeles del Stage, y comprueba lo que descarga File > Save. Con `$env:UPDATE_EXAMPLES='1'` lo copia además a `examples\boton-rive101.anim.json`. Deja capturas en `evidence\` (ignorada) y sale con código 1 si algo falla. Paso a paso en `docs\tutorial-boton.md` |
-| `node scripts\check-fase-rapida.mjs` | Fondo transparente (ojo y tablero de cuadros), curva Elastic en Interpolation y presets nuevos, por la interfaz en Chrome; capturas en `evidence\` (ignorada) y código 1 si algo falla (con `pnpm dev` arrancado) |
-| `node scripts\check-doble-clic-grupo.mjs` | Doble clic real con el ratón en Chrome sobre un grupo de tres rectángulos solapados (el hijo correcto en cada posición) y sobre grupos anidados (un nivel por doble clic), clic entre hermanos, Esc, vacío, marquee al nivel de la selección y el mismo doble clic en modo Animate; captura en `evidence\` (ignorada) y código 1 si algo falla (`pnpm check:grupo`) |
-| `node scripts\fetch-catalog-fonts.mjs` | Descarga (o comprueba) el catálogo de fuentes libres en `src\text\fonts\catalog` con su URL y SHA-256; falla si cambia un hash (`--update` lo acepta) |
-| `node scripts\measure-startup.mjs <dist>` | Mide el arranque de un build: bytes, peticiones de fuentes y tiempo hasta pintar el Stage, con caché vacía |
-| `node scripts\check-imagenes.mjs` | Imágenes en Chrome, de principio a fin (`pnpm check:imagenes`): genera PNG con alfa con el canvas del navegador, los suelta en el Stage (uno y varios a la vez, con eventos drop y `File` reales), los importa con File > Import Image (selector de archivos real) y pegándolos, comprueba Hierarchy, Inspector, Assets (un solo asset por imagen distinta), deshacer y rehacer, la selección por píxeles opacos (el clic sobre lo transparente pasa a lo de detrás), el marquee, el candado, el doble clic en un grupo, mover con el ratón y animar posición, escala, giro y opacidad en Animate. Después guarda y exporta (.anim.json, Lottie y .riv) y reproduce lo exportado en otra página: el Lottie con lottie-web (canvas) y el .riv con el runtime oficial de Rive, comparando sus píxeles con los del editor en cuatro fotogramas. Las descargas van a una carpeta temporal y las capturas a `evidence\` (ignorada); código 1 si algo falla |
-| `node scripts\measure-imagenes.mjs` | Mide el coste de una imagen grande en Chrome (`SIDE=4096` por defecto): importar, decodificar, cuánto bloquea el hilo principal, memoria de la máscara del hit-test, autoguardado en localStorage o IndexedDB y que la máscara coincide con el alfa completo. Imprime un JSON; sirve para repetir la tabla de `docs\rive-flujo.md` (5.10) |
-| `node scripts\check-interactions.mjs` | Comprobaciones en Chrome de manejadores, Hierarchy (candado, orden, menú contextual, arrastre), keys, atajos, Interpolation, selector de color, Align, tema con contraste medido y texto (T, edición en el lienzo, fuente y peso, deshacer y fuente local); capturas en `evidence\` (ignorada); sale con código 1 si alguna falla |
+| `pnpm test` | Tests (engine, easings, geometry, SVG, Lottie exporter verified against lottie-web, store, examples) |
+| `pnpm build` | Type-check and production build in `dist\` |
+| `pnpm notices` | Regenerates `THIRD_PARTY_NOTICES.md` (production dependencies and the 23 OFL fonts with their copyright and Reserved Font Name); with `--check` it only verifies it is up to date (used by CI) |
+| `pnpm check:electron` | Smoke test of the desktop app with Playwright `_electron.launch` (unpackaged Electron after `pnpm desktop:build`, or `node scripts\check-electron.mjs --exe <animador.exe>` against a packaged app): isolation and the `app://animador` origin, the Stage paints, creating a shape, Save / Save As / Open (`.animador` and `.anim.json`), title with `*`, native menu, Open Recent, About, Lottie and `.riv` exports (validated with the Rive runtime), confirmation on closing with changes, autosave after "update" (other path and version) and opening with an argument or a second instance. Native dialogs are mocked in the main process; exit code 1 if anything fails |
+| `pnpm examples` | Regenerates the examples in `examples\` (`.anim.json` and their Lottie) |
+| `node scripts\screenshots.mjs` | Chrome walkthrough with screenshots in `evidence\` (ignored) (with `pnpm dev` running); exits with code 1 if a check fails |
+| `node scripts\capture-hierarchy.mjs` | Screenshots of Hierarchy (rest, hover, multi-selection and drag) in both themes in `evidence\` (ignored); exits with code 1 if anything fails |
+| `node scripts\check-state-machine.mjs` | State Machine in Chrome: creates it through the interface (states, transition with condition, input, listener), plays it, moves the real mouse over the example button and checks the state changes; screenshots in `evidence\` (ignored) and code 1 if anything fails. With another port: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` before the command |
+| `pnpm check:boton` | The "Continuar" button (`scripts\build-boton-continuar.ts`) in the official Rive runtime. With `PRESS_DELAY_MODEL=<file>` it also checks the `PRESS_DELAY_MS` that an app declares |
+| `node scripts\check-tutorial-button.mjs` | Reproduces through the interface the button of "Rive 101 - Build a simple button" (groups, timelines, View Model, two layers and listeners). It tests it with the real mouse, measuring color and size in the Stage pixels, and checks what File > Save downloads. With `$env:UPDATE_EXAMPLES='1'` it also copies it to `examples\boton-rive101.anim.json`. It leaves screenshots in `evidence\` (ignored) and exits with code 1 if anything fails. Step by step in `docs\tutorial-boton.md` |
+| `node scripts\check-fase-rapida.mjs` | Transparent background (eye and checkerboard), Elastic curve in Interpolation and the new presets, through the interface in Chrome; screenshots in `evidence\` (ignored) and code 1 if anything fails (with `pnpm dev` running) |
+| `node scripts\check-doble-clic-grupo.mjs` | Real mouse double-click in Chrome on a group of three overlapping rectangles (the right child at each position) and on nested groups (one level per double-click), click between siblings, Esc, empty space, marquee at the selection level and the same double-click in Animate mode; screenshot in `evidence\` (ignored) and code 1 if anything fails (`pnpm check:grupo`) |
+| `node scripts\fetch-catalog-fonts.mjs` | Downloads (or checks) the free font catalog into `src\text\fonts\catalog` with its URL and SHA-256; fails if a hash changes (`--update` accepts it) |
+| `node scripts\measure-startup.mjs <dist>` | Measures the startup of a build: bytes, font requests and time until the Stage paints, with an empty cache |
+| `node scripts\check-imagenes.mjs` | Images in Chrome, end to end (`pnpm check:imagenes`): generates PNGs with alpha using the browser canvas, drops them on the Stage (one and several at once, with real drop events and `File`s), imports them with File > Import Image (real file picker) and by pasting, checks Hierarchy, Inspector, Assets (a single asset per distinct image), undo and redo, selection by opaque pixels (a click on the transparent area passes through to what is behind), the marquee, the lock, double-click on a group, moving with the mouse and animating position, scale, rotation and opacity in Animate. Then it saves and exports (.anim.json, Lottie and .riv) and plays the export in another page: the Lottie with lottie-web (canvas) and the .riv with the official Rive runtime, comparing their pixels with the editor's on four frames. Downloads go to a temporary folder and screenshots to `evidence\` (ignored); code 1 if anything fails |
+| `node scripts\measure-imagenes.mjs` | Measures the cost of a large image in Chrome (`SIDE=4096` by default): import, decode, how much it blocks the main thread, hit-test mask memory, autosave in localStorage or IndexedDB and that the mask matches the full alpha. It prints a JSON; it serves to repeat the table in `docs\rive-flujo.md` (5.10) |
+| `node scripts\check-interactions.mjs` | Chrome checks of handles, Hierarchy (lock, order, context menu, drag), keys, shortcuts, Interpolation, color picker, Align, theme with measured contrast and text (T, editing on the canvas, font and weight, undo and local font); screenshots in `evidence\` (ignored); exits with code 1 if any fails |
+| `node scripts\record-readme-media.mjs` | Records the README GIFs and screenshots in Chrome into `docs\media` (with `pnpm dev` running; `ANIMADOR_URL` for another port; needs ffmpeg in PATH or a pure-JS encoder, see the script header) |
 
-## Cómo se usa
+## How to use
 
-1. **Design** (Tab cambia de modo): dibuja con R (Rectangle), O (Ellipse), P (Pen), polígono y estrella (con **Corner** para redondear sus esquinas, p. ej. el triángulo del icono de play; en un trazado de la pluma, **Vertex** y su radio en el Inspector), escribe con T (Text), o importa un SVG o una imagen desde File (ver Imágenes, más abajo). Mueve, gira y escala con los manejadores; el punto con cruz es el origen (pivote) y se arrastra sin desplazar la forma. En el Inspector, sin nada seleccionado, cambias el tamaño del artboard (presets iPhone, Android e Icon).
-2. **Animate**: elige o crea una animación en la pestaña Animations (+ Timeline). Con una animación seleccionada, cualquier cambio en el Stage o en el Inspector crea una key en el playhead. El rombo junto a cada propiedad añade o quita la key (gris: sin animar, contorno azul: animada, relleno azul: key en el playhead).
-3. **Interpolation**: selecciona keys en el timeline. A la derecha aparece el panel con Linear, Cubic (curva editable y 4 números), Elastic y Hold, más presets (Ease In, Ease Out, Back, Bounce). **Elastic** es el ElasticInterpolator de Rive: se pasa del valor y oscila hasta asentarse; el panel enseña su curva y tiene Amplitude (A), Period (P) y el modo Ease In, Ease Out o Ease In Out. En el `.riv` va exacto (se mide en el runtime con `pnpm check:riv`); Lottie no tiene Elastic, así que se hornea en keys lineales intermedias (unas 70 por tramo con los valores por defecto, error máximo 0,05 % del salto del tramo) y el exportador lo avisa. Atajos: F6 Hold, F7 Linear, F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out, F10 Elastic (F9 es Cubic Value en Rive y aquí no existe).
-4. **Presets**: el botón Presets aplica a la capa seleccionada una animación hecha de keys normales (editables después). Entradas: Fade + Slide In, Pop, Slide In Left / Right / Top / Bottom, Zoom In, Bounce In (con Elastic) y Drop In. Salidas: Fade Out, Slide Out, Pop Out y Zoom Out. Atención: Pulse, Shake, Wiggle, Heartbeat, Float (flote en bucle), Tada, Jello y Like Heartbeat. Además Loading Spin (giro en bucle) y Draw Stroke (Trim Path). El menú tiene scroll.
-5. **Preview** la enseña en un marco de móvil y **Test Lottie** reproduce el Lottie exportado con lottie-web al lado del editor y compara fotogramas.
-6. **File > Export for Runtime (Lottie)** descarga la animación seleccionada como JSON (las imágenes van como capas de imagen con su bitmap embebido).
+1. **Design** (Tab switches mode): draw with R (Rectangle), O (Ellipse), P (Pen), polygon and star (with **Corner** to round their corners, e.g. the triangle of the play icon; on a pen path, **Vertex** and its radius in the Inspector), write with T (Text), or import an SVG or an image from File (see Images, below). Move, rotate and scale with the handles; the point with a cross is the origin (pivot) and is dragged without moving the shape. In the Inspector, with nothing selected, you change the artboard size (iPhone, Android and Icon presets).
+2. **Animate**: pick or create an animation in the Animations tab (+ Timeline). With an animation selected, any change in the Stage or in the Inspector creates a key at the playhead. The diamond next to each property adds or removes the key (gray: not animated, blue outline: animated, blue fill: key at the playhead).
+3. **Interpolation**: select keys in the timeline. The panel on the right shows Linear, Cubic (editable curve and 4 numbers), Elastic and Hold, plus presets (Ease In, Ease Out, Back, Bounce). **Elastic** is Rive's ElasticInterpolator: it overshoots the value and oscillates until it settles; the panel shows its curve and has Amplitude (A), Period (P) and the Ease In, Ease Out or Ease In Out mode. In the `.riv` it is exact (measured in the runtime with `pnpm check:riv`); Lottie has no Elastic, so it is baked into intermediate linear keys (about 70 per segment with the default values, maximum error 0.05 % of the segment's jump) and the exporter warns about it. Shortcuts: F6 Hold, F7 Linear, F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out, F10 Elastic (F9 is Cubic Value in Rive and does not exist here).
+4. **Presets**: the Presets button applies to the selected layer an animation made of regular keys (editable afterwards). Ins: Fade + Slide In, Pop, Slide In Left / Right / Top / Bottom, Zoom In, Bounce In (with Elastic) and Drop In. Outs: Fade Out, Slide Out, Pop Out and Zoom Out. Attention: Pulse, Shake, Wiggle, Heartbeat, Float (looping float), Tada, Jello and Like Heartbeat. Also Loading Spin (looping spin) and Draw Stroke (Trim Path). The menu scrolls.
+5. **Preview** shows it in a phone frame and **Test Lottie** plays the exported Lottie with lottie-web next to the editor and compares frames.
+6. **File > Export for Runtime (Lottie)** downloads the selected animation as JSON (images go as image layers with their bitmap embedded).
 
-7. **Color**: un clic en la muestra de color de Fill, Stroke, los stops de degradado o el fondo del artboard abre el selector propio: cuadrado de saturación y brillo, tono, alpha, HEX (#RGB, #RRGGBB o #RRGGBBAA), modos RGB y HSL y el color anterior junto al nuevo (clic en el anterior para volver a él). Un arrastre es un solo paso de deshacer; en Animate crea la key de color.
-   **Fondo transparente** (como el Fill del artboard en Rive): junto a Background, en el Inspector del artboard, el ojo quita y pone el fondo. Al ponerlo vuelve el último color. El Stage enseña un tablero de cuadros bajo el artboard cuando el fondo está quitado o tiene alfa menor que 1. En Lottie no se exporta la capa Background y en el `.riv` no se escribe el Fill del artboard (se mide en el runtime con `pnpm check:riv`). Se guarda en el `.anim.json`.
-8. **Capas**: en Hierarchy, el ojo oculta y el candado bloquea. Una capa bloqueada no se selecciona ni se mueve desde el Stage (el clic pasa a lo que haya detrás) pero se edita desde Hierarchy y el Inspector; bloquear un grupo bloquea a sus hijos y el estado se guarda en el `.anim.json`. En Hierarchy, Ctrl+clic añade o quita filas y Shift+clic selecciona el rango visible desde la última fila pulsada (saltando los grupos plegados). Hierarchy es un árbol de capas con guías, triángulos de plegado, ojo y candado al hover; el candado de un hijo bloqueado por su grupo está desactivado (se desbloquea desde el grupo) y una capa oculta se ve con el ojo tachado y el nombre atenuado. Orden: Ctrl+] / Ctrl+[ suben y bajan un puesto, Ctrl+Alt+] / Ctrl+Alt+[ van al tope y al fondo (en teclado español, donde [ y ] llevan AltGr, usa Ctrl+↑ / Ctrl+↓ y Ctrl+Shift+↑ / Ctrl+Shift+↓), clic derecho en una fila abre Bring to Front, Bring Forward, Send Backward y Send to Back, y arrastrar admite soltar encima, debajo y en la zona libre bajo la lista (última posición).
-   **Doble clic en un grupo** (Select o Translate): entra en el grupo y selecciona el elemento que hay bajo el puntero, como en Figma y Rive. Con grupos anidados cada doble clic baja un nivel (grupo exterior, grupo interior, forma). Ya dentro, un clic elige entre los hermanos de ese nivel y el marquee trabaja a ese nivel. Esc sube un nivel (al padre) y, en el primer nivel, selecciona el artboard; un clic en el vacío deselecciona y el siguiente clic vuelve al primer nivel. Ctrl+clic sigue siendo el Deep Select directo. El doble clic baja igual en Design que en Animate. Con varias capas seleccionadas el nivel actual lo marca la más profunda de las que contienen la forma bajo el puntero, sin importar el orden de selección; si ninguna la contiene, se entra por el primer nivel. Las capas bloqueadas, ocultas o con opacidad 0 no cuentan: el doble clic baja a lo que haya debajo. Un texto dentro de un grupo se alcanza en dos pasos: el primer doble clic baja al texto (lo selecciona) y el segundo, ya seleccionado, lo edita. Animador no edita vértices de un trazado con doble clic (la pluma solo dibuja), así que sobre una forma seleccionada no hace nada.
-9. **Cadena de proporción**: a la derecha de Scale (X/Y), de Size (W/H) de rectángulos y elipses y de Size del artboard hay un botón de cadena. Activada, cambiar un valor (escribiendo, arrastrando el prefijo, con las flechas o con los manejadores del Stage) escala el otro en la misma proporción, en un solo paso de deshacer; en Animate, Scale crea las keys de X e Y a la vez. Scale y Size tienen cadenas independientes, se guardan en el `.anim.json` (`lockScale`, `lockAspect`) y empiezan desactivadas.
-10. **Align**: la sección Align del Inspector alinea a izquierda, centro, derecha, arriba, medio y abajo. Un elemento se alinea al artboard; varios, a la caja que los envuelve. Distribute (horizontal y vertical) reparte espacios iguales y necesita 3 elementos para mover algo. Atajos de Rive: Shift+A / D (izquierda, derecha), Shift+W / S (arriba, abajo), Shift+H (centro horizontal) y Shift+V (medio vertical). En Animate crea keys de posición.
-11. **Tema**: el botón de la barra (sol, luna o monitor) elige Light, Dark o System. El oscuro es el predeterminado y la preferencia se guarda en el navegador.
-12. **State Machine** (como en Rive; se edita y se prueba dentro del editor y File > Export .riv la lleva al archivo de Rive):
-    - En Animations, **+ State Machine** crea una y el **Graph** sustituye al Timeline. Como en Rive, la primera animación del artboard ya viene unida a Entry. Doble clic renombra y la papelera la borra. El icono de listeners junto a la máquina despliega sus listeners con su +.
-    - **Estados**: arrastra una animación de la lista al Graph, o clic derecho en el Graph (Add Empty State o Add State: nombre). Entry, Any State y Exit están siempre (no se borran). Los nodos se arrastran.
-    - **Estados sin cambiar de pestaña**: **+ State** en la barra del Graph (Empty State o una animación). Con el Graph vacío, una pista lo recuerda.
-    - **Transiciones**: acerca el cursor al borde del estado hasta que sale el círculo y arrástralo hasta el destino. Mientras arrastras ves la flecha provisional y el destino válido se resalta. El estado seleccionado enseña su asa, y los que no tienen salidas la enseñan a media opacidad. Ida y vuelta se dibujan separadas, con un círculo de dirección en el centro que también sirve para seleccionarlas. Son de un solo sentido; si hay varias entre los mismos estados, la flecha lleva un contador y valen como OR. En el Inspector: **Conditions** (AND; la fuente es una propiedad del View Model o un Input legacy; Boolean, String y Enum con == / !=, Number con ==, !=, >, >=, <, <=, Trigger sin operador), **Duration** de la mezcla en ms o en %, **Exit Time** opcional en ms o en %, **Interpolation** y **Allow Exit During Transition**. Supr borra el estado o la transición seleccionados.
-    - **Layers**: pestañas encima del Graph con +, doble clic para renombrar, flechas para reordenar y papelera. Cada layer reproduce un estado a la vez; si dos animan la misma propiedad gana la de la derecha (la de abajo en Rive).
-    - **Inputs (legacy)** (pestaña junto al Graph): + Input crea Boolean, Number o Trigger. Doble clic renombra y el control fija el valor por defecto. Rive los marca como legacy; los tutoriales actuales usan Data.
-    - **Listeners**: selecciona la capa en Hierarchy o en el Stage y pulsa + Listener (junto al Graph o bajo la máquina en Animations). En el Inspector eliges Name, Target (o Use selection) y Listen to (Pointer Enter, Exit, Down, Up o Click). Las acciones van en el panel **Actions** bajo el Graph: + View Model Change (fijar, alternar, poner un número o disparar un Trigger) o + Input Change (deprecated).
-    - **Play SM** (o Shift+Space; Space con el Graph abierto) ejecuta la máquina en el Stage: el ratón dispara los listeners, Data e Inputs cambian valores y disparan triggers en vivo, y el Graph marca el estado activo (borde verde y barra de progreso), el que se abandona (discontinuo) y la transición en curso.
-    - Semántica del runtime de Rive: Any State se evalúa primero, gana la primera transición permitida de la lista, los triggers se apagan al final de cada frame y, mientras dura una mezcla, no se sale del estado salvo con Allow Exit During Transition. El ejemplo `examples\boton.anim.json` (Idle, Hover, Press con hover y press) lo usa en las mezclas de hover para que un clic rápido no se pierda.
+7. **Color**: a click on the color swatch of Fill, Stroke, the gradient stops or the artboard background opens the custom picker: saturation and brightness square, hue, alpha, HEX (#RGB, #RRGGBB or #RRGGBBAA), RGB and HSL modes and the previous color next to the new one (click the previous one to go back to it). A drag is a single undo step; in Animate it creates the color key.
+   **Transparent background** (like the artboard Fill in Rive): next to Background, in the artboard Inspector, the eye removes and restores the background. Restoring it brings back the last color. The Stage shows a checkerboard under the artboard when the background is removed or has alpha below 1. In Lottie the Background layer is not exported and in the `.riv` the artboard Fill is not written (measured in the runtime with `pnpm check:riv`). It is saved in the `.anim.json`.
+8. **Layers**: in Hierarchy, the eye hides and the lock locks. A locked layer cannot be selected or moved from the Stage (the click passes through to whatever is behind) but can be edited from Hierarchy and the Inspector; locking a group locks its children and the state is saved in the `.anim.json`. In Hierarchy, Ctrl+click adds or removes rows and Shift+click selects the visible range from the last clicked row (skipping collapsed groups). Hierarchy is a layer tree with guides, fold triangles, and eye and lock on hover; the lock of a child locked by its group is disabled (it is unlocked from the group) and a hidden layer shows a crossed-out eye and a dimmed name. Order: Ctrl+] / Ctrl+[ move up and down one place, Ctrl+Alt+] / Ctrl+Alt+[ go to the top and to the bottom (on a Spanish keyboard, where [ and ] need AltGr, use Ctrl+↑ / Ctrl+↓ and Ctrl+Shift+↑ / Ctrl+Shift+↓), right-click on a row opens Bring to Front, Bring Forward, Send Backward and Send to Back, and dragging accepts dropping above, below and in the free area under the list (last position).
+   **Double-click on a group** (Select or Translate): it enters the group and selects the element under the pointer, as in Figma and Rive. With nested groups each double-click goes down one level (outer group, inner group, shape). Once inside, a click chooses among the siblings of that level and the marquee works at that level. Esc goes up one level (to the parent) and, at the first level, selects the artboard; a click on empty space deselects and the next click returns to the first level. Ctrl+click remains the direct Deep Select. The double-click goes down the same in Design as in Animate. With several layers selected, the current level is set by the deepest of those that contain the shape under the pointer, regardless of the selection order; if none contains it, it enters through the first level. Locked, hidden or zero-opacity layers do not count: the double-click goes down to whatever is below. A text inside a group is reached in two steps: the first double-click goes down to the text (selects it) and the second, once selected, edits it. animador does not edit path vertices with a double-click (the pen only draws), so on a selected shape it does nothing.
+9. **Aspect chain**: to the right of Scale (X/Y), of Size (W/H) of rectangles and ellipses and of the artboard Size there is a chain button. When active, changing one value (typing, dragging the prefix, with the arrows or with the Stage handles) scales the other in the same proportion, in a single undo step; in Animate, Scale creates the X and Y keys at once. Scale and Size have independent chains, they are saved in the `.anim.json` (`lockScale`, `lockAspect`) and start disabled.
+10. **Align**: the Align section of the Inspector aligns left, center, right, top, middle and bottom. One element aligns to the artboard; several, to the box that wraps them. Distribute (horizontal and vertical) spreads equal spaces and needs 3 elements to move anything. Rive shortcuts: Shift+A / D (left, right), Shift+W / S (top, bottom), Shift+H (horizontal center) and Shift+V (vertical middle). In Animate it creates position keys.
+11. **Theme**: the toolbar button (sun, moon or monitor) picks Light, Dark or System. Dark is the default and the preference is saved in the browser.
+12. **State Machine** (as in Rive; it is edited and tested inside the editor and File > Export .riv carries it into the Rive file):
+    - In Animations, **+ State Machine** creates one and the **Graph** replaces the Timeline. As in Rive, the first animation of the artboard already comes linked to Entry. Double-click renames and the trash can deletes. The listeners icon next to the machine unfolds its listeners with their +.
+    - **States**: drag an animation from the list into the Graph, or right-click in the Graph (Add Empty State or Add State: name). Entry, Any State and Exit are always there (they cannot be deleted). Nodes are draggable.
+    - **States without switching tabs**: **+ State** in the Graph bar (Empty State or an animation). With an empty Graph, a hint reminds you.
+    - **Transitions**: bring the cursor to the edge of the state until the circle appears and drag it to the destination. While dragging you see the provisional arrow and the valid destination is highlighted. The selected state shows its handle, and those with no outgoing transitions show it at half opacity. Back and forth are drawn apart, with a direction circle in the middle that also serves to select them. They are one-way; if there are several between the same states, the arrow carries a counter and they act as OR. In the Inspector: **Conditions** (AND; the source is a View Model property or a legacy Input; Boolean, String and Enum with == / !=, Number with ==, !=, >, >=, <, <=, Trigger without operator), the blend **Duration** in ms or in %, optional **Exit Time** in ms or in %, **Interpolation** and **Allow Exit During Transition**. Del deletes the selected state or transition.
+    - **Layers**: tabs above the Graph with +, double-click to rename, arrows to reorder and a trash can. Each layer plays one state at a time; if two animate the same property, the one on the right wins (the one at the bottom in Rive).
+    - **Inputs (legacy)** (tab next to the Graph): + Input creates Boolean, Number or Trigger. Double-click renames and the control sets the default value. Rive marks them as legacy; current tutorials use Data.
+    - **Listeners**: select the layer in Hierarchy or on the Stage and click + Listener (next to the Graph or under the machine in Animations). In the Inspector you choose Name, Target (or Use selection) and Listen to (Pointer Enter, Exit, Down, Up or Click). The actions go in the **Actions** panel under the Graph: + View Model Change (set, toggle, set a number or fire a Trigger) or + Input Change (deprecated).
+    - **Play SM** (or Shift+Space; Space with the Graph open) runs the machine on the Stage: the mouse fires the listeners, Data and Inputs change values and fire triggers live, and the Graph marks the active state (green border and progress bar), the one being left (dashed) and the transition in progress.
+    - Rive runtime semantics: Any State is evaluated first, the first allowed transition in the list wins, triggers are switched off at the end of each frame and, while a blend lasts, the state is not left except with Allow Exit During Transition. The example `examples\boton.anim.json` (Idle, Hover, Press with hover and press) uses it in the hover blends so that a quick click is not lost.
 
-13. **Text** (T, como en Rive):
-    - Con **T**, un clic crea un texto de ancho Auto y arrastrar uno de ancho fijo con ajuste de línea. Nace en edición con `Text` seleccionado: lo que escribes lo sustituye. Enter mete un salto de línea y **Esc** o un clic fuera terminan. Crear y escribir es un solo paso de deshacer.
-    - **Doble clic** sobre un texto lo edita en el lienzo, con caret y selección (Shift+flechas, doble clic para una palabra), sin tocar su posición, giro ni escala.
-    - En el Inspector, la sección **Text**: Font, Weight, Size, Line Height (Auto o px), Letter Spacing, Align y Width (Auto o Fixed). Debajo, Fill y Stroke como en cualquier forma. Se anima como una forma: posición, escala, rotación, opacidad y colores.
-    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src\text\fonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente propia (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB pesa en cada copia del autoguardado. Assets la lista y la papelera la quita. Si la fuente propia no declara la SIL OFL (tabla `name`, nameID 13 y 14), se embebe igual pero avisa, y exportar a Lottie o .riv con una fuente embebida no OFL avisa de que su licencia puede no permitir distribuirla (no se bloquea nada).
-    - **Catálogo de fuentes libres** (solo SIL OFL 1.1, para poder distribuirlas en tus apps): el selector Font agrupa por estilo (Sans, Serif, Display, Redondeadas, Mono y Pixel) y enseña cada nombre en su propia fuente. Los archivos están en `src\text\fonts\catalog` y **no engordan el arranque**: se descargan al abrir el selector (solo el Regular de cada familia, para la vista previa), al elegir una familia (todos sus pesos) o al abrir un documento que la usa. Exportan bien: Lottie lleva los contornos y el .riv la fuente embebida como FontAsset (convertida a .ttf). Cada familia tiene Regular y, si la tiene, Bold; las de un solo peso (Bebas Neue, Lobster, Pacifico, Press Start 2P) solo Regular. Son los `.woff` estáticos latinos de Fontsource 5.3.0 (la fuente variable de google/fonts, instanciada en pesos fijos: el modelo de texto y el .riv usan un archivo por peso, sin ejes). `node scripts\fetch-catalog-fonts.mjs` los vuelve a bajar y falla si algún hash cambia; `src\text\fonts\catalog\SOURCES.json` guarda la URL, el tamaño y el SHA-256 de cada archivo y de su `OFL-*.txt` (el de google/fonts en un commit fijado).
-    - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al **.riv** va como Text de Rive con su fuente embebida y su run con nombre (ver "Usar el .riv en una app").
-    - Limitaciones: un estilo por texto, sin ligaduras ni shaping (un glifo por carácter; el kerning de pares sí se aplica, leído del GPOS de la fuente, también el de clases dentro de Extension que opentype.js no lee), sin texto de derecha a izquierda y sin emojis en color.
+13. **Text** (T, as in Rive):
+    - With **T**, a click creates an Auto-width text and dragging creates a fixed-width one with line wrapping. It is born in edit mode with `Text` selected: what you type replaces it. Enter inserts a line break and **Esc** or a click outside finish. Creating and typing is a single undo step.
+    - **Double-click** on a text edits it on the canvas, with caret and selection (Shift+arrows, double-click for a word), without touching its position, rotation or scale.
+    - In the Inspector, the **Text** section: Font, Weight, Size, Line Height (Auto or px), Letter Spacing, Align and Width (Auto or Fixed). Below, Fill and Stroke as in any shape. It is animated like a shape: position, scale, rotation, opacity and colors.
+    - **Fonts**: Inter and Space Grotesk come in the repository and are served as separate files (the app loads them before painting) (`src\text\fonts`, OFL license next to them) and work offline. The **+** next to Font, or **Load font…** in Assets, loads your own font (.ttf, .otf or .woff) and stores it inside the `.anim.json`. You are warned about its size: above 1 MB it weighs on every autosave copy. Assets lists it and the trash can removes it. If the custom font does not declare the SIL OFL (`name` table, nameID 13 and 14), it is embedded anyway but warns, and exporting to Lottie or .riv with an embedded non-OFL font warns that its license may not allow distributing it (nothing is blocked).
+    - **Catalog of free fonts** (SIL OFL 1.1 only, so you can distribute them in your apps): the Font picker groups by style (Sans, Serif, Display, Rounded, Mono and Pixel) and shows each name in its own font. The files are in `src\text\fonts\catalog` and **do not weigh on startup**: they are downloaded when the picker opens (only the Regular of each family, for the preview), when a family is chosen (all its weights) or when a document that uses it is opened. They export well: Lottie carries the outlines and the .riv the embedded font as a FontAsset (converted to .ttf). Each family has Regular and, if it has one, Bold; the single-weight ones (Bebas Neue, Lobster, Pacifico, Press Start 2P) only Regular. They are the static Latin `.woff` files from Fontsource 5.3.0 (the variable font from google/fonts, instanced at fixed weights: the text model and the .riv use one file per weight, with no axes). `node scripts\fetch-catalog-fonts.mjs` downloads them again and fails if any hash changes; `src\text\fonts\catalog\SOURCES.json` stores the URL, size and SHA-256 of each file and of its `OFL-*.txt` (the one from google/fonts at a pinned commit).
+    - Text is painted and exported to **Lottie** with the font outlines: the JSON does not depend on the phone's fonts. In the **.riv** it goes as a Rive Text with its embedded font and its named run (see "Using the .riv in an app").
+    - Limitations: one style per text, no ligatures or shaping (one glyph per character; pair kerning is applied, read from the font's GPOS, including class kerning inside Extension that opentype.js does not read), no right-to-left text and no color emoji.
 
-14. **Data** (Data Binding, como en Rive; Ctrl+2):
-    - Un archivo nuevo trae **ViewModel1** con su instancia **Instance**, asignado al artboard. El Inspector del artboard (sin nada seleccionado) enseña **View Model** e **Instance**.
-    - **+ > View Model** crea otro.
-    - El **+** junto a su nombre (Add View Model Property) añade Boolean, Number, String, Trigger o Enum; las opciones del Enum se escriben separadas por comas.
-    - Doble clic renombra, la papelera borra y borrar una propiedad quita también las condiciones y acciones que la usan.
-    - Los controles editan los valores de la instancia activa. Hay +, renombrar y borrar instancias.
-    - Durante Play SM, los controles muestran y cambian los valores en vivo (Fire dispara un Trigger) sin tocar la instancia guardada.
-    - Tutorial con todo esto: `docs\tutorial-boton.md`.
+14. **Data** (Data Binding, as in Rive; Ctrl+2):
+    - A new file comes with **ViewModel1** with its instance **Instance**, assigned to the artboard. The artboard Inspector (with nothing selected) shows **View Model** and **Instance**.
+    - **+ > View Model** creates another one.
+    - The **+** next to its name (Add View Model Property) adds Boolean, Number, String, Trigger or Enum; Enum options are typed separated by commas.
+    - Double-click renames, the trash can deletes, and deleting a property also removes the conditions and actions that use it.
+    - The controls edit the values of the active instance. There are +, rename and delete for instances.
+    - During Play SM, the controls show and change the values live (Fire fires a Trigger) without touching the saved instance.
+    - Tutorial with all of this: `docs\tutorial-boton.md`.
 
-15. **Imágenes** (PNG con transparencia, JPG y WebP; el primer paso del rigging de un personaje por partes):
-    - **Importar**: arrastra uno o varios archivos al Stage (caen centrados bajo el puntero), **File > Import Image…** (o el botón en Assets) o pega una imagen del portapapeles (Ctrl+V; entra centrada en el artboard). Cada archivo es una capa **Image** en Hierarchy, con su icono, y queda seleccionada; varios a la vez son un solo paso de deshacer (Ctrl+Z los quita todos). Nacen a su tamaño original con el origen en el centro del bitmap, como en Rive.
-    - **Se tratan como una forma**: se seleccionan, se mueven, giran y escalan con los manejadores y el Inspector (posición, rotación, escala, opacidad y origen), se animan en Animate (posición, escala, rotación y opacidad, también con los presets de movimiento), se alinean, se agrupan, se bloquean y se ocultan, y el doble clic en un grupo baja hasta ellas. Para dibujar encima o debajo, se ordenan como cualquier capa.
-    - **Selección**: en el Stage se elige lo que se ve: un clic sobre un píxel transparente del PNG pasa a lo que hay detrás (alfa de 10 sobre 255 o más cuenta como sólido, con una ventana de ±1 px de pantalla para poder pulsar un trazo fino). El marquee usa la caja del bitmap. Los listeners de la State Machine usan la caja entera, como `Image::hitTest` de Rive (que no mira el alfa).
-    - **Inspector**: sección **Image** con el tamaño original (el del bitmap, que no cambia), el tamaño que ocupa en el artboard (el original por Scale) y el asset del que sale.
-    - **Assets**: la lista **Images** enseña cada asset con su tamaño, su peso y cuántas capas lo usan; **Insertar** añade otra capa con el mismo asset sin duplicar los bytes, y la papelera lo quita si ninguna capa lo usa.
-    - **Se guarda** dentro del `.anim.json` (`images` a nivel de documento, el archivo original en base64, sin recodificar; las capas lo referencian por id). Importar el mismo archivo dos veces, duplicar una imagen o Insertar comparten un solo asset. Los documentos anteriores abren igual. Se avisa de un archivo de más de 1 MB: pesa un 33 % más en base64 y cada copia del autoguardado lo incluye, guarda con File > Save.
-    - **Exportación**: el `.riv` lleva un `ImageAsset` con su `FileAssetContents` (el PNG tal cual) y un `Image` por capa, y se mide contra el runtime oficial con `pnpm check:riv` (0,000 % de píxeles distintos, también con transformación animada y alfa parcial). Lottie lleva una capa de imagen (`ty` 2) con el asset en un data URI; dentro de un grupo, o con x/y o escala que no se pueden emparejar, se hornea la transformación fotograma a fotograma, y una imagen dentro de un grupo con escala no uniforme y giro pierde la inclinación (se avisa). Detalles y medidas en `docs\rive-flujo.md` (5.10).
-    - **Imágenes grandes y errores**:
-        - Decodificar un PNG de 4096 × 4096 ya no bloquea el hilo principal: la decodificación va con `createImageBitmap` y la máscara del hit-test se lee por franjas de ~1 Mpx, cediendo el hilo entre una y otra. La máscara es de 1 bit por píxel (2 MB en vez de 16 MB) y da exactamente lo mismo que el alfa completo (el script lo comprueba píxel a píxel). Al cambiar de documento (New, Open) y al quitar un asset se cierran los `ImageBitmap`. Mediciones repetibles con `node scripts\measure-imagenes.mjs` (antes y después en `docs
-ive-flujo.md`, 5.10).
-        - El autoguardado es un **historial de copias recuperables** en IndexedDB. Cada sesión del editor (cada pestaña, cada carga de la página) escribe solo en su propia entrada (id, fecha, nombre, tamaño y texto), y **cargar otro documento entero (File > New, File > Open, abrir una copia de Recuperar) empieza una entrada nueva**: la anterior queda en el historial. Nunca escribe en la entrada de otra sesión. No guarda el documento con el que se arrancó, y una entrada **trivial** (equivale al documento vacío de `createDocument`, comparado sin ids) no se restaura, no se avisa y no cuenta para nada. **Arranque**: se restaura la copia no trivial más reciente de una sesión que veía el historial; las de sesiones que arrancaron a ciegas (IndexedDB colgada o rota) se ofrecen pero no se restauran mientras haya otra, y si todas lo son, se restaura la más reciente. Se avisa una sola vez ("Hay N copias recuperables: Ver") de toda copia no trivial, distinta de la abierta, que el usuario aún no haya visto; "vista" se marca **por id de entrada**, no por fecha, y solo cuando el usuario ha mirado: la copia restaurada y las que lista File > Recuperar (al abrirlo o al pulsar Ver). Avisar no basta: un aviso tapado o ignorado no vuelve podable la copia, y se repite en cada arranque hasta que se mira el diálogo. **File > Recuperar…** lista fecha, nombre, tamaño y si es de esta sesión o un respaldo. **Abrir** carga la copia con un paso de deshacer y no borra nada; **Borrar** pide confirmación dentro del diálogo. **Poda** (solo tras un guardado correcto): las triviales sobran siempre; de las demás se conservan las 10 más recientes y todas las de los últimos 7 días, con un tope de 200 MB en total. Solo se poda lo que el usuario ya vio: una copia no trivial sin ver no se quita nunca, y si por tamaño habría que quitarla, no se poda y se avisa ("El historial ocupa X MB, revisa File > Recuperar"). Nunca se quita una entrada de la sesión actual ni la más reciente de las demás. Cuando la poda quita algo se avisa ("Se quitaron N copias antiguas"). Límite con varias pestañas: la protección de "sesión actual" es la de la pestaña que guarda, así que el tope de 200 MB puede quitar la entrada viva de otra pestaña si el usuario ya la había visto en File > Recuperar (hace falta pasar de 200 MB con todo lo no visto protegido); no se protege por antigüedad. **Cuota**: si IndexedDB se llena al guardar, se intenta hacer sitio con esa misma poda (una vez) y, si no basta, se guarda en el respaldo de localStorage diciendo que es por espacio y no por falta de respuesta. **Respaldo**: si IndexedDB no existe, no responde (tope de 1,5 s) o falla, el editor arranca igual, avisa, y la sesión guarda en una clave propia de localStorage por entrada (`animador:autosave:<id>`, ~5 MB, solo la última de ese documento); el siguiente arranque sano la mueve a IndexedDB (se escribe, se lee de vuelta y solo si coincide se quita de localStorage; si una copia no se puede migrar, por espacio por ejemplo, se avisa con el motivo, se queda donde estaba y se sigue). Las copias del formato anterior (`animador:autosave` y `animador:autosave-session` de localStorage; `document` y `session` de IndexedDB) se importan igual y, mientras no se migren, también salen en la lista. Cubierto por `src/persistence/autosave*.test.ts` (incluidas 200 secuencias aleatorias con tiempo simulado, cuota llena, fallos de lectura y de escritura por separado y migraciones corruptas: toda copia no trivial sigue listable y abrible salvo borrado explícito o poda de una ya vista) y por `pnpm check:arranque` (IndexedDB colgada y luego sana, abrir desde Recuperar, deshacer, otro documento y dos pestañas reales).
-        - Una imagen dañada (base64 de longitud inválida, bytes que no son PNG/JPG/WebP, cabecera truncada, formato o tamaño que no coinciden con los bytes, o un archivo que el navegador no puede decodificar) no tumba el proyecto: se abre, avisa de cuál es, Assets la marca como **Dañada** y el Stage dibuja en su sitio una caja roja discontinua con una cruz. Si una capa la usa, **no se exporta** (ni .riv ni Lottie): el mensaje dice qué imágenes son y qué hacer; una dañada que nadie usa no estorba. Un fallo del navegador al decodificar se avisa una sola vez, no en cada fotograma.
-        - Todas las acciones de archivo (New, Save, Open, importar SVG, imagen o fuente, exportar Lottie y .riv, arrastrar y pegar imágenes) capturan sus errores y los muestran en una notificación con lo que se intentaba y por qué falló; cancelar el selector de archivos ya no deja la acción colgada.
-    - Todavía no: mesh (F62), Auto Trace (F63), bones (F61), recorte (F66) ni propiedades de imagen en el View Model.
+15. **Images** (PNG with transparency, JPG and WebP; the first step of rigging a character in parts):
+    - **Import**: drag one or several files to the Stage (they land centered under the pointer), **File > Import Image…** (or the button in Assets) or paste an image from the clipboard (Ctrl+V; it enters centered in the artboard). Each file is an **Image** layer in Hierarchy, with its icon, and stays selected; several at once are a single undo step (Ctrl+Z removes them all). They are born at their original size with the origin at the center of the bitmap, as in Rive.
+    - **They are treated like a shape**: they are selected, moved, rotated and scaled with the handles and the Inspector (position, rotation, scale, opacity and origin), animated in Animate (position, scale, rotation and opacity, also with the motion presets), aligned, grouped, locked and hidden, and the double-click on a group goes down to them. To draw above or below, they are ordered like any layer.
+    - **Selection**: on the Stage you pick what you see: a click on a transparent pixel of the PNG passes through to what is behind (alpha of 10 out of 255 or more counts as solid, with a ±1 screen pixel window so a thin stroke can be clicked). The marquee uses the bitmap box. State Machine listeners use the whole box, like Rive's `Image::hitTest` (which does not look at alpha).
+    - **Inspector**: **Image** section with the original size (the bitmap's, which does not change), the size it takes in the artboard (the original times Scale) and the asset it comes from.
+    - **Assets**: the **Images** list shows each asset with its size, its weight and how many layers use it; **Insertar** adds another layer with the same asset without duplicating the bytes, and the trash can removes it if no layer uses it.
+    - **It is saved** inside the `.anim.json` (`images` at document level, the original file in base64, not re-encoded; layers reference it by id). Importing the same file twice, duplicating an image or Insertar share a single asset. Earlier documents open the same. You are warned about a file over 1 MB: it weighs 33 % more in base64 and every autosave copy includes it, save with File > Save.
+    - **Export**: the `.riv` carries an `ImageAsset` with its `FileAssetContents` (the PNG as is) and an `Image` per layer, and is measured against the official runtime with `pnpm check:riv` (0.000 % of different pixels, also with animated transform and partial alpha). Lottie carries an image layer (`ty` 2) with the asset in a data URI; inside a group, or with x/y or scale that cannot be matched, the transform is baked frame by frame, and an image inside a group with non-uniform scale and rotation loses the skew (a warning is shown). Details and measurements in `docs\rive-flujo.md` (5.10).
+    - **Large images and errors**:
+        - Decoding a 4096 × 4096 PNG no longer blocks the main thread: decoding goes through `createImageBitmap` and the hit-test mask is read in strips of ~1 Mpx, yielding the thread between one and the next. The mask is 1 bit per pixel (2 MB instead of 16 MB) and gives exactly the same as the full alpha (the script checks it pixel by pixel). When switching document (New, Open) and when removing an asset the `ImageBitmap`s are closed. Repeatable measurements with `node scripts\measure-imagenes.mjs` (before and after in `docs\rive-flujo.md`, 5.10).
+        - Autosave is a **history of recoverable copies** in IndexedDB. Each editor session (each tab, each page load) writes only to its own entry (id, date, name, size and text), and **loading another whole document (File > New, File > Open, opening a copy from Recuperar) starts a new entry**: the previous one stays in the history. It never writes to another session's entry. It does not save the document you started with, and a **trivial** entry (equal to the empty `createDocument` document, compared without ids) is not restored, not announced and does not count for anything. **Startup**: the most recent non-trivial copy from a session that could see the history is restored; those from sessions that started blind (IndexedDB hung or broken) are offered but not restored while there is another one, and if all of them are, the most recent is restored. A single notice ("There are N recoverable copies: View") is shown for every non-trivial copy, different from the open one, that the user has not yet seen; "seen" is marked **by entry id**, not by date, and only when the user has looked: the restored copy and those listed by File > Recuperar (on opening it or on clicking View). Announcing is not enough: a covered or ignored notice does not make the copy prunable, and it repeats on every startup until the dialog is looked at. **File > Recuperar…** lists date, name, size and whether it is from this session or a backup. **Abrir** loads the copy with an undo step and deletes nothing; **Borrar** asks for confirmation inside the dialog. **Pruning** (only after a successful save): trivial ones are always dropped; of the others the 10 most recent and all those from the last 7 days are kept, with a cap of 200 MB in total. Only what the user has already seen is pruned: a non-trivial unseen copy is never removed, and if by size it would have to be removed, nothing is pruned and a notice is shown ("The history takes X MB, check File > Recuperar"). An entry of the current session or the most recent of the others is never removed. When pruning removes something a notice is shown ("N old copies were removed"). Limit with several tabs: the "current session" protection is that of the tab that saves, so the 200 MB cap can remove the live entry of another tab if the user had already seen it in File > Recuperar (it takes exceeding 200 MB with everything unseen protected); there is no protection by age. **Quota**: if IndexedDB fills up when saving, it tries to make room with that same pruning (once) and, if that is not enough, saves to the localStorage backup saying it is because of space and not because of no response. **Backup**: if IndexedDB does not exist, does not respond (1.5 s cap) or fails, the editor starts anyway, warns, and the session saves to its own localStorage key per entry (`animador:autosave:<id>`, ~5 MB, only the latest of that document); the next healthy startup moves it to IndexedDB (it is written, read back and only if it matches is it removed from localStorage; if a copy cannot be migrated, for space for example, a notice gives the reason, it stays where it was and things go on). Copies in the earlier format (`animador:autosave` and `animador:autosave-session` in localStorage; `document` and `session` in IndexedDB) are imported the same and, while they are not migrated, also appear in the list. Covered by `src/persistence/autosave*.test.ts` (including 200 random sequences with simulated time, full quota, read and write failures separately and corrupt migrations: every non-trivial copy remains listable and openable except by explicit deletion or pruning of one already seen) and by `pnpm check:arranque` (IndexedDB hung and then healthy, opening from Recuperar, undo, another document and two real tabs).
+        - A damaged image (base64 of invalid length, bytes that are not PNG/JPG/WebP, truncated header, format or size that do not match the bytes, or a file the browser cannot decode) does not bring the project down: it opens, warns which one it is, Assets marks it as **Dañada** and the Stage draws in its place a dashed red box with a cross. If a layer uses it, it is **not exported** (neither .riv nor Lottie): the message says which images they are and what to do; a damaged one that nobody uses is no obstacle. A browser failure when decoding is reported only once, not on every frame.
+        - All file actions (New, Save, Open, import SVG, image or font, export Lottie and .riv, drag and paste images) catch their errors and show them in a notification with what was being attempted and why it failed; cancelling the file picker no longer leaves the action hanging.
+    - Not yet: mesh (F62), Auto Trace (F63), bones (F61), clipping (F66) or image properties in the View Model.
 
-La lista completa de atajos está en File > Shortcuts (Shift+/).
+The full list of shortcuts is in File > Shortcuts (Shift+/).
 
-## Fuentes incluidas: atribución y licencias
+## Bundled fonts: attribution and licenses
 
-Todas bajo la SIL Open Font License 1.1 (texto completo en `src\text\fonts\OFL-*.txt` y `src\text\fonts\catalog\OFL-*.txt`, tomado del `OFL.txt` de cada familia en [google/fonts](https://github.com/google/fonts) y verificado con su `METADATA.pb`). Las copias de `.woff` vienen de [Fontsource](https://fontsource.org) 5.3.0. La licencia permite usarlas, incluirlas y distribuirlas (también dentro de un Lottie o un .riv); no se pueden vender solas. Los nombres reservados de cada fuente siguen siendo de sus autores.
+All under the SIL Open Font License 1.1 (full text in `src\text\fonts\OFL-*.txt` and `src\text\fonts\catalog\OFL-*.txt`, taken from each family's `OFL.txt` in [google/fonts](https://github.com/google/fonts) and verified with its `METADATA.pb`). The `.woff` copies come from [Fontsource](https://fontsource.org) 5.3.0. The license allows using them, including them and distributing them (also inside a Lottie or a .riv); they cannot be sold on their own. The reserved names of each font remain their authors'.
 
-| Familia | Estilo | Copyright (primera línea de su OFL.txt) |
+| Family | Style | Copyright (first line of its OFL.txt) |
 |---|---|---|
 | Inter | Sans | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) |
 | Space Grotesk | Sans | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |
-| Nunito | Redondeadas | Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) |
-| Fredoka | Redondeadas | Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One) |
+| Nunito | Rounded | Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) |
+| Fredoka | Rounded | Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One) |
 | Poppins | Sans | Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins) |
 | Montserrat | Sans | Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git) |
 | Open Sans | Sans | Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans) |
 | Lato | Sans | Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato" |
 | Roboto | Sans | Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic) |
 | Raleway | Sans | Copyright 2010 The Raleway Project Authors (impallari@gmail.com), with Reserved Font Name "Raleway". |
-| Quicksand | Redondeadas | Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”. |
-| Baloo 2 | Redondeadas | Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2) |
+| Quicksand | Rounded | Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name “Quicksand”. |
+| Baloo 2 | Rounded | Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2) |
 | DM Sans | Sans | Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) |
 | Outfit | Sans | Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts) |
 | Oswald | Display | Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont) |
 | Bebas Neue | Display | Copyright © 2010 by Dharma Type. |
-| Comfortaa | Redondeadas | Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name "Comfortaa". |
+| Comfortaa | Rounded | Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name "Comfortaa". |
 | Playfair Display | Serif | Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display" |
 | Merriweather | Serif | Copyright 2020 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4) with Reserved Font Name "Merriweather". |
 | Lobster | Display | Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster". |
@@ -186,19 +256,19 @@ Todas bajo la SIL Open Font License 1.1 (texto completo en `src\text\fonts\OFL-*
 | Press Start 2P | Pixel | Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P". |
 | JetBrains Mono | Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) |
 
-## Usar el .riv en una app
+## Using the .riv in an app
 
-File > Export .riv descarga el documento como `.riv` de Rive: formas, trazados de la pluma, relleno, trazo y degradados, Trim Path, texto con su fuente embebida, imágenes con su bitmap embebido, animaciones, State Machines (inputs y View Models) y listeners. Se prueba en el runtime oficial de Rive con `pnpm check:riv`. Los avisos del exportador dicen lo que se omite o se aproxima; la nota sobre enlazar el View Model no es un aviso.
+File > Export .riv downloads the document as a Rive `.riv`: shapes, pen paths, fill, stroke and gradients, Trim Path, text with its embedded font, images with their embedded bitmap, animations, State Machines (inputs and View Models) and listeners. It is tested in the official Rive runtime with `pnpm check:riv`. The exporter warnings say what is omitted or approximated; the note about binding the View Model is not a warning.
 
 ### React Native (rive-react-native)
 
-Probado el 20/10/2026 con rive-react-native 9.8.6 en un emulador Android (API 35, RN 0.86, nueva arquitectura) dentro de una app Expo SDK 57: carga, `AutoBind`, `setTextRunValue` y `onStateChanged` funcionan. Un botón de menú (`scripts/build-boton-continuar.ts`) también se probó con el dedo real en un Android físico (vivo V2348, 21/10/2026). iOS, sin probar.
+Tested on 20/10/2026 with rive-react-native 9.8.6 on an Android emulator (API 35, RN 0.86, new architecture) inside an Expo SDK 57 app: loading, `AutoBind`, `setTextRunValue` and `onStateChanged` work. A menu button (`scripts/build-boton-continuar.ts`) was also tested with a real finger on a physical Android (vivo V2348, 21/10/2026). iOS, untested.
 
 ```bash
-npx expo install rive-react-native   # en Expo hace falta un build de desarrollo (no vale Expo Go)
+npx expo install rive-react-native   # in Expo a development build is needed (Expo Go will not do)
 ```
 
-Expo no trata `.riv` como asset: añade `metro.config.js` para poder hacer `require('./x.riv')`:
+Expo does not treat `.riv` as an asset: add `metro.config.js` so you can `require('./x.riv')`:
 
 ```js
 const { getDefaultConfig } = require('expo/metro-config');
@@ -207,7 +277,7 @@ config.resolver.assetExts.push('riv');
 module.exports = config;
 ```
 
-**En táctil no hay hover.** En la primera prueba (botón del tutorial, 20/10/2026), poner el dedo llevó al estado de hover (se ve como "pulsado") y levantarlo a `no hover`, pero el estado de click, disparado por un listener de **Click**, no llegó nunca. Se sospechó que al soltar llegan Pointer Up y Pointer Exit juntos y gana la salida, pero **no se ha confirmado**: el 21/10/2026, con un `.riv` de prueba con listeners Enter, Down, Up, Click y Exit separados (`scripts/build-riv-listeners-test.ts`), rive-react-native 9.8.6 y rive-android 11.14.3, el Click SÍ llegó, en el emulador Android (API 35) y con el dedo real en un vivo V2348: Click entra 1-7 ms después de Up y Exit entre 0 y 55 ms después de Click, nunca antes; si se suelta fuera de la forma no hay Up ni Click. El orden de los gestos de la prueba con dedo es incierto: Iván hizo los cuatro pedidos y algunos extra, y solo se da por medido el patrón de eventos de cada gesto. Por tanto la causa del fallo original sigue sin saberse (hipótesis sin probar: rive-android 11.10.0, que traía entonces rive-react-native, o el diseño de la State Machine del tutorial). Para un botón de móvil sigue valiendo disparar la acción con **Pointer Down**, que es lo que usa el botón de `scripts/build-boton-continuar.ts` (`pnpm check:boton`; con `PRESS_DELAY_MODEL=<fichero>` también comprueba el `PRESS_DELAY_MS` de una app que lo declare).
+**There is no hover on touch.** In the first test (tutorial button, 20/10/2026), putting the finger down led to the hover state (it looks "pressed") and lifting it to `no hover`, but the click state, fired by a **Click** listener, never arrived. It was suspected that on release Pointer Up and Pointer Exit arrive together and the exit wins, but **it has not been confirmed**: on 21/10/2026, with a test `.riv` with separate Enter, Down, Up, Click and Exit listeners (`scripts/build-riv-listeners-test.ts`), rive-react-native 9.8.6 and rive-android 11.14.3, the Click DID arrive, on the Android emulator (API 35) and with a real finger on a vivo V2348: Click comes 1-7 ms after Up and Exit between 0 and 55 ms after Click, never before; if released outside the shape there is no Up or Click. The order of the gestures in the finger test is uncertain: Iván did the four requested and some extra, and only the event pattern of each gesture is taken as measured. So the cause of the original failure is still unknown (untested hypotheses: rive-android 11.10.0, which rive-react-native shipped back then, or the design of the tutorial's State Machine). For a mobile button, firing the action with **Pointer Down** still works, which is what the button in `scripts/build-boton-continuar.ts` uses (`pnpm check:boton`; with `PRESS_DELAY_MODEL=<file>` it also checks the `PRESS_DELAY_MS` of an app that declares it).
 
 ```tsx
 import { useRef } from 'react';
@@ -220,26 +290,26 @@ export function Boton() {
       <Rive
         ref={rive}
         source={require('./assets/boton.riv')}
-        // Sin enlazar la instancia del View Model, la State Machine no reacciona (hover, clics).
+        // Without binding the View Model instance, the State Machine does not react (hover, clicks).
         dataBinding={AutoBind(true)}
         style={{ width: 240, height: 120 }}
       />
-      {/* Texto: el run lleva el nombre de la capa de texto del documento. */}
+      {/* Text: the run carries the name of the document's text layer. */}
       <Button title="Cancelar" onPress={() => rive.current?.setTextRunValue('Text', 'Cancelar')} />
     </>
   );
 }
 ```
 
-- **autoBind**: el `.riv` lleva el View Model con su instancia por defecto (la que el artboard tiene activa en el editor). `dataBinding={AutoBind(true)}` (rive-react-native) o `autoBind: true` (rive-react) la enlaza. En el runtime web hace falta `artboard.bindViewModelInstance(instance)` y `machine.bindViewModelInstance(instance)`; `pnpm check:riv` mide que sin ese paso el botón del tutorial no hace hover.
-- **Propiedades del View Model** (Boolean, Number, String, Enum y Trigger): `rive.current?.setBoolean('hover', true)`, `setNumber`, `setString`, `setEnum('modo', 'Opcion')` y `trigger('trig')`. El nombre es el de la propiedad en la pestaña Data. Un Trigger del View Model es en el runtime un contador que cada disparo incrementa. En Android (rive-android 11.14.3, medido el 21/10/2026 en emulador y en un vivo), `trigger('trig')` desde código con la State Machine en reposo no cambia de estado hasta que otro evento (un puntero o `fireState`) la despierta, y entonces varios disparos previos cuentan como uno; con la máquina ya activa, cada `trigger` cambia de estado en unos 30-70 ms. `fireState` del input legacy sí funciona siempre. La causa no está confirmada.
-- **Inputs (legacy)**: `setInputState('State Machine 1', 'hover', true)` y `fireState('State Machine 1', 'click')`.
-- **Texto**: `setTextRunValue(nombre, valor)`. El run del texto exportado se llama como la capa de texto del documento (en el botón del tutorial, `Text`); renómbrala en Hierarchy antes de exportar si quieres otro nombre y no repitas nombres entre textos. Se comprueba en el runtime web con `artboard.textRun(nombre).text = valor`.
-- Lo que el modelo de animador no tiene y por tanto no se exporta: DataBind de propiedades de elementos (clic derecho > Data Bind), conversores, propiedades Color, List, Image, Artboard y View Model anidado, Opaque Target, listeners Move, Drag, Focus y de teclado, blend states y varios rellenos o trazos por forma.
+- **autoBind**: the `.riv` carries the View Model with its default instance (the one the artboard has active in the editor). `dataBinding={AutoBind(true)}` (rive-react-native) or `autoBind: true` (rive-react) binds it. In the web runtime you need `artboard.bindViewModelInstance(instance)` and `machine.bindViewModelInstance(instance)`; `pnpm check:riv` measures that without that step the tutorial button does not hover.
+- **View Model properties** (Boolean, Number, String, Enum and Trigger): `rive.current?.setBoolean('hover', true)`, `setNumber`, `setString`, `setEnum('modo', 'Opcion')` and `trigger('trig')`. The name is the property's name in the Data tab. A View Model Trigger is, in the runtime, a counter that each fire increments. On Android (rive-android 11.14.3, measured on 21/10/2026 on an emulator and a vivo), `trigger('trig')` from code with the State Machine idle does not change state until another event (a pointer or `fireState`) wakes it, and then several earlier fires count as one; with the machine already active, each `trigger` changes state in about 30-70 ms. `fireState` of the legacy input always works. The cause is not confirmed.
+- **Inputs (legacy)**: `setInputState('State Machine 1', 'hover', true)` and `fireState('State Machine 1', 'click')`.
+- **Text**: `setTextRunValue(name, value)`. The run of the exported text is named like the document's text layer (in the tutorial button, `Text`); rename it in Hierarchy before exporting if you want another name and do not repeat names between texts. It is checked in the web runtime with `artboard.textRun(name).text = value`.
+- What animador's model does not have and therefore does not export: element property DataBind (right-click > Data Bind), converters, Color, List, Image, Artboard and nested View Model properties, Opaque Target, Move, Drag, Focus and keyboard listeners, blend states and several fills or strokes per shape.
 
-## Usar el Lottie en una app
+## Using the Lottie in an app
 
-Cada animación se exporta en un JSON. El modo de bucle viaja en `meta.loop` y lo aplica el reproductor: `oneShot` es `loop = false`; `loop` y `pingPong` son `loop = true` (Ping-Pong ya va horneado en el JSON, ida y vuelta). Si la animación tiene Playback Speed negativo, `meta.direction` vale `-1`: Lottie no guarda la dirección y hay que pedirla al reproductor (`speed={-1}` en lottie-react-native, `setDirection(-1)` en web, velocidad negativa en Android e iOS). El editor avisa al exportar.
+Each animation is exported to a JSON. The loop mode travels in `meta.loop` and is applied by the player: `oneShot` is `loop = false`; `loop` and `pingPong` are `loop = true` (Ping-Pong is already baked into the JSON, forward and back). If the animation has a negative Playback Speed, `meta.direction` is `-1`: Lottie does not store the direction and it has to be requested from the player (`speed={-1}` in lottie-react-native, `setDirection(-1)` on web, negative speed on Android and iOS). The editor warns on export.
 
 ### React Native (lottie-react-native)
 
@@ -263,13 +333,13 @@ export function LikeButton() {
 }
 ```
 
-Para controlarla desde código: `const ref = useRef<LottieView>(null)` y `ref.current?.play()` / `reset()`.
+To control it from code: `const ref = useRef<LottieView>(null)` and `ref.current?.play()` / `reset()`.
 
 ### Android (lottie-android)
 
-En `build.gradle` del módulo: `implementation("com.airbnb.android:lottie:6.6.0")` (o la versión actual). Copia el JSON a `res/raw/` con un nombre válido de recurso (minúsculas y guiones bajos, p. ej. `me_gusta_like.json`).
+In the module's `build.gradle`: `implementation("com.airbnb.android:lottie:6.6.0")` (or the current version). Copy the JSON to `res/raw/` with a valid resource name (lowercase and underscores, e.g. `me_gusta_like.json`).
 
-Vistas XML:
+XML views:
 
 ```xml
 <com.airbnb.lottie.LottieAnimationView
@@ -289,7 +359,7 @@ LottieAnimation(composition, iterations = LottieConstants.IterateForever)
 
 ### iOS (lottie-ios)
 
-Añade el paquete con Swift Package Manager: `https://github.com/airbnb/lottie-spm`. Arrastra el JSON al proyecto (por ejemplo `cargando-spin.json`, sin el `.lottie` intermedio para que `named:` lo encuentre).
+Add the package with Swift Package Manager: `https://github.com/airbnb/lottie-spm`. Drag the JSON into the project (for example `cargando-spin.json`, without the intermediate `.lottie` so that `named:` finds it).
 
 UIKit:
 
@@ -306,22 +376,29 @@ LottieView(animation: .named("me-gusta-like"))
   .playing(loopMode: .playOnce)
 ```
 
-## Estructura
+## Project structure
 
 ```
-src/model        Documento propio (Artboard, Shape, Text, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine, View Models, fuentes embebidas), árbol y orden de capas, Align
-src/text         Fuentes (incluidas y embebidas, leídas con opentype.js) y layout del texto: medida, ajuste de línea, contornos de los glifos, caret y selección
-src/engine       Evaluación de keys en el tiempo, easings, modos de bucle y motor de la State Machine (sin React)
-src/geometry     Matrices, primitivas como béziers (mismo arranque que lottie-web), Trim Path y hit-testing sin canvas (listeners)
-src/render       Pintado Canvas2D
-src/export       Exportador Lottie y la sonda que lee lo que pinta lottie-web
-src/importers    Importador de SVG
-src/presets      Presets de un clic
-src/store        Estado del editor con deshacer/rehacer
-src/features     Interfaz por zonas (toolbar, sidebar, data, stage, inspector, timeline, stateMachine, dialogs), con la lógica en hooks
-electron         Proceso principal (main.ts), preload, menú nativo, protocolo app://animador, recientes y actualizaciones de la app de escritorio
-src/platform     Puerto de archivos (navegador o Electron), archivo en curso y "sin guardar", menú nativo como datos y puente con la ventana
-src/ui           Textos (labels.ts), atajos (shortcuts.ts), medidas (layout.ts), color (color.ts) y tema (theme.ts, variables CSS en styles.css) en un solo sitio
-docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
-docs/tutorial-boton.md  El botón de "Rive 101 - Build a simple button" paso a paso en animador
+src/model        Own document (Artboard, Shape, Text, Group, Fill, Stroke, Trim Path, Animation, Track, Keyframe, State Machine, View Models, embedded fonts), layer tree and order, Align
+src/text         Fonts (bundled and embedded, read with opentype.js) and text layout: measuring, line wrapping, glyph outlines, caret and selection
+src/engine       Key evaluation over time, easings, loop modes and the State Machine engine (no React)
+src/geometry     Matrices, primitives as béziers (same start as lottie-web), Trim Path and canvas-free hit-testing (listeners)
+src/render       Canvas2D painting
+src/export       Lottie exporter and the probe that reads what lottie-web paints
+src/importers    SVG importer
+src/presets      One-click presets
+src/store        Editor state with undo/redo
+src/features     Interface by area (toolbar, sidebar, data, stage, inspector, timeline, stateMachine, dialogs), with the logic in hooks
+electron         Main process (main.ts), preload, native menu, app://animador protocol, recents and updates of the desktop app
+src/platform     File port (browser or Electron), current file and "unsaved", native menu as data and bridge to the window
+src/ui           Texts (labels.ts), shortcuts (shortcuts.ts), measures (layout.ts), color (color.ts) and theme (theme.ts, CSS variables in styles.css) in a single place
+docs/rive-flujo.md  Map of the Rive flow the interface is based on
+docs/tutorial-boton.md  The "Rive 101 - Build a simple button" button step by step in animador
 ```
+
+## Roadmap
+
+Pending, in `features.json`:
+
+- **Rigging**: bones (F61), meshes (F62), Auto Trace (F63), Auto Weight (F64), constraints (F65), feather and clipping (F66).
+- **Rive features the model does not have** (F54): element property Data Bind (right-click > Data Bind), converters, nested View Models, Color, List, Image and Artboard properties, Opaque Target, Move, Drag, Focus and keyboard listeners, blend states and several fills or strokes per shape.

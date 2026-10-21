@@ -874,6 +874,20 @@
       "status": "done",
       "evidence": "pnpm vitest run: 804 pasan (7 nuevos en src/features/stage/doubleClickSelection.test.ts); node scripts/check-doble-clic-grupo.mjs (pnpm check:grupo): 18 comprobaciones OK, código 0 (tres hijos solapados: solo A, A y B solapados gana B, solo B, B y C gana C, solo C; anidado: G2 > G1 > A en dos dobles clics; Esc C > G1 > G2 > artboard; marquee al nivel de C); con la bajada de nivel desactivada el check falla en 12 comprobaciones",
       "notes": "Antes el doble clic solo editaba un texto (startTextEdit), no había lógica a medias para grupos. descendTarget (stageGeometry.ts) toma la cadena de ancestros de la forma bajo el puntero y devuelve el hijo siguiente al nodo seleccionado; de todos los seleccionados que estén en esa cadena manda el más profundo (el orden de selección no importa); si ninguno está en la cadena entra por el primer nivel. El primer clic de un doble clic ya selecciona al nivel de la selección actual (selectableNode, sin cambios), así que el evento dblclick solo baja un nivel más. Esc ya existía (selectParent) y no cambia. Rive entra a editar vértices con doble clic en un trazado; animador aún no edita vértices (usePenTool solo dibuja), así que ahí no hace nada: queda para cuando exista esa edición."
+    },
+    {
+      "id": "F69",
+      "name": "README en inglés con imágenes y GIFs",
+      "acceptance": [
+        "README.md en inglés con toda la sustancia del español (instalación, desarrollo, uso, fuentes, .riv y Lottie en apps, estructura) y README.es.md con el español, enlazados entre sí",
+        "Aviso de marca en los dos idiomas: no afiliado ni respaldado por Rive, Inc., exporta con el runtime abierto de Rive, nunca 'una versión de Rive'; src/appInfo.test.ts comprueba el inglés en README.md y el español en README.es.md",
+        "Dos capturas (tema oscuro y claro) y seis GIFs grabados de interacciones reales en Chrome con cursor visible, cada GIF menor de 3,5 MB, en docs/media (versionados; las capturas de pruebas siguen fuera de git)",
+        "scripts/record-readme-media.mjs los regenera con pnpm dev arrancado",
+        "pnpm test y pnpm build pasan"
+      ],
+      "status": "done",
+      "evidence": "pnpm vitest run: 1020 pasan (src/appInfo.test.ts: aviso en inglés en README.md, en español en README.es.md y ninguno llama a animador una versión de Rive); pnpm build sin errores; docs/media: hero-dark.png y hero-light.png (1440x900, ~77 KB), draw-and-inspect.gif 422 KB, timeline-keyframes.gif 458 KB, presets.gif 436 KB, state-machine.gif 401 KB, text-tool.gif 306 KB, preview-and-export.gif 658 KB (1120x700, 12 fps, 11-16 s), grabados con scripts/record-readme-media.mjs (ffmpeg 7.1) y revisados fotograma a fotograma por el reviewer",
+      "notes": "README.md pasa a inglés y el español vive en README.es.md, enlazados; RIVE_DISCLAIMER_EN en appInfo.ts para el inglés (el Acerca de de la app sigue en español). Las capturas de los checks siguen en evidence/ ignorada; docs/media son medios del README y sí se versionan. El codificador de respaldo sin ffmpeg (gifenc + pngjs) se instala fuera del proyecto con GIF_TOOLS_DIR."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
