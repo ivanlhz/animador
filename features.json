@@ -688,7 +688,7 @@
         "Bones, meshes, constraints, layouts y artboards anidados"
       ],
       "status": "pending",
-      "notes": "Nada de esto se exporta ni se avisa en cada exportación: el editor no puede crearlo, así que no hay documento que lo contenga. Si el modelo lo gana, el exportador necesita su fase propia con escenas en scripts/riv/. Ver docs/rive-flujo.md §5.5 a §5.8."
+      "notes": "Nada de esto se exporta ni se avisa en cada exportación: el editor no puede crearlo, así que no hay documento que lo contenga. Si el modelo lo gana, el exportador necesita su fase propia con escenas en scripts/riv/. Ver docs/rive-flujo.md §5.5 a §5.8. Plan de rigging, en orden: F60 imágenes, F61 bones, F62 mesh, F63 Auto Trace, F64 Auto Weight, F65 constraints, F66 feather y clipping (todas pending; Lottie no puede deformar mesh, así que solo exportan a .riv y avisan al exportar a Lottie)."
     },
     {
       "id": "F55",
@@ -760,6 +760,86 @@
       "status": "done",
       "evidence": "pnpm vitest run: 689 pasan (ya incluye 77 nuevos de animationPresets.test.ts y las comparaciones con lottie-web por preset); pnpm check:riv: 1816 OK, 0 FALLO, con la escena presets (23 presets, 6 instantes cada uno, matrices de mundo y píxeles); node scripts/check-fase-rapida.mjs sección C; evidence/59-presets-menu.png",
       "notes": "Draw Stroke se mide en el runtime sobre una elipse: sobre un rectángulo redondeado el Trim Path difiere 0,14 % de píxeles (distinto reparto de la longitud en las esquinas, no es del preset). Heartbeat es un doble latido en bucle; Like Heartbeat (el de siempre) es de una sola vez y tiñe de rojo."
+    },
+    {
+      "id": "F60",
+      "name": "Rigging 1: importar imágenes (PNG con transparencia)",
+      "acceptance": [
+        "File > Import image (o arrastrar un PNG al Stage) crea un elemento Image en el documento con su bitmap embebido en el .anim.json (base64), tamaño, origen y transformación animables (posición, escala, rotación, opacidad)",
+        "Aparece en Hierarchy y en Assets, se pinta en el Stage con su alfa (sobre el tablero de cuadros) y responde al hit-test por alfa",
+        "El .riv lleva la imagen como ImageAsset con su FileAssetContents embebido (PNG tal cual) y un Image de Rive que la referencia; Lottie la exporta como capa de imagen (ty 2) con el asset en data URI",
+        "Se avisa del peso (más de 1 MB) como con las fuentes embebidas"
+      ],
+      "status": "pending",
+      "notes": "Primera fase de rigging, sin ella no hay nada que deformar. Encaja con F54 (el modelo hoy no tiene imágenes ni propiedades Image en View Model). Formato: Image, ImageAsset y FileAssetContents de rive-runtime. Prueba contra el runtime oficial: check-riv carga el .riv, pinta con artboard.draw y compara los píxeles del Stage del editor con los del runtime en varios instantes (opacidad, escala, giro); la prueba usa un PNG con alfa para medir los bordes."
+    },
+    {
+      "id": "F61",
+      "name": "Rigging 2: bones sobre trazados vectoriales (cadena, bind y pesos)",
+      "acceptance": [
+        "Herramienta Bone: clic para colocar huesos encadenados (cada uno con padre, longitud y rotación animables); los huesos son nodos del documento con su rama en Hierarchy",
+        "Bind: asociar un trazado vectorial a uno o varios huesos; cada vértice del trazado recibe pesos por hueso (rígido: 1 hueso; suave: hasta 4)",
+        "Animar la rotación de un hueso deforma el trazado en el Stage (skinning lineal, mismo cálculo que el runtime)",
+        "Se exporta solo al .riv (Bone, RootBone, Skin y Tendon con su peso y bind); Lottie no puede deformar imágenes con mesh ni mover vértices con bones, así que esta fase solo exporta a .riv y al exportar a Lottie el exportador avisa de lo que omite o aplana"
+      ],
+      "status": "pending",
+      "notes": "Los trazados de la pluma ya son BezierPath; faltan los huesos y el skinning. Formato: Bone, RootBone, Skin, Tendon, Weight y CubicWeight de rive-runtime. Prueba contra el runtime oficial: escena en scripts/riv/ con una cadena de 3 huesos y un trazado enlazado: se mueve cada hueso con animaciones, se leen los vértices deformados del runtime y se comparan con nuestro skinning, además de píxeles."
+    },
+    {
+      "id": "F62",
+      "name": "Rigging 3: mesh sobre imágenes",
+      "acceptance": [
+        "Una Image puede convertirse en Mesh: vértices de contorno e interiores editables en el Stage, con triangulación (Delaunay restringida al contorno) visible y regenerable",
+        "Los vértices del mesh se pueden mover en Design y animar como pistas de la animación (deformación animable)",
+        "El .riv lleva Mesh, MeshVertex, los índices de triángulos y las coordenadas UV; el Stage pinta la textura deformada triángulo a triángulo",
+        "Lottie no puede deformar imágenes con mesh ni mover vértices con bones, así que esta fase solo exporta a .riv y al exportar a Lottie el exportador avisa de lo que omite o aplana (una imagen con mesh va a Lottie como imagen sin deformar, con aviso)"
+      ],
+      "status": "pending",
+      "notes": "Depende de F60. La malla usa los mismos índices y UV que el runtime espera. Prueba contra el runtime oficial: escena con una imagen con mesh y un vértice animado: se compara en píxeles el artboard del runtime contra nuestro rasterizador de triángulos en varios instantes."
+    },
+    {
+      "id": "F63",
+      "name": "Rigging 4: Auto Trace del contorno desde el alfa",
+      "acceptance": [
+        "Sobre una Image, Auto Trace genera el contorno del mesh a partir de su canal alfa con los ajustes Detail (cuántos vértices), Concavity (cuánto entra en las concavidades), Uniform (vértices repartidos por igual), Alpha (umbral de alfa que cuenta como sólido) y Padding (margen alrededor)",
+        "El resultado se previsualiza al mover los ajustes y se puede editar a mano; es determinista (mismo PNG y ajustes dan el mismo contorno) y tiene tests unitarios con PNG sintéticos (círculo, L, con agujero)",
+        "Es una herramienta del editor: no se exporta nada propio, el contorno resultante es el contorno del mesh de F62"
+      ],
+      "status": "pending",
+      "notes": "Depende de F60 y F62. Los parámetros salen de la interfaz de Rive; el algoritmo (marching squares más simplificación) es propio y clean-room. Prueba contra el runtime oficial: indirecta: el mesh que produce se exporta y se carga en el runtime como en F62; los tests miden la distancia del contorno a la forma real conocida."
+    },
+    {
+      "id": "F64",
+      "name": "Rigging 5: Auto Weight y edición manual de pesos",
+      "acceptance": [
+        "Auto Weight calcula los pesos de cada vértice del mesh o del trazado respecto a los huesos con los ajustes Blend (cuánto se reparte entre huesos cercanos), un máximo de huesos por vértice (de 1 a 4) y Smooth (suavizado de los pesos entre vecinos)",
+        "Herramienta Weight (pincel) para editar pesos a mano: añadir, quitar y suavizar, con vista de mapa de calor del hueso activo; los pesos de un vértice siempre suman 1",
+        "Los pesos se guardan en el .anim.json y se exportan en los Tendon y pesos del .riv"
+      ],
+      "status": "pending",
+      "notes": "Depende de F61 y F62. El reparto se calcula por distancia al segmento de cada hueso; no se copia el algoritmo de Rive. Prueba contra el runtime oficial: se compara la pose deformada del runtime con la del editor con pesos automáticos y pesos editados a mano, en varios ángulos de hueso."
+    },
+    {
+      "id": "F65",
+      "name": "Rigging 6: targets y constraints",
+      "acceptance": [
+        "Constraints con Target: Translation, Rotation, Scale, Transform, IK (cadena de huesos hasta un target, con Strength y longitud de cadena) y Distance (mantiene o limita la distancia al target)",
+        "Se evalúan en el motor en cada fotograma, el Stage y la State Machine los respetan, y la fuerza (Strength) es animable",
+        "Se exportan solo al .riv (TranslationConstraint, RotationConstraint, ScaleConstraint, TransformConstraint, IKConstraint y DistanceConstraint con su target); en Lottie se omiten con aviso, o se aplanan por fotograma si solo afectan a transformaciones simples"
+      ],
+      "status": "pending",
+      "notes": "Depende de F61. Es lo que mueve la serpiente del vídeo de referencia (https://www.youtube.com/watch?v=0V3rK90K7HA). Prueba contra el runtime oficial: una escena por constraint: se mueve el target con una animación y se comparan las matrices de mundo del objeto restringido y de los huesos en el runtime y en nuestro motor, incluido el IK de dos huesos."
+    },
+    {
+      "id": "F66",
+      "name": "Rigging 7: Feather en rellenos y clipping",
+      "acceptance": [
+        "Feather (desenfoque del borde) en Fill y Stroke de una forma con Strength, Offset y modo Inner; se pinta en el Stage y se anima su fuerza",
+        "Clipping: una forma o imagen puede recortar a otras (Clipping Shape) con Invert; se pinta en el Stage y respeta la jerarquía",
+        "Se exportan al .riv (Feather y ClippingShape); Lottie no tiene feather de relleno, así que se avisa, y el clipping va como máscara"
+      ],
+      "status": "pending",
+      "notes": "Sirve para sombras suaves y recortes; solo depende de F60 para recortar imágenes. Prueba contra el runtime oficial: escenas con feather de varias fuerzas y con un clipping sobre una imagen: se comparan píxeles del runtime con los del Stage con una tolerancia anotada para el desenfoque."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
