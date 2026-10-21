@@ -9,3 +9,8 @@ evidence/*.tmp
 # capturas de los checks: nunca al repo (los logs .log y .json de evidence sí)
 evidence/*.png
 evidence/**/*.png
+
+# app de escritorio: build de Electron, instaladores e icono generado
+dist-electron/
+release/
+build/icon.png
