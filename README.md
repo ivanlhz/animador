@@ -78,7 +78,7 @@ File > Export .riv descarga el documento como `.riv` de Rive: formas, trazados d
 
 ### React Native (rive-react-native)
 
-Probado el 20/10/2026 con rive-react-native 9.8.6 en un emulador Android (API 35, RN 0.86, nueva arquitectura) dentro de una app Expo SDK 57: carga, `AutoBind`, `setTextRunValue` y `onStateChanged` funcionan. iOS y dispositivo físico, sin probar.
+Probado el 20/10/2026 con rive-react-native 9.8.6 en un emulador Android (API 35, RN 0.86, nueva arquitectura) dentro de una app Expo SDK 57: carga, `AutoBind`, `setTextRunValue` y `onStateChanged` funcionan. El botón del menú de Plimbi también se probó con el dedo real en un Android físico (vivo V2348, 21/10/2026). iOS, sin probar.
 
 ```bash
 npx expo install rive-react-native   # en Expo hace falta un build de desarrollo (no vale Expo Go)
