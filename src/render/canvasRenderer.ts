@@ -3,7 +3,8 @@ import type { Matrix } from '../geometry/matrix';
 import type { Artboard, Paint, Rgba, ShapeNode } from '../model/types';
 import { layoutText, placedGlyphs, type PlacedGlyph, type TextLayout } from '../text/layout';
 import { backgroundIsTranslucent, visibleBackground } from '../model/background';
-import { buildRenderList } from './scene';
+import { getDecodedImage } from './imageStore';
+import { buildRenderList, type ImageRenderItem } from './scene';
 
 // Un texto se pinta glifo a glifo con un Path2D por glifo colocado: un único trazado con
 // miles de subtrazados vuelve Canvas2D superlineal. Al escribir, los glifos que no se
@@ -68,6 +69,27 @@ function drawCheckerboard(ctx: CanvasRenderingContext2D, width: number, height: 
   }
 }
 
+/** Matriz local → píxeles del canvas de una matriz de artboard bajo la vista. */
+function toCanvas(view: Matrix, m: Matrix): Matrix {
+  return [
+    view[0] * m[0] + view[2] * m[1],
+    view[1] * m[0] + view[3] * m[1],
+    view[0] * m[2] + view[2] * m[3],
+    view[1] * m[2] + view[3] * m[3],
+    view[0] * m[4] + view[2] * m[5] + view[4],
+    view[1] * m[4] + view[3] * m[5] + view[5],
+  ];
+}
+
+/** El bitmap de la imagen con su alfa; si aún se está decodificando, no se pinta nada. */
+function drawImageItem(ctx: CanvasRenderingContext2D, item: ImageRenderItem, view: Matrix): void {
+  const bitmap = getDecodedImage(item.image.assetId);
+  if (!bitmap || item.opacity <= 0) return;
+  ctx.setTransform(...toCanvas(view, item.matrix));
+  ctx.globalAlpha = item.opacity;
+  ctx.drawImage(bitmap.source, 0, 0, item.image.width, item.image.height);
+}
+
 /**
  * Pinta el artboard (ya resuelto para un fotograma) en el contexto.
  * `view` lleva coordenadas de artboard a píxeles del canvas.
@@ -87,19 +109,16 @@ export function drawArtboard(ctx: CanvasRenderingContext2D, artboard: Artboard, 
     ctx.clip();
   }
   for (const item of buildRenderList(artboard)) {
+    if (item.kind === 'image') {
+      drawImageItem(ctx, item, view);
+      continue;
+    }
     const { shape } = item;
     // Un texto no necesita sus trazados bézier para pintarse (ver textPath2Ds).
     const glyphs = textPath2Ds(shape);
     if ((!glyphs && item.paths.length === 0) || item.opacity <= 0) continue;
     const m = item.matrix;
-    ctx.setTransform(
-      view[0] * m[0] + view[2] * m[1],
-      view[1] * m[0] + view[3] * m[1],
-      view[0] * m[2] + view[2] * m[3],
-      view[1] * m[2] + view[3] * m[3],
-      view[0] * m[4] + view[2] * m[5] + view[4],
-      view[1] * m[4] + view[3] * m[5] + view[5],
-    );
+    ctx.setTransform(...toCanvas(view, m));
     ctx.globalAlpha = item.opacity;
     // Texto: primero todos los rellenos y luego todos los trazos, como en un único trazado.
     if (!glyphs) {

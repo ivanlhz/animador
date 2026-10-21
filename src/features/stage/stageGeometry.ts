@@ -1,12 +1,13 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
-import { hitArea } from '../../geometry/hitTest';
+import { hitArea, hitImagePixels } from '../../geometry/hitTest';
 import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import { indexAtPoint, layoutText } from '../../text/layout';
-import { buildRenderList, worldMatrixOf, type RenderItem } from '../../render/scene';
+import { getDecodedImage } from '../../render/imageStore';
+import { buildRenderList, renderItemNode, worldMatrixOf, type RenderItem } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 
 export function viewMatrix(viewport: Viewport): Matrix {
@@ -91,7 +92,7 @@ function getHitContext(): CanvasRenderingContext2D | null {
 /** Formas que un clic puede alcanzar, de abajo arriba: sin las ocultas, las bloqueadas ni las de opacidad (casi) 0. */
 export function pickableItems(artboard: Artboard): RenderItem[] {
   const locked = lockedNodeIds(artboard);
-  return buildRenderList(artboard).filter((item) => !locked.has(item.shape.id) && item.opacity > 0.01);
+  return buildRenderList(artboard).filter((item) => !locked.has(renderItemNode(item).id) && item.opacity > 0.01);
 }
 
 /** Forma visible más alta bajo el punto (coordenadas de artboard). Las bloqueadas no se pueden pulsar: el clic pasa a lo que haya detrás. */
@@ -101,6 +102,10 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
   const items = pickableItems(artboard);
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
+    if (item.kind === 'image') {
+      if (hitImagePixels(item.image, getDecodedImage(item.image.assetId), item.matrix, point, zoom)) return item.image.id;
+      continue;
+    }
     // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
     const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
     if (area.paths.length === 0) continue;

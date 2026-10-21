@@ -85,7 +85,7 @@ function groupTracksByNode(animation: Animation): NodeOverrides {
 
 /** Copia lo que una animación puede cambiar (transform, pinturas, trim); la geometría se comparte. */
 export function cloneNode(node: SceneNode): SceneNode {
-  if (node.type === 'group') {
+  if (node.type !== 'shape') {
     return { ...node, transform: { ...node.transform } };
   }
   return {

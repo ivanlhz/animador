@@ -5,6 +5,8 @@ import type {
   Fill,
   Geometry,
   GroupNode,
+  ImageAsset,
+  ImageNode,
   Rgba,
   ShapeNode,
   Stroke,
@@ -131,4 +133,18 @@ export function createDocument(): AnimDocument {
   artboard.viewModelId = viewModel.id;
   artboard.viewModelInstanceId = viewModel.instances[0].id;
   return { version: 1, viewModels: [viewModel], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+}
+
+/** Imagen que apunta a un asset del documento. Su origen nace en el centro del bitmap, como el de Rive (0,5, 0,5). */
+export function createImage(asset: ImageAsset, transform: Partial<Transform> = {}, name?: string): ImageNode {
+  return {
+    id: createId('image'),
+    type: 'image',
+    name: name ?? asset.name.replace(/\.[^.]+$/, ''),
+    visible: true,
+    transform: createTransform({ originX: asset.width / 2, originY: asset.height / 2, ...transform }),
+    assetId: asset.id,
+    width: asset.width,
+    height: asset.height,
+  };
 }

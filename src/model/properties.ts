@@ -10,9 +10,9 @@ export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
 
 const TRIM_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['trimStart', 'trimEnd', 'trimOffset']);
 
-/** Los grupos solo animan transform y opacidad; el texto, además, los colores (Trim Path no, como en Rive). */
+/** Grupos e imágenes solo animan transform y opacidad; el texto, además, los colores (Trim Path no, como en Rive). */
 export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
-  if (node.type === 'group') return !SHAPE_ONLY_PROPERTIES.has(property);
+  if (node.type !== 'shape') return !SHAPE_ONLY_PROPERTIES.has(property);
   return node.geometry.kind !== 'text' || !TRIM_PROPERTIES.has(property);
 }
 

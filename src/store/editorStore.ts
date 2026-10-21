@@ -19,11 +19,11 @@ import {
   removeNodeReferences,
   removeState,
 } from '../model/stateMachine';
-import { createAnimation, createArtboard, createDocument, createId, createShape, createText, createViewModel } from '../model/factory';
+import { createAnimation, createArtboard, createDocument, createId, createImage, createShape, createText, createViewModel } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
-import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, type ReorderMode } from '../model/tree';
+import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, walkNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
@@ -31,6 +31,7 @@ import type {
   Animation,
   Artboard,
   Geometry,
+  ImageAsset,
   InputType,
   InputValue,
   Interpolation,
@@ -64,6 +65,8 @@ import {
   setEnumOptions,
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
+import { syncImages } from '../render/imageStore';
+import { readImageInfo } from '../importers/imageFile';
 import { bytesToBase64, documentFamilies, fontFamilies, isFamilyLoaded, loadCatalogFamily, readFontFile, syncDocumentFonts } from '../text/fonts';
 import { fontLicense, nonOflWarning } from '../text/license';
 import { createHistory, pushState, redo, replaceState, undo, type History } from './history';
@@ -107,6 +110,8 @@ export type TextStylePatch = Partial<Omit<TextGeometry, 'kind' | 'text'>>;
 
 /** Por encima de este tamaño una fuente embebida puede no caber en el autoguardado (localStorage, unos 5 MB). */
 const LARGE_FONT_BYTES = 1024 * 1024;
+/** Lo mismo para una imagen embebida (va en base64 dentro del .anim.json). */
+const LARGE_IMAGE_BYTES = 1024 * 1024;
 
 /** Máquina en reproducción: la instancia vive en el store y la interfaz solo ve esta foto. */
 export interface StateMachinePlayback {
@@ -120,6 +125,8 @@ export interface EditorState {
   history: History<AnimDocument>;
   /** Sube cuando termina de descargarse una fuente del catálogo: el Stage y el layout se rehacen con ella. */
   fontsVersion: number;
+  /** Sube cuando termina de decodificarse una imagen del documento: el Stage la pinta en cuanto está. */
+  imagesVersion: number;
   activeArtboardId: string;
   selection: string[];
   /** Última fila de Hierarchy pulsada: origen del rango con Shift+clic. */
@@ -188,6 +195,7 @@ export class EditorStore {
   constructor(document: AnimDocument = createDocument()) {
     this.state = EditorStore.initialState(document);
     syncDocumentFonts(document.fonts);
+    void syncImages(document.images);
     void this.loadCatalogFonts(documentFamilies(document));
   }
 
@@ -219,6 +227,7 @@ export class EditorStore {
       smPlayback: null,
       textEdit: null,
       fontsVersion: 0,
+      imagesVersion: 0,
     };
   }
 
@@ -231,10 +240,12 @@ export class EditorStore {
   getState = () => this.state;
 
   private set(patch: Partial<EditorState>): void {
-    const fonts = this.document.fonts;
+    const { fonts, images } = this.document;
     this.state = { ...this.state, ...patch };
     // Las fuentes embebidas se registran para el layout en cuanto cambian (también al deshacer).
     if (this.document.fonts !== fonts) syncDocumentFonts(this.document.fonts);
+    // Las imágenes empiezan a decodificarse en cuanto aparecen en el documento (importar, deshacer o abrir).
+    if (this.document.images !== images) void syncImages(this.document.images);
     this.listeners.forEach((listener) => listener());
   }
 
@@ -268,7 +279,10 @@ export class EditorStore {
   // ---- documento e historial ----
   /** Aplica una receta sobre una copia del documento. Si devuelve false no hay cambio y no se crea paso de deshacer. */
   updateDocument(recipe: (draft: AnimDocument) => unknown, options: { transient?: boolean } = {}): void {
-    const draft = structuredClone(this.document);
+    // Los assets de imagen no cambian nunca (se añaden o se quitan en bloque): se comparten en vez de copiar megas por cada paso de un arrastre.
+    const { images, ...rest } = this.document;
+    const draft: AnimDocument = structuredClone(rest);
+    if (images) draft.images = images;
     if (recipe(draft) === false) return;
     // La instancia en reproducción se construyó con el documento anterior.
     if (this.state.smPlayback) this.stopStateMachine();
@@ -365,6 +379,7 @@ export class EditorStore {
     this.aspectBaseline = null;
     this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
     syncDocumentFonts(document.fonts);
+    void syncImages(document.images);
     this.listeners.forEach((listener) => listener());
     void this.loadCatalogFonts(documentFamilies(document));
   }
@@ -939,6 +954,89 @@ export class EditorStore {
       if (!draft.fonts?.some((f) => f.id === assetId)) return false;
       draft.fonts = draft.fonts.filter((f) => f.id !== assetId);
     });
+  }
+
+  // ---- imágenes ----
+  /** Un asset acaba de decodificarse: sube imagesVersion para que el Stage lo pinte. */
+  markImagesDecoded(): void {
+    this.set({ imagesVersion: this.state.imagesVersion + 1 });
+  }
+
+
+  /**
+   * Importa imágenes (PNG, JPG o WebP): cada archivo es un asset del documento (si ya hay uno con los mismos
+   * bytes se reutiliza) y una capa Image centrada en `at` (por defecto, el centro del artboard). Todo es un solo
+   * paso de deshacer y la selección pasa a las capas nuevas. Devuelve los ids de las capas creadas.
+   */
+  addImages(files: { name: string; bytes: Uint8Array }[], at?: Vec2): string[] {
+    const center: Vec2 = at ?? [this.artboard.width / 2, this.artboard.height / 2];
+    const problems: string[] = [];
+    const reused: string[] = [];
+    const large: string[] = [];
+    const prepared: { name: string; asset: ImageAsset }[] = [];
+    const known = [...(this.document.images ?? [])];
+    for (const file of files) {
+      let info: ReturnType<typeof readImageInfo>;
+      try {
+        info = readImageInfo(file.bytes);
+      } catch (error) {
+        problems.push(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
+        continue;
+      }
+      const data = bytesToBase64(file.bytes.slice().buffer);
+      let asset = known.find((candidate) => candidate.data === data);
+      if (asset) reused.push(file.name);
+      else {
+        asset = { id: createId('img'), name: file.name, format: info.format, width: info.width, height: info.height, data };
+        known.push(asset);
+        if (file.bytes.byteLength > LARGE_IMAGE_BYTES) large.push(`${file.name} (${(file.bytes.byteLength / 1024 / 1024).toFixed(1)} MB)`);
+      }
+      prepared.push({ name: file.name, asset });
+    }
+    const nodes = prepared.map(({ asset, name }) => createImage(asset, { x: center[0], y: center[1] }, name.replace(/\.[^.]+$/, '')));
+    if (nodes.length > 0) {
+      const added = known.filter((asset) => !(this.document.images ?? []).includes(asset));
+      this.updateArtboard((artboard, draft) => {
+        if (added.length > 0) draft.images = [...(draft.images ?? []), ...added];
+        artboard.children.push(...nodes);
+      });
+      this.set({ selection: nodes.map((node) => node.id), artboardSelected: false });
+    }
+    const parts = [
+      nodes.length > 0 ? (nodes.length === 1 ? `Imagen ${nodes[0].name} importada` : `${nodes.length} imágenes importadas`) : '',
+      reused.length > 0 ? `${reused.join(', ')} ya estaba en el documento: se reutiliza el mismo asset` : '',
+      large.length > 0 ? `Pesa más de 1 MB: ${large.join(', ')}. Va en base64 dentro del .anim.json y el autoguardado del navegador puede no caber, guarda con File > Save` : '',
+      ...problems,
+    ].filter(Boolean);
+    if (parts.length > 0) this.notify(parts.join('. '), problems.length > 0 || large.length > 0 ? 'error' : 'info');
+    return nodes.map((node) => node.id);
+  }
+
+  /** Otra capa Image con un asset que el documento ya tiene (Insertar en Assets): no duplica los bytes. */
+  addImageFromAsset(assetId: string, at?: Vec2): string | null {
+    const asset = this.document.images?.find((image) => image.id === assetId);
+    if (!asset) return null;
+    const center: Vec2 = at ?? [this.artboard.width / 2, this.artboard.height / 2];
+    const node = createImage(asset, { x: center[0], y: center[1] });
+    this.insertNode(node);
+    return node.id;
+  }
+
+  /** Quita un asset de imagen del documento. No lo hace si alguna capa lo usa. */
+  removeImageAsset(assetId: string): boolean {
+    const used = this.document.artboards.some((artboard) => {
+      let found = false;
+      walkNodes(artboard.children, (node) => {
+        if (node.type === 'image' && node.assetId === assetId) found = true;
+      });
+      return found;
+    });
+    if (used || !this.document.images?.some((image) => image.id === assetId)) return false;
+    this.updateDocument((draft) => {
+      draft.images = draft.images!.filter((image) => image.id !== assetId);
+      if (draft.images.length === 0) delete draft.images;
+    });
+    return true;
   }
 
   // ---- artboards ----

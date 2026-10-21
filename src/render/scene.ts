@@ -1,9 +1,10 @@
 import { geometryToPaths } from '../geometry/shapes';
 import { IDENTITY, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
 import { trimPaths } from '../geometry/pathOps';
-import type { Artboard, BezierPath, SceneNode, ShapeNode } from '../model/types';
+import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
 
-export interface RenderItem {
+export interface ShapeRenderItem {
+  kind: 'shape';
   shape: ShapeNode;
   /** Matriz local → artboard. */
   matrix: Matrix;
@@ -12,6 +13,19 @@ export interface RenderItem {
   /** Trazados en coordenadas locales, ya recortados por Trim Path. */
   paths: BezierPath[];
 }
+
+/** Una imagen se pinta con su bitmap de (0, 0) a su tamaño, bajo la matriz de su nodo. */
+export interface ImageRenderItem {
+  kind: 'image';
+  image: ImageNode;
+  matrix: Matrix;
+  opacity: number;
+}
+
+export type RenderItem = ShapeRenderItem | ImageRenderItem;
+
+/** El nodo que pinta un elemento de la lista. */
+export const renderItemNode = (item: RenderItem): ShapeNode | ImageNode => (item.kind === 'shape' ? item.shape : item.image);
 
 /** Aplana el árbol en orden de pintado (de abajo arriba). Omite lo oculto. */
 export function buildRenderList(artboard: Artboard): RenderItem[] {
@@ -23,10 +37,13 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
       const opacity = parentOpacity * node.transform.opacity;
       if (node.type === 'group') {
         visit(node.children, matrix, opacity);
+      } else if (node.type === 'image') {
+        items.push({ kind: 'image', image: node, matrix, opacity });
       } else {
         // Los trazados se calculan al pedirlos: el Stage pinta un texto sin ellos.
         let paths: BezierPath[] | null = null;
         items.push({
+          kind: 'shape',
           shape: node,
           matrix,
           opacity,

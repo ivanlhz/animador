@@ -3,6 +3,7 @@ import { operatorsFor } from '../model/stateMachine';
 import { findNode } from '../model/tree';
 import {
   FONT_FORMATS,
+  IMAGE_FORMATS,
   LISTENER_EVENTS,
   TEXT_ALIGNS,
   VIEW_MODEL_PROPERTY_TYPES,
@@ -68,8 +69,24 @@ function assertFont(font: unknown, path: string): void {
   if (!valid) throw new Error(`Fuente no válida en ${path}`);
 }
 
-function assertNode(node: unknown, path: string): asserts node is SceneNode {
-  if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group')) {
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function assertImageAsset(asset: unknown, path: string): void {
+  const valid =
+    isObject(asset) &&
+    typeof asset.id === 'string' &&
+    typeof asset.name === 'string' &&
+    (IMAGE_FORMATS as readonly unknown[]).includes(asset.format) &&
+    isPositive(asset.width) &&
+    isPositive(asset.height) &&
+    typeof asset.data === 'string' &&
+    asset.data !== '' &&
+    BASE64.test(asset.data);
+  if (!valid) throw new Error(`Imagen no válida en ${path}`);
+}
+
+function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string, unknown>): asserts node is SceneNode {
+  if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group' && node.type !== 'image')) {
     throw new Error(`Capa no válida en ${path}`);
   }
   const transform = node.transform;
@@ -82,7 +99,10 @@ function assertNode(node: unknown, path: string): asserts node is SceneNode {
   }
   if (node.type === 'group') {
     if (!Array.isArray(node.children)) throw new Error(`Grupo sin children en ${path}`);
-    node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`));
+    node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`, imageAssets));
+  } else if (node.type === 'image') {
+    // Una imagen apunta a un asset del documento; sin él no hay bitmap que pintar ni que exportar.
+    if (typeof node.assetId !== 'string' || !imageAssets.has(node.assetId) || !isPositive(node.width) || !isPositive(node.height)) throw new Error(`Imagen sin su asset en ${path}`);
   } else if (!isObject(node.geometry) || !isObject(node.fill) || !isObject(node.stroke) || !isObject(node.trim)) {
     throw new Error(`Forma incompleta en ${path}`);
   } else if (node.geometry.kind === 'text') {
@@ -269,14 +289,14 @@ function assertViewModel(viewModel: unknown, path: string): asserts viewModel is
   }
 }
 
-function assertArtboard(artboard: unknown, viewModels: ViewModel[], path: string): asserts artboard is Artboard {
+function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets: ReadonlyMap<string, unknown>, path: string): asserts artboard is Artboard {
   if (!isObject(artboard) || typeof artboard.id !== 'string' || !isNumber(artboard.width) || !isNumber(artboard.height)) {
     throw new Error(`Artboard no válido en ${path}`);
   }
   if (artboard.backgroundEnabled !== undefined && typeof artboard.backgroundEnabled !== 'boolean') throw new Error(`Fondo no válido en ${path}`);
   if (artboard.lockAspect !== undefined && typeof artboard.lockAspect !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
-  artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`));
+  artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   // Archivos anteriores a la fase 2c no tienen View Model asignado.
   artboard.viewModelId ??= null;
@@ -334,12 +354,18 @@ export function parseProjectWithNotes(text: string): ParsedProject {
     if (!Array.isArray(document.fonts)) throw new Error('Fuentes no válidas');
     document.fonts.forEach((font, i) => assertFont(font, `fonts[${i}]`));
   }
+  // Archivos sin imágenes no tienen el campo (los anteriores a F60 se abren tal cual).
+  if (document.images !== undefined) {
+    if (!Array.isArray(document.images)) throw new Error('Imágenes no válidas');
+    document.images.forEach((image, i) => assertImageAsset(image, `images[${i}]`));
+  }
+  const imageAssets = new Map((document.images as { id: string }[] | undefined)?.map((image) => [image.id, image] as const));
   // Archivos anteriores a la fase 2c no tienen View Models.
   document.viewModels ??= [];
   if (!Array.isArray(document.viewModels)) throw new Error('View Models no válidos');
   document.viewModels.forEach((viewModel, i) => assertViewModel(viewModel, `viewModels[${i}]`));
   const viewModels = document.viewModels as ViewModel[];
-  document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, `artboards[${i}]`));
+  document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, imageAssets, `artboards[${i}]`));
   const parsed = document as unknown as AnimDocument;
   const result: AnimDocument = { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
   return { document: result, notes: migrateHoldTransitions(result) };

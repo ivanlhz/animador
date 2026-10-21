@@ -160,7 +160,20 @@ export interface GroupNode extends NodeBase {
   children: SceneNode[];
 }
 
-export type SceneNode = ShapeNode | GroupNode;
+/**
+ * Imagen (Image de Rive): un bitmap del documento (ImageAsset) pintado con el tamaño del propio bitmap.
+ * Su esquina superior izquierda es el (0, 0) local, como la caja de una forma; el tamaño en pantalla sale de Scale.
+ * width y height son los del bitmap (no se editan): las copias del asset hacen que las cajas no necesiten el documento.
+ */
+export interface ImageNode extends NodeBase {
+  type: 'image';
+  /** Asset del documento (AnimDocument.images) con los bytes; varias imágenes pueden compartirlo. */
+  assetId: string;
+  width: number;
+  height: number;
+}
+
+export type SceneNode = ShapeNode | GroupNode | ImageNode;
 
 export type Interpolation =
   | { type: 'linear' }
@@ -395,8 +408,25 @@ export interface FontAsset {
   data: string;
 }
 
+export const IMAGE_FORMATS = ['png', 'jpeg', 'webp'] as const;
+export type ImageFormat = (typeof IMAGE_FORMATS)[number];
+
+/** Bitmap embebido en el documento (Assets de Rive): el archivo tal cual, sin recodificar. */
+export interface ImageAsset {
+  id: string;
+  /** Nombre del archivo. */
+  name: string;
+  format: ImageFormat;
+  width: number;
+  height: number;
+  /** Contenido del archivo en base64. */
+  data: string;
+}
+
 export interface AnimDocument {
   version: 1;
+  /** Imágenes embebidas; ausente en los archivos sin imágenes. Los nodos Image las referencian por id. */
+  images?: ImageAsset[];
   /** Fuentes embebidas; ausente en los archivos sin fuentes propias. */
   fonts?: FontAsset[];
   /** View Models del archivo; cada artboard elige uno y una de sus instancias. */

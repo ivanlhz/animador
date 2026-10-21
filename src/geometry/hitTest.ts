@@ -1,6 +1,6 @@
 // Hit-testing sin canvas (lo usa el motor de la State Machine, que corre fuera del DOM).
 import { findNode } from '../model/tree';
-import type { Artboard, BezierPath, SceneNode, ShapeNode, Vec2 } from '../model/types';
+import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
 import { parentMatrixOf } from '../render/scene';
 import { applyToPoint, IDENTITY, invert, multiply, transformToMatrix, type Matrix } from './matrix';
@@ -65,13 +65,20 @@ function windowSamples([px, py]: Vec2): Vec2[] {
   return samples;
 }
 
-/** Formas del nodo (él o sus descendientes) con su matriz a coordenadas de artboard; cuentan también las ocultas. */
-function shapesUnder(artboard: Artboard, node: SceneNode): { shape: ShapeNode; matrix: Matrix }[] {
-  const found: { shape: ShapeNode; matrix: Matrix }[] = [];
+/** Zona de impacto de una imagen en Rive (Image::hitTest): su rectángulo entero, sin mirar el alfa. */
+export function imageBoxPath(image: ImageNode): BezierPath {
+  const { width, height } = image;
+  const corners: Vec2[] = [[0, 0], [width, 0], [width, height], [0, height]];
+  return { vertices: corners, inTangents: corners.map(() => [0, 0]), outTangents: corners.map(() => [0, 0]), closed: true };
+}
+
+/** Zonas de impacto del nodo (él o sus descendientes) con su matriz a coordenadas de artboard; cuentan también las ocultas. */
+function hitTargets(artboard: Artboard, node: SceneNode): { paths: BezierPath[]; matrix: Matrix }[] {
+  const found: { paths: BezierPath[]; matrix: Matrix }[] = [];
   const visit = (current: SceneNode, parent: Matrix) => {
     const matrix = multiply(parent, transformToMatrix(current.transform));
     if (current.type === 'group') current.children.forEach((child) => visit(child, matrix));
-    else found.push({ shape: current, matrix });
+    else found.push({ paths: current.type === 'image' ? [imageBoxPath(current)] : hitArea(current).paths, matrix });
   };
   visit(node, parentMatrixOf(artboard, node.id) ?? IDENTITY);
   return found;
@@ -82,13 +89,13 @@ function shapesUnder(artboard: Artboard, node: SceneNode): { shape: ShapeNode; m
  * alguno de sus hijos? Sigue a Rive (Shape::hitTestPoint): el punto debe caer en la caja de
  * los puntos de control del trazado y, dentro de ella, algún centro de píxel de una ventana
  * de 4 × 4 alrededor del puntero debe estar en el relleno (regla nonzero). No cuenta el trazo,
- * ni Trim Path, ni la visibilidad: una forma oculta o transparente también se pulsa.
+ * ni Trim Path, ni la visibilidad: una forma oculta o transparente también se pulsa. Una imagen
+ * responde en todo su rectángulo, como Image::hitTest de Rive (que no mira el alfa).
  */
 export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): boolean {
   const node = findNode(artboard, nodeId);
   if (!node) return false;
-  return shapesUnder(artboard, node).some(({ shape, matrix }) => {
-    const paths = hitArea(shape).paths;
+  return hitTargets(artboard, node).some(({ paths, matrix }) => {
     const hull = paths.flatMap((path) => path.vertices.flatMap((vertex, i) => [vertex, [vertex[0] + path.inTangents[i][0], vertex[1] + path.inTangents[i][1]], [vertex[0] + path.outTangents[i][0], vertex[1] + path.outTangents[i][1]]] as Vec2[])).map((p) => applyToPoint(matrix, p));
     if (hull.length === 0) return false;
     const xs = hull.map((p) => p[0]);
@@ -98,4 +105,29 @@ export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): bo
     const inverse = invert(matrix);
     return windowSamples(point).some((sample) => pointInPolygons(polygons, applyToPoint(inverse, sample)));
   });
+}
+
+/** Alfa (de 255) a partir del cual un píxel de una imagen cuenta como sólido al seleccionarla en el Stage. */
+export const IMAGE_ALPHA_HIT = 10;
+
+/**
+ * ¿Cae el punto (coordenadas de artboard) sobre un píxel opaco de la imagen? Es el hit-test del Stage
+ * (clic, doble clic): se elige lo que se ve, así que los píxeles transparentes del PNG dejan pasar el clic
+ * a lo de detrás. Se mira una ventana de ±1 px de pantalla para poder pulsar trazos finos. Sin bitmap
+ * decodificado todavía, cuenta el rectángulo entero (que es lo que hace el runtime de Rive).
+ */
+export function hitImagePixels(image: ImageNode, bitmap: { alpha: Uint8Array; width: number; height: number } | undefined, matrix: Matrix, point: Vec2, screenScale: number): boolean {
+  const local = applyToPoint(invert(matrix), point);
+  if (local[0] < 0 || local[1] < 0 || local[0] >= image.width || local[1] >= image.height) return false;
+  if (!bitmap) return true;
+  const scale = (Math.hypot(matrix[0], matrix[1]) || 1) * screenScale;
+  const radius = Math.min(6, Math.round(1 / scale));
+  const x = Math.floor((local[0] / image.width) * bitmap.width);
+  const y = Math.floor((local[1] / image.height) * bitmap.height);
+  for (let row = Math.max(0, y - radius); row <= Math.min(bitmap.height - 1, y + radius); row++) {
+    for (let col = Math.max(0, x - radius); col <= Math.min(bitmap.width - 1, x + radius); col++) {
+      if (bitmap.alpha[row * bitmap.width + col] >= IMAGE_ALPHA_HIT) return true;
+    }
+  }
+  return false;
 }

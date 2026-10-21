@@ -17,6 +17,8 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
   const viewport = useEditor((s) => s.viewport);
   const frameRequest = useEditor((s) => s.frameRequest);
   const artboardId = useEditor((s) => s.activeArtboardId);
+  // Las imágenes se decodifican aparte: al terminar una, el Stage se repinta con ella.
+  useEditor((s) => s.imagesVersion);
   // Re-pinta el canvas al cambiar de tema: sus colores salen de las variables CSS.
   useResolvedTheme();
 

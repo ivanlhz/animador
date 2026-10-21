@@ -3,11 +3,13 @@ import { resolveArtboard } from '../engine/evaluate';
 import { readAutosaveWithNotes } from '../persistence/projectFile';
 import type { Animation, Artboard, StateMachine, StateMachineLayer, ViewModelProperty } from '../model/types';
 import { artboardDataContext } from '../model/viewModel';
+import { subscribeImages } from '../render/imageStore';
 import { EditorStore, type EditorState } from './editorStore';
 
 /** Store único de la app. Arranca con el autoguardado si lo hay. */
 const restored = readAutosaveWithNotes();
 export const editorStore = new EditorStore(restored?.document);
+subscribeImages(() => editorStore.markImagesDecoded());
 if (restored?.notes.length) editorStore.notify(`Autoguardado restaurado. ${restored.notes.join(' ')}`, 'error');
 
 /** Suscribe el componente a una parte del estado. El selector debe devolver referencias estables. */

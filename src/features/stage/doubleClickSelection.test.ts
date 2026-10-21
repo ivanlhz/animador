@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hitTestNode } from '../../geometry/hitTest';
 import { EditorStore } from '../../store/editorStore';
 import type { Vec2 } from '../../model/types';
+import { renderItemNode } from '../../render/scene';
 import { descendTarget, pickableItems, selectableNode } from './stageGeometry';
 
 const rect = (store: EditorStore, x: number, y: number, size = 100) => store.addShape({ kind: 'rectangle', width: size, height: size, cornerRadius: 0 }, { x, y });
@@ -14,7 +15,7 @@ const group = (store: EditorStore, ids: string[]) => {
 /** Forma de más arriba bajo el punto (el hit-test del Stage usa canvas; aquí vale el de Rive, sin DOM, con los mismos candidatos que el Stage). */
 function topShapeAt(store: EditorStore, point: Vec2): string | null {
   const items = pickableItems(store.artboard);
-  for (let i = items.length - 1; i >= 0; i--) if (hitTestNode(store.artboard, items[i].shape.id, point)) return items[i].shape.id;
+  for (let i = items.length - 1; i >= 0; i--) if (hitTestNode(store.artboard, renderItemNode(items[i]).id, point)) return renderItemNode(items[i]).id;
   return null;
 }
 

@@ -98,7 +98,7 @@ export function licenseWarnings(document: AnimDocument, artboards: readonly Artb
   const visit = (nodes: SceneNode[]) => {
     for (const node of nodes) {
       if (node.type === 'group') visit(node.children);
-      else if (node.geometry.kind === 'text') {
+      else if (node.type === 'shape' && node.geometry.kind === 'text') {
         const asset = assets.get(resolveFont(node.geometry.fontFamily, node.geometry.fontWeight).key);
         if (asset) used.set(asset.id, asset);
       }

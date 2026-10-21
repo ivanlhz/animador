@@ -16,6 +16,8 @@ export function localBounds(node: SceneNode): Bounds {
     const pad = node.stroke.enabled ? node.stroke.width / 2 : 0;
     return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
   }
+  // Una imagen ocupa su bitmap, de (0, 0) a su tamaño.
+  if (node.type === 'image') return { minX: 0, minY: 0, maxX: node.width, maxY: node.height };
   return node.children.reduce((acc, child) => unionBounds(acc, boundsInParent(child)), { ...EMPTY_BOUNDS });
 }
 
