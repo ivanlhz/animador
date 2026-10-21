@@ -80,6 +80,8 @@ export interface Notice {
   id: number;
   text: string;
   tone: 'info' | 'error';
+  /** Con acciones el aviso no se cierra solo: espera la respuesta. */
+  actions?: { label: string; run(): void }[];
 }
 
 export interface ImportedAsset {
@@ -386,6 +388,13 @@ export class EditorStore {
     void this.loadCatalogFonts(documentFamilies(document));
   }
 
+  /** Sustituye el documento entero conservando el historial: un Ctrl+Z devuelve el anterior. */
+  replaceDocumentUndoable(document: AnimDocument): void {
+    const history = pushState(this.state.history, document);
+    this.loadDocument(document);
+    this.set({ history });
+  }
+
   /**
    * Descarga las familias del catálogo que aún no están (los textos del documento las usan, o se acaba de elegir una)
    * y repinta. Devuelve cuando están o ha fallado (el fallo se avisa y se sigue pintando con Inter).
@@ -406,8 +415,8 @@ export class EditorStore {
   }
 
   // ---- interfaz ----
-  notify(text: string, tone: Notice['tone'] = 'info'): void {
-    this.set({ notice: { id: ++this.noticeCounter, text, tone } });
+  notify(text: string, tone: Notice['tone'] = 'info', actions?: Notice['actions']): void {
+    this.set({ notice: { id: ++this.noticeCounter, text, tone, actions } });
   }
 
   dismissNotice = () => this.set({ notice: null });

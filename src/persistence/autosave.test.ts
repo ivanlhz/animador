@@ -1,18 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDocument } from '../model/factory';
-import { IDB_TIMEOUT_MS, indexedDbSlot, loadAutosave, restoreAutosave, saveAutosave, type TextSlot } from './autosave';
+import { IDB_TIMEOUT_MS, indexedDbSlot, loadAutosave, restoreAutosave, saveAutosave, type SlotKey, type TextSlot } from './autosave';
 import { AUTOSAVE_KEY, serializeProject } from './projectFile';
 
-function memorySlot(options: { failWrites?: boolean } = {}): TextSlot & { value: string | null } {
+function memorySlot(options: { failWrites?: boolean } = {}): TextSlot & { value: string | null; session: string | null } {
   const slot = {
     value: null as string | null,
-    read: async () => slot.value,
-    write: async (text: string) => {
+    session: null as string | null,
+    read: async (key: SlotKey) => (key === 'document' ? slot.value : slot.session),
+    write: async (text: string, key: SlotKey) => {
       if (options.failWrites) throw new DOMException('QuotaExceededError');
-      slot.value = text;
+      if (key === 'document') slot.value = text;
+      else slot.session = text;
     },
-    clear: async () => {
-      slot.value = null;
+    clear: async (key: SlotKey) => {
+      if (key === 'document') slot.value = null;
+      else slot.session = null;
     },
   };
   return slot;
@@ -180,14 +183,14 @@ describe('arranque con IndexedDB colgada, lenta, rota o ausente', () => {
     it('open que nunca responde: read rechaza al pasar el tope', async () => {
       vi.useFakeTimers();
       stubOpen(() => undefined);
-      const outcome = indexedDbSlot()!.read().then(() => 'resolvió', (error: Error) => error.message);
+      const outcome = indexedDbSlot()!.read('document').then(() => 'resolvió', (error: Error) => error.message);
       await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 1);
       expect(await outcome).toContain('no respondió');
     });
 
     it('open bloqueada por otra pestaña: rechaza enseguida, sin esperar al tope', async () => {
       stubOpen((request) => callback(request, 'onblocked'));
-      await expect(indexedDbSlot()!.read()).rejects.toThrow('bloqueada');
+      await expect(indexedDbSlot()!.read('document')).rejects.toThrow('bloqueada');
     });
 
     it('open con error: rechaza con el error', async () => {
@@ -195,14 +198,14 @@ describe('arranque con IndexedDB colgada, lenta, rota o ausente', () => {
         request.error = new Error('privado');
         callback(request, 'onerror');
       });
-      await expect(indexedDbSlot()!.read()).rejects.toThrow('privado');
+      await expect(indexedDbSlot()!.read('document')).rejects.toThrow('privado');
     });
 
     it('open que llega tarde: se cierra la conexión para no dejarla abierta', async () => {
       vi.useFakeTimers();
       const close = vi.fn();
       const request = stubOpen(() => undefined);
-      const outcome = indexedDbSlot()!.read().catch(() => 'rechazó');
+      const outcome = indexedDbSlot()!.read('document').catch(() => 'rechazó');
       await vi.advanceTimersByTimeAsync(IDB_TIMEOUT_MS + 1);
       expect(await outcome).toBe('rechazó');
       request.result = { close };
