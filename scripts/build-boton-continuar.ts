@@ -1,16 +1,16 @@
-// Botón "Continuar" de Plimbi (el ChildButton primary del menú de app-detectives) como documento de
+// Botón "Continuar" (un botón primario de menú de una app móvil) como documento de
 // animador, exportado a .riv, con el efecto del botón de "Rive 101" (examples/boton-rive101.anim.json):
 // al entrar crece al 110 % y cambia de color en 500 ms (Ease In Out) y al pulsar rebota (escala
 // 0,9 / 1,05 / 0,98 / 1,01 / 1 en 38 frames a 60 fps, Cubic Ease In Out). Mismas curvas y duraciones;
-// el color es naranja de Plimbi. El botón (640x130, proporción del ChildButton en un móvil) va centrado
+// el color es naranja. El botón (640x130, proporción del ChildButton en un móvil) va centrado
 // en un artboard de 780x160: el margen deja sitio a 1,1 x 1,05 de escala sin que el artboard lo corte.
 // Layer `hover`: `no hover` / `hover` con el Boolean `hover` del View Model (Pointer Enter / Exit).
 // Layer `click`: `click` / `click 2` alternándose con el Trigger `trig`, que dispara Pointer Down (en
 // táctil no hay hover y Click no llegaba). La app actúa al entrar en `click` o `click 2`.
 // Los textos llevan el nombre de run `etiqueta` y `subtitulo`; la fuente es Nunito (SIL OFL), la de la app.
-// Escribe el .riv si se da una ruta; examples/boton-plimbi.anim.json solo con UPDATE_EXAMPLES=1 (un check
+// Escribe el .riv si se da una ruta; examples/boton-continuar.anim.json solo con UPDATE_EXAMPLES=1 (un check
 // no puede reescribir un archivo versionado).
-// Uso: pnpm exec vite-node scripts/build-boton-plimbi.ts [salida.riv] [Nunito_900Black.ttf] [Nunito_700Bold.ttf]
+// Uso: pnpm exec vite-node scripts/build-boton-continuar.ts [salida.riv] [Nunito_900Black.ttf] [Nunito_700Bold.ttf]
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import './register-fonts-node';
@@ -29,7 +29,7 @@ const CENTER = { x: ARTBOARD.width / 2, y: ARTBOARD.height / 2 } as const;
 /** Coordenadas del botón (esquina superior izquierda en 0, 0) a las del artboard. */
 const at = (x: number, y: number) => ({ x: x + (ARTBOARD.width - BUTTON.width) / 2, y: y + (ARTBOARD.height - BUTTON.height) / 2 });
 const rgb = (hex: string, alpha = 1): Rgba => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255, alpha];
-// Colores de src/ui/theme.ts de app-detectives: playOrange, playOrangeShadow y white.
+// Colores del botón: naranja, naranja claro (hover), sombra y blanco.
 const ORANGE = rgb('#FF7A1F');
 const ORANGE_HOVER = rgb('#FFA23D');
 const ORANGE_SHADOW = rgb('#C84A08');
@@ -61,7 +61,7 @@ function textNode(name: string, text: string, y: number, font: FontAsset, size: 
   return node;
 }
 
-function botonPlimbi(blackFont: string, boldFont: string): AnimDocument {
+function botonContinuar(blackFont: string, boldFont: string): AnimDocument {
   const black = fontAsset(blackFont);
   const bold = fontAsset(boldFont);
 
@@ -141,9 +141,9 @@ function botonPlimbi(blackFont: string, boldFont: string): AnimDocument {
 
 {
   const [out, black = 'Nunito_900Black.ttf', bold = 'Nunito_700Bold.ttf'] = process.argv.slice(2);
-  const document = botonPlimbi(black, bold);
+  const document = botonContinuar(black, bold);
   syncDocumentFonts(document.fonts);
-  if (process.env.UPDATE_EXAMPLES) writeFileSync(path.resolve('examples', 'boton-plimbi.anim.json'), serializeProject(document));
+  if (process.env.UPDATE_EXAMPLES) writeFileSync(path.resolve('examples', 'boton-continuar.anim.json'), serializeProject(document));
   const { bytes, warnings, notes } = exportRiv(document);
   if (out) writeFileSync(out, bytes);
   console.log(JSON.stringify({ bytes: bytes.length, warnings, notes }));

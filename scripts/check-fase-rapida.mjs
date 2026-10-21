@@ -141,7 +141,7 @@ await page.waitForSelector('.stage canvas');
 check('D: el arranque no descarga ninguna fuente del catálogo', catalogRequests.length === 0, `${catalogRequests.length} peticiones`);
 await page.keyboard.press('KeyT');
 await page.mouse.click(c.x - 80, c.y - 40);
-await page.keyboard.type('Hola Plimbi');
+await page.keyboard.type('Hola mundo');
 await page.keyboard.press('Escape');
 const picker = page.locator('button[aria-label="Font"]');
 await picker.waitFor();
