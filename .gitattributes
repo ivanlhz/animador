@@ -1,3 +1,2 @@
-* text=auto eol=lf
-*.png binary
-*.riv binary
+src/text/fonts/catalog/*.txt -text
+src/text/fonts/catalog/*.woff binary
