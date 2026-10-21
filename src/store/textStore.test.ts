@@ -147,7 +147,7 @@ describe('fuente local', () => {
     expect(resolveFont('Space Grotesk', 700).key).toMatch(/^bundled:/);
   });
 
-  it('más de 1 MB: avisa de que el autoguardado puede no caber', () => {
+  it('más de 1 MB: avisa de que pesa en cada copia del autoguardado', () => {
     const store = new EditorStore();
     const big = new Uint8Array(1_200_000);
     big.set(new Uint8Array(woff('inter-latin-400-normal.woff')));

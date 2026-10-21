@@ -1,9 +1,10 @@
 // Autoguardado del navegador como historial de copias recuperables.
 //
-// Regla de fondo: el autoguardado NUNCA borra una copia por su estado (qué se abrió, qué se descartó, qué almacén responde).
+// Regla de fondo: el autoguardado NUNCA borra una copia por su estado (qué se abrió, qué se descartó, qué almacén responde)
+// ni una copia con trabajo que el usuario aún no ha visto.
 // Cada sesión del editor (cada pestaña, cada carga de la página) tiene un id y escribe SOLO en su propia entrada de
 // IndexedDB; jamás toca la de otra sesión. Las entradas se quitan solo de dos maneras: la poda por política (las más viejas
-// que sobren, ver pruneIds, que no toca la de la sesión actual ni la más reciente de las demás) o el borrado explícito del
+// que sobren y que el usuario ya haya visto, ver pruneIds; nunca la de la sesión actual ni la más reciente de las demás) o el borrado explícito del
 // usuario en File > Recuperar. Cada regla de borrado automático "inteligente" dejaba algún orden de eventos que perdía datos.
 //
 // localStorage solo es el respaldo cuando IndexedDB no existe o una escritura falla: una clave por sesión, que el
@@ -11,6 +12,7 @@
 // vale para las copias del formato anterior (claves 'animador:autosave' y 'animador:autosave-session' de localStorage,
 // 'document' y 'session' de IndexedDB), que se importan como entradas del historial.
 import { parseProjectWithNotes, AUTOSAVE_KEY, serializeProject, type ParsedProject } from './projectFile';
+import { createDocument } from '../model/factory';
 import type { AnimDocument } from '../model/types';
 
 export interface EntryMeta {
@@ -20,6 +22,10 @@ export interface EntryMeta {
   /** Nombre del primer artboard, para reconocerla en la lista. */
   name: string;
   bytes: number;
+  /** El documento es el vacío de createDocument: no vale la pena restaurarlo ni conservarlo. */
+  trivial?: boolean;
+  /** La sesión que la escribió arrancó sin poder leer el historial (IndexedDB colgada o rota): no se restaura a ciegas. */
+  blind?: boolean;
 }
 
 /** Almacén del historial (IndexedDB en el navegador; en los tests, uno en memoria). Cada operación puede rechazar o colgarse. */
@@ -39,9 +45,10 @@ const LEGACY_IDB_KEYS = ['document', 'session'];
 const SEEN_KEY = 'animador:recovery-seen';
 
 /**
- * Política de poda. 10 sesiones recientes y todo lo de la última semana cubren "perdí lo de ayer" sin crecer sin límite
- * (una entrada por sesión, no por guardado); 200 MB son una fracción de la cuota de IndexedDB (varios GB) y caben ~20
- * proyectos con imágenes grandes. La sesión actual y la más reciente de las demás no se podan nunca, ni por el tope de tamaño.
+ * Política de poda. 10 copias no triviales recientes y todo lo de la última semana cubren "perdí lo de ayer" sin crecer
+ * sin límite (una entrada por sesión y documento, no por guardado); 200 MB son una fracción de la cuota de IndexedDB (varios
+ * GB) y caben ~20 proyectos con imágenes grandes. Solo se poda lo que el usuario ya vio; si por tamaño habría que podar
+ * lo no visto, se avisa en vez de podar.
  */
 export const PRUNE_POLICY = { keepRecent: 10, keepDays: 7, maxTotalBytes: 200 * 1024 * 1024 };
 
@@ -129,9 +136,21 @@ export function indexedDbStore(): RecoveryStore | undefined {
 }
 
 export type AutosaveWhere = 'localStorage' | 'indexedDB';
-export type AutosaveResult = { where: AutosaveWhere; bytes: number } | { where: null; bytes: number; reason: string };
+export type AutosaveResult =
+  | {
+      where: AutosaveWhere;
+      bytes: number;
+      /** Si fue al respaldo de localStorage, por qué: IndexedDB sin espacio o sin respuesta. */
+      cause?: 'quota' | 'unavailable';
+      /** Copias antiguas que la poda quitó en este guardado. */
+      pruned?: number;
+      /** Tamaño del historial si pasa del tope y no se puede podar sin perder copias no vistas. */
+      overflowBytes?: number;
+    }
+  | { where: null; bytes: number; reason: string };
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const isQuota = (error: unknown) => (error as { name?: string } | null)?.name === 'QuotaExceededError' || /quota|cuota/i.test(String(error));
 const savedAtOf = (text: string) => /"savedAt":\s*"([^"]+)"/.exec(text.slice(0, 400))?.[1] ?? '';
 
 const tryParse = (text: string): ParsedProject | null => {
@@ -142,29 +161,55 @@ const tryParse = (text: string): ParsedProject | null => {
   }
 };
 
+const ID_LIKE = /^[a-z]+_[a-z0-9]{1,8}$/;
+const normalized = (document: AnimDocument) => JSON.stringify(document, (_key, value) => (typeof value === 'string' && ID_LIKE.test(value) ? '#' : value));
+const EMPTY_DOCUMENT = normalized(createDocument());
+
+/** Un documento sin nada: equivale al de createDocument salvo por los ids al azar. No vale la pena restaurarlo ni conservarlo. */
+export function isTrivialDocument(document: AnimDocument, textLength: number): boolean {
+  return textLength < 20_000 && normalized(document) === EMPTY_DOCUMENT;
+}
+
 const newestFirst = <T extends { savedAt: string; id: string }>(entries: T[]) =>
   [...entries].sort((a, b) => b.savedAt.localeCompare(a.savedAt) || b.id.localeCompare(a.id));
 
+/** Entradas de una sesión: la primera lleva su id; cada documento nuevo cargado en la sesión, un sufijo; los respaldos, '.ls'. */
+const belongsTo = (entryId: string, sessionId: string) => entryId === sessionId || entryId.startsWith(`${sessionId}+`) || entryId.startsWith(`${sessionId}.`);
+
 /**
- * Qué entradas quitar. Se conservan las `keepRecent` más recientes y todas las de los últimos `keepDays` días; el resto
- * sobra. Si aún se pasa de `maxTotalBytes` se quitan las más viejas. En ningún caso se quita la de la sesión actual ni la
- * más reciente de las demás.
+ * Qué entradas quitar. Reglas, en este orden:
+ *  - Las triviales (documento vacío) sobran siempre y no cuentan para `keepRecent`.
+ *  - Una copia no trivial que el usuario no ha visto (no marcada en `seen`) no se quita nunca.
+ *  - Las vistas se conservan si están entre las `keepRecent` más recientes o son de los últimos `keepDays` días.
+ *  - Si aún se pasa de `maxTotalBytes`, se quitan las vistas más viejas; si ni así baja, no se quita nada más y se
+ *    devuelve `overflowBytes` para avisar.
+ *  - Nunca se quita una entrada de la sesión actual ni la más reciente de las demás.
  */
-export function pruneIds(entries: EntryMeta[], currentId: string, nowMs: number, policy = PRUNE_POLICY): string[] {
+export function pruneIds(entries: EntryMeta[], sessionId: string, nowMs: number, seen: ReadonlySet<string>, policy = PRUNE_POLICY): { ids: string[]; overflowBytes: number } {
   const sorted = newestFirst(entries);
-  const newestOther = sorted.find((e) => e.id !== currentId);
-  const isProtected = (e: EntryMeta) => e.id === currentId || e.id === newestOther?.id;
+  const others = sorted.filter((e) => !belongsTo(e.id, sessionId));
+  const protectedIds = new Set([others[0]?.id, others.find((e) => !e.trivial)?.id]);
+  const isProtected = (e: EntryMeta) => belongsTo(e.id, sessionId) || protectedIds.has(e.id);
   const cutoff = nowMs - policy.keepDays * 86_400_000;
-  const kept = sorted.filter((e, i) => isProtected(e) || i < policy.keepRecent || new Date(e.savedAt).getTime() >= cutoff);
-  const doomed = sorted.filter((e) => !kept.includes(e));
+  const kept: EntryMeta[] = [];
+  const doomed: EntryMeta[] = [];
+  let rank = 0;
+  for (const e of sorted) {
+    if (e.trivial && !isProtected(e)) doomed.push(e);
+    else if (e.trivial) kept.push(e);
+    else if (isProtected(e) || !seen.has(e.id) || rank < policy.keepRecent || new Date(e.savedAt).getTime() >= cutoff) {
+      kept.push(e);
+      rank++;
+    } else doomed.push(e);
+  }
   let total = kept.reduce((sum, e) => sum + e.bytes, 0);
   for (const e of [...kept].reverse()) {
     if (total <= policy.maxTotalBytes) break;
-    if (isProtected(e)) continue;
+    if (isProtected(e) || !seen.has(e.id)) continue;
     doomed.push(e);
     total -= e.bytes;
   }
-  return doomed.map((e) => e.id);
+  return { ids: doomed.map((e) => e.id), overflowBytes: total > policy.maxTotalBytes ? total : 0 };
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -179,9 +224,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 export interface AutosaveRestore {
   project: ParsedProject | null;
-  /** Si IndexedDB no respondió o falló, por qué: puede haber copias que no se han podido ver. */
+  /** Si IndexedDB no respondió o falló, o alguna copia no se pudo migrar: por qué. Puede haber copias que no se han visto. */
   warning?: string;
-  /** Copias distintas de la abierta que son nuevas desde la última vez que se avisó de ellas. */
+  /** Copias no triviales, distintas de la abierta, que el usuario aún no ha visto. */
   recoverable: number;
   /** Solo si IndexedDB falló: cuántas copias nuevas aparecen cuando una lectura posterior sí responde (0 si no hay o no responde). */
   late?: Promise<number>;
@@ -189,7 +234,7 @@ export interface AutosaveRestore {
 
 export interface RecoverableEntry extends EntryMeta {
   source: AutosaveWhere;
-  /** Es la copia que esta sesión va escribiendo. */
+  /** Es una copia que esta sesión escribe. */
   current: boolean;
 }
 
@@ -200,23 +245,38 @@ interface LocalEntry {
 
 export class Autosave {
   readonly sessionId: string;
+  private entryCount = 0;
+  private blind = false;
   private readonly now: () => string;
+  private readonly policy: typeof PRUNE_POLICY;
   private queue: Promise<unknown> = Promise.resolve();
+  private memorySeen = new Set<string>();
 
   constructor(
     private readonly store: RecoveryStore | undefined,
     private readonly storage: Storage | undefined,
-    options: { id?: string; now?: () => string } = {},
+    options: { id?: string; now?: () => string; policy?: typeof PRUNE_POLICY } = {},
   ) {
+    this.policy = options.policy ?? PRUNE_POLICY;
     this.sessionId = options.id ?? globalThis.crypto?.randomUUID?.() ?? `s${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
-  private get fallbackKey() {
-    return LOCAL_PREFIX + this.sessionId;
+  /** La entrada que escribe ahora esta sesión. */
+  get entryId(): string {
+    return this.entryCount === 0 ? this.sessionId : `${this.sessionId}+${this.entryCount}`;
   }
 
-  /** Guarda el documento en la entrada de esta sesión y dice dónde, o por qué no cabe. Nunca rechaza. */
+  /** Se carga otro documento (New, Open, una copia de Recuperar): lo que había queda en su entrada y el nuevo empieza otra. */
+  startNewEntry(): void {
+    this.entryCount++;
+  }
+
+  private get fallbackKey() {
+    return LOCAL_PREFIX + this.entryId;
+  }
+
+  /** Guarda el documento en la entrada actual y dice dónde, o por qué no cabe. Nunca rechaza. */
   save(document: AnimDocument): Promise<AutosaveResult> {
     const job = this.queue.then(() => this.write(document));
     this.queue = job.catch(() => undefined);
@@ -232,27 +292,39 @@ export class Autosave {
       return { where: null, bytes: 0, reason: `no se pudo serializar el proyecto (${describe(error)})` };
     }
     const bytes = text.length;
+    const meta: EntryMeta = { id: this.entryId, savedAt, name: document.artboards[0]?.name ?? '', bytes, trivial: isTrivialDocument(document, bytes), blind: this.blind || undefined };
     let reason = 'IndexedDB no está disponible';
+    let cause: 'quota' | 'unavailable' = 'unavailable';
     if (this.store) {
       try {
-        await this.store.write({ id: this.sessionId, savedAt, name: document.artboards[0]?.name ?? '', bytes }, text);
+        let pruned = 0;
+        try {
+          await this.store.write(meta, text);
+        } catch (error) {
+          // Sin espacio: se intenta hacer sitio con la poda (que no toca lo no visto) y se reintenta una vez.
+          if (!isQuota(error)) throw error;
+          pruned = (await this.prune()).pruned;
+          if (pruned === 0) throw error;
+          await this.store.write(meta, text);
+        }
         this.dropFallback();
-        await this.prune();
-        return { where: 'indexedDB', bytes };
+        const after = await this.prune();
+        return { where: 'indexedDB', bytes, pruned: pruned + after.pruned, overflowBytes: after.overflowBytes || undefined };
       } catch (error) {
-        reason = `IndexedDB: ${describe(error)}`;
+        if (isQuota(error)) cause = 'quota';
+        reason = isQuota(error) ? `IndexedDB sin espacio (${describe(error)})` : `IndexedDB: ${describe(error)}`;
       }
     }
     try {
       if (!this.storage) throw new Error('no está disponible');
       this.storage.setItem(this.fallbackKey, text);
-      return { where: 'localStorage', bytes };
+      return { where: 'localStorage', bytes, cause };
     } catch (error) {
       return { where: null, bytes, reason: `${reason}; localStorage: ${describe(error)}` };
     }
   }
 
-  /** El respaldo propio ya está en IndexedDB, más reciente: solo se toca la clave de esta sesión. */
+  /** El respaldo de esta entrada ya está en IndexedDB, más reciente: solo se toca su clave. */
   private dropFallback(): void {
     try {
       this.storage?.removeItem(this.fallbackKey);
@@ -261,12 +333,40 @@ export class Autosave {
     }
   }
 
-  private async prune(): Promise<void> {
+  private async prune(): Promise<{ pruned: number; overflowBytes: number }> {
     try {
-      const ids = pruneIds(await this.store!.list(), this.sessionId, Date.parse(this.now()));
-      for (const id of ids) await this.store!.remove(id);
+      const { ids, overflowBytes } = pruneIds(await this.store!.list(), this.sessionId, Date.parse(this.now()), this.seenSet(), this.policy);
+      let pruned = 0;
+      for (const id of ids) {
+        await this.store!.remove(id);
+        pruned++;
+      }
+      return { pruned, overflowBytes };
     } catch {
-      // Podar es opcional: no puede hacer fallar un guardado que ya está escrito.
+      // Podar es opcional: no puede hacer fallar un guardado.
+      return { pruned: 0, overflowBytes: 0 };
+    }
+  }
+
+  private seenSet(): Set<string> {
+    try {
+      const stored = this.storage?.getItem(SEEN_KEY);
+      if (stored) return new Set<string>(JSON.parse(stored));
+    } catch {
+      // Se usa la memoria de esta sesión.
+    }
+    return new Set(this.memorySeen);
+  }
+
+  /** Marca copias como vistas (avisadas o listadas); solo se recuerdan las que siguen existiendo. */
+  private markSeen(ids: string[], existing: string[]): void {
+    const alive = new Set(existing);
+    const next = [...new Set([...this.seenSet(), ...ids])].filter((id) => alive.has(id));
+    this.memorySeen = new Set(next);
+    try {
+      this.storage?.setItem(SEEN_KEY, JSON.stringify(next));
+    } catch {
+      // Se avisará otra vez.
     }
   }
 
@@ -287,93 +387,106 @@ export class Autosave {
     return found;
   }
 
-  private localMeta({ key, text }: LocalEntry): EntryMeta {
-    return this.metaFromText(key, text);
+  /** Los respaldos de localStorage los escribe una sesión que no pudo usar IndexedDB: cuentan como "a ciegas". */
+  private metaFromText(id: string, text: string, blind: boolean): EntryMeta {
+    const project = tryParse(text);
+    return {
+      id,
+      savedAt: savedAtOf(text) || this.now(),
+      name: project?.document.artboards[0]?.name ?? '(ilegible)',
+      bytes: text.length,
+      trivial: project ? isTrivialDocument(project.document, text.length) : false,
+      blind: blind || undefined,
+    };
   }
 
-  private metaFromText(id: string, text: string): EntryMeta {
-    return { id, savedAt: savedAtOf(text) || this.now(), name: tryParse(text)?.document.artboards[0]?.name ?? '(ilegible)', bytes: text.length };
+  private localMeta({ key, text }: LocalEntry): EntryMeta {
+    return this.metaFromText(key, text, key.startsWith(LOCAL_PREFIX));
   }
 
   /**
    * Pasa a IndexedDB las copias que estén fuera (respaldos de localStorage y claves del formato anterior). Cada una se
-   * escribe, se lee de vuelta y solo si coincide se quita del origen. Devuelve la lista del historial.
+   * escribe, se lee de vuelta y solo si coincide se quita del origen. Si una no se puede migrar (sin espacio, por ejemplo)
+   * se anota y se sigue: la restauración no puede fallar por eso. Devuelve la lista del historial.
    */
-  private async importAndList(timeoutMs?: number): Promise<EntryMeta[]> {
+  private async importAndList(timeoutMs?: number): Promise<{ entries: EntryMeta[]; failures: string[]; stranded: { key: string; text: string }[] }> {
     const store = this.store!;
-    const adopt = async (id: string, text: string, removeSource: () => void | Promise<void>) => {
-      await store.write(this.metaFromText(id, text), text);
-      if ((await store.read(id, timeoutMs)) === text) await removeSource();
+    const failures: string[] = [];
+    const stranded: { key: string; text: string }[] = [];
+    const adopt = async (id: string, text: string, blind: boolean, label: string, removeSource: () => void | Promise<void>) => {
+      try {
+        await store.write(this.metaFromText(id, text, blind), text);
+        if ((await store.read(id, timeoutMs)) === text) await removeSource();
+        else {
+          // Lo escrito no coincide con el origen: el origen se conserva y se reintenta en otro arranque (la misma id se reescribe).
+          // No se borra la copia escrita: otra pestaña pudo importar la misma y borrarla aquí perdería la buena.
+          failures.push(`La copia de ${label} no se pudo verificar tras migrarla; sigue donde estaba.`);
+        }
+      } catch (error) {
+        failures.push(`No se pudo migrar ${label} ${isQuota(error) ? 'por falta de espacio' : 'a IndexedDB'} (${describe(error)}); sigue donde estaba.`);
+      }
     };
     for (const { key, text } of await store.readLegacy(timeoutMs)) {
-      await adopt(`legacy-${key}-${savedAtOf(text)}`, text, () => store.removeLegacy(key));
+      const before = failures.length;
+      await adopt(`legacy-${key}-${savedAtOf(text)}`, text, false, `la copia antigua "${key}"`, () => store.removeLegacy(key));
+      if (failures.length > before) stranded.push({ key, text });
     }
     for (const entry of this.localEntries()) {
-      const id = entry.key.startsWith(LOCAL_PREFIX) ? `${entry.key.slice(LOCAL_PREFIX.length)}.ls` : `legacy-${entry.key}-${savedAtOf(entry.text)}`;
+      const backup = entry.key.startsWith(LOCAL_PREFIX);
+      const id = backup ? `${entry.key.slice(LOCAL_PREFIX.length)}.ls` : `legacy-${entry.key}-${savedAtOf(entry.text)}`;
       // Solo se quita lo que se importó: si la pestaña dueña reescribió el respaldo entretanto, se queda para el próximo arranque.
-      await adopt(id, entry.text, () => {
+      await adopt(id, entry.text, backup, `la copia de localStorage "${entry.key}"`, () => {
         if (this.storage?.getItem(entry.key) === entry.text) this.storage.removeItem(entry.key);
       });
     }
-    return store.list(timeoutMs);
-  }
-
-  private seen(): string {
-    try {
-      return this.storage?.getItem(SEEN_KEY) ?? '';
-    } catch {
-      return '';
-    }
-  }
-
-  private markSeen(entries: EntryMeta[]): void {
-    const newest = newestFirst(entries)[0]?.savedAt;
-    if (!newest) return;
-    try {
-      this.storage?.setItem(SEEN_KEY, newest);
-    } catch {
-      // Se avisará otra vez.
-    }
-  }
-
-  private countNew(entries: EntryMeta[], exceptId?: string): number {
-    const seen = this.seen();
-    return entries.filter((e) => e.id !== exceptId && e.id !== this.sessionId && e.id !== `${this.sessionId}.ls` && e.savedAt > seen).length;
+    return { entries: await store.list(timeoutMs), failures, stranded };
   }
 
   /**
-   * Restaura la entrada más reciente que se pueda leer y cuenta las demás copias nuevas. Nunca rechaza ni espera más de
-   * `timeoutMs` a IndexedDB: si se cuelga o falla, el editor arranca con lo que haya en localStorage (o vacío), `warning`
-   * lo cuenta y `late` informa si una lectura posterior sí encuentra copias. La sesión guarda en su propia entrada y no toca nada más.
+   * Restaura y avisa. Regla: se restaura la copia NO TRIVIAL más reciente de una sesión que arrancó viendo el historial;
+   * las de sesiones que arrancaron a ciegas (IndexedDB colgada o rota) se ofrecen pero no se restauran a ciegas mientras
+   * haya otra (si no hay ninguna, se restaura la más reciente). Se avisa de toda copia no trivial, distinta de la abierta,
+   * que no se haya visto todavía (una vez: avisar o listarla en File > Recuperar la marca). Nunca rechaza ni espera más
+   * de `timeoutMs` a IndexedDB: si se cuelga o falla, el editor arranca con lo que haya en localStorage (o vacío),
+   * `warning` lo cuenta y `late` informa si una lectura posterior sí encuentra copias.
    */
   async restore(timeoutMs = IDB_TIMEOUT_MS): Promise<AutosaveRestore> {
-    const candidates: { meta: EntryMeta; source: AutosaveWhere; key?: string }[] = [];
-    let warning: string | undefined;
+    const candidates: { meta: EntryMeta; source: AutosaveWhere; text?: string }[] = [];
+    const warnings: string[] = [];
     let late: Promise<number> | undefined;
     if (this.store) {
       try {
-        for (const meta of await withTimeout(this.importAndList(timeoutMs), timeoutMs)) candidates.push({ meta, source: 'indexedDB' });
+        const { entries, failures, stranded } = await withTimeout(this.importAndList(timeoutMs), timeoutMs);
+        warnings.push(...failures);
+        for (const meta of entries) candidates.push({ meta, source: 'indexedDB' });
+        // Copias del formato anterior que no se pudieron migrar: se pueden restaurar desde donde están.
+        for (const { key, text } of stranded) candidates.push({ meta: this.metaFromText(`legacy:${key}`, text, false), source: 'indexedDB', text });
       } catch (error) {
-        warning = `No se pudo leer el autoguardado de IndexedDB (${describe(error)}): se arranca sin él. Lo que hagas se guarda en una copia nueva y no toca las anteriores; File > Recuperar las muestra si IndexedDB vuelve.`;
+        this.blind = true;
+        warnings.push(`No se pudo leer el autoguardado de IndexedDB (${describe(error)}): se arranca sin él. Lo que hagas se guarda en una copia nueva y no toca las anteriores; File > Recuperar las muestra si IndexedDB vuelve.`);
         late = this.importAndList(IDB_LATE_TIMEOUT_MS).then(
-          (entries) => {
-            const count = this.countNew(entries);
-            this.markSeen(entries);
-            return count;
+          ({ entries }) => {
+            const fresh = this.announceable(entries, undefined);
+            this.markSeen(fresh.map((e) => e.id), entries.map((e) => e.id));
+            return fresh.length;
           },
           () => 0,
         );
       }
+    } else {
+      this.blind = true;
     }
-    for (const entry of this.localEntries()) candidates.push({ meta: this.localMeta(entry), source: 'localStorage', key: entry.key });
+    for (const entry of this.localEntries()) candidates.push({ meta: this.localMeta(entry), source: 'localStorage', text: entry.text });
+    const nonTrivial = newestFirst(candidates.map((c) => ({ ...c, id: c.meta.id, savedAt: c.meta.savedAt }))).filter((c) => !c.meta.trivial);
     let project: ParsedProject | null = null;
     let restoredId: string | undefined;
-    for (const { meta, source } of newestFirst(candidates.map((c) => ({ ...c, id: c.meta.id, savedAt: c.meta.savedAt })))) {
+    // Primero las de sesiones que veían el historial; las de sesiones a ciegas solo si ninguna de esas se puede leer.
+    for (const { meta, source, text: known } of [...nonTrivial.filter((c) => !c.meta.blind), ...nonTrivial.filter((c) => c.meta.blind)]) {
       try {
-        const text = source === 'indexedDB' ? await withTimeout(this.store!.read(meta.id, timeoutMs), timeoutMs) : this.storage?.getItem(meta.id);
+        const text = known ?? (source === 'indexedDB' ? await withTimeout(this.store!.read(meta.id, timeoutMs), timeoutMs) : this.storage?.getItem(meta.id));
         project = text ? tryParse(text) : null;
       } catch (error) {
-        warning ??= `No se pudo leer la copia de ${meta.savedAt} (${describe(error)}).`;
+        warnings.push(`No se pudo leer la copia de ${meta.savedAt} (${describe(error)}).`);
       }
       if (project) {
         restoredId = meta.id;
@@ -381,36 +494,52 @@ export class Autosave {
       }
     }
     const all = candidates.map((c) => c.meta);
-    const recoverable = this.countNew(all, restoredId);
-    if (!warning) this.markSeen(all);
-    return { project, warning, recoverable, late };
+    const fresh = this.announceable(all, restoredId);
+    if (warnings.length === 0) this.markSeen([...(restoredId ? [restoredId] : []), ...fresh.map((e) => e.id)], all.map((e) => e.id));
+    return { project, warning: warnings.join(' ') || undefined, recoverable: fresh.length, late };
   }
 
-  /** Las copias que hay, de la más reciente a la más antigua, para File > Recuperar. `error` si IndexedDB no respondió. */
-  async list(): Promise<{ entries: RecoverableEntry[]; error?: string }> {
+  /** Copias no triviales, de otra sesión, distintas de la restaurada y aún sin ver. */
+  private announceable(entries: EntryMeta[], restoredId: string | undefined): EntryMeta[] {
+    const seen = this.seenSet();
+    return entries.filter((e) => !e.trivial && e.id !== restoredId && !belongsTo(e.id, this.sessionId) && !seen.has(e.id));
+  }
+
+  /** Las copias que hay, de la más reciente a la más antigua, para File > Recuperar. Listarlas las marca como vistas. */
+  async list(markAsSeen = true): Promise<{ entries: RecoverableEntry[]; error?: string }> {
     const entries: RecoverableEntry[] = [];
     let error: string | undefined;
+    const mine = (id: string) => belongsTo(id, this.sessionId);
     if (this.store) {
       try {
-        for (const meta of await this.store.list()) entries.push({ ...meta, source: 'indexedDB', current: meta.id === this.sessionId });
+        for (const meta of await this.store.list()) entries.push({ ...meta, source: 'indexedDB', current: mine(meta.id) });
+        for (const { key, text } of await this.store.readLegacy()) entries.push({ ...this.metaFromText(`legacy:${key}`, text, false), source: 'indexedDB', current: false });
       } catch (caught) {
         error = `No se pudo leer IndexedDB (${describe(caught)}); solo se muestran las copias de respaldo.`;
       }
     }
-    for (const entry of this.localEntries()) entries.push({ ...this.localMeta(entry), source: 'localStorage', current: entry.key === this.fallbackKey });
+    for (const entry of this.localEntries()) entries.push({ ...this.localMeta(entry), source: 'localStorage', current: entry.key.startsWith(LOCAL_PREFIX) && mine(entry.key.slice(LOCAL_PREFIX.length)) });
+    if (markAsSeen && !error) this.markSeen(entries.map((e) => e.id), entries.map((e) => e.id));
     return { entries: newestFirst(entries), error };
   }
 
   /** Lee y valida una copia (lanza si no se puede). No cambia nada en los almacenes. */
   async open(entry: RecoverableEntry): Promise<ParsedProject> {
-    const text = entry.source === 'indexedDB' ? await this.store?.read(entry.id) : this.storage?.getItem(entry.id);
+    const legacyKey = entry.id.startsWith('legacy:') ? entry.id.slice('legacy:'.length) : null;
+    const text =
+      legacyKey !== null
+        ? (await this.store?.readLegacy())?.find((l) => l.key === legacyKey)?.text
+        : entry.source === 'indexedDB'
+          ? await this.store?.read(entry.id)
+          : this.storage?.getItem(entry.id);
     if (!text) throw new Error('la copia ya no existe');
     return parseProjectWithNotes(text);
   }
 
-  /** Borrado explícito del usuario: la única forma, junto con la poda, de que una copia desaparezca. */
+  /** Borrado explícito del usuario: la única forma, junto con la poda de copias ya vistas, de que una copia desaparezca. */
   async remove(entry: RecoverableEntry): Promise<void> {
-    if (entry.source === 'indexedDB') await this.store?.remove(entry.id);
+    if (entry.id.startsWith('legacy:')) await this.store?.removeLegacy(entry.id.slice('legacy:'.length));
+    else if (entry.source === 'indexedDB') await this.store?.remove(entry.id);
     else this.storage?.removeItem(entry.id);
   }
 }
@@ -419,6 +548,7 @@ let app: Autosave | undefined;
 const instance = () => (app ??= new Autosave(indexedDbStore(), globalThis.localStorage));
 
 export const saveAutosave = (document: AnimDocument) => instance().save(document);
+export const startNewAutosaveEntry = () => instance().startNewEntry();
 export const restoreAutosave = (timeoutMs?: number) => instance().restore(timeoutMs);
 export const listRecoveries = () => instance().list();
 export const openRecovery = (entry: RecoverableEntry) => instance().open(entry);

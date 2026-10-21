@@ -36,7 +36,8 @@ describe('las secuencias que antes perdían datos', () => {
 
     const healthy = tab('sana');
     const restored = await healthy.app.restore();
-    expect(restored.recoverable).toBe(1);
+    expect(nameOf(restored.project)).toBe('BUENA');
+    expect(restored.recoverable).toBe(0);
     const { entries } = await healthy.app.list();
     expect(entries.map((e) => e.name)).toContain('BUENA');
     expect(b.everything().some((t) => t.includes('BUENA'))).toBe(true);
@@ -130,12 +131,27 @@ function mulberry32(seed: number) {
 }
 
 describe('secuencias aleatorias', () => {
-  it('toda copia que existió sigue en el historial salvo borrado explícito', async () => {
-    for (let seed = 1; seed <= 250; seed++) {
+  /**
+   * Invariante: toda copia no trivial guardada sigue listable y abrible desde la API del diálogo, con meta y texto
+   * coherentes, salvo que se borre a mano o la poda la quite, y la poda solo puede quitar copias que el usuario ya había visto.
+   */
+  it('ninguna copia no trivial desaparece salvo borrado explícito o poda de una copia ya vista', async () => {
+    const SEEN_KEY = 'animador:recovery-seen';
+    for (let seed = 1; seed <= 200; seed++) {
       const random = mulberry32(seed);
       const pick = <T,>(items: T[]) => items[Math.floor(random() * items.length)];
-      const { b, tab } = world();
-      const live = new Map<string, string>();
+      const b = fakeBrowser(pick([3_000, 1_000_000]));
+      let clock = Date.UTC(2026, 5, 1);
+      const now = () => new Date((clock += 1000)).toISOString();
+      // Política estrecha para que la poda entre en juego en pocas sesiones.
+      const policy = { keepRecent: 2, keepDays: 2, maxTotalBytes: pick([Infinity, 5_000]) };
+      const open = (id: string, mode: StoreMode) => {
+        const view = b.view(mode);
+        return { view, app: new Autosave(view.store, b.storage, { id, now, policy }) };
+      };
+      const live = new Map<string, string>(); // entrada -> token de su última copia no trivial guardada
+      const holders = new Map<string, Set<string>>(); // token -> ids de entrada que lo han tenido
+      const seenEver = new Set<string>();
       let counter = 0;
       const token = () => `TOK${seed}-${counter++}#`;
 
@@ -151,60 +167,112 @@ describe('secuencias aleatorias', () => {
         live.set('legacy-ls', t);
       }
 
-      const tabs: { app: Autosave; view: ReturnType<typeof b.view>; document: AnimDocument }[] = [];
+      const tabs: { app: Autosave; view: ReturnType<typeof b.view> }[] = [];
       const log: string[] = [];
-      const check = () => {
-        const stored = b.everything();
+      const fail = (message: string) => {
+        throw new Error(`semilla ${seed}: ${message}. Pasos: ${log.join(' > ')}`);
+      };
+      const readSeen = () => {
+        try {
+          return JSON.parse(b.items.get(SEEN_KEY) ?? '[]') as string[];
+        } catch {
+          return [];
+        }
+      };
+      const observer = () => new Autosave(b.view('ok').store, b.storage, { id: 'observador', now });
+
+      const check = async () => {
+        readSeen().forEach((id) => seenEver.add(id));
+        const { entries } = await observer().list(false);
         for (const [owner, t] of live) {
-          if (!stored.some((text) => text.includes(t))) throw new Error(`semilla ${seed}: se perdió ${t} de ${owner}. Pasos: ${log.join(' > ')}`);
+          const found = entries.filter((e) => e.name === t);
+          if (found.length === 0) {
+            // Las copias del formato anterior aún sin migrar no salen en la lista, pero tienen que seguir en algún almacén.
+            if (owner.startsWith('legacy-') && b.everything().some((text) => text.includes(t))) continue;
+            const before = [...(holders.get(t) ?? [])];
+            if (before.length === 0 || !before.every((id) => seenEver.has(id))) fail(`se perdió ${t} de ${owner} sin haberse visto`);
+            live.delete(owner); // podada con derecho: ya estaba vista
+            continue;
+          }
+          holders.set(t, new Set(found.map((e) => e.id)));
+          // Una migración con escritura corrupta deja una entrada ilegible junto al origen intacto: basta con que una abra.
+          let opens = false;
+          for (const e of found) opens ||= (await observer().open(e).catch(() => null))?.document.artboards[0].name === t;
+          if (!opens) fail(`${t} no se abre con su contenido`);
+        }
+        for (const [id, meta] of b.metas) {
+          if (/^legacy-|\.ls$/.test(id)) continue;
+          const text = b.texts.get(id);
+          if (text === undefined || text.length !== meta.bytes || meta.name !== tryName(text)) fail(`la entrada ${id} no es coherente (meta y texto)`);
+        }
+        readSeen().forEach((id) => seenEver.add(id));
+      };
+      const tryName = (text: string) => {
+        try {
+          return JSON.parse(text).document.artboards[0].name as string;
+        } catch {
+          return null;
         }
       };
 
-      for (let step = 0; step < 24; step++) {
-        const action = pick(['boot', 'boot', 'edit', 'edit', 'edit', 'open', 'remove', 'close']);
+      for (let step = 0; step < 30; step++) {
+        if (random() < 0.5) clock += Math.floor(random() * 3 * 86_400_000);
+        if (random() < 0.12) b.limits.quota = pick([Infinity, 6_000, 14_000]);
+        const action = pick(['boot', 'boot', 'edit', 'edit', 'edit', 'trivial', 'newdoc', 'open', 'remove', 'dialog', 'close']);
+        const needsHealthy = ['open', 'remove', 'dialog'].includes(action);
+        const usable = tabs.filter((x) => x.view.mode !== 'hang');
         if (action === 'boot' || tabs.length === 0) {
-          const mode = pick<'sano' | 'colgado' | 'lento' | 'roto'>(['sano', 'sano', 'colgado', 'lento', 'roto']);
-          const { view, app } = tab(`T${seed}-${step}`, mode === 'sano' ? 'ok' : mode === 'roto' ? 'fail' : 'hang');
-          log.push(`boot ${mode}`);
+          const mode = pick<'sano' | 'colgado' | 'lento' | 'roto' | 'lectura' | 'escritura'>(['sano', 'sano', 'colgado', 'lento', 'roto', 'lectura', 'escritura']);
+          const storeMode: StoreMode = { sano: 'ok', colgado: 'hang', lento: 'hang', roto: 'fail', lectura: 'readfail', escritura: 'writefail' }[mode] as StoreMode;
+          const { view, app } = open(`T${seed}-${step}`, storeMode);
+          view.corruptMigrationWrite = random() < 0.15;
+          view.corruptReadBack = random() < 0.1;
+          log.push(`boot ${mode}${view.corruptMigrationWrite ? '+escritura-corrupta' : ''}${view.corruptReadBack ? '+relectura-corrupta' : ''}`);
           const restored = await app.restore(mode === 'sano' ? 1000 : 3);
-          if (mode === 'sano' && restored.warning === undefined && b.metas.size > 0) {
-            if (!restored.project) throw new Error(`semilla ${seed}: arranque sano sin restaurar. Pasos: ${log.join(' > ')}`);
+          if (mode === 'sano' && restored.warning === undefined && !restored.project) {
+            const { entries } = await observer().list(false);
+            if (entries.some((e) => !e.trivial && e.name !== '(ilegible)')) fail('arranque sano con copias legibles que no restaura nada: ' + JSON.stringify(entries.map((e) => [e.id, e.name, e.trivial, e.source, e.blind])) + [...b.items.keys()].join());
           }
           if (mode === 'lento') {
             b.arrive(view);
             await restored.late;
           }
-          tabs.push({ app, view, document: restored.project?.document ?? createDocument() });
-        } else if (action === 'edit') {
+          tabs.push({ app, view });
+        } else if (action === 'edit' || action === 'trivial' || action === 'newdoc') {
           const t = pick(tabs);
-          const edited = named(token());
-          log.push(`edit ${t.app.sessionId}`);
+          if (action === 'newdoc') {
+            t.app.startNewEntry();
+            log.push(`nuevo documento en ${t.app.sessionId}`);
+          }
+          const edited = action === 'trivial' ? createDocument() : named(token());
+          log.push(`${action === 'trivial' ? 'clic' : 'edit'} ${t.app.sessionId}`);
           const result = await t.app.save(edited);
-          if (result.where !== null) live.set(t.app.sessionId, edited.artboards[0].name);
-          t.document = edited;
-        } else if ((action === 'open' || action === 'remove') && !tabs.some((x) => x.view.mode !== 'hang')) {
+          const key = `${t.app.sessionId}|${t.app.entryId}`;
+          if (result.where !== null) {
+            if (action === 'trivial') live.delete(key);
+            else live.set(key, edited.artboards[0].name);
+          }
+        } else if (needsHealthy && usable.length === 0) {
           continue; // un almacén colgado no contesta ni al diálogo
-        } else if (action === 'open') {
-          const t = pick(tabs.filter((x) => x.view.mode !== 'hang'));
+        } else if (action === 'open' || action === 'remove' || action === 'dialog') {
+          const t = pick(usable);
           const { entries } = await t.app.list();
-          log.push('open');
-          if (entries.length > 0) t.document = (await t.app.open(pick(entries))).document;
-        } else if (action === 'remove') {
-          const t = pick(tabs.filter((x) => x.view.mode !== 'hang'));
-          const { entries } = await t.app.list();
-          if (entries.length > 0) {
+          log.push(action);
+          if (action === 'open' && entries.length > 0) await t.app.open(pick(entries)).catch(() => undefined);
+          if (action === 'remove' && entries.length > 0) {
             const entry: RecoverableEntry = pick(entries);
-            const removedToken = (await t.app.open(entry)).document.artboards[0].name;
-            await t.app.remove(entry);
-            log.push(`remove ${removedToken}`);
-            for (const [owner, tok] of [...live]) if (tok === removedToken) live.delete(owner);
+            const project = await t.app.open(entry).catch(() => null);
+            const done = await t.app.remove(entry).then(() => true, () => false); // un almacén roto rechaza el borrado
+            const removed = project?.document.artboards[0].name;
+            log.push(`remove ${removed ?? entry.id}${done ? '' : ' (falló)'}`);
+            if (done) for (const [owner, tok] of [...live]) if (tok === removed) live.delete(owner);
           }
         } else {
           tabs.splice(Math.floor(random() * tabs.length), 1);
           log.push('close');
         }
-        check();
+        await check();
       }
     }
-  }, 120_000);
+  }, 240_000);
 });

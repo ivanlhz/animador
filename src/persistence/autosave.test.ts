@@ -86,6 +86,50 @@ describe('arranque', () => {
     expect(nameOf((await session(b, 'C').tab.restore()).project)).toBe('buena');
   });
 
+  it('la secuencia del reviewer: sano, abrir sin cambios, colgado con un clic, sano: restaura la buena y no pierde el aviso', async () => {
+    const b = fakeBrowser();
+    const first = session(b, 'primera').tab;
+    await first.restore();
+    await first.save(named('buena-'));
+    const quiet = await session(b, 'sin-cambios').tab.restore();
+    expect(nameOf(quiet.project)).toBe('buena-');
+    const hung = session(b, 'colgada', 'hang').tab;
+    expect((await hung.restore(10)).project).toBeNull();
+    await hung.save(named('vacia-'));
+    const r = await session(b, 'sana').tab.restore();
+    expect(nameOf(r.project)).toBe('buena-');
+    expect(r.recoverable).toBe(1);
+    expect((await session(b, 'otra-vez').tab.restore()).recoverable).toBe(0);
+  });
+
+  it('un clic que deja el documento vacío (trivial) no se restaura ni se avisa', async () => {
+    const b = fakeBrowser();
+    await session(b, 'primera').tab.save(named('buena-'));
+    await session(b, 'sana1').tab.restore();
+    const hung = session(b, 'colgada', 'hang').tab;
+    await hung.restore(10);
+    await hung.save(createDocument());
+    const r = await session(b, 'sana2').tab.restore();
+    expect(nameOf(r.project)).toBe('buena-');
+    expect(r.recoverable).toBe(0);
+  });
+
+  it('si todas las sesiones arrancaron a ciegas, se restaura la más reciente de todas modos', async () => {
+    const b = fakeBrowser();
+    const blind = session(b, 'a', 'fail').tab;
+    await blind.restore(10);
+    await blind.save(named('de-ciega'));
+    expect(nameOf((await session(b, 'sana').tab.restore()).project)).toBe('de-ciega');
+  });
+
+  it('listar en File > Recuperar marca las copias como vistas', async () => {
+    const b = fakeBrowser();
+    await session(b, 'a').tab.save(named('uno'));
+    await session(b, 'b').tab.save(named('dos'));
+    await session(b, 'c').tab.list();
+    expect((await session(b, 'd').tab.restore()).recoverable).toBe(0);
+  });
+
   it('sin copias arranca vacío y sin aviso', async () => {
     const result = await session(fakeBrowser(), 'A').tab.restore();
     expect(result).toMatchObject({ project: null, recoverable: 0 });
@@ -188,35 +232,154 @@ describe('migración de las copias del formato anterior', () => {
 
 describe('poda por política', () => {
   const DAY = 86_400_000;
+  const MB = 1024 * 1024;
   const now = Date.UTC(2026, 5, 30);
-  const entry = (id: string, daysAgo: number, bytes = 1): EntryMeta => ({ id, savedAt: new Date(now - daysAgo * DAY).toISOString(), name: id, bytes });
+  const entry = (id: string, daysAgo: number, bytes = 1, trivial = false): EntryMeta => ({ id, savedAt: new Date(now - daysAgo * DAY).toISOString(), name: id, bytes, trivial });
   const policy = { keepRecent: 2, keepDays: 7, maxTotalBytes: 100 };
+  const all = (entries: EntryMeta[]) => new Set(entries.map((e) => e.id));
 
-  it('quita las viejas que sobran y respeta las N recientes y la última semana', () => {
+  it('quita las vistas viejas que sobran y respeta las N recientes y la última semana', () => {
     const entries = [entry('hoy', 0), entry('ayer', 1), entry('hace3', 3), entry('hace30', 30), entry('hace40', 40)];
-    expect(pruneIds(entries, 'hoy', now, policy).sort()).toEqual(['hace30', 'hace40']);
+    expect(pruneIds(entries, 'hoy', now, all(entries), policy).ids.sort()).toEqual(['hace30', 'hace40']);
+  });
+
+  it('nunca quita una copia no trivial que el usuario no ha visto, por vieja que sea', () => {
+    const entries = [entry('hoy', 0), entry('ayer', 1), entry('hace3', 3), entry('hace30', 30), entry('hace40', 40)];
+    expect(pruneIds(entries, 'hoy', now, new Set(['hace40']), policy).ids).toEqual(['hace40']);
   });
 
   it('nunca toca la sesión actual ni la más reciente de las demás, aunque sean viejas', () => {
     const entries = [entry('actual', 100), entry('otra1', 90), entry('otra2', 80), entry('otra3', 70)];
-    const doomed = pruneIds(entries, 'actual', now, { ...policy, keepRecent: 0 });
-    expect(doomed).not.toContain('actual');
-    expect(doomed).not.toContain('otra3');
-    expect(doomed.sort()).toEqual(['otra1', 'otra2']);
+    const { ids } = pruneIds(entries, 'actual', now, all(entries), { ...policy, keepRecent: 0 });
+    expect(ids.sort()).toEqual(['otra1', 'otra2']);
   });
 
-  it('el tope de tamaño quita las más viejas aunque sean recientes, salvo las protegidas', () => {
+  it('las entradas de otros documentos de la sesión y sus respaldos cuentan como propias', () => {
+    const entries = [entry('S', 100), entry('S+1', 100), entry('S+2.ls', 100), entry('otra', 100)];
+    expect(pruneIds(entries, 'S', now, all(entries), { ...policy, keepRecent: 0 }).ids).toEqual([]);
+  });
+
+  it('11 sesiones de un clic no desplazan a la buena de hace 8 días: las triviales no cuentan y se podan primero', () => {
+    const clicks = Array.from({ length: 11 }, (_, i) => entry('clic' + i, 0, 1, true));
+    const entries = [entry('buena', 8), ...clicks];
+    const { ids } = pruneIds(entries, 'clic10', now, all(entries), { ...policy, keepRecent: 10 });
+    expect(ids).not.toContain('buena');
+    expect(ids).toHaveLength(clicks.length - 2);
+  });
+
+  it('a los 8 días una copia vista se poda si hay más de N; una no vista, no', () => {
+    const entries = [entry('hoy', 0), entry('a', 0.5), entry('b', 1), entry('vieja', 8), entry('nunca-vista', 9)];
+    expect(pruneIds(entries, 'hoy', now, new Set(['vieja']), { ...policy, keepRecent: 3 }).ids).toEqual(['vieja']);
+  });
+
+  it('por tamaño poda las vistas más viejas, salvo las protegidas', () => {
     const entries = [entry('actual', 0, 60), entry('a', 1, 60), entry('b', 2, 60), entry('c', 3, 60)];
-    const doomed = pruneIds(entries, 'actual', now, { ...policy, keepRecent: 10, maxTotalBytes: 130 });
-    expect(doomed).toEqual(['c', 'b']);
-    expect(pruneIds(entries, 'actual', now, { ...policy, keepRecent: 10, maxTotalBytes: 1 })).not.toContain('a');
+    expect(pruneIds(entries, 'actual', now, all(entries), { ...policy, keepRecent: 10, maxTotalBytes: 130 }).ids).toEqual(['c', 'b']);
+    expect(pruneIds(entries, 'actual', now, all(entries), { ...policy, keepRecent: 10, maxTotalBytes: 1 }).ids).not.toContain('a');
   });
 
-  it('guardar poda de verdad, y nunca la propia', async () => {
+  it('tres proyectos de 80 MB de hoy: se poda el más viejo si ya se vio; si no, se avisa y no se poda', () => {
+    const entries = [entry('manana', 0.3, 80 * MB), entry('mediodia', 0.2, 80 * MB), entry('ahora', 0, 80 * MB)];
+    expect(pruneIds(entries, 'ahora', now, all(entries))).toMatchObject({ ids: ['manana'] });
+    const unseen = pruneIds(entries, 'ahora', now, new Set());
+    expect(unseen.ids).toEqual([]);
+    expect(unseen.overflowBytes).toBe(240 * MB);
+  });
+
+  it('guardar poda de verdad y avisa de cuántas', async () => {
     const b = fakeBrowser();
-    for (let i = 0; i < 12; i++) b.metas.set(`v${i}`, { id: `v${i}`, savedAt: new Date(Date.UTC(2020, 0, i + 1)).toISOString(), name: `v${i}`, bytes: 10 }), b.texts.set(`v${i}`, 'x');
-    await session(b, 'A').tab.save(named('mia'));
+    for (let i = 0; i < 12; i++) {
+      b.metas.set(`v${i}`, { id: `v${i}`, savedAt: new Date(Date.UTC(2020, 0, i + 1)).toISOString(), name: `v${i}`, bytes: 10 });
+      b.texts.set(`v${i}`, 'x');
+    }
+    const tab = session(b, 'A').tab;
+    await tab.list(); // las ve el usuario
+    const result = await tab.save(named('mia'));
+    expect(result).toMatchObject({ where: 'indexedDB', pruned: 3 });
     expect([...b.metas.keys()].sort()).toEqual(['A', 'v11', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10'].sort());
+  });
+
+  it('con copias sin ver pasadas de tamaño no poda y avisa del tamaño', async () => {
+    const b = fakeBrowser();
+    for (let i = 0; i < 3; i++) {
+      b.metas.set(`g${i}`, { id: `g${i}`, savedAt: new Date(Date.UTC(2020, 0, i + 1)).toISOString(), name: `g${i}`, bytes: 90 * MB });
+      b.texts.set(`g${i}`, 'x');
+    }
+    const result = await session(b, 'A').tab.save(named('mia'));
+    expect(result).toMatchObject({ where: 'indexedDB', overflowBytes: expect.any(Number) });
+    expect(b.metas.size).toBe(4);
+  });
+});
+
+describe('cuota llena', () => {
+  const old = (b: ReturnType<typeof fakeBrowser>) => {
+    for (let i = 0; i < 12; i++) {
+      b.metas.set(`v${i}`, { id: `v${i}`, savedAt: new Date(Date.UTC(2020, 0, i + 1)).toISOString(), name: `v${i}`, bytes: 10 });
+      b.texts.set(`v${i}`, 'x'.repeat(100));
+    }
+    // Caben las 12 copias viejas más media docena de textos de ese tamaño, pero no la 13.ª: hay que podar para hacer sitio.
+    b.limits.quota = 1200 + serializeProject(named('mia')).length - 100;
+  };
+
+  it('al guardar sin sitio y sin nada podable, cae a localStorage diciendo que es por espacio', async () => {
+    const b = fakeBrowser();
+    await session(b, 'antes').tab.save(named('buena-'));
+    b.limits.quota = 1;
+    const result = await session(b, 'llena').tab.save(named('nueva-'));
+    expect(result).toMatchObject({ where: 'localStorage', cause: 'quota' });
+    expect(b.items.has(`${LOCAL_PREFIX}llena`)).toBe(true);
+    expect(b.texts.get('antes')).toContain('buena-');
+  });
+
+  it('antes de caer a localStorage poda lo ya visto y reintenta una vez', async () => {
+    const b = fakeBrowser();
+    old(b);
+    const tab = session(b, 'A').tab;
+    await tab.list();
+    expect(await tab.save(named('mia'))).toMatchObject({ where: 'indexedDB' });
+    expect(b.metas.has('A')).toBe(true);
+  });
+
+  it('si lo que habría que podar no se ha visto, no borra nada', async () => {
+    const b = fakeBrowser();
+    old(b);
+    expect(await session(b, 'A').tab.save(named('mia'))).toMatchObject({ where: 'localStorage', cause: 'quota' });
+    expect(b.metas.size).toBe(12);
+  });
+
+  it('al arrancar con cuota llena y un respaldo ajeno, la migración falla con aviso y se restaura igual', async () => {
+    const b = fakeBrowser();
+    await session(b, 'vieja').tab.save(named('vieja-'));
+    b.items.set(`${LOCAL_PREFIX}otra`, serializeProject(named('otra-'), '2026-05-01T00:00:00.000Z'));
+    await session(b, 'nueva').tab.save(named('nueva-'));
+    b.limits.quota = 1;
+    const r = await session(b, 'llena').tab.restore();
+    expect(r.warning).toContain('falta de espacio');
+    expect(r.warning).toContain(`${LOCAL_PREFIX}otra`);
+    expect(nameOf(r.project)).toBe('nueva-');
+    expect(b.items.has(`${LOCAL_PREFIX}otra`)).toBe(true);
+  });
+});
+
+describe('una entrada por documento', () => {
+  it('cargar otro documento en la misma sesión deja el anterior en el historial', async () => {
+    const b = fakeBrowser();
+    const { tab } = session(b, 'A');
+    await tab.save(named('primero'));
+    tab.startNewEntry();
+    await tab.save(named('segundo'));
+    await tab.save(named('segundo-editado'));
+    expect([...b.metas.values()].map((m) => m.name).sort()).toEqual(['primero', 'segundo-editado']);
+    expect([...b.metas.keys()].sort()).toEqual(['A', 'A+1']);
+  });
+
+  it('el respaldo de localStorage también es por documento', async () => {
+    const b = fakeBrowser();
+    const { tab } = session(b, 'A', 'fail');
+    await tab.save(named('primero'));
+    tab.startNewEntry();
+    await tab.save(named('segundo'));
+    expect([...b.items.keys()].sort()).toEqual([`${LOCAL_PREFIX}A`, `${LOCAL_PREFIX}A+1`]);
   });
 });
 

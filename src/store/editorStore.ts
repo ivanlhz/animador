@@ -110,7 +110,7 @@ export interface TextEditState {
 /** Estilo del texto que cambia el Inspector (el contenido se edita en el lienzo). */
 export type TextStylePatch = Partial<Omit<TextGeometry, 'kind' | 'text'>>;
 
-/** Por encima de este tamaño una fuente embebida puede no caber en el autoguardado (localStorage, unos 5 MB). */
+/** Por encima de este tamaño una fuente embebida se nota en cada copia del autoguardado (y en el respaldo de localStorage, ~5 MB, puede no caber). */
 const LARGE_FONT_BYTES = 1024 * 1024;
 /** Lo mismo para una imagen embebida (va en base64 dentro del .anim.json). */
 const LARGE_IMAGE_BYTES = 1024 * 1024;
@@ -146,6 +146,8 @@ export interface EditorState {
   /** Modo origen (Y, el Freeze de Rive): las flechas del gizmo mueven el pivote y el dibujo no se mueve. */
   originMode: boolean;
   dialog: DialogId;
+  /** Sube cada vez que se carga otro documento entero (New, Open, abrir una copia): el autoguardado empieza una copia nueva. */
+  documentEpoch: number;
   notice: Notice | null;
   assets: ImportedAsset[];
   viewport: Viewport;
@@ -219,6 +221,7 @@ export class EditorStore {
       sidebarTab: 'hierarchy',
       originMode: false,
       dialog: null,
+      documentEpoch: 0,
       notice: null,
       assets: [],
       viewport: { zoom: 1, panX: 0, panY: 0 },
@@ -379,7 +382,7 @@ export class EditorStore {
     this.smInstance = null;
     this.transactionBase = null;
     this.aspectBaseline = null;
-    this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets };
+    this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets, documentEpoch: this.state.documentEpoch + 1 };
     syncDocumentFonts(document.fonts);
     // Los bitmaps del documento anterior se cierran antes de decodificar los del nuevo: no se acumulan al abrir y abrir.
     forgetDecodedImages();
@@ -952,7 +955,7 @@ export class EditorStore {
     });
     const size = Math.round(bytes.byteLength / 1024);
     const large = bytes.byteLength > LARGE_FONT_BYTES;
-    const warning = large ? '. Pesa más de 1 MB: el autoguardado del navegador puede no caber, guarda con File > Save' : '';
+    const warning = large ? '. Pesa más de 1 MB: cada copia del autoguardado la incluye y llenará antes el espacio del navegador, guarda con File > Save' : '';
     // No se bloquea: se avisa de que sin la OFL su licencia puede no permitir distribuirla.
     const unlicensed = fontLicense(bytes).ofl ? '' : `. Aviso: ${nonOflWarning(`${info.family} ${info.weight}`, 'un Lottie o un .riv')}`;
     this.notify(`Fuente ${info.family} ${info.weight} embebida en el documento (${size} KB)${warning}${unlicensed}`, large || unlicensed ? 'error' : 'info');
@@ -1016,7 +1019,7 @@ export class EditorStore {
     const parts = [
       nodes.length > 0 ? (nodes.length === 1 ? `Imagen ${nodes[0].name} importada` : `${nodes.length} imágenes importadas`) : '',
       reused.length > 0 ? `${reused.join(', ')} ya estaba en el documento: se reutiliza el mismo asset` : '',
-      large.length > 0 ? `Pesa más de 1 MB: ${large.join(', ')}. Va en base64 dentro del .anim.json y el autoguardado del navegador puede no caber, guarda con File > Save` : '',
+      large.length > 0 ? `Pesa más de 1 MB: ${large.join(', ')}. Va en base64 dentro del .anim.json y cada copia del autoguardado lo incluye (el historial llena antes el espacio del navegador), guarda con File > Save` : '',
       ...problems,
     ].filter(Boolean);
     if (parts.length > 0) this.notify(parts.join('. '), problems.length > 0 || large.length > 0 ? 'error' : 'info');

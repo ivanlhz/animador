@@ -7,7 +7,7 @@ import { subscribeImageErrors, subscribeImages } from '../render/imageStore';
 import { EditorStore, type EditorState } from './editorStore';
 
 /**
- * Store único de la app. Arranca con el autoguardado si lo hay (localStorage o, para proyectos grandes, IndexedDB).
+ * Store único de la app. Arranca con la copia más reciente del historial de autoguardado (IndexedDB; localStorage como respaldo).
  * Se espera a que llegue (con tope de 1,5 s para IndexedDB) en vez de pintar y aplicarlo después: el store se crea con su
  * documento inicial y su historial, y sustituirlo más tarde borraría lo que el usuario hubiera hecho entre medias.
  */

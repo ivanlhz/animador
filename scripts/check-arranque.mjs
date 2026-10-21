@@ -105,6 +105,11 @@ try {
       check('secuencia, arranque 0: la edición queda como copia en IndexedDB', (await stored(first)).includes(NAME), (await stored(first)).join(', '));
       await first.close();
 
+      // Arranque intermedio: se abre sin cambios (la copia buena se restaura y queda vista).
+      const looked = await openApp(context, null);
+      check('secuencia: abrir sin cambios restaura la copia buena', (await bodyText(looked)).includes(NAME));
+      await looked.close();
+
       // Arranque 1: IndexedDB colgada. La sesión edita y guarda en su respaldo de localStorage, sin tocar la copia buena.
       const hung = await openApp(context, `window.indexedDB.open = () => ({});`);
       await rename(hung, 'VACIA-DE-LA-SESION-COLGADA');
@@ -113,15 +118,18 @@ try {
       check('secuencia, arranque 1 (colgada): el autoguardado va al respaldo propio de localStorage', fallback.length === 1, fallback.join(', '));
       await hung.close();
 
-      // Arranque 2: sano. Se avisa de las copias, y la buena se abre desde File > Recuperar sin que se borre nada.
+      // Arranque 2: sano. Se restaura la buena (no la de la sesión colgada), se avisa de la otra aunque la buena ya estuviera
+      // vista, y todo se abre desde File > Recuperar sin que se borre nada.
       const sane = await openApp(context, null);
+      const shown = await bodyText(sane);
+      check('secuencia, arranque 2 (sano): restaura la copia buena y no la de la sesión colgada', shown.includes(NAME) && !shown.includes('VACIA-DE-LA-SESION-COLGADA'));
       const toast = await sane.locator('.toast').innerText().catch(() => '');
       check('secuencia, arranque 2 (sano): avisa de las copias recuperables con Ver', toast.includes('recuperable') && toast.includes('Ver'), toast.split(String.fromCharCode(10)).join(' | '));
       check('secuencia, arranque 2: el aviso no se cierra solo', await sane.waitForTimeout(5000).then(() => sane.locator('.toast').count()).then((n) => n === 1));
       await sane.locator('.toast__action').click();
       const dialog = sane.getByRole('dialog', { name: /Recuperar/ });
       await dialog.waitFor({ timeout: 5000 });
-      const row = dialog.locator('.recover__row', { hasText: NAME });
+      const row = dialog.locator('.recover__row', { hasText: 'VACIA-DE-LA-SESION-COLGADA' });
       await row.waitFor({ timeout: 5000 });
       check('secuencia, arranque 2: el diálogo lista la copia buena y la de la sesión colgada', (await dialog.locator('.recover__row').allInnerTexts()).some((t) => t.includes('VACIA-DE-LA-SESION-COLGADA')));
       await row.getByRole('button', { name: 'Borrar', exact: true }).click();
@@ -129,10 +137,11 @@ try {
       await row.getByRole('button', { name: 'Cancelar' }).click();
       await row.getByRole('button', { name: 'Abrir' }).click();
       await sane.waitForTimeout(300);
-      check('secuencia, arranque 2: Abrir muestra la copia buena', (await bodyText(sane)).includes(NAME));
+      check('secuencia, arranque 2: Abrir muestra la copia de la sesión colgada', (await bodyText(sane)).includes('VACIA-DE-LA-SESION-COLGADA'));
       await sane.keyboard.press('Control+z');
       await sane.waitForTimeout(200);
-      check('secuencia, arranque 2: Ctrl+Z vuelve a lo anterior', !(await bodyText(sane)).includes(NAME));
+      const afterUndo = await bodyText(sane);
+      check('secuencia, arranque 2: Ctrl+Z vuelve a la copia buena', !afterUndo.includes('VACIA-DE-LA-SESION-COLGADA') && afterUndo.includes(NAME));
       await rename(sane, 'EDICION-DESPUES-DE-DESHACER');
       await sane.waitForTimeout(1600);
       const names = await stored(sane);
@@ -154,6 +163,27 @@ try {
       await tabA.waitForTimeout(1500);
       const names = await stored(tabB);
       check('dos pestañas: la B conserva lo suyo y la A su última edición, sin pisarse', names.includes('PESTANA-B-1') && names.includes('PESTANA-A-2') && !names.includes('PESTANA-A-1'), names.join(', '));
+    } finally {
+      await context.close();
+    }
+  }
+  // Cargar otro documento (File > New / Open) en la misma pestaña: el anterior queda en el historial.
+  {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    try {
+      const page = await openApp(context, null);
+      await rename(page, 'DOCUMENTO-UNO');
+      await page.waitForTimeout(1500);
+      await page.evaluate(async () => {
+        const find = (name) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes(name)) ?? name;
+        const { editorStore } = await import(find('/src/store/useEditor.ts'));
+        const { createDocument } = await import(find('/src/model/factory.ts'));
+        editorStore.loadDocument(createDocument());
+      });
+      await rename(page, 'DOCUMENTO-DOS');
+      await page.waitForTimeout(1500);
+      const names = await stored(page);
+      check('cargar otro documento deja el anterior en el historial', names.includes('DOCUMENTO-UNO') && names.includes('DOCUMENTO-DOS'), names.join(', '));
     } finally {
       await context.close();
     }
