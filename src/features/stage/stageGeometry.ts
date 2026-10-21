@@ -6,7 +6,7 @@ import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import { indexAtPoint, layoutText } from '../../text/layout';
-import { buildRenderList, worldMatrixOf } from '../../render/scene';
+import { buildRenderList, worldMatrixOf, type RenderItem } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
 
 export function viewMatrix(viewport: Viewport): Matrix {
@@ -88,17 +88,22 @@ function getHitContext(): CanvasRenderingContext2D | null {
   return hitContext;
 }
 
+/** Formas que un clic puede alcanzar, de abajo arriba: sin las ocultas, las bloqueadas ni las de opacidad (casi) 0. */
+export function pickableItems(artboard: Artboard): RenderItem[] {
+  const locked = lockedNodeIds(artboard);
+  return buildRenderList(artboard).filter((item) => !locked.has(item.shape.id) && item.opacity > 0.01);
+}
+
 /** Forma visible más alta bajo el punto (coordenadas de artboard). Las bloqueadas no se pueden pulsar: el clic pasa a lo que haya detrás. */
 export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): string | null {
   const ctx = getHitContext();
   if (!ctx) return null;
-  const locked = lockedNodeIds(artboard);
-  const items = buildRenderList(artboard).filter((item) => !locked.has(item.shape.id));
+  const items = pickableItems(artboard);
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
     const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
-    if (item.opacity <= 0.01 || area.paths.length === 0) continue;
+    if (area.paths.length === 0) continue;
     const local = applyToPoint(invert(item.matrix), point);
     const path = new Path2D();
     tracePaths(path, area.paths);

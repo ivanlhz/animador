@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hitTestNode } from '../../geometry/hitTest';
-import { buildRenderList } from '../../render/scene';
 import { EditorStore } from '../../store/editorStore';
 import type { Vec2 } from '../../model/types';
-import { descendTarget, selectableNode } from './stageGeometry';
+import { descendTarget, pickableItems, selectableNode } from './stageGeometry';
 
 const rect = (store: EditorStore, x: number, y: number, size = 100) => store.addShape({ kind: 'rectangle', width: size, height: size, cornerRadius: 0 }, { x, y });
 const group = (store: EditorStore, ids: string[]) => {
@@ -12,9 +11,9 @@ const group = (store: EditorStore, ids: string[]) => {
   return store.getState().selection[0];
 };
 
-/** Forma de más arriba bajo el punto (el hit-test del Stage usa canvas; aquí vale el de Rive, sin DOM). */
+/** Forma de más arriba bajo el punto (el hit-test del Stage usa canvas; aquí vale el de Rive, sin DOM, con los mismos candidatos que el Stage). */
 function topShapeAt(store: EditorStore, point: Vec2): string | null {
-  const items = buildRenderList(store.artboard);
+  const items = pickableItems(store.artboard);
   for (let i = items.length - 1; i >= 0; i--) if (hitTestNode(store.artboard, items[i].shape.id, point)) return items[i].shape.id;
   return null;
 }
@@ -29,8 +28,10 @@ function doubleClick(store: EditorStore, point: Vec2) {
   click(store, point);
   click(store, point);
   const shape = topShapeAt(store, point);
-  const inner = shape && descendTarget(store.artboard, shape, store.getState().selection);
+  if (!shape) return;
+  const inner = descendTarget(store.artboard, shape, store.getState().selection);
   if (inner) store.select([inner]);
+  else store.startTextEdit(shape);
 }
 
 describe('doble clic en un grupo', () => {
@@ -121,6 +122,105 @@ describe('doble clic en un grupo', () => {
     expect(store.getState().artboardSelected).toBe(true);
   });
 
+  describe('qué hay bajo el puntero', () => {
+    const sel = (store: EditorStore) => store.getState().selection;
+    // a (50..150) con c encima (mismo sitio); a y b en un grupo, c suelto por encima.
+    function setup() {
+      const store = new EditorStore();
+      const a = rect(store, 100, 100);
+      const b = rect(store, 300, 100);
+      const g = group(store, [a, b]);
+      const c = rect(store, 100, 100);
+      return { store, a, b, g, c };
+    }
+
+    it('un nodo bloqueado bajo el puntero se ignora y se baja a lo que hay debajo', () => {
+      const { store, a, g, c } = setup();
+      store.toggleLock(c);
+      store.select([]);
+      click(store, [100, 100]);
+      expect(sel(store)).toEqual([g]);
+      doubleClick(store, [100, 100]);
+      expect(sel(store)).toEqual([a]);
+    });
+
+    it('un hijo bloqueado de un grupo se salta y gana el hermano de debajo; sin nada debajo no se selecciona nada', () => {
+      const store = new EditorStore();
+      const a = rect(store, 100, 100);
+      const b = rect(store, 160, 100); // encima de a, solapa en 110..150
+      const g = group(store, [a, b]);
+      store.toggleLock(b);
+      store.select([]);
+      click(store, [130, 100]);
+      expect(sel(store)).toEqual([g]);
+      doubleClick(store, [130, 100]);
+      expect(sel(store)).toEqual([a]);
+      store.select([]);
+      doubleClick(store, [200, 100]); // solo b, bloqueado
+      expect(sel(store)).toEqual([]);
+    });
+
+    it('un nodo oculto no cuenta', () => {
+      const { store, a, g, c } = setup();
+      store.toggleVisibility(c);
+      store.select([]);
+      click(store, [100, 100]);
+      expect(sel(store)).toEqual([g]);
+      doubleClick(store, [100, 100]);
+      expect(sel(store)).toEqual([a]);
+    });
+
+    it('un nodo con opacidad 0 no cuenta', () => {
+      const { store, a, g, c } = setup();
+      store.setProperty(c, 'opacity', 0);
+      store.select([]);
+      click(store, [100, 100]);
+      expect(sel(store)).toEqual([g]);
+      doubleClick(store, [100, 100]);
+      expect(sel(store)).toEqual([a]);
+    });
+  });
+
+  describe('modo Animate', () => {
+    it('baja igual que en Design, nivel a nivel', () => {
+      const store = new EditorStore();
+      const a = rect(store, 100, 100);
+      const b = rect(store, 160, 100);
+      const inner = group(store, [a, b]);
+      const c = rect(store, 400, 100);
+      const outer = group(store, [inner, c]);
+      store.setMode('animate');
+      expect(store.getState().mode).toBe('animate');
+      store.select([]);
+      click(store, [60, 60]);
+      expect(store.getState().selection).toEqual([outer]);
+      doubleClick(store, [60, 60]);
+      expect(store.getState().selection).toEqual([inner]);
+      doubleClick(store, [60, 60]);
+      expect(store.getState().selection).toEqual([a]);
+    });
+  });
+
+  describe('texto dentro de un grupo', () => {
+    it('el primer doble clic baja al texto y el segundo lo edita', () => {
+      const store = new EditorStore();
+      const a = rect(store, 100, 100);
+      const text = store.addText([300, 300], null, 'Hola');
+      store.endTextEdit();
+      const g = group(store, [a, text]);
+      store.select([]);
+      const hit = topShapeAt(store, [310, 310]);
+      expect(hit).toBe(text);
+      click(store, [310, 310]);
+      expect(store.getState().selection).toEqual([g]);
+      doubleClick(store, [310, 310]); // baja al texto
+      expect(store.getState().selection).toEqual([text]);
+      expect(store.getState().textEdit).toBeNull();
+      doubleClick(store, [310, 310]); // ya seleccionado: lo edita
+      expect(store.getState().textEdit?.nodeId).toBe(text);
+    });
+  });
+
   describe('descendTarget', () => {
     it('sin selección o con una selección ajena entra por el primer nivel', () => {
       const store = new EditorStore();
@@ -145,6 +245,18 @@ describe('doble clic en un grupo', () => {
       const g = group(store, [a, b]);
       const lone = rect(store, 500, 500);
       expect(descendTarget(store.artboard, b, [lone, g])).toBe(b);
+    });
+
+    it('con varias selecciones solo cuenta la última: la primera se ignora aunque contenga la forma', () => {
+      const store = new EditorStore();
+      const a = rect(store, 100, 100);
+      const b = rect(store, 160, 100);
+      const g = group(store, [a, b]);
+      const lone = rect(store, 500, 500);
+      // g es el primero de la selección pero no el último: se entra por el primer nivel igual que sin selección.
+      expect(descendTarget(store.artboard, a, [g, lone])).toBe(g);
+      // Con g el último, se baja un nivel.
+      expect(descendTarget(store.artboard, a, [lone, g])).toBe(a);
     });
   });
 });

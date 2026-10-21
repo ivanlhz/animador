@@ -1,6 +1,7 @@
 // Doble clic en un grupo del Stage (F68): entra en el grupo y selecciona lo que hay bajo el puntero.
 //   1. Grupo con tres hijos solapados: el doble clic real elige el hijo correcto en cada posición.
 //   2. Grupos anidados: cada doble clic baja un nivel; un clic entre hermanos, el vacío y Esc suben.
+//   3. Modo Animate: el doble clic baja igual que en Design.
 // Uso: pnpm dev (en otra terminal) y después node scripts/check-doble-clic-grupo.mjs
 // Con otro puerto: $env:ANIMADOR_URL='http://127.0.0.1:5281/'. Captura en evidence\ (ignorada) y código 1 si algo falla.
 import { chromium } from 'playwright-core';
@@ -28,7 +29,7 @@ await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForSelector('.stage canvas');
 const box = await page.locator('.stage canvas').boundingBox();
-const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+let c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 const at = (dx, dy) => [c.x + dx, c.y + dy];
 
 const selected = async () => (await page.locator('.tree__row--selected:not(.tree__row--artboard) .tree__name').allTextContents()).map((t) => t.trim());
@@ -125,6 +126,21 @@ check('2: el marquee trabaja al nivel de la selección: con C dentro de G1 elige
   const names = (await selected()).sort().join();
   return names === 'A,B';
 })(), (await selected()).join());
+
+// ---- 3. Modo Animate ----
+await clickEmpty();
+await page.getByRole('button', { name: /^animate$/i }).click();
+check('3: el modo cambió a Animate', (await page.getByRole('button', { name: /^animate$/i }).getAttribute('aria-pressed')) === 'true');
+// Con el panel Timeline el lienzo es más bajo y el artboard se recentra: los puntos se recalculan desde el centro nuevo.
+const animBox = await page.locator('.stage canvas').boundingBox();
+c = { x: Math.round(animBox.x + animBox.width / 2), y: Math.round(animBox.y + animBox.height / 2) };
+await page.mouse.click(...at(-300, 200));
+const animC = at(120, -80);
+check('3: en Animate, primer doble clic sobre C baja a G1', (await dbl(animC)) === 'G1');
+const second = await dbl(animC);
+check('3: en Animate, segundo doble clic sobre C baja a C', second === 'C', second);
+await page.screenshot({ path: path.join(OUT, '63-doble-clic-grupo-animate.png') });
+await page.getByRole('button', { name: /^design$/i }).click();
 
 check('Sin errores en la página', errors.length === 0, errors.join(' | '));
 await browser.close();

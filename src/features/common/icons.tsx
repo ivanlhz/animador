@@ -11,7 +11,7 @@ const PATHS = {
   pen: 'M12 22L6 14l2-9h8l2 9zM12 22v-8.4M10.4 12a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M8 5V2h8v3',
   text: 'M5 7V5h14v2M12 5v14M9 19h6',
   artboard: 'M7 3v18M17 3v18M3 7h18M3 17h18',
-  group: 'M4 4h7v7H4zM13 13h7v7h-7zM4 15h5v5H4zM15 4h5v5h-5z',
+  group: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M6.5 6.5h5v5h-5zM12.5 12.5h5v5h-5z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   play: 'M7 4l13 8-13 8z',
