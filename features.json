@@ -746,6 +746,20 @@
       "status": "done",
       "evidence": "pnpm check:riv todo OK con la escena elastic (matrices de mundo con error máx. 1,1e-7 y 0,0000 px, píxeles 0,000 % distintos); mutación que intercambia Ease In y Ease Out en el exportador hace fallar la escena (error de 307 px); pnpm vitest run: 612 pasan (elasticBake.test.ts, riv/elastic.test.ts, ElasticPanel.test.tsx, easing, lottie y lottie.verify contra lottie-web); node scripts/check-fase-rapida.mjs sección B; evidence/58-elastic-editor-interpolacion.png",
       "notes": "Horneado: unas 67 keys por tramo con amplitud 1, periodo 0,5 y Ease Out; 94 en In Out; 151 con amplitud 2 y periodo 0,3; 372 con periodo 0,1. El último punto se pone 0,001 frames antes de la key para repetir el salto 1 ± 2^-10 del runtime. Un Elastic en color puede salirse de 0..1: el renderer recorta. F9 en Rive es Cubic Value, que animador no tiene; solo se añade F10. Las transiciones de State Machine también exportan Elastic, pero el desplegable de curvas de una transición sigue ofreciendo solo Linear y cúbicas."
+    },
+    {
+      "id": "F59",
+      "name": "Presets de animación nuevos: entradas, salidas y atención",
+      "acceptance": [
+        "Entradas: Slide In Left, Right, Top y Bottom, Zoom In, Bounce In (con Elastic de Rive) y Drop In; salidas: Fade Out, Slide Out, Pop Out y Zoom Out; atención: Wiggle, Heartbeat, Float (bucle), Tada y Jello",
+        "Cada preset se construye con keys reales del modelo (sin trucos de runtime), las pistas están ordenadas y caben en su duración, y los de bucle acaban donde empiezan",
+        "Tests unitarios por preset (valores clave, dirección, interpolación) y una comprobación de que todos exportan a Lottie y .riv sin avisos salvo el horneado de Elastic de Bounce In",
+        "Todos se reproducen igual en lottie-web (lottie.verify.test.ts) y en el runtime oficial de Rive (escena presets de check-riv)",
+        "Se aplican por el botón Presets de la interfaz, cuyo menú tiene scroll"
+      ],
+      "status": "done",
+      "evidence": "pnpm vitest run: 689 pasan (ya incluye 77 nuevos de animationPresets.test.ts y las comparaciones con lottie-web por preset); pnpm check:riv: 1816 OK, 0 FALLO, con la escena presets (23 presets, 6 instantes cada uno, matrices de mundo y píxeles); node scripts/check-fase-rapida.mjs sección C; evidence/59-presets-menu.png",
+      "notes": "Draw Stroke se mide en el runtime sobre una elipse: sobre un rectángulo redondeado el Trim Path difiere 0,14 % de píxeles (distinto reparto de la longitud en las esquinas, no es del preset). Heartbeat es un doble latido en bucle; Like Heartbeat (el de siempre) es de una sola vez y tiñe de rojo."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

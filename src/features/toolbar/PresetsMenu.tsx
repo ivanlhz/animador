@@ -20,7 +20,7 @@ export function PresetsMenu() {
         {LABELS.presets.text}
       </button>
       {open && (
-        <div className="menu__list menu__list--right" role="menu" style={{ width: 340 }}>
+        <div className="menu__list menu__list--right" role="menu" style={{ width: 340, maxHeight: 'calc(100vh - 90px)', overflowY: 'auto' }}>
           <div className="menu__option">{node ? `Capa: ${node.name}` : 'Selecciona una capa en el Stage o en Hierarchy'}</div>
           {PRESETS.map((preset) => (
             <button

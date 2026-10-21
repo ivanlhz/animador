@@ -106,6 +106,31 @@ check('B: la key lleva Elastic en su título y el modo Ease In Out está activo'
 await page.locator('.interpolation').scrollIntoViewIfNeeded();
 await page.screenshot({ path: path.join(OUT, '58-elastic-editor-interpolacion.png') });
 
+// ---- C. Presets nuevos desde el botón Presets ----
+await page.reload();
+await page.waitForSelector('.stage canvas');
+await page.keyboard.press('KeyO');
+await page.mouse.move(c.x - 50, c.y - 50);
+await page.mouse.down();
+await page.mouse.move(c.x + 50, c.y + 50, { steps: 4 });
+await page.mouse.up();
+await page.getByRole('button', { name: 'Presets', exact: true }).click();
+const labels = await page.locator('.menu__list .menu__item').evaluateAll((items) => items.map((item) => item.firstChild.textContent.trim()));
+const wanted = ['Slide In Left', 'Slide In Right', 'Slide In Top', 'Slide In Bottom', 'Zoom In', 'Bounce In', 'Drop In', 'Fade Out', 'Slide Out', 'Pop Out', 'Zoom Out', 'Wiggle', 'Heartbeat', 'Float', 'Tada', 'Jello'];
+check('C: el menú Presets ofrece los 16 presets nuevos', wanted.every((label) => labels.includes(label)), `${labels.length} presets`);
+const menuBox = await page.locator('.menu__list').boundingBox();
+check('C: el menú cabe en la ventana (con scroll)', menuBox.y + menuBox.height <= 1000, `${Math.round(menuBox.y + menuBox.height)} px`);
+await page.screenshot({ path: path.join(OUT, '59-presets-menu.png') });
+for (const label of ['Bounce In', 'Heartbeat', 'Fade Out']) {
+  if (!(await page.locator('.menu__list').count())) await page.getByRole('button', { name: 'Presets', exact: true }).click();
+  await page.locator('.menu__list .menu__item', { hasText: label }).first().click();
+  await page.waitForTimeout(100);
+  const keys = await page.locator('.keyframe:not(.keyframe--summary)').count();
+  check(`C: ${label} crea una animación con keys por la interfaz`, keys >= 2, `${keys} keys`);
+}
+const body = await page.locator('body').textContent();
+check('C: las tres animaciones de preset existen en Animations', ['Bounce In', 'Heartbeat', 'Fade Out'].every((l) => body.includes(`${l} - `)));
+
 check('Sin errores en la página', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} FALLO(S)` : '\nTodo OK');
