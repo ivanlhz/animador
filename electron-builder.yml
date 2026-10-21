@@ -1,0 +1,93 @@
+# Empaquetado de la app de escritorio. Antes hay que construir: `pnpm desktop:build` (lo hacen pnpm dist:win|mac|linux).
+# El usuario de GitHub en appId y publish es un placeholder: cámbialo aquí (o, en CI, el workflow de release lo
+# sustituye por el dueño del repositorio con -c.appId y -c.publish.owner).
+appId: io.github.usuario-github.animador
+productName: animador
+copyright: Copyright (c) 2026 Iván López Hdez
+
+directories:
+  output: release
+  buildResources: build # build/icon.png lo genera scripts/make-icon.mjs; de él salen el .ico y el .icns
+
+asar: true
+# El renderer ya va empaquetado por Vite dentro de dist/: sus librerías no hacen falta en node_modules.
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - "!node_modules/{lottie-web,opentype.js,react,react-dom,scheduler,tiny-inflate}/**"
+electronLanguages:
+  - en-US
+  - es
+
+# La licencia, los avisos de terceros y los textos OFL de las fuentes viajan junto al ejecutable (resources/).
+extraResources:
+  - from: LICENSE
+    to: LICENSE
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: dist/licenses
+    to: licenses
+
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+publish:
+  provider: github
+  owner: usuario-github
+  repo: animador
+  releaseType: draft
+
+# Solo .animador: asociar ".anim.json" registraría la extensión .json entera. Esos archivos se abren desde File > Open.
+fileAssociations:
+  - ext: animador
+    name: Proyecto de animador
+    description: Proyecto de animador
+    mimeType: application/x-animador
+    role: Editor
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false # asistente, para poder elegir la carpeta
+  perMachine: false # instalación por usuario: no pide administrador
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+  deleteAppDataOnUninstall: false # el autoguardado y los recientes se conservan al desinstalar
+
+portable:
+  artifactName: ${productName}-Portable-${version}-${arch}.${ext}
+
+mac:
+  category: public.app-category.graphics-design
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  # Sin certificado de pago: firma ad hoc ("-"), lo mínimo para que arranque en Apple Silicon (un binario sin firma
+  # no se ejecuta allí). Sin hardened runtime: con firma ad hoc exigiría entitlements de JIT y de validación de
+  # librerías, y sin notarización no aporta nada. Gatekeeper seguirá avisando (ver el README).
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+
+dmg:
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+
+linux:
+  target: [AppImage, deb, rpm]
+  category: Graphics
+  maintainer: Iván López Hdez <noreply@users.noreply.github.com>
+  synopsis: Editor de animaciones vectoriales con exportación a Lottie y .riv
+  mimeTypes: [application/x-animador]
+
+deb:
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+rpm:
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+appImage:
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}

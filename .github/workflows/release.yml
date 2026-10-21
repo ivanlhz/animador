@@ -1,0 +1,54 @@
+name: Release
+
+# Se dispara al subir una etiqueta v* (git tag v0.1.0 && git push origin v0.1.0) o a mano. Cada sistema compila sus
+# instaladores y los sube a una release en BORRADOR: se revisa y se publica desde GitHub.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: --win
+          - os: macos-latest
+            platform: --mac
+          - os: ubuntu-latest
+            platform: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm vitest run
+      - name: Build (type-check y web)
+        run: pnpm build
+      - name: Build de Electron e icono
+        run: pnpm build:electron && node scripts/make-icon.mjs
+      - name: Herramientas del paquete rpm
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Empaquetar y publicar el borrador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        # El appId y el destino de la release salen del dueño del repositorio: no hay que editar electron-builder.yml.
+        run: >
+          pnpm exec electron-builder ${{ matrix.platform }} --publish always
+          -c.appId="io.github.${OWNER,,}.animador"
+          -c.publish.owner="${OWNER}"
+          -c.publish.repo="${REPO}"

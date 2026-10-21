@@ -2,6 +2,7 @@
   "name": "animador",
   "private": true,
   "version": "0.1.0",
+  "packageManager": "pnpm@11.17.0",
   "description": "Editor de animaciones vectoriales con exportación a Lottie y .riv",
   "license": "MIT",
   "author": "Iván López Hdez",

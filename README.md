@@ -1,18 +1,75 @@
 # Animador
 
-Editor web de animaciones vectoriales con el flujo de trabajo de Rive (Design / Animate, Hierarchy, Inspector, Timeline, keys e Interpolation) que exporta a Lottie para usarlas en apps móviles. Desarrollo independiente: no usa código ni formatos internos de Rive.
+Editor de animaciones vectoriales, en el navegador y como app de escritorio (Windows, macOS y Linux), con un flujo de trabajo inspirado en el de Rive (Design / Animate, Hierarchy, Inspector, Timeline, keys e Interpolation). Exporta a Lottie para usarlas en apps móviles y al formato `.riv`.
 
-## Arrancar
+> **Aviso de marca.** animador es un proyecto independiente, no afiliado ni respaldado por Rive, Inc. Rive es una marca de sus respectivos titulares. animador exporta al formato .riv usando el runtime abierto de Rive. No usa código, logos ni formatos internos de Rive; los nombres de la interfaz (Artboard, State Machine, View Model...) y las menciones a Rive en estas páginas son descriptivas.
+
+Licencia [MIT](LICENSE). Las fuentes incluidas van bajo la SIL Open Font License y las dependencias con la suya: ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Para colaborar, [CONTRIBUTING.md](CONTRIBUTING.md); para avisar de una vulnerabilidad, [SECURITY.md](SECURITY.md).
+
+## Instalar la app de escritorio
+
+Descarga el instalador de tu sistema desde la página de [Releases](https://github.com/usuario-github/animador/releases) (el usuario de GitHub es un placeholder hasta que se publique el repositorio).
+
+| Sistema | Archivo | Cómo instalar |
+|---|---|---|
+| Windows | `animador-Setup-<versión>-x64.exe` | Instalador por usuario, sin administrador: eliges carpeta y listo. `animador-Portable-<versión>-x64.exe` no instala nada: se ejecuta tal cual |
+| macOS (Intel y Apple Silicon) | `animador-<versión>-mac-x64.dmg` o `-arm64.dmg` | Abre el dmg y arrastra animador a Aplicaciones |
+| Linux | `animador-<versión>-linux-x86_64.AppImage`, `.deb` o `.rpm` | AppImage: `chmod +x` y ejecuta. deb: `sudo apt install ./animador-….deb`. rpm: `sudo dnf install ./animador-….rpm` |
+
+Las builds todavía **no están firmadas** (la firma de pago no está contratada), así que los sistemas avisan:
+
+- **Windows (SmartScreen):** al abrir el instalador sale "Windows protegió tu PC". Pulsa **Más información** y después **Ejecutar de todas formas**. Desaparecerá cuando haya firma (ver Firma, más abajo).
+- **macOS (Gatekeeper):** la app lleva solo una firma ad hoc y no está notarizada. La primera vez, ábrela desde **Ajustes del Sistema > Privacidad y seguridad**, baja hasta el aviso de animador y pulsa **Abrir igualmente**. También sirve quitar la cuarentena desde la terminal: `xattr -dr com.apple.quarantine /Applications/animador.app`.
+- **Linux:** no hay aviso. El AppImage necesita FUSE (`libfuse2`) en algunas distribuciones; si no arranca, `./animador-….AppImage --appimage-extract-and-run`.
+
+**Actualizaciones.** En Windows (instalador) y Linux (AppImage) la app busca versiones nuevas al arrancar, las descarga y las instala al cerrar. En macOS (sin firma no es posible), con el portable de Windows y con deb/rpm solo avisa de que hay una versión nueva, con un enlace a su página. En desarrollo no hace nada.
+
+**Archivos `.animador`.** Es el mismo JSON que el antiguo `.anim.json`: File > Open abre los dos y se guarda por defecto como `.animador`. El instalador asocia `.animador` (doble clic para abrir; con la app ya abierta, el archivo se abre en la misma ventana). `.anim.json` no se asocia porque registraría todos los `.json`. El menú File > Open Recent lista los últimos proyectos.
+
+## Arrancar (desarrollo)
 
 Requisitos: Node 22 y pnpm.
 
 ```powershell
-cd C:\Users\ivanl\develop\2026\animador
 pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5280. El proyecto se autoguarda en el navegador (localStorage y, si no cabe, IndexedDB; ver Imágenes grandes y errores); para guardarlo en disco usa File > Save (Ctrl+S), que descarga un `.anim.json`.
+Abre http://localhost:5280. El proyecto se autoguarda en el navegador (IndexedDB, con localStorage de respaldo; ver Imágenes grandes y errores). Para guardarlo en disco usa File > Save (Ctrl+S): con la File System Access API (Chrome y Edge), File > Save As… elige el archivo y los Save siguientes escriben en él; sin ella, descarga un `.animador`.
+
+### App de escritorio en desarrollo
+
+```powershell
+pnpm electron:dev     # Vite con HMR en el puerto 5291 y Electron apuntando a él
+pnpm electron:start   # build completo y Electron cargando app://animador/ (como la app empaquetada)
+pnpm check:electron   # prueba de humo con Playwright (hace falta pnpm desktop:build antes)
+```
+
+### Compilar los instaladores en local
+
+```powershell
+pnpm dist:win     # release\animador-Setup-<versión>-x64.exe y animador-Portable-<versión>-x64.exe
+pnpm dist:mac     # solo en macOS: dmg x64 y arm64
+pnpm dist:linux   # solo en Linux: AppImage, deb y rpm (el rpm necesita el paquete rpm)
+```
+
+Cada uno hace `pnpm build`, compila el proceso principal (`dist-electron\`), genera `build\icon.png` y llama a electron-builder (salida en `release\`). Con el antivirus de Windows activo, la descompresión de Electron puede fallar con `EPERM ... rename`: usa la copia local con `pnpm dist:win -c.electronDist=node_modules/electron/dist`. macOS y Linux se compilan en CI (no se pueden empaquetar desde Windows). Antes de publicar, `pnpm notices` regenera THIRD_PARTY_NOTICES.md si cambiaron las dependencias o las fuentes.
+
+### Publicar una versión
+
+1. Sube la versión en `package.json` y haz commit.
+2. Crea y sube la etiqueta: `git tag v0.1.0` y `git push origin v0.1.0`.
+3. El workflow [release.yml](.github/workflows/release.yml) compila en Windows, macOS y Linux y sube los instaladores a una **release en borrador** de GitHub. Revísala y pulsa Publicar. También se puede lanzar a mano desde Actions > Release > Run workflow.
+
+El `appId` (`io.github.<usuario>.animador`) y el destino de la release salen del dueño del repositorio en CI; para compilar en local con tu usuario cambia `usuario-github` en `electron-builder.yml`, en `homepage` de `package.json` y en `APP_REPOSITORY_URL` de `src\appInfo.ts`. El workflow [ci.yml](.github/workflows/ci.yml) pasa los tests y el build en cada pull request.
+
+### Firma
+
+Hoy no hay firma de pago. El plan:
+
+- **Windows:** pedir la firma gratuita de [SignPath Foundation](https://signpath.org/) para proyectos de código abierto cuando el repositorio sea público (exige repositorio público, licencia OSI y las releases construidas en CI), y, si compensa, publicar también en la Microsoft Store, que firma ella misma.
+- **macOS:** seguir con firma ad hoc hasta tener una cuenta de Apple Developer (99 USD al año) para firmar y notarizar.
+- **Linux:** no hace falta.
 
 Otros comandos:
 
@@ -20,14 +77,17 @@ Otros comandos:
 |---|---|
 | `pnpm test` | Tests (motor, easings, geometría, SVG, exportador Lottie verificado contra lottie-web, store, ejemplos) |
 | `pnpm build` | Type-check y build de producción en `dist\` |
+| `pnpm notices` | Regenera `THIRD_PARTY_NOTICES.md` (dependencias de producción y las 23 fuentes OFL con su copyright y Reserved Font Name); con `--check` solo comprueba que está al día (lo usa el CI) |
+| `pnpm check:electron` | Prueba de humo de la app de escritorio con Playwright `_electron.launch` (Electron sin empaquetar tras `pnpm desktop:build`, o `node scripts\check-electron.mjs --exe <animador.exe>` contra una app empaquetada): aislamiento y origen `app://animador`, el Stage pinta, crear una forma, Guardar / Guardar como / Abrir (`.animador` y `.anim.json`), título con `*`, menú nativo, Abrir reciente, Acerca de, exports Lottie y `.riv` (validado con el runtime de Rive), confirmación al cerrar con cambios, autoguardado tras "actualizar" (otra ruta y versión) y abrir con argumento o segunda instancia. Los diálogos nativos se mockean en el proceso principal; código 1 si algo falla |
 | `pnpm examples` | Regenera los ejemplos de `examples\` (`.anim.json` y su Lottie) |
 | `node scripts\screenshots.mjs` | Recorrido en Chrome con capturas en `evidence\` (ignorada) (con `pnpm dev` arrancado); sale con código 1 si falla una comprobación |
 | `node scripts\capture-hierarchy.mjs` | Capturas de Hierarchy (reposo, hover, selección múltiple y arrastre) en los dos temas en `evidence\` (ignorada); sale con código 1 si algo falla |
 | `node scripts\check-state-machine.mjs` | State Machine en Chrome: la crea por la interfaz (estados, transición con condición, input, listener), la reproduce, pasa el ratón real por el botón del ejemplo y comprueba los cambios de estado; capturas en `evidence\` (ignorada) y código 1 si algo falla. Con otro puerto: `$env:ANIMADOR_URL='http://127.0.0.1:5281/'` antes del comando |
+| `pnpm check:boton` | El botón "Continuar" (`scripts\build-boton-continuar.ts`) en el runtime oficial de Rive. Con `PRESS_DELAY_MODEL=<fichero>` comprueba además el `PRESS_DELAY_MS` que declare una app |
 | `node scripts\check-tutorial-button.mjs` | Reproduce por la interfaz el botón de "Rive 101 - Build a simple button" (grupos, timelines, View Model, dos layers y listeners). Lo prueba con el ratón real, midiendo color y tamaño en los píxeles del Stage, y comprueba lo que descarga File > Save. Con `$env:UPDATE_EXAMPLES='1'` lo copia además a `examples\boton-rive101.anim.json`. Deja capturas en `evidence\` (ignorada) y sale con código 1 si algo falla. Paso a paso en `docs\tutorial-boton.md` |
 | `node scripts\check-fase-rapida.mjs` | Fondo transparente (ojo y tablero de cuadros), curva Elastic en Interpolation y presets nuevos, por la interfaz en Chrome; capturas en `evidence\` (ignorada) y código 1 si algo falla (con `pnpm dev` arrancado) |
 | `node scripts\check-doble-clic-grupo.mjs` | Doble clic real con el ratón en Chrome sobre un grupo de tres rectángulos solapados (el hijo correcto en cada posición) y sobre grupos anidados (un nivel por doble clic), clic entre hermanos, Esc, vacío, marquee al nivel de la selección y el mismo doble clic en modo Animate; captura en `evidence\` (ignorada) y código 1 si algo falla (`pnpm check:grupo`) |
-| `node scriptsetch-catalog-fonts.mjs` | Descarga (o comprueba) el catálogo de fuentes libres en `src	extonts\catalog` con su URL y SHA-256; falla si cambia un hash (`--update` lo acepta) |
+| `node scripts\fetch-catalog-fonts.mjs` | Descarga (o comprueba) el catálogo de fuentes libres en `src\text\fonts\catalog` con su URL y SHA-256; falla si cambia un hash (`--update` lo acepta) |
 | `node scripts\measure-startup.mjs <dist>` | Mide el arranque de un build: bytes, peticiones de fuentes y tiempo hasta pintar el Stage, con caché vacía |
 | `node scripts\check-imagenes.mjs` | Imágenes en Chrome, de principio a fin (`pnpm check:imagenes`): genera PNG con alfa con el canvas del navegador, los suelta en el Stage (uno y varios a la vez, con eventos drop y `File` reales), los importa con File > Import Image (selector de archivos real) y pegándolos, comprueba Hierarchy, Inspector, Assets (un solo asset por imagen distinta), deshacer y rehacer, la selección por píxeles opacos (el clic sobre lo transparente pasa a lo de detrás), el marquee, el candado, el doble clic en un grupo, mover con el ratón y animar posición, escala, giro y opacidad en Animate. Después guarda y exporta (.anim.json, Lottie y .riv) y reproduce lo exportado en otra página: el Lottie con lottie-web (canvas) y el .riv con el runtime oficial de Rive, comparando sus píxeles con los del editor en cuatro fotogramas. Las descargas van a una carpeta temporal y las capturas a `evidence\` (ignorada); código 1 si algo falla |
 | `node scripts\measure-imagenes.mjs` | Mide el coste de una imagen grande en Chrome (`SIDE=4096` por defecto): importar, decodificar, cuánto bloquea el hilo principal, memoria de la máscara del hit-test, autoguardado en localStorage o IndexedDB y que la máscara coincide con el alfa completo. Imprime un JSON; sirve para repetir la tabla de `docs\rive-flujo.md` (5.10) |
@@ -64,8 +124,8 @@ Otros comandos:
     - Con **T**, un clic crea un texto de ancho Auto y arrastrar uno de ancho fijo con ajuste de línea. Nace en edición con `Text` seleccionado: lo que escribes lo sustituye. Enter mete un salto de línea y **Esc** o un clic fuera terminan. Crear y escribir es un solo paso de deshacer.
     - **Doble clic** sobre un texto lo edita en el lienzo, con caret y selección (Shift+flechas, doble clic para una palabra), sin tocar su posición, giro ni escala.
     - En el Inspector, la sección **Text**: Font, Weight, Size, Line Height (Auto o px), Letter Spacing, Align y Width (Auto o Fixed). Debajo, Fill y Stroke como en cualquier forma. Se anima como una forma: posición, escala, rotación, opacidad y colores.
-    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src	extonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente propia (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB pesa en cada copia del autoguardado. Assets la lista y la papelera la quita. Si la fuente propia no declara la SIL OFL (tabla `name`, nameID 13 y 14), se embebe igual pero avisa, y exportar a Lottie o .riv con una fuente embebida no OFL avisa de que su licencia puede no permitir distribuirla (no se bloquea nada).
-    - **Catálogo de fuentes libres** (solo SIL OFL 1.1, para poder distribuirlas en tus apps): el selector Font agrupa por estilo (Sans, Serif, Display, Redondeadas, Mono y Pixel) y enseña cada nombre en su propia fuente. Los archivos están en `src	extonts\catalog` y **no engordan el arranque**: se descargan al abrir el selector (solo el Regular de cada familia, para la vista previa), al elegir una familia (todos sus pesos) o al abrir un documento que la usa. Exportan bien: Lottie lleva los contornos y el .riv la fuente embebida como FontAsset (convertida a .ttf). Cada familia tiene Regular y, si la tiene, Bold; las de un solo peso (Bebas Neue, Lobster, Pacifico, Press Start 2P) solo Regular. Son los `.woff` estáticos latinos de Fontsource 5.3.0 (la fuente variable de google/fonts, instanciada en pesos fijos: el modelo de texto y el .riv usan un archivo por peso, sin ejes). `node scriptsetch-catalog-fonts.mjs` los vuelve a bajar y falla si algún hash cambia; `src	extonts\catalog\SOURCES.json` guarda la URL, el tamaño y el SHA-256 de cada archivo y de su `OFL-*.txt` (el de google/fonts en un commit fijado).
+    - **Fuentes**: Inter y Space Grotesk vienen en el repositorio y se sirven como archivos aparte (la app las carga antes de pintar) (`src\text\fonts`, licencia OFL al lado) y funcionan sin conexión. El **+** junto a Font, o **Load font…** en Assets, carga una fuente propia (.ttf, .otf o .woff) y la guarda dentro del `.anim.json`. Se avisa de su tamaño: con más de 1 MB pesa en cada copia del autoguardado. Assets la lista y la papelera la quita. Si la fuente propia no declara la SIL OFL (tabla `name`, nameID 13 y 14), se embebe igual pero avisa, y exportar a Lottie o .riv con una fuente embebida no OFL avisa de que su licencia puede no permitir distribuirla (no se bloquea nada).
+    - **Catálogo de fuentes libres** (solo SIL OFL 1.1, para poder distribuirlas en tus apps): el selector Font agrupa por estilo (Sans, Serif, Display, Redondeadas, Mono y Pixel) y enseña cada nombre en su propia fuente. Los archivos están en `src\text\fonts\catalog` y **no engordan el arranque**: se descargan al abrir el selector (solo el Regular de cada familia, para la vista previa), al elegir una familia (todos sus pesos) o al abrir un documento que la usa. Exportan bien: Lottie lleva los contornos y el .riv la fuente embebida como FontAsset (convertida a .ttf). Cada familia tiene Regular y, si la tiene, Bold; las de un solo peso (Bebas Neue, Lobster, Pacifico, Press Start 2P) solo Regular. Son los `.woff` estáticos latinos de Fontsource 5.3.0 (la fuente variable de google/fonts, instanciada en pesos fijos: el modelo de texto y el .riv usan un archivo por peso, sin ejes). `node scripts\fetch-catalog-fonts.mjs` los vuelve a bajar y falla si algún hash cambia; `src\text\fonts\catalog\SOURCES.json` guarda la URL, el tamaño y el SHA-256 de cada archivo y de su `OFL-*.txt` (el de google/fonts en un commit fijado).
     - El texto se pinta y se exporta a **Lottie** con los contornos de la fuente: el JSON no depende de las fuentes del móvil. Al **.riv** va como Text de Rive con su fuente embebida y su run con nombre (ver "Usar el .riv en una app").
     - Limitaciones: un estilo por texto, sin ligaduras ni shaping (un glifo por carácter; el kerning de pares sí se aplica, leído del GPOS de la fuente, también el de clases dentro de Extension que opentype.js no lee), sin texto de derecha a izquierda y sin emojis en color.
 
@@ -98,7 +158,7 @@ La lista completa de atajos está en File > Shortcuts (Shift+/).
 
 ## Fuentes incluidas: atribución y licencias
 
-Todas bajo la SIL Open Font License 1.1 (texto completo en `src	extonts\OFL-*.txt` y `src	extonts\catalog\OFL-*.txt`, tomado del `OFL.txt` de cada familia en [google/fonts](https://github.com/google/fonts) y verificado con su `METADATA.pb`). Las copias de `.woff` vienen de [Fontsource](https://fontsource.org) 5.3.0. La licencia permite usarlas, incluirlas y distribuirlas (también dentro de un Lottie o un .riv); no se pueden vender solas. Los nombres reservados de cada fuente siguen siendo de sus autores.
+Todas bajo la SIL Open Font License 1.1 (texto completo en `src\text\fonts\OFL-*.txt` y `src\text\fonts\catalog\OFL-*.txt`, tomado del `OFL.txt` de cada familia en [google/fonts](https://github.com/google/fonts) y verificado con su `METADATA.pb`). Las copias de `.woff` vienen de [Fontsource](https://fontsource.org) 5.3.0. La licencia permite usarlas, incluirlas y distribuirlas (también dentro de un Lottie o un .riv); no se pueden vender solas. Los nombres reservados de cada fuente siguen siendo de sus autores.
 
 | Familia | Estilo | Copyright (primera línea de su OFL.txt) |
 |---|---|---|
@@ -259,6 +319,8 @@ src/importers    Importador de SVG
 src/presets      Presets de un clic
 src/store        Estado del editor con deshacer/rehacer
 src/features     Interfaz por zonas (toolbar, sidebar, data, stage, inspector, timeline, stateMachine, dialogs), con la lógica en hooks
+electron         Proceso principal (main.ts), preload, menú nativo, protocolo app://animador, recientes y actualizaciones de la app de escritorio
+src/platform     Puerto de archivos (navegador o Electron), archivo en curso y "sin guardar", menú nativo como datos y puente con la ventana
 src/ui           Textos (labels.ts), atajos (shortcuts.ts), medidas (layout.ts), color (color.ts) y tema (theme.ts, variables CSS en styles.css) en un solo sitio
 docs/rive-flujo.md  Mapa del flujo de Rive en el que se basa la interfaz
 docs/tutorial-boton.md  El botón de "Rive 101 - Build a simple button" paso a paso en animador
