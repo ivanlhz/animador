@@ -5,7 +5,7 @@ import { createAnimation, createId } from '../model/factory';
 import { readProperty, supportsProperty } from '../model/properties';
 import { findNode } from '../model/tree';
 import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, LoopMode, Rgba, SceneNode } from '../model/types';
-import { upsertKeyframe } from '../model/keyframes';
+import { extendDuration, upsertKeyframe } from '../model/keyframes';
 
 const ease = (id: string): Interpolation => EASING_PRESETS.find((preset) => preset.id === id)!.interpolation;
 const ELASTIC_OUT: Interpolation = { type: 'elastic', amplitude: 1, period: 0.4, easing: 'easeOut' };
@@ -452,7 +452,7 @@ export function applyPreset(document: AnimDocument, options: ApplyPresetOptions)
   }
 
   const end = start + preset.durationFrames;
-  animation.durationFrames = Math.max(animation.durationFrames, end);
+  extendDuration(animation, end);
   for (const [property, keys] of Object.entries(preset.build(node)) as [AnimatableProperty, PresetKey[]][]) {
     const track = animation.tracks.find((t) => t.nodeId === node.id && t.property === property);
     if (track) track.keyframes = track.keyframes.filter((k) => k.frame < start || k.frame > end);

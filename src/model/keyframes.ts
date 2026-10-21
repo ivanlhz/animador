@@ -17,10 +17,15 @@ export function sortKeyframes(track: Track): void {
 export function ensureDurationCoversKeys(animation: Animation): boolean {
   let last = 0;
   for (const track of animation.tracks) for (const key of track.keyframes) last = Math.max(last, key.frame);
-  if (last <= animation.durationFrames) return false;
+  return extendDuration(animation, last);
+}
+
+/** Alarga la duración hasta `frame` si no llega (nunca la acorta), con la Work Area como en ensureDurationCoversKeys. */
+export function extendDuration(animation: Animation, frame: number): boolean {
+  if (frame <= animation.durationFrames) return false;
   const { workArea } = animation;
-  if (workArea.enabled && workArea.end >= animation.durationFrames) workArea.end = last;
-  animation.durationFrames = last;
+  if (workArea.enabled && workArea.end >= animation.durationFrames) workArea.end = frame;
+  animation.durationFrames = frame;
   return true;
 }
 

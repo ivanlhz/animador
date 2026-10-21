@@ -676,6 +676,18 @@ describe('la duración alcanza la última key', () => {
     expect(store.animation!.durationFrames).toBe(60);
   });
 
+  it('un preset que alarga también lleva el final de la Work Area activa que acababa en el final', () => {
+    const { store, id } = storeWithKeys();
+    store.updateAnimation(store.animation!.id, { workArea: { enabled: true, start: 0, end: 60 } });
+    store.select([id]);
+    store.setPlayhead(55);
+    store.applyPreset('shake', 'current');
+    expect(store.animation!.durationFrames).toBe(55 + 36);
+    expect(store.animation!.workArea.end).toBe(55 + 36);
+    store.undo();
+    expect(store.animation!.workArea.end).toBe(60);
+  });
+
   it('el botón de key y la edición en Animate alargan si la key cae fuera', () => {
     const { store, id } = storeWithKeys();
     store.updateAnimation(store.animation!.id, { durationFrames: 40 });
