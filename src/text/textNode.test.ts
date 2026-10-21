@@ -1,7 +1,7 @@
 // El texto como capa: caja, propiedades animables, hit-test, Align, persistencia y exportación.
 import { describe, expect, it } from 'vitest';
 import { exportLottie } from '../export/lottie';
-import type { LottieShapeItem } from '../export/lottieTypes';
+import type { LottieShapeItem, LottieShapeLayer } from '../export/lottieTypes';
 import { exportRiv } from '../export/riv/serialize';
 import { hitTestNode } from '../geometry/hitTest';
 import { geometryToPaths } from '../geometry/shapes';
@@ -122,7 +122,7 @@ describe('exportación', () => {
     node.stroke.enabled = true;
     artboard.children.push(node);
     const json = exportLottie(artboard, null);
-    const group = json.layers[0].shapes[0] as Extract<LottieShapeItem, { ty: 'gr' }>;
+    const group = (json.layers[0] as LottieShapeLayer).shapes[0] as Extract<LottieShapeItem, { ty: 'gr' }>;
     expect(group.ln).toBe(node.id);
     const kinds = group.it.map((item) => item.ty);
     expect(kinds.filter((k) => k === 'sh')).toHaveLength(textPaths(geometryOf(node)).length);

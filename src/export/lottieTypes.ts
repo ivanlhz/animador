@@ -114,6 +114,37 @@ export interface LottieShapeLayer {
   bm: 0;
 }
 
+/** Capa de imagen (ty 2): el bitmap viene del asset refId, con la transformación de la propia capa. */
+export interface LottieImageLayer {
+  ddd: 0;
+  ind: number;
+  ty: 2;
+  nm: string;
+  /** Id del elemento en el DOM de lottie-web (el id del nodo), como los grupos de forma. */
+  ln?: string;
+  refId: string;
+  sr: 1;
+  ks: LottieShapeLayer['ks'];
+  ao: 0;
+  ip: number;
+  op: number;
+  st: 0;
+  bm: 0;
+}
+
+export type LottieLayer = LottieShapeLayer | LottieImageLayer;
+
+/** Imagen embebida: p es un data URI y e = 1 lo marca como embebido (u queda vacío). */
+export interface LottieImageAsset {
+  id: string;
+  nm: string;
+  w: number;
+  h: number;
+  u: '';
+  p: string;
+  e: 1;
+}
+
 export interface LottieAnimation {
   v: string;
   fr: number;
@@ -123,8 +154,8 @@ export interface LottieAnimation {
   h: number;
   nm: string;
   ddd: 0;
-  assets: [];
-  layers: LottieShapeLayer[];
+  assets: LottieImageAsset[];
+  layers: LottieLayer[];
   markers: [];
   /** Metadatos propios: el modo de bucle recomendado para el reproductor. */
   /** direction -1 = Playback Speed negativo: el reproductor debe ir hacia atrás. */

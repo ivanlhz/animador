@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createArtboard, createShape } from '../model/factory';
-import type { LottieShapeItem } from './lottieTypes';
+import type { LottieShapeItem, LottieShapeLayer } from './lottieTypes';
 import { exportLottie, exportWarnings } from './lottie';
 
 function items(json: ReturnType<typeof exportLottie>): LottieShapeItem[] {
@@ -11,7 +11,7 @@ function items(json: ReturnType<typeof exportLottie>): LottieShapeItem[] {
       if (item.ty === 'gr') visit(item.it);
     }
   };
-  visit(json.layers[0].shapes);
+  visit((json.layers[0] as LottieShapeLayer).shapes);
   return flat;
 }
 
@@ -128,7 +128,7 @@ describe('exportLottie: estructura', () => {
     const shape = createShape({ kind: 'ellipse', width: 10, height: 10 });
     shape.visible = false;
     artboard.children.push(shape);
-    expect(exportLottie(artboard, null).layers[0].shapes).toEqual([]);
+    expect((exportLottie(artboard, null).layers[0] as LottieShapeLayer).shapes).toEqual([]);
   });
 });
 

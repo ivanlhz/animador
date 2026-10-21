@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createArtboard, createText } from '../model/factory';
 import type { AnimDocument, TextGeometry } from '../model/types';
 import { exportLottie, exportWarnings } from './lottie';
+import type { LottieShapeLayer } from './lottieTypes';
 import { classDef, findProperty } from './riv/defs';
 import { decodeRiv } from './riv/file';
 import { exportRiv } from './riv/serialize';
@@ -29,7 +30,7 @@ describe('fuentes del catálogo al exportar', () => {
   it('Lottie lleva los contornos de cada fuente (sin depender de la fuente del móvil) y sin avisos', () => {
     const document = documentWith(CASES);
     const json = exportLottie(document.artboards[0], null);
-    const shapes = json.layers[0].shapes;
+    const shapes = (json.layers[0] as LottieShapeLayer).shapes;
     expect(shapes).toHaveLength(CASES.length);
     const outlines = shapes.map((group) => JSON.stringify(group));
     expect(new Set(outlines).size).toBe(CASES.length);
