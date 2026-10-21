@@ -26,7 +26,7 @@ async function inPage(scene) {
   const file = await rive.load(new Uint8Array(await (await fetch(`/scene/${scene.riv}`)).arrayBuffer()));
   if (!file) return { loaded: false };
   const [width, height] = scene.size;
-  await window.animador.prepare(scene.fonts, scene.families);
+  await window.animador.prepare(scene.fonts, scene.families, scene.images);
 
   const runtimeCanvas = document.createElement('canvas');
   const ourCanvas = document.createElement('canvas');
@@ -57,19 +57,22 @@ async function inPage(scene) {
     const b = pixels(runtimeCanvas);
     let bad = 0;
     let max = 0;
+    // Píxeles del runtime que no son el fondo: una escena con imágenes que no pinta nada compararía vacío con vacío.
+    let inked = 0;
     const diff = new Uint8ClampedArray(a.length);
     for (let i = 0; i < a.length; i += 4) {
       let d = 0;
       for (let c = 0; c < 4; c++) d = Math.max(d, Math.abs(a[i + c] - b[i + c]));
       if (d > max) max = d;
       if (d > scene.pixelThreshold) bad++;
+      if (Math.abs(b[i] - scene.background[0] * 255) > 8 || Math.abs(b[i + 1] - scene.background[1] * 255) > 8 || Math.abs(b[i + 2] - scene.background[2] * 255) > 8) inked++;
       const shade = 255 - Math.min(255, d * 4);
       diff[i] = 255;
       diff[i + 1] = shade;
       diff[i + 2] = shade;
       diff[i + 3] = 255;
     }
-    return { bad: bad / (a.length / 4), max, diff };
+    return { bad: bad / (a.length / 4), max, inked, diff };
   };
 
   const matrices = (artboard, names) => {
@@ -90,7 +93,7 @@ async function inPage(scene) {
   const record = (label, artboard, pose, extra) => {
     const compared = comparePixels(artboard, pose);
     sheetRows.push({ label, ours: new ImageData(new Uint8ClampedArray(pixels(ourCanvas)), width, height), runtime: new ImageData(new Uint8ClampedArray(pixels(runtimeCanvas)), width, height), diff: new ImageData(compared.diff, width, height) });
-    return { label, bad: compared.bad, max: compared.max, ...extra };
+    return { label, bad: compared.bad, max: compared.max, inked: compared.inked, ...extra };
   };
 
   const results = [];
@@ -272,6 +275,7 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
       );
       if (result.missingRuns) check(`${label}: runs de texto por nombre`, result.missingRuns.length === 0, result.missingRuns.length ? `run ${result.missingRuns.join(', ')} no encontrado en el runtime` : 'todos encontrados');
       const limit = scene.pixelFraction ?? PIXEL_FRACTION;
+      if (scene.images.length > 0) check(`${label}: el runtime pinta la imagen`, result.inked > 500, `${result.inked} píxeles distintos del fondo`);
       check(`${label}: píxeles`, result.bad <= limit, `${(result.bad * 100).toFixed(3)} % distintos (máx. canal ${result.max}), límite ${limit * 100} %`);
       if (result.expectedState !== undefined && result.expectedState !== null) check(`${label}: estado`, result.state === result.expectedState, `runtime ${result.state}, motor ${result.expectedState}`);
       if (result.expectedProperties && Object.keys(result.expectedProperties).length) {
