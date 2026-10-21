@@ -150,6 +150,9 @@ check('D: con el selector cerrado seguimos sin peticiones al catálogo', catalog
 await picker.click();
 await page.locator('[role="listbox"]').waitFor();
 await page.waitForFunction(() => document.fonts.check('16px "Pacifico"') && document.fonts.check('16px "Press Start 2P"'), null, { timeout: 15000 });
+// Las 21 peticiones salen a la vez al abrir; esperar solo a dos fuentes dejaba la cuenta a medias en una máquina cargada.
+await page.waitForFunction(() => document.fonts.size >= 21, null, { timeout: 15000 }).catch(() => {});
+for (let i = 0; i < 50 && catalogRequests.length < 21; i++) await page.waitForTimeout(100);
 const groupLabels = await page.locator('[role="listbox"] [role="group"]').evaluateAll((groups) => groups.map((g) => g.getAttribute('aria-label')));
 check('D: el catálogo está agrupado por estilo', groupLabels.join(',') === 'Sans,Serif,Display,Redondeadas,Mono,Pixel', groupLabels.join(','));
 const optionCount = await page.locator('[role="option"]').count();

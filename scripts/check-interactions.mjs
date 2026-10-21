@@ -900,7 +900,8 @@ const setThemeFromMenu = async (name) => {
 };
 const textInput = page.locator('.stage__text-input');
 const textRows = () => page.locator('.tree__row:not(.tree__row--artboard)', { has: page.locator('.tree__name', { hasText: /^Text$/ }) });
-const selectValue = (label) => page.locator('.inspector').getByLabel(label, { exact: true }).inputValue();
+const fontButton = () => page.locator('.inspector button[aria-label="Font"]');
+const selectValue = (label) => (label === 'Font' ? fontButton().innerText().then((t) => t.trim()) : page.locator('.inspector').getByLabel(label, { exact: true }).inputValue());
 const pressedIn = async (row) =>
   (await page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) }).locator('.segmented [aria-pressed="true"]').textContent()).trim();
 const stageCenter = await page.locator('.stage canvas').boundingBox().then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }));
@@ -961,7 +962,9 @@ check('Arrastrar con T crea un texto de ancho fijo (el arrastrado)', (await pres
 
 // Fuente y peso, con deshacer, en el primer texto (Hierarchy enseña arriba el último creado).
 await textRows().nth(1).click();
-await page.locator('.inspector').getByLabel('Font', { exact: true }).selectOption('Space Grotesk');
+await fontButton().click();
+await page.locator('[role="option"]', { hasText: /^Space Grotesk$/ }).click();
+await page.waitForFunction(() => document.querySelector('.inspector button[aria-label="Font"]')?.textContent === 'Space Grotesk');
 await page.locator('.inspector').getByLabel('Weight', { exact: true }).selectOption('700');
 const weights = await page.locator('.inspector').getByLabel('Weight', { exact: true }).locator('option').allTextContents();
 check('Font cambia a Space Grotesk y Weight ofrece sus pesos', (await selectValue('Font')) === 'Space Grotesk' && (await selectValue('Weight')) === '700' && weights.join(',') === '400 Regular,500 Medium,700 Bold', weights.join(','));
@@ -1018,7 +1021,7 @@ await textRows().nth(1).click();
 const chooser = page.waitForEvent('filechooser');
 await page.locator('.inspector').getByRole('button', { name: 'Load font…' }).click();
 await (await chooser).setFiles(localFont);
-await page.waitForFunction(() => document.querySelector('.inspector select[aria-label="Font"]')?.value === 'Prueba Local', null, { timeout: 3000 }).catch(() => {});
+await page.waitForFunction(() => document.querySelector('.inspector button[aria-label="Font"]')?.textContent === 'Prueba Local', null, { timeout: 3000 }).catch(() => {});
 const fontToast = (await page.locator('.toast').textContent()) ?? '';
 check('Load font… embebe la fuente local, la aplica al texto y avisa del tamaño', (await selectValue('Font')) === 'Prueba Local' && (await selectValue('Weight')) === '600' && /Prueba Local 600 .*KB/.test(fontToast), fontToast);
 await page.keyboard.press('Control+Digit3');
