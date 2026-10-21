@@ -50,6 +50,14 @@ const ALIGN_SHORTCUTS: Shortcut[] = [
 /** Ctrl+1..3 en el orden de la Sidebar de Rive (docs/rive-flujo.md §1). Ctrl+4 abre las animaciones (panel inferior, modo Animate). */
 const SIDEBAR_KEYS: Record<string, SidebarTab> = { Digit1: 'hierarchy', Digit2: 'data', Digit3: 'assets' };
 
+/** Borra lo que toque según el contexto: Graph, keys seleccionadas o capas. Lo comparten la tecla y Edit > Delete del menú nativo. */
+export function deleteCurrentSelection(s: EditorStore): void {
+  const state = s.getState();
+  if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
+  else if (state.selectedKeyIds.length) s.deleteSelectedKeys();
+  else s.deleteSelection();
+}
+
 export const SHORTCUTS: Shortcut[] = [
   tool('V', 'select', 'Select'),
   tool('Q', 'translate', 'Translate'),
@@ -130,12 +138,7 @@ export const SHORTCUTS: Shortcut[] = [
     combo: 'Backspace  /  Supr',
     description: 'Borrar la selección (o las keys seleccionadas, o el estado, transición o listener del Graph)',
     match: (e) => (e.code === 'Backspace' || e.code === 'Delete') && plain(e),
-    run: (s) => {
-      const state = s.getState();
-      if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
-      else if (state.selectedKeyIds.length) s.deleteSelectedKeys();
-      else s.deleteSelection();
-    },
+    run: (s) => deleteCurrentSelection(s),
   },
   { combo: 'Y', description: 'Modo origen (Freeze): las flechas mueven el pivote y el dibujo se queda quieto', match: (e) => e.code === 'KeyY' && plain(e) && !e.shiftKey, run: (s) => s.toggleOriginMode() },
   { combo: 'F', description: 'Encuadrar la selección', match: (e) => e.code === 'KeyF' && plain(e) && !e.shiftKey, run: (s) => s.requestFrameSelection() },

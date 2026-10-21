@@ -3,6 +3,7 @@ import path from 'node:path';
 import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 const FONT_DIRS = ['src/text/fonts', 'src/text/fonts/catalog'];
 
 /**
@@ -28,6 +29,7 @@ function bundleLicenses(): Plugin {
 
 export default defineConfig({
   plugins: [react(), bundleLicenses()],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   test: {
     environment: 'jsdom',
     // Los worktrees de agentes viven en .claude/ y duplicarían la suite.

@@ -28,7 +28,8 @@ export function FileMenu() {
         <div className="menu__list" role="menu">
           {item('newFile', actions.newFile)}
           {item('open', () => void actions.open())}
-          {item('save', actions.save)}
+          {item('save', () => void actions.save())}
+          {item('saveAs', () => void actions.save(true))}
           <div className="menu__separator" />
           {item('importSvg', () => void actions.importSvgFile())}
           {item('importImage', () => void actions.importImageFile())}
@@ -38,6 +39,7 @@ export function FileMenu() {
           <div className="menu__separator" />
           {item('recover', () => editorStore.openDialog('recover'))}
           {item('shortcuts', () => editorStore.openDialog('shortcuts'))}
+          {item('about', () => editorStore.openDialog('about'))}
         </div>
       )}
     </div>

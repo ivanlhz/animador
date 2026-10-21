@@ -319,7 +319,7 @@ try {
     await page.getByRole('button', { name: 'File' }).click();
     await page.getByRole('button', { name: name }).click();
   };
-  const saved = await download(() => fileMenu(/^Save/));
+  const saved = await download(() => fileMenu(/^Save(?! As)/));
   const lottieFile = await download(() => fileMenu(/Export for Runtime/));
   const rivFile = await download(() => fileMenu(/Export \.riv/));
   const savedDoc = JSON.parse(await readFile(saved.path, 'utf8')).document;

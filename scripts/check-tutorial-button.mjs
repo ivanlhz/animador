@@ -563,7 +563,7 @@ try {
   step('File > Save descarga el .anim.json (UPDATE_EXAMPLES=1 lo copia a examples/boton-rive101.anim.json)');
   await page.getByRole('button', { name: 'File' }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: /^Save/ }).click();
+  await page.getByRole('button', { name: /^Save(?! As)/ }).click();
   const file = await download;
   const savedPath = await file.path();
   // El ejemplo del repositorio solo se reescribe a propósito: UPDATE_EXAMPLES=1.

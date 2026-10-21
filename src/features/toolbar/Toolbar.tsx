@@ -30,7 +30,8 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <span className="toolbar__brand">Animador</span>
-      <FileMenu />
+      {/* En escritorio el menú File es el nativo (electron/menu.ts): no se duplica aquí. */}
+      {!window.animadorDesktop && <FileMenu />}
       <div className="toolbar__group">
         <button className="icon-btn" title={LABELS.undo.hint} aria-label={LABELS.undo.text} disabled={!canUndo} onClick={editorStore.undo}>
           <Icon name="undo" />

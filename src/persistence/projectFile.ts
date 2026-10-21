@@ -1,4 +1,4 @@
-// Formato de proyecto .anim.json y autoguardado en localStorage.
+// Formato de proyecto (.animador, antes .anim.json) y autoguardado en localStorage.
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode } from '../model/tree';
@@ -22,7 +22,12 @@ import {
 } from '../model/types';
 
 export const PROJECT_FORMAT = 'animador';
-export const PROJECT_EXTENSION = '.anim.json';
+/** Extensión por defecto. Es el mismo JSON que el .anim.json de antes, que se sigue pudiendo abrir. */
+export const PROJECT_EXTENSION = '.animador';
+export const LEGACY_PROJECT_EXTENSION = '.anim.json';
+
+/** Nombre de un archivo de proyecto sin su extensión (.animador o .anim.json). */
+export const projectBaseName = (filename: string): string => filename.replace(/\.(animador|anim\.json|json)$/i, '');
 export const AUTOSAVE_KEY = 'animador:autosave';
 
 interface ProjectFile {

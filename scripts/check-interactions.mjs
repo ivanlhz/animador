@@ -47,8 +47,24 @@ const drag = async (from, to) => {
   await page.mouse.up();
 };
 
+/** Deja el navegador como nuevo: localStorage y las copias de autoguardado de IndexedDB (si no, "recargar" las restaura). */
+const clearStorage = () =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        localStorage.clear();
+        const open = indexedDB.open('animador', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('autosave');
+        open.onerror = () => resolve();
+        open.onsuccess = () => {
+          const clear = open.result.transaction('autosave', 'readwrite').objectStore('autosave').clear();
+          clear.onsuccess = clear.onerror = () => resolve();
+        };
+      }),
+  );
+
 await page.goto(URL);
-await page.evaluate(() => localStorage.clear());
+await clearStorage();
 await page.reload();
 await page.waitForSelector('.stage canvas');
 const tabs = await page.getByRole('tab').allTextContents();
@@ -192,7 +208,7 @@ await page.screenshot({ path: path.join(OUT, '15-degradado.png') });
 // Selector de color, candado, orden de capas, Align y tema
 // ====================================================================
 const fresh = async () => {
-  await page.evaluate(() => localStorage.clear());
+  await clearStorage();
   await page.reload();
   await page.waitForSelector('.stage canvas');
   await page.waitForTimeout(150);
@@ -215,10 +231,26 @@ const renameFirstRow = async (name) => {
   await page.locator('.tree__name input').fill(name);
   await page.locator('.tree__name input').press('Enter');
 };
-/** Documento autoguardado (se espera a que el autoguardado de 800 ms lo escriba). */
+/** Documento autoguardado: la entrada más reciente del historial de IndexedDB (se espera a que el autoguardado de 800 ms la escriba). */
 const savedDocument = async () => {
   await page.waitForTimeout(1100);
-  return page.evaluate(() => JSON.parse(localStorage.getItem('animador:autosave')).document);
+  const text = await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open('animador', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const store = open.result.transaction('autosave').objectStore('autosave');
+          const metas = store.getAll(IDBKeyRange.bound('meta:', 'meta:￿'));
+          metas.onsuccess = () => {
+            const newest = metas.result.sort((x, y) => y.savedAt.localeCompare(x.savedAt))[0];
+            const read = store.get(`text:${newest.id}`);
+            read.onsuccess = () => resolve(read.result);
+          };
+        };
+      }),
+  );
+  return JSON.parse(text).document;
 };
 const flatten = (nodes) => nodes.flatMap((n) => [n, ...(n.children ? flatten(n.children) : [])]);
 const keyCount = () => page.locator('.keyframe:not(.keyframe--summary)').count();
@@ -1036,7 +1068,7 @@ await page.keyboard.press('Escape');
 // Lo que se guarda.
 await page.getByRole('button', { name: 'File' }).click();
 const textDownload = page.waitForEvent('download');
-await page.getByRole('button', { name: /^Save/ }).click();
+await page.getByRole('button', { name: /^Save(?! As)/ }).click();
 const textSaved = JSON.parse(await readFile(await (await textDownload).path(), 'utf8')).document;
 const savedTexts = textSaved.artboards[0].children.filter((n) => n.geometry?.kind === 'text').map((n) => n.geometry);
 check(

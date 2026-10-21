@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
+import { AboutDialog } from './AboutDialog';
 import { LottieTestDialog } from './LottieTestDialog';
 import { PreviewDialog } from './PreviewDialog';
 import { RecoverDialog } from './RecoverDialog';
@@ -28,5 +29,6 @@ export function Dialogs() {
   if (dialog === 'lottie') return <Dialog title={LABELS.testLottie.text}><LottieTestDialog /></Dialog>;
   if (dialog === 'recover') return <Dialog title={LABELS.recover.text}><RecoverDialog /></Dialog>;
   if (dialog === 'shortcuts') return <Dialog title={LABELS.shortcuts.text}><ShortcutsDialog /></Dialog>;
+  if (dialog === 'about') return <Dialog title={LABELS.about.text}><AboutDialog /></Dialog>;
   return null;
 }

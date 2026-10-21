@@ -12,6 +12,7 @@ import { Timeline } from './features/timeline/Timeline';
 import { StateMachinePanel } from './features/stateMachine/StateMachinePanel';
 import { AnimationsPanel } from './features/sidebar/AnimationsPanel';
 import { useStateMachinePlayback } from './features/stateMachine/useStateMachinePlayback';
+import { useDesktopBridge } from './platform/useDesktopBridge';
 import { Dialogs } from './features/dialogs/Dialogs';
 import { NoticeToast } from './features/notices/NoticeToast';
 import { useEditor } from './store/useEditor';
@@ -25,6 +26,7 @@ export function App() {
   useStateMachinePlayback();
   useFileShortcuts();
   useImagePaste();
+  useDesktopBridge();
   const mode = useEditor((s) => s.mode);
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
 
