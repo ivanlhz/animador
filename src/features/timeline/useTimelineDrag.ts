@@ -3,9 +3,10 @@ import { editorStore } from '../../store/useEditor';
 
 /**
  * Scrub del playhead en la regla y arrastre de keys con snap a frames enteros.
- * Un arrastre de keys es un solo paso de deshacer.
+ * Un arrastre de keys es un solo paso de deshacer (también si alarga la duración).
+ * onKeyDragChange deja que la vista congele la escala mientras la duración crece en vivo.
  */
-export function useTimelineDrag(pixelsPerFrame: number) {
+export function useTimelineDrag(pixelsPerFrame: number, onKeyDragChange: (active: boolean) => void) {
   const keyDrag = useRef<{ startX: number; applied: number } | null>(null);
 
   const frameAt = (event: ReactPointerEvent<HTMLElement> | PointerEvent, element: HTMLElement) => {
@@ -38,6 +39,7 @@ export function useTimelineDrag(pixelsPerFrame: number) {
     if (!alreadySelected) editorStore.selectKeys(keyIds);
     keyDrag.current = { startX: event.clientX, applied: 0 };
     editorStore.beginTransaction();
+    onKeyDragChange(true);
     const onMove = (move: PointerEvent) => {
       const drag = keyDrag.current;
       if (!drag) return;
@@ -50,6 +52,7 @@ export function useTimelineDrag(pixelsPerFrame: number) {
     const onUp = () => {
       keyDrag.current = null;
       editorStore.endTransaction();
+      onKeyDragChange(false);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };

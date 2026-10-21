@@ -888,6 +888,19 @@
       "status": "done",
       "evidence": "pnpm vitest run: 1020 pasan (src/appInfo.test.ts: aviso en inglés en README.md, en español en README.es.md y ninguno llama a animador una versión de Rive); pnpm build sin errores; docs/media: hero-dark.png y hero-light.png (1440x900, ~77 KB), draw-and-inspect.gif 422 KB, timeline-keyframes.gif 458 KB, presets.gif 436 KB, state-machine.gif 401 KB, text-tool.gif 306 KB, preview-and-export.gif 658 KB (1120x700, 12 fps, 11-16 s), grabados con scripts/record-readme-media.mjs (ffmpeg 7.1) y revisados fotograma a fotograma por el reviewer",
       "notes": "README.md pasa a inglés y el español vive en README.es.md, enlazados; RIVE_DISCLAIMER_EN en appInfo.ts para el inglés (el Acerca de de la app sigue en español). Las capturas de los checks siguen en evidence/ ignorada; docs/media son medios del README y sí se versionan. El codificador de respaldo sin ffmpeg (gifenc + pngjs) se instala fuera del proyecto con GIF_TOOLS_DIR."
+    },
+    {
+      "id": "F71",
+      "name": "La duración crece sola hasta la última key",
+      "acceptance": [
+        "Si una key queda más allá de durationFrames (arrastre en el Timeline, preset en la actual, crear key), la duración sube hasta esa key en el mismo paso de deshacer",
+        "Nunca se acorta sola al mover keys atrás o borrarlas",
+        "Durante el arrastre la escala del Timeline se congela y al soltar se reajusta, mostrando el tramo añadido",
+        "pnpm test y pnpm build pasan"
+      ],
+      "status": "done",
+      "evidence": "pnpm vitest run: 77 archivos, 1029 pasan (9 nuevos: 4 en src/model/keyframes.test.ts y 5 en src/store/editorStore.test.ts); pnpm build sin errores; pnpm check:ui contra vite en 127.0.0.1:5281: 195 OK, 0 fallos, código 0",
+      "notes": "Causa: moveKeyframes (arrastre del Timeline) no tocaba durationFrames, así que las keys quedaban pasadas del final y no se reproducían ni exportaban; applyPreset ya alargaba. Regla única ensureDurationCoversKeys en model/keyframes.ts, llamada desde upsertKeyframe y moveKeyframes (cubre setProperties, toggleKey y presets) dentro de la misma edición, por lo que un deshacer restaura keys y duración. Solo crece; si la Work Area activa acababa en el final anterior, su final le acompaña. El playhead está limitado a la duración, así que crear keys solo cae fuera por toggleKey/duración reducida a mano. Lottie (op) y .riv (duration) leen durationFrames. Timeline: pixelsPerFrame se congela durante el arrastre de keys para que el rombo siga al cursor. No se normalizan al abrir proyectos antiguos con keys fuera de duración."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

@@ -619,3 +619,69 @@ describe('Shift+clic en las keys del Timeline', () => {
     expect([...store.getState().selectedKeyIds].sort()).toEqual(['x0', 'x6', 'y0', 'y6']);
   });
 });
+
+describe('la duración alcanza la última key', () => {
+  function storeWithKeys() {
+    const { store, id } = storeWithRectangle();
+    store.addAnimation();
+    store.updateAnimation(store.animation!.id, { durationFrames: 60 });
+    store.setMode('animate');
+    store.setPlayhead(50);
+    store.setProperty(id, 'x', 10);
+    return { store, id };
+  }
+
+  it('mover keys más allá del final alarga la duración en un solo paso de deshacer', () => {
+    const { store } = storeWithKeys();
+    store.selectKeys([store.animation!.tracks[0].keyframes[0].id]);
+    store.beginTransaction();
+    store.moveSelectedKeys(20);
+    expect(store.animation!.durationFrames).toBe(70);
+    store.moveSelectedKeys(10);
+    store.endTransaction();
+    expect(store.animation!.tracks[0].keyframes[0].frame).toBe(80);
+    expect(store.animation!.durationFrames).toBe(80);
+    store.undo();
+    expect(store.animation!.tracks[0].keyframes[0].frame).toBe(50);
+    expect(store.animation!.durationFrames).toBe(60);
+  });
+
+  it('mover keys sin transacción (flechas o llamada suelta) también alarga y se deshace entero', () => {
+    const { store } = storeWithKeys();
+    store.selectKeys([store.animation!.tracks[0].keyframes[0].id]);
+    store.moveSelectedKeys(25);
+    expect(store.animation!.durationFrames).toBe(75);
+    store.undo();
+    expect(store.animation!.durationFrames).toBe(60);
+  });
+
+  it('no acorta al mover las keys hacia atrás ni al borrarlas', () => {
+    const { store } = storeWithKeys();
+    const keyId = store.animation!.tracks[0].keyframes[0].id;
+    store.selectKeys([keyId]);
+    store.moveSelectedKeys(40);
+    store.moveSelectedKeys(-60);
+    expect(store.animation!.durationFrames).toBe(90);
+    store.deleteSelectedKeys();
+    expect(store.animation!.durationFrames).toBe(90);
+  });
+
+  it('aplicar un preset en la actual desde cerca del final alarga y deshacer lo restaura', () => {
+    const { store, id } = storeWithKeys();
+    store.select([id]);
+    store.setPlayhead(55);
+    store.applyPreset('shake', 'current');
+    expect(store.animation!.durationFrames).toBe(55 + 36);
+    store.undo();
+    expect(store.animation!.durationFrames).toBe(60);
+  });
+
+  it('el botón de key y la edición en Animate alargan si la key cae fuera', () => {
+    const { store, id } = storeWithKeys();
+    store.updateAnimation(store.animation!.id, { durationFrames: 40 });
+    store.toggleKey(id, 'rotation');
+    expect(store.animation!.durationFrames).toBe(50);
+    store.undo();
+    expect(store.animation!.durationFrames).toBe(40);
+  });
+});

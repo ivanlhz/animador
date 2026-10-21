@@ -9,6 +9,21 @@ export function sortKeyframes(track: Track): void {
   track.keyframes.sort((a, b) => a.frame - b.frame);
 }
 
+/**
+ * Regla única de duración: la animación llega al menos hasta su última key. Solo
+ * crece (mover keys atrás o borrarlas no la acorta). Si la Work Area acababa en el
+ * final anterior, su final acompaña para que el tramo nuevo también se reproduzca.
+ */
+export function ensureDurationCoversKeys(animation: Animation): boolean {
+  let last = 0;
+  for (const track of animation.tracks) for (const key of track.keyframes) last = Math.max(last, key.frame);
+  if (last <= animation.durationFrames) return false;
+  const { workArea } = animation;
+  if (workArea.enabled && workArea.end >= animation.durationFrames) workArea.end = last;
+  animation.durationFrames = last;
+  return true;
+}
+
 /** Inserta la key o sustituye el valor de la que ya hay en ese frame (conserva su interpolación). */
 export function upsertKeyframe(animation: Animation, nodeId: string, property: AnimatableProperty, keyframe: Keyframe): Keyframe {
   let track = findTrack(animation, nodeId, property);
@@ -23,6 +38,7 @@ export function upsertKeyframe(animation: Animation, nodeId: string, property: A
   }
   track.keyframes.push(keyframe);
   sortKeyframes(track);
+  ensureDurationCoversKeys(animation);
   return keyframe;
 }
 
@@ -46,4 +62,5 @@ export function moveKeyframes(animation: Animation, keyIds: ReadonlySet<string>,
     for (const key of moving) key.frame = Math.max(0, key.frame + step);
     sortKeyframes(track);
   }
+  ensureDurationCoversKeys(animation);
 }

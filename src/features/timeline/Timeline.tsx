@@ -104,9 +104,12 @@ function TimelineTracks({ animation }: { animation: Animation }) {
   }, []);
 
   const labelWidth = LAYOUT.timelineLabelWidth;
-  const pixelsPerFrame = Math.max(3, (width - labelWidth - 40) / Math.max(animation.durationFrames, 1));
+  const fittedPixelsPerFrame = Math.max(3, (width - labelWidth - 40) / Math.max(animation.durationFrames, 1));
+  // Al arrastrar keys la duración puede crecer en vivo: se congela la escala para que el rombo siga al cursor.
+  const [frozenScale, setFrozenScale] = useState<number | null>(null);
+  const pixelsPerFrame = frozenScale ?? fittedPixelsPerFrame;
   const trackWidth = animation.durationFrames * pixelsPerFrame + 24;
-  const { onRulerPointerDown, onKeyPointerDown } = useTimelineDrag(pixelsPerFrame);
+  const { onRulerPointerDown, onKeyPointerDown } = useTimelineDrag(pixelsPerFrame, (active) => setFrozenScale(active ? fittedPixelsPerFrame : null));
   const step = tickStep(pixelsPerFrame, animation.fps);
   const ticks = Array.from({ length: Math.floor(animation.durationFrames / step) + 1 }, (_, i) => i * step);
   const selectedSet = new Set(selectedKeyIds);
