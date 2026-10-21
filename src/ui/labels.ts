@@ -147,6 +147,7 @@ export const LABELS = {
   interpolation: label('Interpolation', 'Curva entre la key seleccionada y la siguiente'),
   linear: label('Linear', 'Velocidad constante (F7)'),
   cubic: label('Cubic', 'Curva bézier con dos manejadores (F8 Ease In Out, Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out)'),
+  elastic: label('Elastic', 'Oscilación amortiguada como el Elastic de Rive, con Amplitude, Period y modo Ease In, Out o In Out (F10)'),
   hold: label('Hold', 'Mantiene el valor hasta la siguiente key (F6)'),
   setAsDefault: label('Set as default', 'Usar esta interpolación para las keys nuevas'),
 } satisfies Record<string, Label>;

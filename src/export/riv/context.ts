@@ -3,9 +3,12 @@
 // Los ids del .riv son índices: los componentes por su posición en la lista del
 // artboard (el artboard es el 0) y los interpoladores justo detrás de ellos. Por
 // eso los interpoladores se reservan solo cuando ya no se añaden componentes.
-import type { Artboard, Interpolation, TextGeometry } from '../../model/types';
+import type { Artboard, ElasticMode, Interpolation, TextGeometry } from '../../model/types';
 import type { PropertyRef } from './data';
 import { rivObject, type RivObject } from './file';
+
+/** Easing del ElasticInterpolator en el runtime (enum Easing de rive-runtime). */
+export const ELASTIC_EASING: Record<ElasticMode, number> = { easeIn: 0, easeOut: 1, easeInOut: 2 };
 
 /** Componentes del .riv que representan un nodo del documento. */
 export interface NodeSlots {
@@ -39,15 +42,18 @@ export class RivContext {
     return this.components.length - 1;
   }
 
-  /** Índice del CubicEaseInterpolator (compartido entre curvas iguales); undefined si no es Cubic. */
+  /** Índice del CubicEaseInterpolator o ElasticInterpolator (compartido entre curvas iguales); undefined si no es ninguno. */
   interpolatorFor(interpolation: Interpolation): number | undefined {
-    if (interpolation.type !== 'cubic') return undefined;
-    const { x1, y1, x2, y2 } = interpolation;
-    const id = `${x1},${y1},${x2},${y2}`;
+    if (interpolation.type !== 'cubic' && interpolation.type !== 'elastic') return undefined;
+    const id = interpolation.type === 'cubic' ? `${interpolation.x1},${interpolation.y1},${interpolation.x2},${interpolation.y2}` : `e${interpolation.amplitude},${interpolation.period},${interpolation.easing}`;
     let index = this.interpolators.get(id);
     if (index === undefined) {
       index = this.components.length + this.interpolatorObjects.length;
-      this.interpolatorObjects.push(rivObject('CubicEaseInterpolator', { x1, y1, x2, y2 }));
+      this.interpolatorObjects.push(
+        interpolation.type === 'cubic'
+          ? rivObject('CubicEaseInterpolator', { x1: interpolation.x1, y1: interpolation.y1, x2: interpolation.x2, y2: interpolation.y2 })
+          : rivObject('ElasticInterpolator', { easingValue: ELASTIC_EASING[interpolation.easing], amplitude: interpolation.amplitude, period: interpolation.period }),
+      );
       this.interpolators.set(id, index);
     }
     return index;

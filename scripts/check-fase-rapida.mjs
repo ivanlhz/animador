@@ -66,6 +66,46 @@ const half = [await stagePixel(c.x, c.y), await stagePixel(c.x + 8, c.y)];
 check('A: con alfa 40 % se ve el tablero a través del fondo', !same(half[0], half[1]), JSON.stringify(half));
 await page.screenshot({ path: path.join(OUT, '57-fondo-semitransparente-tablero.png') });
 
+// ---- B. Elastic en el editor de interpolación ----
+await page.reload();
+await page.waitForSelector('.stage canvas');
+await page.keyboard.press('KeyR');
+await page.mouse.move(c.x - 60, c.y - 60);
+await page.mouse.down();
+await page.mouse.move(c.x, c.y, { steps: 4 });
+await page.mouse.up();
+await page.keyboard.press('Tab');
+const addTimeline = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+if (await addTimeline.count()) await addTimeline.click();
+const current = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+const setX = async (frame, value) => {
+  await current.fill(String(frame));
+  await current.press('Enter');
+  const input = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Position$/ }) }).locator('.number-field', { has: page.locator('span:text-is("X")') }).locator('input');
+  await input.fill(String(value));
+  await input.press('Enter');
+};
+await setX(0, 0);
+await setX(30, 200);
+await page.locator('.keyframe:not(.keyframe--summary)').first().click();
+await page.keyboard.press('F10');
+const pressed = await page.locator('.interpolation [aria-pressed="true"]').allTextContents();
+check('B: F10 pone Elastic en la key seleccionada', pressed.includes('Elastic') && !pressed.includes('Cubic'), pressed.join(','));
+check('B: el panel enseña la curva Elastic', (await page.locator('.interpolation svg[aria-label="Curva Elastic"] polyline').count()) === 1);
+const points = await page.locator('.interpolation svg[aria-label="Curva Elastic"] polyline').getAttribute('points');
+const ys = points.split(' ').map((p) => Number(p.split(',')[1]));
+const steps = ys.slice(1).map((y, i) => y - ys[i]).filter((d) => Math.abs(d) > 1e-6);
+const turns = steps.slice(1).filter((d, i) => d * steps[i] < 0).length;
+check('B: la curva oscila (varios cambios de sentido) como un Elastic', turns >= 3, `${turns} cambios de sentido`);
+const amplitudeInput = page.locator('.interpolation label[title^="Amplitude"] input');
+await amplitudeInput.fill('1.6');
+await amplitudeInput.press('Enter');
+await page.locator('.interpolation').getByRole('button', { name: 'Ease In Out' }).click();
+const keyTitle = await page.locator('.keyframe--selected:not(.keyframe--summary)').first().getAttribute('title');
+check('B: la key lleva Elastic en su título y el modo Ease In Out está activo', keyTitle.includes('Elastic') && (await page.locator('.interpolation [aria-pressed="true"]').allTextContents()).includes('Ease In Out'), keyTitle);
+await page.locator('.interpolation').scrollIntoViewIfNeeded();
+await page.screenshot({ path: path.join(OUT, '58-elastic-editor-interpolacion.png') });
+
 check('Sin errores en la página', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} FALLO(S)` : '\nTodo OK');

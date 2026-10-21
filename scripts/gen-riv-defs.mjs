@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const USED = [
   'Backboard', 'Artboard', 'Shape', 'Rectangle', 'Ellipse', 'Polygon', 'Star', 'PointsPath', 'StraightVertex', 'CubicDetachedVertex',
   'Fill', 'Stroke', 'SolidColor', 'LinearGradient', 'RadialGradient', 'GradientStop', 'TrimPath',
-  'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameColor', 'CubicEaseInterpolator',
+  'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameColor', 'CubicEaseInterpolator', 'ElasticInterpolator',
   'StateMachine', 'StateMachineBool', 'StateMachineNumber', 'StateMachineTrigger', 'StateMachineLayer',
   'EntryState', 'AnyState', 'ExitState', 'AnimationState', 'StateTransition',
   'TransitionBoolCondition', 'TransitionNumberCondition', 'TransitionTriggerCondition',

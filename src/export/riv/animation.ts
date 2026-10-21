@@ -87,7 +87,7 @@ function keyframes(ctx: RivContext, animation: Animation, track: Track, target: 
     // KeyFrame.frame es un uint: las keys entre fotogramas se redondean.
     const frame = Math.round(key.frame);
     if (frame !== key.frame) ctx.warn(`${animation.name}: key en el frame ${key.frame} redondeada a ${frame}`);
-    const interpolation = { interpolationType: INTERPOLATION_TYPE[key.interpolation.type], interpolatorId: ctx.interpolatorFor(key.interpolation) };
+    const interpolation = { interpolationType: INTERPOLATION_TYPE[key.interpolation.type === 'elastic' ? 'cubic' : key.interpolation.type], interpolatorId: ctx.interpolatorFor(key.interpolation) };
     if (typeof key.value !== 'number') return rivObject('KeyFrameColor', { frame, value: rgbaToArgb(key.value as Rgba), ...interpolation });
     const value = target.clamp ? Math.min(1, Math.max(0, key.value)) : key.value;
     if (value !== key.value) ctx.warn(`${animation.name}: ${track.property} fuera de 0..1 en el frame ${key.frame}; se recorta a ${value}`);

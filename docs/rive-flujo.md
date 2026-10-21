@@ -61,7 +61,7 @@ Interpolación (sobre keys seleccionadas):
 - F6 Hold, F7 Linear.
 - F8 Ease In Out (Cubic), Shift+F8 Ease In, Ctrl+Shift+F8 Ease Out.
 - F9 / Shift+F9 / Ctrl+Shift+F9 son las variantes Cubic Value.
-- F10 Elastic.
+- F10 Elastic (implementado en animador con amplitud 1, periodo 0,5 y Ease Out).
 
 Vista:
 - F encuadra la selección. + y - hacen zoom. Ctrl+0 pone el zoom a 100 %. Z mantenido hace zoom por marquee.
@@ -92,7 +92,8 @@ Fuentes [OK]: .../animate-mode/keys.md, interpolation-easing.md, timeline.md.
   - Cubic: dos handles y una Interpolation field con 4 números (0 a 1, y con Y libre).
   - Cubic Value: handles directos en el Graph Editor, que pueden pasarse de los valores.
   - Hold.
-  - Elastic: parámetros Amplitude y Period.
+  - Elastic: parámetros Amplitude y Period. Implementado con las fórmulas de `src/animation/elastic_ease.cpp` de rive-runtime (modos Ease In, Out e In Out; periodo 0 vale 0,5).
+  - Presets con nombre de curvas Cubic: la documentación pública (interpolation-easing.md) no lista ninguno; solo los cuatro tipos y la Interpolation field de 4 números. Los de animador (Ease In, Back, Bounce...) son convenciones propias.
 - Interpolation panel: aparece a la derecha del Timeline al seleccionar keys. Se puede fijar la Default interpolation con "Set as default" o con nada seleccionado.
 - Curve editor = Graph Editor (Shift+F3). Sustituye al timeline y solo muestra los objetos seleccionados.
 - Loop modes [OK]: One-Shot (el playhead se detiene al final), Loop, Ping-Pong.

@@ -31,6 +31,7 @@ export const RIV_CLASSES = {
   DataEnumCustom: { typeKey: 438, parent: 'DataEnum', properties: { name: { key: 572, field: 'string' } } },
   DataEnumValue: { typeKey: 445, parent: null, properties: { key: { key: 578, field: 'string' }, value: { key: 579, field: 'string' } } },
   Drawable: { typeKey: 13, parent: 'Node', properties: { blendModeValue: { key: 23, field: 'uint' }, additiveAmount: { key: 450, field: 'uint' }, drawableFlags: { key: 129, field: 'uint' } } },
+  ElasticInterpolator: { typeKey: 174, parent: 'KeyFrameInterpolator', properties: { easingValue: { key: 405, field: 'uint' }, amplitude: { key: 406, field: 'float' }, period: { key: 407, field: 'float' } } },
   Ellipse: { typeKey: 4, parent: 'ParametricPath', properties: {  } },
   EntryState: { typeKey: 63, parent: 'LayerState', properties: {  } },
   ExitState: { typeKey: 64, parent: 'LayerState', properties: {  } },

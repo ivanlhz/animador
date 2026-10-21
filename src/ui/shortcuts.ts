@@ -1,7 +1,7 @@
 // Tabla de atajos (los de Rive documentados en docs/rive-flujo.md, sección 2).
 // Se usa para el manejador de teclado y para el panel de ayuda (Shift+/).
 // Se comparan por event.code para que funcionen igual con teclado español.
-import { EASING_PRESETS } from '../engine/easing';
+import { DEFAULT_ELASTIC, EASING_PRESETS } from '../engine/easing';
 import type { AlignAction } from '../model/align';
 import type { EditorStore, SidebarTab, ToolId } from '../store/editorStore';
 
@@ -151,6 +151,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   { combo: 'F6', description: 'Interpolación Hold en las keys seleccionadas', match: code('F6', { shift: false }), run: (s) => s.setInterpolation({ type: 'hold' }) },
   { combo: 'F7', description: 'Interpolación Linear', match: code('F7', { shift: false }), run: (s) => s.setInterpolation({ type: 'linear' }) },
+  { combo: 'F10', description: 'Interpolación Elastic (Ease Out, Amplitude 1, Period 0,5)', match: code('F10', { shift: false }), run: (s) => s.setInterpolation(DEFAULT_ELASTIC) },
   { combo: 'F8', description: 'Cubic Ease In Out', match: code('F8', { shift: false }), run: (s) => s.setInterpolation(easing('easeInOut')) },
   { combo: 'Shift + F8', description: 'Cubic Ease In', match: code('F8', { shift: true }), run: (s) => s.setInterpolation(easing('easeIn')) },
   { combo: 'Ctrl + Shift + F8', description: 'Cubic Ease Out', match: code('F8', { ctrl: true, shift: true }), run: (s) => s.setInterpolation(easing('easeOut')) },
@@ -171,7 +172,7 @@ export const MISSING_SHORTCUTS = [
   'Ctrl+C / Ctrl+V / Ctrl+X (copiar y pegar capas o keys)',
   'Alt+arrastrar para duplicar y Alt+, / . para mover keys',
   'Ctrl+, / . para saltar de key en key y U para revelar keys',
-  'Shift+F3 Graph Editor, F9 Cubic Value y F10 Elastic',
+  'Shift+F3 Graph Editor y F9 Cubic Value',
   'Origin (Alt+W/S/A/D/H/V) y Distribute, que en Rive no tiene atajo documentado',
   'Enter para editar vértices de una forma existente',
   'Ctrl+M para desactivar una layer de State Machine',

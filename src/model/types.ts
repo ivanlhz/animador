@@ -165,7 +165,12 @@ export type SceneNode = ShapeNode | GroupNode;
 export type Interpolation =
   | { type: 'linear' }
   | { type: 'hold' }
-  | { type: 'cubic'; x1: number; y1: number; x2: number; y2: number };
+  | { type: 'cubic'; x1: number; y1: number; x2: number; y2: number }
+  /** ElasticInterpolator de Rive: oscilación amortiguada con su amplitud, su periodo y el modo (Easing del runtime). */
+  | { type: 'elastic'; amplitude: number; period: number; easing: ElasticMode };
+
+/** Ease In, Ease Out o Ease In Out del Elastic (los valores 0, 1 y 2 de Easing en el runtime de Rive). */
+export type ElasticMode = 'easeIn' | 'easeOut' | 'easeInOut';
 
 export const ANIMATABLE_PROPERTIES = [
   'x',

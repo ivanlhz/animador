@@ -1,7 +1,8 @@
 // Exportador a Lottie (bodymovin). Todo el artboard va en una sola capa de
 // formas con grupos anidados: así la opacidad de los grupos se hereda igual que
 // en el motor propio (los null layers de Lottie no propagan opacidad).
-import { reverseInterpolation } from '../engine/easing';
+import { easeProgress, reverseInterpolation } from '../engine/easing';
+import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
 import { visibleBackground } from '../model/background';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
@@ -122,7 +123,42 @@ function mirrorKeys(keys: ChannelKey[], duration: number): ChannelKey[] {
   return result;
 }
 
-function finalizeKeys(keys: ChannelKey[], timeline: ExportTimeline): ChannelKey[] {
+/**
+ * Lottie no tiene Elastic: cada tramo Elastic pasa a keys intermedias lineales (ver elasticBake.ts).
+ * Las dos dimensiones de un par comparten Elastic (canPair lo exige), así que valen los mismos puntos.
+ */
+/** Frames antes de la key final donde termina la curva horneada (imperceptible a cualquier fps). */
+const JUMP_FRAMES = 0.001;
+
+function bakeElastic(keys: ChannelKey[]): ChannelKey[] {
+  const result: ChannelKey[] = [];
+  keys.forEach((key, index) => {
+    const elastic = key.interpolations.find((i): i is Extract<Interpolation, { type: 'elastic' }> => i.type === 'elastic');
+    const next = keys[index + 1];
+    if (!elastic || !next) {
+      result.push(key);
+      return;
+    }
+    const points = elasticBreakpoints(elastic);
+    const ease = easeProgress.bind(null, elastic);
+    // El Elastic llega a 1 ± 2^-10 · amplitud y salta al valor de la key al alcanzarla: el último punto
+    // se pone justo antes de la key para que Lottie haga el mismo salto.
+    points.forEach((progress, i) => {
+      const last = i === points.length - 1;
+      const eased = ease(progress);
+      if (last && Math.abs(eased - 1) < 1e-6) return;
+      result.push({
+        frame: last ? next.frame - JUMP_FRAMES : key.frame + (next.frame - key.frame) * progress,
+        value: key.value.map((v, d) => v + (next.value[d] - v) * eased),
+        interpolations: key.interpolations.map(() => LINEAR),
+      });
+    });
+  });
+  return result;
+}
+
+function finalizeKeys(rawKeys: ChannelKey[], timeline: ExportTimeline): ChannelKey[] {
+  const keys = bakeElastic(rawKeys);
   return timeline.pingPong && keys.length >= 2 ? mirrorKeys(keys, timeline.duration) : keys;
 }
 
@@ -164,7 +200,13 @@ class PropertyBuilder {
     return (
       a.keyframes.length === b.keyframes.length &&
       a.keyframes.every(
-        (key, i) => key.frame === b.keyframes[i].frame && (key.interpolation.type === 'hold') === (b.keyframes[i].interpolation.type === 'hold'),
+        (key, i) =>
+          key.frame === b.keyframes[i].frame &&
+          (key.interpolation.type === 'hold') === (b.keyframes[i].interpolation.type === 'hold') &&
+          // Un Elastic se hornea en keys propias: las dos dimensiones solo comparten propiedad si es la misma curva.
+          (key.interpolation.type === 'elastic' || b.keyframes[i].interpolation.type === 'elastic'
+            ? JSON.stringify(key.interpolation) === JSON.stringify(b.keyframes[i].interpolation)
+            : true),
       )
     );
   }
@@ -451,7 +493,28 @@ export function exportWarnings(animation: Animation | null): string[] {
         'para verlo al revés, ponlo en el reproductor (speed={-1} en lottie-react-native, setDirection(-1) en web, speed = -1 en Android e iOS).',
     );
   }
+  const baked = animation ? bakedElastic(animation) : null;
+  if (baked) {
+    warnings.push(
+      `Elastic: Lottie no lo tiene, así que se hornea en ${baked.segments} tramo${baked.segments === 1 ? '' : 's'} con keys intermedias lineales ` +
+        `(error máximo ${(baked.error * 100).toFixed(2)} % del salto de cada tramo, límite ${(BAKE_TOLERANCE * 100).toFixed(1)} %). El .riv lo lleva exacto.`,
+    );
+  }
   return warnings;
+}
+
+/** Tramos Elastic de la animación y el mayor error de horneado; null si no hay ninguno. */
+function bakedElastic(animation: Animation): { segments: number; error: number } | null {
+  let segments = 0;
+  let error = 0;
+  for (const track of animation.tracks) {
+    track.keyframes.slice(0, -1).forEach((key) => {
+      if (key.interpolation.type !== 'elastic') return;
+      segments++;
+      error = Math.max(error, elasticBakeError(key.interpolation));
+    });
+  }
+  return segments ? { segments, error } : null;
 }
 
 export interface LottieExportOptions {

@@ -132,6 +132,22 @@ describe('Lottie exportado contra lottie-web', () => {
     expect(comparisons).toBeGreaterThan(20);
   });
 
+  it('Elastic horneado: posición, escala y opacidad se parecen a la curva del editor (lottie-web contra el motor)', async () => {
+    const artboard = createArtboard('Elastic', 300, 300);
+    const shape = rectangle();
+    artboard.children.push(shape);
+    const animation = createAnimation('Elastic', { fps: 60, durationFrames: 60, loop: 'oneShot' });
+    const out = easing('elasticOut');
+    animation.tracks.push(
+      { nodeId: shape.id, property: 'x', keyframes: [key(0, 20, out), key(60, 80)] },
+      { nodeId: shape.id, property: 'scaleX', keyframes: [key(0, 0, easing('elasticIn')), key(60, 1)] },
+      { nodeId: shape.id, property: 'scaleY', keyframes: [key(0, 0, easing('elasticIn')), key(60, 1)] },
+      { nodeId: shape.id, property: 'opacity', keyframes: [key(0, 0.2, easing('elasticOut')), key(60, 0.8)] },
+    );
+    const comparisons = await compareTransforms(artboard, animation, [shape.id]);
+    expect(comparisons).toBeGreaterThan(20);
+  });
+
   it('grupos anidados heredan transformación y opacidad', async () => {
     const artboard = createArtboard('Grupos', 300, 300);
     const child = rectangle({ x: 30, y: 0, originX: 10, originY: 5 });

@@ -732,6 +732,20 @@
       "status": "done",
       "evidence": "pnpm check:riv todo OK con las escenas fondo-quitado, fondo-alfa0 y fondo-semitransparente (esquina rgb(30,100,200), rgb(30,100,200) y rgb(133,168,218) sobre fondo rgb(30,100,200), el cuadro rojo rgb(220,40,40) sigue pintado); pnpm vitest run: 592 pasan (6 nuevos en ArtboardBackground.test.tsx); node scripts/check-fase-rapida.mjs: tablero medido en píxeles del Stage (celdas blanco / rgb(201,204,209) alternas); evidence/57-fondo-transparente-tablero.png y 57-fondo-semitransparente-tablero.png",
       "notes": "Elección: un campo backgroundEnabled en el artboard (no se pierde el color al quitar el Fill) y el .riv omite el Fill en vez de escribirlo con alfa 0. Escena en scripts/riv/scenes-fondo.ts."
+    },
+    {
+      "id": "F58",
+      "name": "Interpolación Elastic de Rive",
+      "acceptance": [
+        "Interpolation tiene Elastic con Amplitude, Period y modo Ease In, Ease Out o Ease In Out; el panel enseña su curva; F10 lo aplica a las keys seleccionadas; hay presets Elastic In, Out e In Out",
+        "La fórmula es la de ElasticEase de rive-runtime (elastic_ease.cpp), con el periodo 0 tomado como 0,5; el motor, Ping-Pong (el Elastic reflejado cambia Ease In por Ease Out) y el .anim.json (con validación) la admiten",
+        "El .riv lleva un ElasticInterpolator (tipo 174: easingValue, amplitude, period) que las keys referencian; check-riv compara en el runtime web las matrices de mundo y los píxeles con nuestra fórmula en 13 instantes para 9 combinaciones de amplitud, periodo y modo, y en x, color y escala",
+        "Lottie hornea cada tramo Elastic en keys lineales intermedias con un error máximo medido (0,05 % del salto del tramo), verificado contra lottie-web, y exportWarnings avisa de que se hornea con el número de tramos y el error",
+        "Presets con nombre de curvas Cubic de Rive: la documentación pública no los lista, así que no se añade ninguno"
+      ],
+      "status": "done",
+      "evidence": "pnpm check:riv todo OK con la escena elastic (matrices de mundo con error máx. 1,1e-7 y 0,0000 px, píxeles 0,000 % distintos); mutación que intercambia Ease In y Ease Out en el exportador hace fallar la escena (error de 307 px); pnpm vitest run: 612 pasan (elasticBake.test.ts, riv/elastic.test.ts, ElasticPanel.test.tsx, easing, lottie y lottie.verify contra lottie-web); node scripts/check-fase-rapida.mjs sección B; evidence/58-elastic-editor-interpolacion.png",
+      "notes": "Horneado: unas 67 keys por tramo con amplitud 1, periodo 0,5 y Ease Out; 94 en In Out; 151 con amplitud 2 y periodo 0,3; 372 con periodo 0,1. El último punto se pone 0,001 frames antes de la key para repetir el salto 1 ± 2^-10 del runtime. Un Elastic en color puede salirse de 0..1: el renderer recorta. F9 en Rive es Cubic Value, que animador no tiene; solo se añade F10. Las transiciones de State Machine también exportan Elastic, pero el desplegable de curvas de una transición sigue ofreciendo solo Linear y cúbicas."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

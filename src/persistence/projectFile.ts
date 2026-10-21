@@ -100,6 +100,20 @@ function assertAnimation(animation: unknown, path: string): asserts animation is
   if (!isObject(animation) || typeof animation.id !== 'string' || !isNumber(animation.fps) || !isNumber(animation.durationFrames) || !Array.isArray(animation.tracks)) {
     throw new Error(`Animación no válida en ${path}`);
   }
+  for (const track of animation.tracks as unknown[]) {
+    const keyframes = isObject(track) && Array.isArray(track.keyframes) ? track.keyframes : [];
+    for (const keyframe of keyframes) if (isObject(keyframe) && isObject(keyframe.interpolation)) assertElastic(keyframe.interpolation, path);
+  }
+}
+
+const ELASTIC_MODES = ['easeIn', 'easeOut', 'easeInOut'];
+
+/** Un Elastic con amplitud o periodo que no son números (o con un modo desconocido) rompería el motor. */
+function assertElastic(interpolation: Record<string, unknown>, path: string): void {
+  if (interpolation.type !== 'elastic') return;
+  if (!isNumber(interpolation.amplitude) || !isNumber(interpolation.period) || interpolation.period < 0 || !ELASTIC_MODES.includes(interpolation.easing as string)) {
+    throw new Error(`Interpolación Elastic no válida en ${path}`);
+  }
 }
 
 const isTimeAmount = (value: unknown) => isObject(value) && isNumber(value.value) && value.value >= 0 && (value.unit === 'ms' || value.unit === 'percent');

@@ -201,7 +201,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
                           key={key.id}
                           className={`keyframe ${key.interpolation.type === 'hold' ? 'keyframe--hold' : ''} ${selectedSet.has(key.id) ? 'keyframe--selected' : ''}`}
                           style={{ left: x(key.frame) }}
-                          title={`Frame ${key.frame} · ${key.interpolation.type === 'cubic' ? 'Cubic' : key.interpolation.type === 'hold' ? 'Hold' : 'Linear'}`}
+                          title={`Frame ${key.frame} · ${key.interpolation.type === 'cubic' ? 'Cubic' : key.interpolation.type === 'elastic' ? 'Elastic' : key.interpolation.type === 'hold' ? 'Hold' : 'Linear'}`}
                           data-keyframe={key.id}
                           onPointerDown={(e) => onKeyPointerDown(e, [key.id], 'key')}
                         />

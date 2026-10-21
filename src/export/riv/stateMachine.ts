@@ -116,7 +116,7 @@ function transitionObject(ctx: RivContext, machine: StateMachine, transition: St
     duration: whole('la duración', transition.duration),
     exitTime: transition.exitTime ? whole('el exit time', transition.exitTime) : 0,
     // El runtime solo lee interpolatorId; sin él la mezcla es lineal.
-    interpolationType: transition.interpolation.type === 'cubic' ? INTERPOLATION_TYPE.cubic : INTERPOLATION_TYPE.linear,
+    interpolationType: transition.interpolation.type === 'cubic' || transition.interpolation.type === 'elastic' ? INTERPOLATION_TYPE.cubic : INTERPOLATION_TYPE.linear,
     interpolatorId: ctx.interpolatorFor(transition.interpolation),
   });
 }

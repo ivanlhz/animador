@@ -1,5 +1,5 @@
-import { EASING_PRESETS } from '../../engine/easing';
-import type { Animation, Interpolation } from '../../model/types';
+import { DEFAULT_ELASTIC, EASING_PRESETS, easeProgress } from '../../engine/easing';
+import type { Animation, ElasticMode, Interpolation } from '../../model/types';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { NumberField } from '../inspector/fields';
@@ -10,6 +10,35 @@ const PADDING = 14;
 const DEFAULT_CUBIC: Extract<Interpolation, { type: 'cubic' }> = { type: 'cubic', x1: 0.42, y1: 0, x2: 0.58, y2: 1 };
 
 type Cubic = Extract<Interpolation, { type: 'cubic' }>;
+type Elastic = Extract<Interpolation, { type: 'elastic' }>;
+
+const ELASTIC_MODES: { id: ElasticMode; label: string }[] = [
+  { id: 'easeIn', label: 'Ease In' },
+  { id: 'easeOut', label: 'Ease Out' },
+  { id: 'easeInOut', label: 'Ease In Out' },
+];
+
+/** Curva del Elastic (sin manejadores: se edita con Amplitude, Period y el modo). El rango vertical se ajusta a la curva. */
+function ElasticCurve({ curve }: { curve: Elastic }) {
+  const samples = Array.from({ length: 121 }, (_, i) => [i / 120, easeProgress(curve, i / 120)] as const);
+  const low = Math.min(-0.25, ...samples.map(([, y]) => y)) - 0.05;
+  const high = Math.max(1.25, ...samples.map(([, y]) => y)) + 0.05;
+  const inner = SIZE - PADDING * 2;
+  const screen = (x: number, y: number) => `${(PADDING + x * inner).toFixed(1)},${(PADDING + ((high - y) / (high - low)) * inner).toFixed(1)}`;
+  const baseline = (y: number) => PADDING + ((high - y) / (high - low)) * inner;
+  return (
+    <svg className="curve-editor" width={SIZE} height={SIZE} role="img" aria-label="Curva Elastic">
+      <rect x={PADDING} y={baseline(1)} width={inner} height={baseline(0) - baseline(1)} style={{ fill: 'var(--paper)', stroke: 'var(--line-strong)' }} />
+      <text x={PADDING} y={12} fontSize="10" style={{ fill: 'var(--ink-faint)' }}>
+        {high.toFixed(1)}
+      </text>
+      <text x={PADDING} y={SIZE - 4} fontSize="10" style={{ fill: 'var(--ink-faint)' }}>
+        {low.toFixed(1)}
+      </text>
+      <polyline points={samples.map(([x, y]) => screen(x, y)).join(' ')} fill="none" style={{ stroke: 'var(--ink)' }} strokeWidth="2.5" />
+    </svg>
+  );
+}
 
 function CurveEditor({ curve }: { curve: Cubic }) {
   const { svgRef, onHandlePointerDown } = useCurveDrag(SIZE, PADDING, (handle, [x, y], transient) => {
@@ -48,6 +77,7 @@ export function InterpolationPanel({ animation }: { animation: Animation }) {
   const mixed = keys.some((k) => JSON.stringify(k.interpolation) !== JSON.stringify(first));
   const type = mixed || !first ? null : first.type;
   const curve = type === 'cubic' ? (first as Cubic) : null;
+  const elastic = type === 'elastic' ? (first as Elastic) : null;
   const set = (interpolation: Interpolation) => editorStore.setInterpolation(interpolation);
 
   return (
@@ -64,6 +94,9 @@ export function InterpolationPanel({ animation }: { animation: Animation }) {
         </button>
         <button aria-pressed={type === 'cubic'} title={LABELS.cubic.hint} onClick={() => set(curve ?? DEFAULT_CUBIC)}>
           {LABELS.cubic.text}
+        </button>
+        <button aria-pressed={type === 'elastic'} title={LABELS.elastic.hint} onClick={() => set(elastic ?? DEFAULT_ELASTIC)}>
+          {LABELS.elastic.text}
         </button>
         <button aria-pressed={type === 'hold'} title={LABELS.hold.hint} onClick={() => set({ type: 'hold' })}>
           {LABELS.hold.text}
@@ -90,6 +123,38 @@ export function InterpolationPanel({ animation }: { animation: Animation }) {
             {EASING_PRESETS.filter((p) => p.interpolation.type === 'cubic').map((preset) => (
               <button key={preset.id} className="chip" title={preset.hint} onClick={() => set(preset.interpolation)}>
                 {preset.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {elastic && (
+        <>
+          <ElasticCurve curve={elastic} />
+          <div className="curve-values">
+            <NumberField
+              prefix="A"
+              value={elastic.amplitude}
+              decimals={2}
+              step={0.1}
+              min={0}
+              title="Amplitude: veces que se pasa del valor final (menos de 1 amortigua el arranque)"
+              onChange={(amplitude, transient) => editorStore.setInterpolation({ ...elastic, amplitude }, { transient })}
+            />
+            <NumberField
+              prefix="P"
+              value={elastic.period}
+              decimals={2}
+              step={0.05}
+              min={0.05}
+              title="Period: duración de cada oscilación, como fracción del tramo"
+              onChange={(period, transient) => editorStore.setInterpolation({ ...elastic, period }, { transient })}
+            />
+          </div>
+          <div className="segmented" style={{ marginBottom: 12 }}>
+            {ELASTIC_MODES.map((mode) => (
+              <button key={mode.id} aria-pressed={elastic.easing === mode.id} onClick={() => set({ ...elastic, easing: mode.id })}>
+                {mode.label}
               </button>
             ))}
           </div>

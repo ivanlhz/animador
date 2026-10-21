@@ -151,3 +151,43 @@ describe('esquinas redondeadas', () => {
     expect(items(createShape({ kind: 'path', paths: [path] })).find((i) => i.ty === 'sh')!.ks!.k.v).toHaveLength(5);
   });
 });
+
+describe('exportLottie: Elastic horneado', () => {
+  const elastic = { type: 'elastic' as const, amplitude: 1, period: 0.5, easing: 'easeOut' as const };
+  function animated() {
+    const artboard = createArtboard('E', 300, 100);
+    const shape = createShape({ kind: 'rectangle', width: 20, height: 20, cornerRadius: 0 }, { x: 10, y: 50 });
+    artboard.children.push(shape);
+    const animation = createAnimation('Mover', { durationFrames: 60 });
+    animation.tracks.push({
+      nodeId: shape.id,
+      property: 'x',
+      keyframes: [
+        { id: 'a', frame: 0, value: 10, interpolation: elastic },
+        { id: 'b', frame: 60, value: 210, interpolation: { type: 'linear' } },
+      ],
+    });
+    return { artboard, animation };
+  }
+
+  it('sustituye el tramo por keys lineales intermedias que acaban en el valor final', () => {
+    const { artboard, animation } = animated();
+    const json = exportLottie(artboard, animation);
+    const position = items(json).find((item) => item.ty === 'tr')!.p as { a: number; k: { t: number; s: number[]; o?: unknown }[] };
+    expect(position.a).toBe(1);
+    expect(position.k.length).toBeGreaterThan(20);
+    expect(position.k[0]).toMatchObject({ t: 0, s: [10, 50] });
+    expect(position.k[position.k.length - 1]).toMatchObject({ t: 60, s: [210, 50] });
+    // El valor horneado en la oscilación se pasa del final, como el Elastic.
+    expect(Math.max(...position.k.map((k) => k.s[0]))).toBeGreaterThan(215);
+  });
+
+  it('avisa de que se hornea, con el número de tramos y el error medido', () => {
+    const { animation } = animated();
+    const [warning] = exportWarnings(animation);
+    expect(warning).toMatch(/Elastic: Lottie no lo tiene/);
+    expect(warning).toMatch(/1 tramo con/);
+    expect(warning).toMatch(/error máximo 0,0\d|error máximo 0\.0\d/);
+    expect(exportWarnings(createAnimation('x'))).toEqual([]);
+  });
+});
