@@ -45,7 +45,9 @@ export function useTimelineDrag(pixelsPerFrame: number, onKeyDragChange: (active
     keyDrag.current = { startX: event.clientX, applied: 0 };
     editorStore.beginTransaction();
     onKeyDragChange(true);
-    const element = event.currentTarget;
+    // La captura va en la rejilla y no en el rombo: al mover una key React reordena los rombos de la pista, y un nodo
+    // reinsertado pierde la captura (lostpointercapture) con el botón aún pulsado.
+    const element = event.currentTarget.closest<HTMLElement>('.timeline__grid') ?? event.currentTarget;
     element.setPointerCapture(event.pointerId);
     const onMove = (move: PointerEvent) => {
       const drag = keyDrag.current;

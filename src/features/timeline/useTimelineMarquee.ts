@@ -16,7 +16,7 @@ function diamondBoxes(root: HTMLElement): KeyBox[] {
 /**
  * Rectángulo de selección de keys: arranca en un hueco de las pistas (no en la regla, que mueve el playhead,
  * ni en un rombo, que se arrastra). La selección se actualiza en vivo; un clic sin arrastrar la vacía.
- * onSelectingChange avisa a la vista de que hay un rectángulo en curso (para no abrir el panel de interpolación hasta soltar).
+ * onSelectingChange avisa a la vista de que hay un rectángulo en curso (para congelar el panel de interpolación hasta soltar).
  * Todo va en coordenadas de la rejilla (no de pantalla), así el rectángulo se queda anclado al contenido si se desplaza.
  */
 export function useTimelineMarquee(gridRef: RefObject<HTMLElement | null>, onSelectingChange: (selecting: boolean) => void) {

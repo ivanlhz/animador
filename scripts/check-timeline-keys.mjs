@@ -53,7 +53,10 @@ const center = async (locator) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 /** Vacía la selección con un clic en un hueco: sin selección no hay panel de interpolación y las filas están donde se miden. */
-const clearKeys = () => page.locator('.timeline__row-track').nth(1).click({ position: { x: 2, y: 2 } });
+const clearKeys = async () => {
+  await page.locator('.timeline__row-track').nth(1).click({ position: { x: 2, y: 2 } });
+  await page.waitForTimeout(150);
+};
 /** Rodea con un rectángulo las dos keys de la fila X (se mide de nuevo cada vez: el panel de interpolación mueve las filas). */
 const marqueeX = async () => {
   await clearKeys();
@@ -168,6 +171,41 @@ await drag({ x: beforeDrag.x, y: beforeDrag.y }, { x: beforeDrag.x - 30, y: befo
 const afterDrag = await center(xKeys.nth(1));
 check('Después, el siguiente arrastre sigue al cursor (escala descongelada)', Math.abs(afterDrag.x - (beforeDrag.x - 30)) <= 6, `x ${beforeDrag.x}->${afterDrag.x}`);
 await page.keyboard.press('Control+KeyZ');
+
+// ---- Arrastre que salta por encima de otra key de la misma pista ----
+// React reordena los rombos de la pista al pasar por encima de otra key; el arrastre no puede perder la captura por eso.
+await clearKeys();
+const jumpFrom = await center(xKeys.nth(0));
+const pxPerFrame = ((await center(xKeys.nth(1))).x - jumpFrom.x) / 10;
+await page.mouse.move(jumpFrom.x, jumpFrom.y);
+await page.mouse.down();
+const jumpSeen = [];
+for (const f of [3, 7, 11, 13, 15, 17]) {
+  await page.mouse.move(jumpFrom.x + f * pxPerFrame, jumpFrom.y, { steps: 2 });
+  await page.waitForTimeout(60);
+  jumpSeen.push((await framesX()).join('/'));
+}
+await page.mouse.up();
+check('Arrastrar una key por encima de otra de su pista sigue al cursor hasta soltar (10,20 -> 20,27)', jumpSeen[jumpSeen.length - 1] === '20/27', jumpSeen.join('  '));
+await page.keyboard.press('Control+KeyZ');
+check('y es un solo paso de deshacer', (await framesX()).join() === original, (await framesX()).join());
+
+// ---- Rectángulo con keys ya seleccionadas y el panel de interpolación abierto ----
+// El panel estrecha el Timeline; no puede abrirse ni cerrarse bajo el cursor mientras dura el gesto.
+await marqueeX();
+check('Preparación: con keys seleccionadas el panel de interpolación está abierto', (await page.locator('.interpolation').count()) === 1);
+const y40Key = page.locator('.timeline__row').nth(2).locator('.keyframe').nth(1);
+const y40Before = await center(y40Key);
+await page.mouse.move(y40Before.x - 25, y40Before.y - 8);
+await page.mouse.down();
+await page.mouse.move(y40Before.x + 5, y40Before.y + 8, { steps: 5 });
+const y40During = await center(y40Key);
+check('Durante el rectángulo el panel sigue abierto y los rombos no se mueven', (await page.locator('.interpolation').count()) === 1 && Math.abs(y40During.x - y40Before.x) < 1, `x ${y40Before.x} -> ${y40During.x}`);
+await page.mouse.up();
+await page.waitForTimeout(150);
+const selectedY40 = await y40Key.evaluate((e) => e.classList.contains('keyframe--selected'));
+check('El rectángulo que empieza con keys seleccionadas selecciona justo lo que toca (solo Y40)', selectedY40 && (await selectedCount()) === 1, `seleccionadas=${await selectedCount()}`);
+await clearKeys();
 
 // ---- Copiar y pegar ----
 // Escribir en un campo no copia keys.

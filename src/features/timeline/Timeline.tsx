@@ -237,8 +237,9 @@ function TimelineTracks({ animation, onSelectingChange }: { animation: Animation
 export function Timeline() {
   const animation = useActiveAnimation();
   const selectedKeyIds = useEditor((s) => s.selectedKeyIds);
-  // El panel de interpolación estrecha el Timeline: mientras se dibuja el rectángulo no aparece, para que las filas no se muevan bajo el cursor.
-  const [selecting, setSelecting] = useState(false);
+  // El panel de interpolación estrecha el Timeline: durante el rectángulo se congela (ni se abre ni se cierra hasta soltar), para que las filas no se muevan bajo el cursor.
+  const [frozenPanel, setFrozenPanel] = useState<boolean | null>(null);
+  const setSelecting = (selecting: boolean) => setFrozenPanel(selecting ? selectedKeyIds.length > 0 : null);
   if (!animation) {
     return (
       <section className="timeline" aria-label={LABELS.timeline.text}>
@@ -257,7 +258,7 @@ export function Timeline() {
         <TimelineControls animation={animation} />
         <TimelineTracks animation={animation} onSelectingChange={setSelecting} />
       </div>
-      {selectedKeyIds.length > 0 && !selecting && <InterpolationPanel animation={animation} />}
+      {(frozenPanel ?? selectedKeyIds.length > 0) && <InterpolationPanel animation={animation} />}
     </section>
   );
 }
