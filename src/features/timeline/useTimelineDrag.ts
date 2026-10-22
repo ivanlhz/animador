@@ -19,12 +19,17 @@ export function useTimelineDrag(pixelsPerFrame: number, onKeyDragChange: (active
     editorStore.setPlaying(false);
     editorStore.setPlayhead(frameAt(event, element));
     const onMove = (move: PointerEvent) => editorStore.setPlayhead(frameAt(move, element));
-    const onUp = () => {
+    const onEnd = () => {
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      element.removeEventListener('lostpointercapture', onEnd);
     };
+    element.setPointerCapture(event.pointerId);
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+    element.addEventListener('lostpointercapture', onEnd);
   };
 
   /** keyIds: las keys que representa el rombo pulsado (una, o todas las del frame en la fila resumen). */
@@ -40,6 +45,8 @@ export function useTimelineDrag(pixelsPerFrame: number, onKeyDragChange: (active
     keyDrag.current = { startX: event.clientX, applied: 0 };
     editorStore.beginTransaction();
     onKeyDragChange(true);
+    const element = event.currentTarget;
+    element.setPointerCapture(event.pointerId);
     const onMove = (move: PointerEvent) => {
       const drag = keyDrag.current;
       if (!drag) return;
@@ -49,15 +56,24 @@ export function useTimelineDrag(pixelsPerFrame: number, onKeyDragChange: (active
         drag.applied = delta;
       }
     };
-    const onUp = () => {
+    // pointercancel (p. ej. un dragstart del navegador sobre una selección de texto) y la pérdida de la captura
+    // cierran el arrastre igual que soltar: si no, la transacción y la escala congelada quedarían colgadas.
+    let finished = false;
+    const onEnd = () => {
+      if (finished) return;
+      finished = true;
       keyDrag.current = null;
       editorStore.endTransaction();
       onKeyDragChange(false);
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      element.removeEventListener('lostpointercapture', onEnd);
     };
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+    element.addEventListener('lostpointercapture', onEnd);
   };
 
   return { onRulerPointerDown, onKeyPointerDown };

@@ -7,6 +7,7 @@ import { Icon } from '../common/icons';
 import { NumberField, Segmented } from '../inspector/fields';
 import { InterpolationPanel } from './InterpolationPanel';
 import { useTimelineDrag } from './useTimelineDrag';
+import { useTimelineMarquee } from './useTimelineMarquee';
 import { useTimelineRows } from './useTimelineRows';
 
 function TimelineControls({ animation }: { animation: Animation }) {
@@ -84,7 +85,13 @@ function tickStep(pixelsPerFrame: number, fps: number): number {
   return candidates.find((step) => step * pixelsPerFrame >= 48) ?? Math.max(fps, 300);
 }
 
-function TimelineTracks({ animation }: { animation: Animation }) {
+function TimelineMarquee({ marquee }: { marquee: { from: [number, number]; to: [number, number] } }) {
+  const left = Math.min(marquee.from[0], marquee.to[0]);
+  const top = Math.min(marquee.from[1], marquee.to[1]);
+  return <div className="timeline__marquee" style={{ left, top, width: Math.abs(marquee.to[0] - marquee.from[0]), height: Math.abs(marquee.to[1] - marquee.from[1]) }} />;
+}
+
+function TimelineTracks({ animation, onSelectingChange }: { animation: Animation; onSelectingChange: (selecting: boolean) => void }) {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.selection);
   const selectedKeyIds = useEditor((s) => s.selectedKeyIds);
@@ -92,6 +99,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
   const frame = useEditor((s) => s.playheadFrame);
   const rows = useTimelineRows(artboard, animation, selection, showOnlySelected);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
@@ -109,7 +117,9 @@ function TimelineTracks({ animation }: { animation: Animation }) {
   const [frozenScale, setFrozenScale] = useState<number | null>(null);
   const pixelsPerFrame = frozenScale ?? fittedPixelsPerFrame;
   const trackWidth = animation.durationFrames * pixelsPerFrame + 24;
-  const { onRulerPointerDown, onKeyPointerDown } = useTimelineDrag(pixelsPerFrame, (active) => setFrozenScale(active ? fittedPixelsPerFrame : null));
+  const freezeScale = (active: boolean) => setFrozenScale(active ? fittedPixelsPerFrame : null);
+  const { onRulerPointerDown, onKeyPointerDown } = useTimelineDrag(pixelsPerFrame, freezeScale);
+  const { marquee, onBodyPointerDown } = useTimelineMarquee(gridRef, onSelectingChange);
   const step = tickStep(pixelsPerFrame, animation.fps);
   const ticks = Array.from({ length: Math.floor(animation.durationFrames / step) + 1 }, (_, i) => i * step);
   const selectedSet = new Set(selectedKeyIds);
@@ -124,8 +134,9 @@ function TimelineTracks({ animation }: { animation: Animation }) {
   );
 
   return (
-    <div className="timeline__body" ref={bodyRef} onPointerDown={() => editorStore.selectKeys([])}>
-      <div className="timeline__grid" style={{ width: labelWidth + trackWidth }}>
+    <div className="timeline__body" ref={bodyRef} onPointerDown={onBodyPointerDown}>
+      <div className="timeline__grid" ref={gridRef} style={{ width: labelWidth + trackWidth }}>
+        {marquee && <TimelineMarquee marquee={marquee} />}
         <div className="timeline__ruler">
           <div className="timeline__ruler-label" style={{ width: labelWidth }} />
           <div className="timeline__ruler-track" style={{ width: trackWidth }} onPointerDown={(e) => { e.stopPropagation(); onRulerPointerDown(e); }} title="Arrastra para mover el playhead (scrub)">
@@ -181,6 +192,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
                         className={`keyframe keyframe--summary ${selected ? 'keyframe--selected' : ''}`}
                         style={{ left: x(f) }}
                         title={`Frame ${f}: todas las keys de ${row.node.name}`}
+                        data-key-ids={ids.join(',')}
                         onPointerDown={(e) => onKeyPointerDown(e, ids, 'summary')}
                       />
                     );
@@ -206,6 +218,7 @@ function TimelineTracks({ animation }: { animation: Animation }) {
                           style={{ left: x(key.frame) }}
                           title={`Frame ${key.frame} · ${key.interpolation.type === 'cubic' ? 'Cubic' : key.interpolation.type === 'elastic' ? 'Elastic' : key.interpolation.type === 'hold' ? 'Hold' : 'Linear'}`}
                           data-keyframe={key.id}
+                          data-key-ids={key.id}
                           onPointerDown={(e) => onKeyPointerDown(e, [key.id], 'key')}
                         />
                       ))}
@@ -224,6 +237,8 @@ function TimelineTracks({ animation }: { animation: Animation }) {
 export function Timeline() {
   const animation = useActiveAnimation();
   const selectedKeyIds = useEditor((s) => s.selectedKeyIds);
+  // El panel de interpolación estrecha el Timeline: mientras se dibuja el rectángulo no aparece, para que las filas no se muevan bajo el cursor.
+  const [selecting, setSelecting] = useState(false);
   if (!animation) {
     return (
       <section className="timeline" aria-label={LABELS.timeline.text}>
@@ -240,9 +255,9 @@ export function Timeline() {
     <section className="timeline" aria-label={LABELS.timeline.text}>
       <div className="timeline__main">
         <TimelineControls animation={animation} />
-        <TimelineTracks animation={animation} />
+        <TimelineTracks animation={animation} onSelectingChange={setSelecting} />
       </div>
-      {selectedKeyIds.length > 0 && <InterpolationPanel animation={animation} />}
+      {selectedKeyIds.length > 0 && !selecting && <InterpolationPanel animation={animation} />}
     </section>
   );
 }

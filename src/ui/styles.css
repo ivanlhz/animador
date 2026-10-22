@@ -1111,6 +1111,7 @@ button {
 
 .timeline__grid {
   position: relative;
+  user-select: none;
 }
 
 .timeline__ruler {
@@ -1228,6 +1229,14 @@ button {
 .keyframe--selected {
   background: var(--key-selected);
   box-shadow: 0 0 0 1px var(--key-selected-edge);
+}
+
+.timeline__marquee {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  z-index: 4;
 }
 
 .timeline__segment {
