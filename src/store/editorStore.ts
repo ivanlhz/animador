@@ -21,7 +21,7 @@ import {
 } from '../model/stateMachine';
 import { createAnimation, createArtboard, createDocument, createId, createImage, createShape, createText, createViewModel } from '../model/factory';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
-import { findTrack, moveKeyframes, removeKeyframes, upsertKeyframe } from '../model/keyframes';
+import { copyKeyframes, findTrack, lastKeyFrame, moveKeyframes, pasteKeyframes, removeKeyframes, upsertKeyframe, type KeyClip } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, walkNodes, type ReorderMode } from '../model/tree';
 import type {
@@ -1182,6 +1182,61 @@ export class EditorStore {
       if (animation) removeKeyframes(animation, ids);
     });
     this.set({ selectedKeyIds: [] });
+  }
+
+  /** Portapapeles interno de keys (no el del sistema): sobrevive a cambios de animación y de selección. */
+  private keyClip: KeyClip | null = null;
+
+  get hasKeyClip(): boolean {
+    return this.keyClip !== null;
+  }
+
+  /** Copia las keys seleccionadas. Devuelve cuántas. */
+  copySelectedKeys(): number {
+    const animation = this.animation;
+    if (!animation) return 0;
+    const clip = copyKeyframes(animation, new Set(this.state.selectedKeyIds));
+    if (!clip) return 0;
+    this.keyClip = clip;
+    return clip.entries.length;
+  }
+
+  /**
+   * Pega el clip en el playhead como un único paso de deshacer. Va a las mismas pistas, salvo que las
+   * keys vengan de una sola capa y haya exactamente otra capa seleccionada: entonces a las propiedades
+   * equivalentes de esa. Las entradas sin capa o sin esa propiedad se omiten y se avisa.
+   */
+  pasteKeys(): void {
+    if (!this.keyClip) return;
+    this.placeKeys(this.keyClip, Math.round(this.state.playheadFrame), true);
+  }
+
+  /** Duplica las keys seleccionadas justo después de la última, en sus mismas pistas. No toca el portapapeles. */
+  duplicateSelectedKeys(): void {
+    const animation = this.animation;
+    const ids = new Set(this.state.selectedKeyIds);
+    if (!animation || ids.size === 0) return;
+    const clip = copyKeyframes(animation, ids);
+    if (clip) this.placeKeys(clip, lastKeyFrame(animation, ids) + 1, false);
+  }
+
+  private placeKeys(clip: KeyClip, atFrame: number, retarget: boolean): void {
+    const animationId = this.state.activeAnimationId;
+    const sources = new Set(clip.entries.map((e) => e.nodeId));
+    const selection = this.state.selection;
+    const redirect = retarget && sources.size === 1 && selection.length === 1 && !sources.has(selection[0]) ? selection[0] : null;
+    let result = { created: [] as string[], skipped: 0 };
+    this.updateArtboard((artboard) => {
+      const animation = artboard.animations.find((a) => a.id === animationId);
+      if (!animation) return false;
+      result = pasteKeyframes(animation, clip, atFrame, (entry) => {
+        const node = findNode(artboard, redirect ?? entry.nodeId);
+        return node && supportsProperty(node, entry.property) ? node.id : null;
+      });
+      return result.created.length > 0;
+    });
+    if (result.created.length > 0) this.set({ selectedKeyIds: result.created });
+    if (result.skipped > 0) this.notify(`${result.skipped} ${result.skipped === 1 ? 'key omitida' : 'keys omitidas'}: la capa de destino no tiene esa propiedad`, 'info');
   }
 
   setInterpolation(interpolation: Interpolation, options?: { transient?: boolean }): void {

@@ -18,7 +18,7 @@ const code = (value: string, options: { ctrl?: boolean; shift?: boolean; alt?: b
   e.code === value && ctrl(e) === !!options.ctrl && (options.shift === undefined || e.shiftKey === options.shift) && e.altKey === !!options.alt;
 
 /** Animate con una animación en el Timeline (no con el Graph abierto): ahí ← y → recorren los frames en vez de empujar la selección. */
-const timelineVisible = (s: EditorStore): boolean => s.getState().mode === 'animate' && s.getState().activeStateMachineId === null && s.animation !== null;
+export const timelineVisible = (s: EditorStore): boolean => s.getState().mode === 'animate' && s.getState().activeStateMachineId === null && s.animation !== null;
 
 const easing = (id: string) => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
 
@@ -58,6 +58,17 @@ export function deleteCurrentSelection(s: EditorStore): void {
   else s.deleteSelection();
 }
 
+/** El Timeline está a la vista y tiene keys seleccionadas: Copiar, Pegar y Duplicar actúan sobre ellas y no sobre las capas. */
+export function keysAreTheContext(s: EditorStore): boolean {
+  return timelineVisible(s) && s.getState().selectedKeyIds.length > 0;
+}
+
+/** Duplica las keys seleccionadas si el Timeline es el contexto, y si no las capas. Lo comparten la tecla y Edit > Duplicate del menú nativo. */
+export function duplicateCurrentSelection(s: EditorStore): void {
+  if (keysAreTheContext(s)) s.duplicateSelectedKeys();
+  else s.duplicateSelection();
+}
+
 export const SHORTCUTS: Shortcut[] = [
   tool('V', 'select', 'Select'),
   tool('Q', 'translate', 'Translate'),
@@ -92,7 +103,7 @@ export const SHORTCUTS: Shortcut[] = [
   { combo: 'Ctrl + Z', description: 'Deshacer', match: code('KeyZ', { ctrl: true, shift: false }), run: (s) => s.undo() },
   { combo: 'Ctrl + Shift + Z  /  Ctrl + Y', description: 'Rehacer', match: (e) => code('KeyZ', { ctrl: true, shift: true })(e) || code('KeyY', { ctrl: true, shift: false })(e), run: (s) => s.redo() },
   ...ALIGN_SHORTCUTS,
-  { combo: 'Ctrl + D', description: 'Duplicar la selección', match: code('KeyD', { ctrl: true, shift: false }), run: (s) => s.duplicateSelection() },
+  { combo: 'Ctrl + D', description: 'Duplicar la selección', match: code('KeyD', { ctrl: true, shift: false }), run: (s) => duplicateCurrentSelection(s) },
   { combo: 'Ctrl + G', description: 'Agrupar', match: code('KeyG', { ctrl: true, shift: false }), run: (s) => s.groupSelection() },
   { combo: 'Ctrl + Shift + G', description: 'Desagrupar', match: code('KeyG', { ctrl: true, shift: true }), run: (s) => s.ungroupSelection() },
   { combo: 'Ctrl + ]  /  [', description: 'Subir / bajar en el orden de capas', match: (e) => (e.code === 'BracketRight' || e.code === 'BracketLeft') && ctrl(e) && !e.altKey, run: (s, e) => s.reorderSelection(e.code === 'BracketRight' ? 'forward' : 'backward') },
@@ -172,7 +183,7 @@ export const SHORTCUTS: Shortcut[] = [
 /** Atajos que Rive tiene y aquí todavía no: se listan en la ayuda para no inventarlos. */
 export const MISSING_SHORTCUTS = [
   'N Components, B Bones, Shift+B Weight y el resto de herramientas de rigging',
-  'Ctrl+C / Ctrl+V / Ctrl+X (copiar y pegar capas o keys)',
+  'Ctrl+C / Ctrl+V / Ctrl+X de capas, y Ctrl+X de keys (las keys ya se copian y pegan)',
   'Alt+arrastrar para duplicar y Alt+, / . para mover keys',
   'Ctrl+, / . para saltar de key en key y U para revelar keys',
   'Shift+F3 Graph Editor y F9 Cubic Value',

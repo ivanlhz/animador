@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { isTypingTarget } from '../features/shortcuts/useKeyboardShortcuts';
 import { useFileActions } from '../features/toolbar/useFileActions';
 import { editorStore } from '../store/useEditor';
-import { deleteCurrentSelection } from '../ui/shortcuts';
+import { deleteCurrentSelection, duplicateCurrentSelection } from '../ui/shortcuts';
 import type { DesktopCommand } from './desktopApi';
 import { useFileSession, windowTitle } from './fileSession';
 
@@ -40,7 +40,7 @@ export function runDesktopCommand(command: DesktopCommand, actions: FileActions)
       if (typing) document.execCommand('redo');
       else editorStore.redo();
       return;
-    case 'duplicate': return typing ? undefined : editorStore.duplicateSelection();
+    case 'duplicate': return typing ? undefined : duplicateCurrentSelection(editorStore);
     case 'group': return typing ? undefined : editorStore.groupSelection();
     case 'ungroup': return typing ? undefined : editorStore.ungroupSelection();
     case 'delete': return typing ? undefined : deleteCurrentSelection(editorStore);
