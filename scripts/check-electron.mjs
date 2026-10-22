@@ -7,7 +7,7 @@
 // nuevo y abrir un .anim.json; el título con el nombre y el *; el menú nativo (atajos iguales a los del editor, Abrir
 // reciente); exportar Lottie y .riv con el diálogo de guardar (mockeado) y validar el .riv con el runtime de Rive;
 // la confirmación al cerrar con cambios (mockeada: Cancelar, y Guardar); el autoguardado tras una "actualización"
-// (otra ruta y otra versión de la app con el mismo perfil); abrir con argumento y con una segunda instancia.
+// (otra ruta y otra versión de la app con el mismo perfil); abrir con argumento y con una segunda instancia; Ctrl+C / Ctrl+V de keys.
 // Los diálogos nativos se mockean en el proceso principal; el menú se acciona con su propio click().
 import { _electron as electron, chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
@@ -404,6 +404,49 @@ const startups = [];
     check('sin errores en la página del runtime', errors.length === 0, errors.join(' | '));
   } finally {
     await browser.close();
+  }
+}
+
+// ------------------------------------------- 4. Copiar y pegar keys: el menú nativo (roles copy y paste) no se come el atajo
+{
+  const { app, page, problems } = await launch({ userData: path.join(WORK, 'perfil-keys') });
+  try {
+    await drawRectangle(page);
+    await waitFor('rectángulo', () => rectangles(page));
+    await page.keyboard.press('Tab');
+    const addTimeline = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
+    if (await addTimeline.count()) await addTimeline.click();
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    const current = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+    const setFrame = async (frame) => {
+      await current.fill(String(frame));
+      await current.press('Enter');
+    };
+    const positionX = page
+      .locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Position$/ }) })
+      .locator('.number-field', { has: page.locator('span:text-is("X")') })
+      .locator('input');
+    for (const [frame, x] of [[10, 300], [20, 400]]) {
+      await setFrame(frame);
+      await positionX.fill(String(x));
+      await positionX.press('Enter');
+    }
+    const frames = async () =>
+      (await page.locator('.timeline__row').nth(1).locator('.keyframe').evaluateAll((els) => els.map((e) => Number(/Frame (\d+)/.exec(e.title)[1])))).sort((a, b) => a - b).join();
+    check('preparación: la pista X tiene keys en 10 y 20', (await frames()) === '10,20', await frames());
+    await page.locator('.timeline__row').nth(1).locator('.keyframe').first().click();
+    await page.locator('.timeline__row').nth(1).locator('.keyframe').nth(1).click({ modifiers: ['Shift'] });
+    check('hay 2 keys seleccionadas', (await page.locator('.keyframe--selected:not(.keyframe--summary)').count()) === 2);
+    await page.keyboard.press('Control+KeyC');
+    await setFrame(40);
+    await page.keyboard.press('Control+KeyV');
+    await waitFor('keys pegadas', async () => (await frames()) === '10,20,40,50');
+    check('en la app de escritorio Ctrl+C / Ctrl+V (roles del menú nativo) copian y pegan keys en el playhead', (await frames()) === '10,20,40,50', await frames());
+    await page.keyboard.press('Control+KeyZ');
+    check('y Ctrl+Z deshace el pegado entero', (await waitFor('deshecho', async () => (await frames()) === '10,20' && '10,20')) === '10,20');
+    check('el renderer no dio errores ni violaciones de la CSP', problems.length === 0, problems.slice(0, 3).join(' | '));
+  } finally {
+    await app.close().catch(() => undefined);
   }
 }
 

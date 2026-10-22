@@ -890,6 +890,23 @@
       "notes": "README.md pasa a inglés y el español vive en README.es.md, enlazados; RIVE_DISCLAIMER_EN en appInfo.ts para el inglés (el Acerca de de la app sigue en español). Las capturas de los checks siguen en evidence/ ignorada; docs/media son medios del README y sí se versionan. El codificador de respaldo sin ffmpeg (gifenc + pngjs) se instala fuera del proyecto con GIF_TOOLS_DIR."
     },
     {
+      "id": "F70",
+      "name": "Copiar y pegar keys en el Timeline",
+      "acceptance": [
+        "Con keys seleccionadas en el Timeline, Ctrl+C las copia y Ctrl+V las pega con la primera en el playhead conservando el espaciado, el valor y la interpolación; las pegadas quedan seleccionadas",
+        "Pegar es un solo paso de deshacer y la duración crece si hace falta (extendDuration compartida, incluido el final de la Work Area activa)",
+        "Con keys de una sola capa copiadas y otra capa seleccionada, pega en las propiedades equivalentes de esa; las que no tenga se omiten y se avisa; con keys de varias capas va siempre a las mismas pistas",
+        "Una key ya existente en el frame de destino se sustituye entera",
+        "Ctrl+D con keys seleccionadas en el Timeline las duplica justo después de la última (también Edit > Duplicate del menú nativo); sin keys duplica la capa como siempre",
+        "No actúa si se escribe en un campo de texto; pegar una imagen del portapapeles sigue creando la capa de imagen aunque haya keys copiadas",
+        "Funciona en la app de escritorio, cuyo menú nativo tiene los roles copy y paste: se usan los eventos copy y paste del documento, no keydown",
+        "Tests unitarios, scripts/check-timeline-keys.mjs en Chrome y el smoke de Electron"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 79 archivos, 1045 pasan (11 en src/store/keyClipboard.test.ts); tsc -b sin errores; node scripts/check-timeline-keys.mjs (pnpm check:timeline) contra vite en 127.0.0.1:5281: 23 OK, Todo OK, código 0 (4 ejecuciones seguidas); node scripts/check-electron.mjs contra Electron sin empaquetar (pnpm desktop:build): Todo bien, incluida la sesion 4 donde Ctrl+C / Ctrl+V reales en la ventana de Electron copian y pegan keys (10,20 -> 10,20,40,50) y Ctrl+Z las quita; pnpm check:ui: 195 OK, 0 fallos",
+      "notes": "Ctrl+C y Ctrl+V van con los eventos copy y paste del documento (useKeyClipboard), no con keydown: son los que dispara el menú nativo de Electron con sus roles, y no dependen de la distribucion del teclado. Al copiar se escribe una marca en el portapapeles del sistema para pisar lo que hubiera (una imagen): al pegar, solo si la marca sigue ahi se pegan keys, asi que pegar una imagen copiada despues sigue siendo de useImagePaste. El portapapeles de keys es interno al store (KeyClip, offsets relativos a la primera key) y sobrevive a cambios de animacion. Pegar y duplicar pasan por placeKeys: un solo updateArtboard (un deshacer) y pasteKeyframes llama a ensureDurationCoversKeys, que usa extendDuration. Ctrl+D con keys seleccionadas en Animate duplica las keys (duplicateCurrentSelection, compartida con Edit > Duplicate). Ctrl+X de keys queda fuera (MISSING_SHORTCUTS). No se probo clicar Edit > Copy del menu nativo, solo el atajo de teclado dentro de Electron."
+    },
+    {
       "id": "F71",
       "name": "La duración crece sola hasta la última key",
       "acceptance": [
@@ -901,6 +918,21 @@
       "status": "done",
       "evidence": "pnpm vitest run: 77 archivos, 1029 pasan (9 nuevos: 4 en src/model/keyframes.test.ts y 5 en src/store/editorStore.test.ts); pnpm build sin errores; pnpm check:ui contra vite en 127.0.0.1:5281: 195 OK, 0 fallos, código 0",
       "notes": "Causa: moveKeyframes (arrastre del Timeline) no tocaba durationFrames, así que las keys quedaban pasadas del final y no se reproducían ni exportaban; applyPreset ya alargaba. Regla única ensureDurationCoversKeys en model/keyframes.ts, llamada desde upsertKeyframe y moveKeyframes (cubre setProperties, toggleKey y presets) dentro de la misma edición, por lo que un deshacer restaura keys y duración. Solo crece; si la Work Area activa acababa en el final anterior, su final le acompaña. El playhead está limitado a la duración, así que crear keys solo cae fuera por toggleKey/duración reducida a mano. Lottie (op) y .riv (duration) leen durationFrames. Timeline: pixelsPerFrame se congela durante el arrastre de keys para que el rombo siga al cursor. No se normalizan al abrir proyectos antiguos con keys fuera de duración."
+    },
+    {
+      "id": "F72",
+      "name": "Recuadro de selección de keys en el Timeline",
+      "acceptance": [
+        "Arrastrar desde un hueco de las pistas dibuja un rectángulo que selecciona en vivo las keys cuyos rombos toca; un rombo de la fila resumen aporta todas las keys que representa",
+        "Con Shift alterna sobre la selección actual (lo ya seleccionado que el rectángulo toca se quita, lo demás se suma), como el marquee del Stage y del Graph (F41)",
+        "Un clic en vacío sin arrastrar deselecciona; en la regla sigue moviendo el playhead y no dibuja rectángulo; arrastrar un rombo sigue moviendo keys",
+        "Mientras se dibuja el rectángulo no se abre el panel de interpolación (movería las filas bajo el cursor)",
+        "F71 pendiente: el arrastre de keys y el scrub usan setPointerCapture y terminan con pointercancel y lostpointercapture; las filas tienen user-select:none",
+        "Tests unitarios de la geometría y check-timeline-keys.mjs con ratón real en Chrome"
+      ],
+      "status": "done",
+      "evidence": "pnpm test: 79 archivos, 1045 pasan (4 en timelineGeometry.test.ts); tsc -b sin errores; node scripts/check-timeline-keys.mjs contra vite en 127.0.0.1:5281: rectangulo sobre fila y resumen, Shift que suma y quita, clic en vacio, regla/scrub, pointercancel a mitad de arrastre (un solo paso de deshacer y escala descongelada): Todo OK, código 0",
+      "notes": "El rectangulo se calcula con las cajas de los rombos dibujados (data-key-ids) en coordenadas de la rejilla, midiendolas al empezar: las pistas plegadas no tienen rombos y no cuentan. Interseccion y no contencion, como el marquee del Stage; Shift alterna igual que alli (combineMarquee). El panel de interpolacion no se abre durante el gesto para que las filas no se muevan. useTimelineDrag: setPointerCapture en rombos y regla y cierre con pointerup, pointercancel y lostpointercapture (guarda finished para no cerrar dos veces); user-select:none en .timeline__grid, que heredan las filas."
     },
     {
       "id": "F73",
