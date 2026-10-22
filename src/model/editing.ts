@@ -5,7 +5,7 @@ import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } fr
 import { geometryToPaths } from '../geometry/shapes';
 import { textBox } from '../text/layout';
 import { createGroup, createId } from './factory';
-import { locateNode } from './tree';
+import { locateNode, walkNodes } from './tree';
 import type { Artboard, SceneNode, Transform, Vec2 } from './types';
 
 /** Límites del contenido de un nodo en sus coordenadas locales. */
@@ -101,6 +101,13 @@ function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode
     if (n.type === 'group') n.children.forEach(reassign);
   };
   reassign(copy);
+  // Una restricción con target dentro de lo copiado sigue a la copia de su target; fuera de él, al mismo nodo.
+  walkNodes([copy], (n) => {
+    for (const constraint of n.constraints ?? []) {
+      constraint.id = createId('constraint');
+      if (constraint.targetId && idMap.has(constraint.targetId)) constraint.targetId = idMap.get(constraint.targetId)!;
+    }
+  });
   return copy;
 }
 

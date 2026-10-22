@@ -144,7 +144,32 @@ interface NodeBase {
   /** Cadena de proporción de Scale (X/Y); ausente = desactivada. Independiente de la de Size. */
   lockScale?: boolean;
   transform: Transform;
+  /** Restricciones del nodo (Constraints de Rive), en el orden en que se aplican; ausente = ninguna. */
+  constraints?: Constraint[];
 }
+
+/** Distance Constraint de Rive: mantiene el nodo más cerca (closer), más lejos (further) o a una distancia exacta del target. */
+export const DISTANCE_MODES = ['closer', 'further', 'exact'] as const;
+export type DistanceMode = (typeof DISTANCE_MODES)[number];
+
+/**
+ * Restricción con target. Se aplica sobre la transformación de mundo del nodo, después de componer la de su
+ * padre con la suya (TransformComponent::updateWorldTransform de Rive). Las distancias son entre los puntos
+ * de posición (x, y) de los dos nodos, no entre sus cajas.
+ */
+export interface DistanceConstraint {
+  id: string;
+  kind: 'distance';
+  /** Nodo del artboard al que se mide la distancia; null = sin target (no hace nada y no se exporta). */
+  targetId: string | null;
+  /** px. */
+  distance: number;
+  mode: DistanceMode;
+  /** 0..1: cuánto de la corrección se aplica. */
+  strength: number;
+}
+
+export type Constraint = DistanceConstraint;
 
 export interface ShapeNode extends NodeBase {
   type: 'shape';
@@ -325,7 +350,7 @@ export interface StateMachineLayer {
   transitions: StateTransition[];
 }
 
-export const LISTENER_EVENTS = ['pointerEnter', 'pointerExit', 'pointerDown', 'pointerUp', 'click'] as const;
+export const LISTENER_EVENTS = ['pointerEnter', 'pointerExit', 'pointerDown', 'pointerUp', 'pointerMove', 'click'] as const;
 export type ListenerEvent = (typeof LISTENER_EVENTS)[number];
 
 /** Input Change de Rive (deprecated): Boolean (true, false o toggle), Number (valor fijo) o Trigger (fire). */
@@ -341,7 +366,18 @@ export type ViewModelChangeAction =
   | { id: string; propertyId: string; type: 'toggleProperty' }
   | { id: string; propertyId: string; type: 'fireProperty' };
 
-export type ListenerAction = InputChangeAction | ViewModelChangeAction;
+/**
+ * Align Target de Rive: lleva el nodo objetivo a la posición del puntero, en el espacio de su padre
+ * (con preserveOffset suma solo lo que se ha movido el puntero desde el evento anterior).
+ */
+export interface AlignTargetAction {
+  id: string;
+  type: 'alignTarget';
+  targetId: string | null;
+  preserveOffset: boolean;
+}
+
+export type ListenerAction = InputChangeAction | ViewModelChangeAction | AlignTargetAction;
 
 /** Una acción sin id (lo conserva quien la sustituye). */
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;

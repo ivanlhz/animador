@@ -2,7 +2,7 @@
 import { findNode } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
-import { parentMatrixOf } from '../render/scene';
+import { parentMatrixOf, worldsWithConstraints } from '../render/scene';
 import { applyToPoint, IDENTITY, invert, multiply, transformToMatrix, type Matrix } from './matrix';
 import { pathSegments, pointOnSegment } from './pathOps';
 import { geometryToPaths } from './shapes';
@@ -75,8 +75,9 @@ export function imageBoxPath(image: ImageNode): BezierPath {
 /** Zonas de impacto del nodo (él o sus descendientes) con su matriz a coordenadas de artboard; cuentan también las ocultas. */
 function hitTargets(artboard: Artboard, node: SceneNode): { paths: BezierPath[]; matrix: Matrix }[] {
   const found: { paths: BezierPath[]; matrix: Matrix }[] = [];
+  const worlds = worldsWithConstraints(artboard);
   const visit = (current: SceneNode, parent: Matrix) => {
-    const matrix = multiply(parent, transformToMatrix(current.transform));
+    const matrix = worlds?.get(current.id) ?? multiply(parent, transformToMatrix(current.transform));
     if (current.type === 'group') current.children.forEach((child) => visit(child, matrix));
     else found.push({ paths: current.type === 'image' ? [imageBoxPath(current)] : hitArea(current).paths, matrix });
   };
@@ -93,6 +94,7 @@ function hitTargets(artboard: Artboard, node: SceneNode): { paths: BezierPath[];
  * responde en todo su rectángulo, como Image::hitTest de Rive (que no mira el alfa).
  */
 export function hitTestNode(artboard: Artboard, nodeId: string, point: Vec2): boolean {
+  if (nodeId === artboard.id) return point[0] >= 0 && point[1] >= 0 && point[0] <= artboard.width && point[1] <= artboard.height;
   const node = findNode(artboard, nodeId);
   if (!node) return false;
   return hitTargets(artboard, node).some(({ paths, matrix }) => {

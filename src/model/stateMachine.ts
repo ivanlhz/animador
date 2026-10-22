@@ -1,6 +1,6 @@
 // Creación y edición de State Machines sobre borradores (muta). Sin React.
 import { createId } from './factory';
-import { findNode } from './tree';
+import { findNode, walkNodes } from './tree';
 import type {
   Animation,
   AnimationLayerState,
@@ -144,11 +144,17 @@ export function removeAnimationReferences(artboard: Artboard, animationId: strin
   }
 }
 
-/** Listeners cuyo target ya no está en el artboard se quedan sin target. */
+/** Listeners, acciones Align Target y restricciones cuyo target ya no está en el artboard se quedan sin target. */
 export function removeNodeReferences(artboard: Artboard): void {
   for (const machine of artboard.stateMachines) {
-    for (const listener of machine.listeners) if (listener.targetId && !findNode(artboard, listener.targetId)) listener.targetId = null;
+    for (const listener of machine.listeners) {
+      if (listener.targetId && listener.targetId !== artboard.id && !findNode(artboard, listener.targetId)) listener.targetId = null;
+      for (const action of listener.actions) if (action.type === 'alignTarget' && action.targetId && !findNode(artboard, action.targetId)) action.targetId = null;
+    }
   }
+  walkNodes(artboard.children, (node) => {
+    for (const constraint of node.constraints ?? []) if (constraint.targetId && !findNode(artboard, constraint.targetId)) constraint.targetId = null;
+  });
 }
 
 /** Mueve un elemento `delta` puestos. false si ya está en el extremo. */

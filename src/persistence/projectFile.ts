@@ -1,8 +1,9 @@
 // Formato de proyecto (.animador, antes .anim.json) y autoguardado en localStorage.
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { operatorsFor } from '../model/stateMachine';
-import { findNode } from '../model/tree';
+import { findNode, walkNodes } from '../model/tree';
 import {
+  DISTANCE_MODES,
   FONT_FORMATS,
   IMAGE_FORMATS,
   LISTENER_EVENTS,
@@ -122,6 +123,29 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
   }
 }
 
+/** Restricciones de los nodos: la forma, y un target que exista en el artboard (o ninguno). */
+function assertConstraints(artboard: Artboard, path: string): void {
+  walkNodes(artboard.children, (node) => {
+    if (node.constraints === undefined) return;
+    const valid =
+      Array.isArray(node.constraints) &&
+      (node.constraints as unknown[]).every(
+        (constraint) =>
+          isObject(constraint) &&
+          typeof constraint.id === 'string' &&
+          constraint.kind === 'distance' &&
+          (constraint.targetId === null || (typeof constraint.targetId === 'string' && constraint.targetId !== node.id && findNode(artboard, constraint.targetId) !== null)) &&
+          isNumber(constraint.distance) &&
+          constraint.distance >= 0 &&
+          (DISTANCE_MODES as readonly unknown[]).includes(constraint.mode) &&
+          isNumber(constraint.strength) &&
+          constraint.strength >= 0 &&
+          constraint.strength <= 1,
+      );
+    if (!valid) throw new Error(`Restricción no válida en ${path} (${node.name})`);
+  });
+}
+
 function assertAnimation(animation: unknown, path: string): asserts animation is Animation {
   if (!isObject(animation) || typeof animation.id !== 'string' || !isNumber(animation.fps) || !isNumber(animation.durationFrames) || !Array.isArray(animation.tracks)) {
     throw new Error(`Animación no válida en ${path}`);
@@ -226,8 +250,11 @@ function assertLayer(layer: unknown, sources: Sources, animationIds: Set<string>
 
 const ACTION_INPUT: Record<InputChangeAction['type'], InputType> = { setBoolean: 'boolean', toggleBoolean: 'boolean', setNumber: 'number', fireTrigger: 'trigger' };
 
-function validAction(action: unknown, sources: Sources): boolean {
+function validAction(action: unknown, sources: Sources, artboard: Artboard): boolean {
   if (!isObject(action) || typeof action.id !== 'string') return false;
+  if (action.type === 'alignTarget') {
+    return typeof action.preserveOffset === 'boolean' && (action.targetId === null || (typeof action.targetId === 'string' && findNode(artboard, action.targetId) !== null));
+  }
   if (typeof action.propertyId === 'string') {
     const property = sources.properties.get(action.propertyId);
     if (!property || action.inputId !== undefined) return false;
@@ -248,10 +275,10 @@ function assertListener(listener: unknown, sources: Sources, artboard: Artboard,
     isObject(listener) &&
     typeof listener.id === 'string' &&
     typeof listener.name === 'string' &&
-    (listener.targetId === null || (typeof listener.targetId === 'string' && findNode(artboard, listener.targetId) !== null)) &&
+    (listener.targetId === null || (typeof listener.targetId === 'string' && (listener.targetId === artboard.id || findNode(artboard, listener.targetId) !== null))) &&
     (LISTENER_EVENTS as readonly unknown[]).includes(listener.event) &&
     Array.isArray(listener.actions) &&
-    listener.actions.every((action) => validAction(action, sources));
+    listener.actions.every((action) => validAction(action, sources, artboard));
   if (!valid) throw new Error(`Listener no válido en ${path}`);
 }
 
@@ -304,6 +331,7 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
+  assertConstraints(artboard as unknown as Artboard, path);
   // Archivos anteriores a la fase 2c no tienen View Model asignado.
   artboard.viewModelId ??= null;
   artboard.viewModelInstanceId ??= null;

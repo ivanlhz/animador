@@ -1,6 +1,8 @@
+import { constrainedWorlds, hasConstraints } from '../geometry/constraints';
 import { geometryToPaths } from '../geometry/shapes';
 import { IDENTITY, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
 import { trimPaths } from '../geometry/pathOps';
+import { locateNode } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
 
 export interface ShapeRenderItem {
@@ -30,10 +32,11 @@ export const renderItemNode = (item: RenderItem): ShapeNode | ImageNode => (item
 /** Aplana el árbol en orden de pintado (de abajo arriba). Omite lo oculto. */
 export function buildRenderList(artboard: Artboard): RenderItem[] {
   const items: RenderItem[] = [];
+  const worlds = worldsWithConstraints(artboard);
   const visit = (nodes: SceneNode[], parentMatrix: Matrix, parentOpacity: number) => {
     for (const node of nodes) {
       if (!node.visible) continue;
-      const matrix = multiply(parentMatrix, transformToMatrix(node.transform));
+      const matrix = worlds?.get(node.id) ?? multiply(parentMatrix, transformToMatrix(node.transform));
       const opacity = parentOpacity * node.transform.opacity;
       if (node.type === 'group') {
         visit(node.children, matrix, opacity);
@@ -58,8 +61,15 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
   return items;
 }
 
-/** Matriz local → artboard de cualquier nodo (incluye la suya). */
+/** Matrices de mundo con las restricciones aplicadas; null si el artboard no tiene ninguna (entonces valen las del árbol). */
+export function worldsWithConstraints(artboard: Artboard): Map<string, Matrix> | null {
+  return hasConstraints(artboard) ? constrainedWorlds(artboard) : null;
+}
+
+/** Matriz local → artboard de cualquier nodo (incluye la suya y las restricciones). */
 export function worldMatrixOf(artboard: Artboard, nodeId: string): Matrix | null {
+  const worlds = worldsWithConstraints(artboard);
+  if (worlds) return worlds.get(nodeId) ?? null;
   const visit = (nodes: SceneNode[], parent: Matrix): Matrix | null => {
     for (const node of nodes) {
       const matrix = multiply(parent, transformToMatrix(node.transform));
@@ -76,6 +86,11 @@ export function worldMatrixOf(artboard: Artboard, nodeId: string): Matrix | null
 
 /** Matriz del padre de un nodo (artboard = identidad). */
 export function parentMatrixOf(artboard: Artboard, nodeId: string): Matrix | null {
+  const worlds = worldsWithConstraints(artboard);
+  if (worlds) {
+    const location = locateNode(artboard, nodeId);
+    return location ? (location.parent ? worlds.get(location.parent.id)! : IDENTITY) : null;
+  }
   const visit = (nodes: SceneNode[], parent: Matrix): Matrix | null => {
     for (const node of nodes) {
       if (node.id === nodeId) return parent;

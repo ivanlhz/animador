@@ -14,10 +14,13 @@
 //   (AnimationReset, animation_reset_factory.cpp) y los reescribe antes de cada
 //   mezcla: origen al 100 % y destino con el peso de la mezcla, sin acumular.
 import { hitTestNode } from '../geometry/hitTest';
+import { applyToPoint, invert } from '../geometry/matrix';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { walkNodes } from '../model/tree';
+import { parentMatrixOf } from '../render/scene';
 import { coerceValue, propertyValue } from '../model/viewModel';
 import type {
+  AlignTargetAction,
   AnimatableProperty,
   Animation,
   Artboard,
@@ -161,6 +164,8 @@ export class StateMachineInstance {
   private cachedPose: Artboard | null = null;
   private readonly hovered = new Set<string>();
   private readonly pressed = new Set<string>();
+  /** Posición del puntero en el evento anterior que vio cada listener (previousPosition del ListenerGroup de Rive). */
+  private readonly previousPoints = new Map<string, Vec2>();
 
   constructor(
     private readonly artboard: Artboard,
@@ -427,26 +432,31 @@ export class StateMachineInstance {
   // ---- listeners ----
   /**
    * Evento de puntero en coordenadas de artboard. Primero Enter / Exit (cambio de
-   * hover), luego Down / Up sobre el target y por último Click (Down y Up sobre el
-   * mismo target). Devuelve los ids de los listeners que han actuado, en orden.
+   * hover), luego Move (el puntero se mueve sobre el target), Down / Up sobre el target
+   * y por último Click (Down y Up sobre el mismo target). Devuelve los ids de los
+   * listeners que han actuado, en orden.
    */
   pointer(kind: PointerKind, point?: Vec2): string[] {
     const fired: string[] = [];
     const listeners = this.machine.listeners.filter((l) => l.targetId !== null);
     const targets = new Set(listeners.map((l) => l.targetId!));
+    // La zona de impacto se mide contra la pose de antes del evento: Align Target mueve nodos, pero el
+    // mundo del artboard no se recompone hasta el siguiente advance (como en Rive).
     const pose = this.pose();
     const inside = new Set([...targets].filter((id) => kind !== 'leave' && point !== undefined && hitTestNode(pose, id, point)));
+    const entering = (id: string) => inside.has(id) && !this.hovered.has(id);
     const run = (event: string, matches: (targetId: string) => boolean) => {
       for (const listener of listeners) {
         if (listener.event !== event || !matches(listener.targetId!)) continue;
-        listener.actions.forEach((action) => this.perform(action));
+        // Al empezar el hover se reinicia la posición anterior para que no haya saltos.
+        const previous = entering(listener.targetId!) ? point : this.previousPoints.get(listener.id);
+        listener.actions.forEach((action) => this.perform(action, pose, point, previous ?? point));
         fired.push(listener.id);
       }
     };
-    run('pointerEnter', (id) => inside.has(id) && !this.hovered.has(id));
+    run('pointerEnter', entering);
     run('pointerExit', (id) => !inside.has(id) && this.hovered.has(id));
-    this.hovered.clear();
-    inside.forEach((id) => this.hovered.add(id));
+    if (kind === 'move') run('pointerMove', (id) => inside.has(id));
     if (kind === 'down') {
       run('pointerDown', (id) => inside.has(id));
       inside.forEach((id) => this.pressed.add(id));
@@ -457,10 +467,16 @@ export class StateMachineInstance {
     } else if (kind === 'leave') {
       this.pressed.clear();
     }
+    this.hovered.clear();
+    inside.forEach((id) => this.hovered.add(id));
+    for (const listener of listeners) {
+      if (point) this.previousPoints.set(listener.id, point);
+      else this.previousPoints.delete(listener.id);
+    }
     return fired;
   }
 
-  private perform(action: ListenerAction): void {
+  private perform(action: ListenerAction, pose: Artboard, point: Vec2 | undefined, previous: Vec2 | undefined): void {
     switch (action.type) {
       case 'setBoolean':
       case 'setNumber':
@@ -481,6 +497,30 @@ export class StateMachineInstance {
       case 'fireProperty':
         this.fireProperty(action.propertyId);
         break;
+      case 'alignTarget':
+        if (point && previous) this.alignTarget(action, pose, point, previous);
+        break;
     }
+  }
+
+  /**
+   * ListenerAlignTarget::perform de Rive: la posición del puntero pasa al espacio del padre del target
+   * (inversa de su matriz de mundo) y se escribe en su x e y. Con preserveOffset solo se suma lo que el
+   * puntero se ha movido desde el evento anterior.
+   */
+  private alignTarget(action: AlignTargetAction, pose: Artboard, point: Vec2, previous: Vec2): void {
+    const parent = action.targetId === null ? null : parentMatrixOf(pose, action.targetId);
+    if (!parent || Math.abs(parent[0] * parent[3] - parent[1] * parent[2]) < 1e-12) return;
+    const inverse = invert(parent);
+    const [x, y] = applyToPoint(inverse, point);
+    if (action.preserveOffset) {
+      const [previousX, previousY] = applyToPoint(inverse, previous);
+      this.write(action.targetId!, 'x', (this.valueOf(action.targetId!, 'x') as number) + x - previousX);
+      this.write(action.targetId!, 'y', (this.valueOf(action.targetId!, 'y') as number) + y - previousY);
+    } else {
+      this.write(action.targetId!, 'x', x);
+      this.write(action.targetId!, 'y', y);
+    }
+    this.cachedPose = null;
   }
 }
