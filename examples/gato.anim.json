@@ -1,0 +1,1649 @@
+{
+  "format": "animador",
+  "version": 1,
+  "savedAt": "2026-10-22T09:20:18.084Z",
+  "document": {
+    "version": 1,
+    "viewModels": [
+      {
+        "id": "vm_hfwg96jh",
+        "name": "ViewModel1",
+        "properties": [],
+        "instances": [
+          {
+            "id": "vminst_fjl9uxpu",
+            "name": "Instance",
+            "values": {}
+          }
+        ]
+      }
+    ],
+    "artboards": [
+      {
+        "id": "artboard_1l9c3ssy",
+        "name": "Gato",
+        "width": 400,
+        "height": 400,
+        "background": [
+          0.984313725490196,
+          0.7215686274509805,
+          0.16470588235294115,
+          1
+        ],
+        "children": [
+          {
+            "id": "shape_sbi4clcs",
+            "type": "shape",
+            "name": "Sombra",
+            "visible": true,
+            "transform": {
+              "x": 200,
+              "y": 354,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 170,
+              "height": 24
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.8509803921568627,
+                  0.588235294117647,
+                  0.10196078431372546,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_rioh0ydi",
+            "type": "shape",
+            "name": "Cola",
+            "visible": true,
+            "transform": {
+              "x": 248.00000321237667,
+              "y": 347.9789145758278,
+              "originX": -26,
+              "originY": 35.6,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "path",
+              "paths": [
+                {
+                  "vertices": [
+                    [
+                      -25.99999678762336,
+                      35.621091848925516
+                    ],
+                    [
+                      22.00000963712995,
+                      3.6210982736788537
+                    ],
+                    [
+                      25.99999678762333,
+                      -36.378901726321146
+                    ]
+                  ],
+                  "inTangents": [
+                    [
+                      -29.99999999999997,
+                      -3.999987150493439
+                    ],
+                    [
+                      0,
+                      24.0000192742599
+                    ],
+                    [
+                      -16.000012849506618,
+                      6.000012849506618
+                    ]
+                  ],
+                  "outTangents": [
+                    [
+                      29.99999999999997,
+                      3.999987150493439
+                    ],
+                    [
+                      0,
+                      -24.0000192742599
+                    ],
+                    [
+                      16.000012849506618,
+                      -6.000012849506618
+                    ]
+                  ],
+                  "closed": false
+                }
+              ]
+            },
+            "fill": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.09019607843137255,
+                  0.0784313725490196,
+                  0.10980392156862745,
+                  1
+                ]
+              },
+              "width": 16,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_1795p6tm",
+            "type": "shape",
+            "name": "Cuerpo",
+            "visible": true,
+            "transform": {
+              "x": 200,
+              "y": 360,
+              "originX": 0,
+              "originY": 60,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 100,
+              "height": 120,
+              "cornerRadius": 42
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.09019607843137255,
+                  0.0784313725490196,
+                  0.10980392156862745,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "group_a7a4zkz9",
+            "type": "group",
+            "name": "Cabeza",
+            "visible": true,
+            "transform": {
+              "x": 200,
+              "y": 189.01429837163784,
+              "originX": 200,
+              "originY": 189.01429837163784,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "children": [
+              {
+                "id": "shape_vn812yxb",
+                "type": "shape",
+                "name": "Oreja izq",
+                "visible": true,
+                "transform": {
+                  "x": 146,
+                  "y": 120,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": -14,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": 3,
+                  "radius": 42,
+                  "cornerRadius": 6
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.09019607843137255,
+                      0.0784313725490196,
+                      0.10980392156862745,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 4,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              },
+              {
+                "id": "shape_7n9fwnvx",
+                "type": "shape",
+                "name": "Oreja der",
+                "visible": true,
+                "transform": {
+                  "x": 254,
+                  "y": 120,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 14,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": 3,
+                  "radius": 42,
+                  "cornerRadius": 6
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.09019607843137255,
+                      0.0784313725490196,
+                      0.10980392156862745,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 4,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              },
+              {
+                "id": "shape_j2p1ksm4",
+                "type": "shape",
+                "name": "Cara",
+                "visible": true,
+                "transform": {
+                  "x": 200,
+                  "y": 206,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "ellipse",
+                  "width": 232,
+                  "height": 196
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.09019607843137255,
+                      0.0784313725490196,
+                      0.10980392156862745,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 4,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              },
+              {
+                "id": "group_l0nu4qku",
+                "type": "group",
+                "name": "Ojo izq",
+                "visible": true,
+                "transform": {
+                  "x": 160,
+                  "y": 196,
+                  "originX": 160,
+                  "originY": 196,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "children": [
+                  {
+                    "id": "shape_n24nn1sr",
+                    "type": "shape",
+                    "name": "Blanco izq",
+                    "visible": true,
+                    "transform": {
+                      "x": 160,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 52,
+                      "height": 64
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          1,
+                          1,
+                          1,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_tet0fiwf",
+                    "type": "shape",
+                    "name": "Pupila izq",
+                    "visible": true,
+                    "transform": {
+                      "x": 160,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 20,
+                      "height": 28
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.043137254901960784,
+                          0.043137254901960784,
+                          0.06274509803921569,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    },
+                    "constraints": [
+                      {
+                        "id": "constraint_zzmgt3rg",
+                        "kind": "distance",
+                        "targetId": "shape_n24nn1sr",
+                        "distance": 12,
+                        "mode": "closer",
+                        "strength": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "group_xid5a7lb",
+                "type": "group",
+                "name": "Ojo der",
+                "visible": true,
+                "transform": {
+                  "x": 240,
+                  "y": 196,
+                  "originX": 160,
+                  "originY": 196,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "children": [
+                  {
+                    "id": "shape_a5zlx3n8",
+                    "type": "shape",
+                    "name": "Blanco der",
+                    "visible": true,
+                    "transform": {
+                      "x": 160,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 52,
+                      "height": 64
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          1,
+                          1,
+                          1,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_ri5282rm",
+                    "type": "shape",
+                    "name": "Pupila der",
+                    "visible": true,
+                    "transform": {
+                      "x": 160,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 20,
+                      "height": 28
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.043137254901960784,
+                          0.043137254901960784,
+                          0.06274509803921569,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    },
+                    "constraints": [
+                      {
+                        "id": "constraint_9a8qw74z",
+                        "kind": "distance",
+                        "targetId": "shape_a5zlx3n8",
+                        "distance": 12,
+                        "mode": "closer",
+                        "strength": 1
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "group_d6mdp8h9",
+                "type": "group",
+                "name": "Párpados",
+                "visible": true,
+                "transform": {
+                  "x": 200,
+                  "y": 196,
+                  "originX": 200,
+                  "originY": 196,
+                  "scaleX": 1,
+                  "scaleY": 0,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "children": [
+                  {
+                    "id": "shape_yx1m1xxi",
+                    "type": "shape",
+                    "name": "Párpado izq",
+                    "visible": true,
+                    "transform": {
+                      "x": 160,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 58,
+                      "height": 70
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_crsyc4pg",
+                    "type": "shape",
+                    "name": "Párpado der",
+                    "visible": true,
+                    "transform": {
+                      "x": 240,
+                      "y": 196,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "ellipse",
+                      "width": 58,
+                      "height": 70
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "shape_dar8nzro",
+                "type": "shape",
+                "name": "Nariz",
+                "visible": true,
+                "transform": {
+                  "x": 200,
+                  "y": 226,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "ellipse",
+                  "width": 16,
+                  "height": 11
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.9607843137254902,
+                      0.5411764705882354,
+                      0.1215686274509804,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": false,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 4,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              },
+              {
+                "id": "group_re8ijvvi",
+                "type": "group",
+                "name": "Bigotes izq",
+                "visible": true,
+                "transform": {
+                  "x": 84,
+                  "y": 235,
+                  "originX": 84,
+                  "originY": 235,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "children": [
+                  {
+                    "id": "shape_tr0vq8yo",
+                    "type": "shape",
+                    "name": "Bigote 1",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 224,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 12,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_o02ytmp1",
+                    "type": "shape",
+                    "name": "Bigote 2",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 235,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_r9jshr28",
+                    "type": "shape",
+                    "name": "Bigote 3",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 246,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": -12,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "group_d4lquuha",
+                "type": "group",
+                "name": "Bigotes der",
+                "visible": true,
+                "transform": {
+                  "x": 316,
+                  "y": 235,
+                  "originX": 84,
+                  "originY": 235,
+                  "scaleX": -1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "children": [
+                  {
+                    "id": "shape_6afd8a29",
+                    "type": "shape",
+                    "name": "Bigote 1",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 224,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 12,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_r0lixk7z",
+                    "type": "shape",
+                    "name": "Bigote 2",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 235,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": 0,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  },
+                  {
+                    "id": "shape_t02wrlad",
+                    "type": "shape",
+                    "name": "Bigote 3",
+                    "visible": true,
+                    "transform": {
+                      "x": 84,
+                      "y": 246,
+                      "originX": 0,
+                      "originY": 0,
+                      "scaleX": 1,
+                      "scaleY": 1,
+                      "rotation": -12,
+                      "opacity": 1
+                    },
+                    "geometry": {
+                      "kind": "rectangle",
+                      "width": 50,
+                      "height": 3,
+                      "cornerRadius": 1.5
+                    },
+                    "fill": {
+                      "enabled": true,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.09019607843137255,
+                          0.0784313725490196,
+                          0.10980392156862745,
+                          1
+                        ]
+                      }
+                    },
+                    "stroke": {
+                      "enabled": false,
+                      "paint": {
+                        "kind": "solid",
+                        "color": [
+                          0.07,
+                          0.09,
+                          0.15,
+                          1
+                        ]
+                      },
+                      "width": 4,
+                      "cap": "round",
+                      "join": "round"
+                    },
+                    "trim": {
+                      "start": 0,
+                      "end": 1,
+                      "offset": 0,
+                      "mode": "synced"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "animations": [
+          {
+            "id": "anim_grso4kvn",
+            "name": "Respirar",
+            "fps": 60,
+            "durationFrames": 120,
+            "loop": "loop",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 120
+            },
+            "tracks": [
+              {
+                "nodeId": "group_a7a4zkz9",
+                "property": "y",
+                "keyframes": [
+                  {
+                    "id": "key_ihazko04",
+                    "frame": 0,
+                    "value": 189.01429837163784,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_9588hykk",
+                    "frame": 60,
+                    "value": 181.01429837163784,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_ctpn7rwg",
+                    "frame": 120,
+                    "value": 189.01429837163784,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_1795p6tm",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_mvbg77nq",
+                    "frame": 0,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_fthm63je",
+                    "frame": 60,
+                    "value": 1.04,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_9ikxvxp8",
+                    "frame": 120,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "anim_m00d5hkm",
+            "name": "Cola",
+            "fps": 60,
+            "durationFrames": 90,
+            "loop": "pingPong",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "shape_rioh0ydi",
+                "property": "rotation",
+                "keyframes": [
+                  {
+                    "id": "key_h47f3j2t",
+                    "frame": 0,
+                    "value": -10,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  {
+                    "id": "key_ozddjhl0",
+                    "frame": 90,
+                    "value": 12,
+                    "interpolation": {
+                      "type": "cubic",
+                      "x1": 0.42,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "anim_z7lsy1w1",
+            "name": "Parpadeo",
+            "fps": 60,
+            "durationFrames": 240,
+            "loop": "loop",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "group_d6mdp8h9",
+                "property": "scaleY",
+                "keyframes": [
+                  {
+                    "id": "key_regv23ki",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "key_1vl85oul",
+                    "frame": 200,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "key_u49zvuu4",
+                    "frame": 208,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "key_ku27lqnf",
+                    "frame": 216,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "stateMachines": [
+          {
+            "id": "sm_qc8h45x0",
+            "name": "Gato",
+            "layers": [
+              {
+                "id": "layer_2hsiu5fe",
+                "name": "Respirar",
+                "states": [
+                  {
+                    "id": "state_l5cluqwz",
+                    "kind": "entry",
+                    "position": [
+                      40,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_g21txx4h",
+                    "kind": "anyState",
+                    "position": [
+                      40,
+                      200
+                    ]
+                  },
+                  {
+                    "id": "state_0cazcc3l",
+                    "kind": "exit",
+                    "position": [
+                      640,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_mryph11f",
+                    "kind": "animation",
+                    "name": "Respirar",
+                    "animationId": "anim_grso4kvn",
+                    "speed": 1,
+                    "position": [
+                      260,
+                      60
+                    ]
+                  }
+                ],
+                "transitions": [
+                  {
+                    "id": "transition_uc9oiee4",
+                    "fromId": "state_l5cluqwz",
+                    "toId": "state_mryph11f",
+                    "conditions": [],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "layer_datds5xf",
+                "name": "Cola",
+                "states": [
+                  {
+                    "id": "state_ddkerred",
+                    "kind": "entry",
+                    "position": [
+                      40,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_bnmhcds0",
+                    "kind": "anyState",
+                    "position": [
+                      40,
+                      200
+                    ]
+                  },
+                  {
+                    "id": "state_q6a2bn5c",
+                    "kind": "exit",
+                    "position": [
+                      640,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_zl5k9b15",
+                    "kind": "animation",
+                    "name": "Cola",
+                    "animationId": "anim_m00d5hkm",
+                    "speed": 1,
+                    "position": [
+                      260,
+                      60
+                    ]
+                  }
+                ],
+                "transitions": [
+                  {
+                    "id": "transition_cw3kns3z",
+                    "fromId": "state_ddkerred",
+                    "toId": "state_zl5k9b15",
+                    "conditions": [],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "layer_o49ppbzs",
+                "name": "Parpadeo",
+                "states": [
+                  {
+                    "id": "state_je3q10oe",
+                    "kind": "entry",
+                    "position": [
+                      40,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_97tn2igo",
+                    "kind": "anyState",
+                    "position": [
+                      40,
+                      200
+                    ]
+                  },
+                  {
+                    "id": "state_sm7cr1xx",
+                    "kind": "exit",
+                    "position": [
+                      640,
+                      60
+                    ]
+                  },
+                  {
+                    "id": "state_ymebfv8r",
+                    "kind": "animation",
+                    "name": "Parpadeo",
+                    "animationId": "anim_z7lsy1w1",
+                    "speed": 1,
+                    "position": [
+                      260,
+                      60
+                    ]
+                  }
+                ],
+                "transitions": [
+                  {
+                    "id": "transition_gjt53p27",
+                    "fromId": "state_je3q10oe",
+                    "toId": "state_ymebfv8r",
+                    "conditions": [],
+                    "duration": {
+                      "value": 0,
+                      "unit": "ms"
+                    },
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ],
+            "inputs": [],
+            "listeners": [
+              {
+                "id": "listener_5xja5mn7",
+                "name": "Seguir al ratón",
+                "targetId": "artboard_1l9c3ssy",
+                "event": "pointerMove",
+                "actions": [
+                  {
+                    "id": "action_6qzrlwka",
+                    "type": "alignTarget",
+                    "targetId": "shape_tet0fiwf",
+                    "preserveOffset": false
+                  },
+                  {
+                    "id": "action_59kkb43n",
+                    "type": "alignTarget",
+                    "targetId": "shape_ri5282rm",
+                    "preserveOffset": false
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "viewModelId": "vm_hfwg96jh",
+        "viewModelInstanceId": "vminst_fjl9uxpu"
+      }
+    ],
+    "defaultInterpolation": {
+      "type": "linear"
+    }
+  }
+}

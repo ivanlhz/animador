@@ -6,9 +6,14 @@ evidence/*.tmp
 # worktrees de agentes
 .claude/
 
-# capturas de los checks: nunca al repo (los logs .log y .json de evidence sí)
+# capturas de los checks: nunca al repo (los .json de evidence sí, salvo los del tutorial del gato, que se regeneran en cada ejecución)
 evidence/*.png
 evidence/**/*.png
+# tutorial del gato: vídeos, GIF, .riv y los .json (el documento guardado es examples/gato.anim.json y el clip liviano va a docs/media/)
+evidence/**/*.mp4
+evidence/**/*.gif
+evidence/**/*.riv
+evidence/tutorial-gato/*.json
 
 # app de escritorio: build de Electron, instaladores e icono generado
 dist-electron/
