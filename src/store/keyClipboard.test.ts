@@ -153,4 +153,27 @@ describe('qué duplica Ctrl+D y cuándo mandan las keys', () => {
     store.setMode('design');
     expect(keysAreTheContext(store)).toBe(false);
   });
+
+  it('elegir otra capa suelta las keys de la anterior, y Ctrl+D duplica la capa elegida', () => {
+    const { store, a, b } = setup();
+    store.selectKeys(ids(store, a, 'x'));
+    store.select([b]);
+    expect(store.getState().selectedKeyIds).toEqual([]);
+    const layers = store.artboard.children.length;
+    duplicateCurrentSelection(store);
+    expect(store.artboard.children).toHaveLength(layers + 1);
+    expect(frames(store, a, 'x')).toEqual([10, 20]);
+  });
+
+  it('las keys de capas que siguen seleccionadas se conservan', () => {
+    const { store, a, b } = setup();
+    store.selectKeys([...ids(store, a, 'x'), ...ids(store, a, 'opacity')]);
+    store.toggleSelection(b);
+    expect(store.getState().selectedKeyIds).toHaveLength(3);
+    store.clickLayer(b, 'replace', []);
+    expect(store.getState().selectedKeyIds).toEqual([]);
+    store.selectKeys(ids(store, a, 'x'));
+    store.selectArtboard();
+    expect(store.getState().selectedKeyIds).toEqual([]);
+  });
 });

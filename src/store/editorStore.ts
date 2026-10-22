@@ -465,18 +465,33 @@ export class EditorStore {
     this.set({ frameRequest: this.state.frameRequest + 1 });
   }
 
+  /**
+   * Al cambiar la selección de capas solo siguen seleccionadas las keys de las capas
+   * que quedan seleccionadas: Ctrl+D y Supr actúan sobre lo que se ve, no sobre keys
+   * de una capa que ya no está elegida.
+   */
+  private keysOf(selection: readonly string[], artboardSelected: boolean): string[] {
+    const keys = this.state.selectedKeyIds;
+    const animation = this.animation;
+    if (keys.length === 0 || !animation) return keys;
+    const owners = new Set(selection);
+    if (artboardSelected) owners.add(this.artboard.id);
+    const kept = new Set(animation.tracks.filter((t) => owners.has(t.nodeId)).flatMap((t) => t.keyframes.map((k) => k.id)));
+    return keys.filter((id) => kept.has(id));
+  }
+
   select(ids: string[]): void {
-    this.set({ selection: ids, selectionAnchor: ids[ids.length - 1] ?? null, artboardSelected: false });
+    this.set({ selection: ids, selectionAnchor: ids[ids.length - 1] ?? null, artboardSelected: false, selectedKeyIds: this.keysOf(ids, false) });
   }
 
   /** Selecciona el artboard activo (y ninguna capa). */
   selectArtboard(): void {
-    this.set({ selection: [], selectionAnchor: null, artboardSelected: true });
+    this.set({ selection: [], selectionAnchor: null, artboardSelected: true, selectedKeyIds: this.keysOf([], true) });
   }
 
   toggleSelection(id: string): void {
     const selection = this.state.selection.includes(id) ? this.state.selection.filter((s) => s !== id) : [...this.state.selection, id];
-    this.set({ selection, selectionAnchor: id, artboardSelected: false });
+    this.set({ selection, selectionAnchor: id, artboardSelected: false, selectedKeyIds: this.keysOf(selection, false) });
   }
 
   /**
@@ -491,7 +506,7 @@ export class EditorStore {
     const range = mode === 'range' && anchor ? rangeBetween(visibleIds, anchor, id) : null;
     if (!range) return this.select([id]);
     const selection = add ? [...this.state.selection, ...range.filter((r) => !this.state.selection.includes(r))] : range;
-    this.set({ selection, artboardSelected: false });
+    this.set({ selection, artboardSelected: false, selectedKeyIds: this.keysOf(selection, false) });
   }
 
   /** Esc: selecciona el padre de la selección actual. */
