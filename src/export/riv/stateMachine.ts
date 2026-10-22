@@ -11,7 +11,7 @@ import { INTERPOLATION_TYPE } from './animation';
 import { rivObject, type RivObject } from './file';
 
 /** rive::ListenerType (include/rive/listener_type.hpp). */
-const LISTENER_TYPE = { pointerEnter: 0, pointerExit: 1, pointerDown: 2, pointerUp: 3, click: 6 } as const;
+const LISTENER_TYPE = { pointerEnter: 0, pointerExit: 1, pointerDown: 2, pointerUp: 3, pointerMove: 4, click: 6 } as const;
 
 /** rive::TransitionConditionOp. */
 const CONDITION_OP = { '==': 0, '!=': 1, '<=': 2, '>=': 3, '<': 4, '>': 5 } as const;
@@ -61,13 +61,20 @@ export function exportStateMachine(ctx: RivContext, machine: StateMachine): RivO
     }
   }
   for (const listener of machine.listeners) {
-    const target = listener.targetId ? ctx.slots.get(listener.targetId)?.transform : undefined;
+    // El artboard es el objeto 0 del .riv: un listener puede tenerlo de target.
+    const target = listener.targetId === ctx.artboard.id ? 0 : listener.targetId ? ctx.slots.get(listener.targetId)?.transform : undefined;
     if (target === undefined) {
       ctx.warn(`${machine.name}: listener ${listener.name} sin target exportado; se omite`);
       continue;
     }
     objects.push(rivObject('StateMachineListenerSingle', { name: listener.name, targetId: target, listenerTypeValue: LISTENER_TYPE[listener.event] }));
     for (const action of listener.actions) {
+      if (action.type === 'alignTarget') {
+        const aligned = action.targetId ? ctx.slots.get(action.targetId)?.transform : undefined;
+        if (aligned === undefined) ctx.warn(`${machine.name}: la acción Align Target de ${listener.name} no tiene un nodo exportado como target; se omite`);
+        else objects.push(rivObject('ListenerAlignTarget', { targetId: aligned, preserveOffset: action.preserveOffset }));
+        continue;
+      }
       if ('propertyId' in action) {
         const ref = ctx.property(action.propertyId);
         if (ref && action.type === 'toggleProperty' && ref.property.type !== 'boolean') {

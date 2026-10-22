@@ -7,7 +7,9 @@ import { applyToPoint, decompose, multiply, rotationDeg, scaling, translation } 
 import { assertImagesExportable } from './imageCheck';
 import { IMAGE_MIME } from '../importers/imageFile';
 import { worldMatrixOf } from '../render/scene';
-import { locateNode } from '../model/tree';
+import { locateNode, walkNodes } from '../model/tree';
+import { hasConstraints } from '../geometry/constraints';
+import { LISTENER_EVENT_LABELS } from '../ui/labels';
 import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
 import { visibleBackground } from '../model/background';
 import { readProperty } from '../model/properties';
@@ -666,9 +668,41 @@ function backgroundLayer(artboard: Artboard, op: number): LottieShapeLayer {
   };
 }
 
+/** El artboard sin restricciones (el mismo objeto si no tiene ninguna): lo que de verdad puede guardar un Lottie. */
+function withoutConstraints(artboard: Artboard): Artboard {
+  if (!hasConstraints(artboard)) return artboard;
+  const strip = (nodes: SceneNode[]): SceneNode[] =>
+    nodes.map((node) => {
+      const { constraints: _constraints, ...rest } = node;
+      return node.type === 'group' ? ({ ...rest, children: strip(node.children) } as SceneNode) : (rest as SceneNode);
+    });
+  return { ...artboard, children: strip(artboard.children) };
+}
+
+/** Lo interactivo que un Lottie no puede llevar: listeners (con sus acciones) y restricciones. Solo el .riv lo conserva. */
+function interactivityWarnings(artboard: Artboard): string[] {
+  const warnings: string[] = [];
+  for (const machine of artboard.stateMachines) {
+    if (machine.listeners.length === 0) continue;
+    const events = [...new Set(machine.listeners.map((l) => LISTENER_EVENT_LABELS[l.event]))].join(', ');
+    const aligns = machine.listeners.some((l) => l.actions.some((a) => a.type === 'alignTarget'));
+    warnings.push(
+      `State Machine ${machine.name}: Lottie no tiene interactividad. Sus ${machine.listeners.length} listener${machine.listeners.length === 1 ? '' : 's'} (${events})${aligns ? ' y la acción Align Target' : ''} no se exportan y la animación no reaccionará al puntero. El .riv sí los lleva.`,
+    );
+  }
+  const constrained: string[] = [];
+  walkNodes(artboard.children, (node) => {
+    if (node.constraints?.length) constrained.push(node.name);
+  });
+  if (constrained.length > 0) {
+    warnings.push(`Restricción de distancia en ${constrained.join(', ')}: Lottie no tiene restricciones, así que esas capas se exportan sin restringir (en su posición y animación propias). El .riv sí las lleva.`);
+  }
+  return warnings;
+}
+
 /** Avisos para el usuario sobre lo que el Lottie no puede guardar tal cual. */
 export function exportWarnings(animation: Animation | null, artboard?: Artboard): string[] {
-  const warnings: string[] = [];
+  const warnings: string[] = artboard ? interactivityWarnings(artboard) : [];
   const skewed = artboard ? skewedImages(artboard, animation) : [];
   if (skewed.length > 0) {
     warnings.push(`Imagen${skewed.length === 1 ? '' : 'es'} ${skewed.join(', ')}: dentro de un grupo con escala no uniforme y giro la matriz se inclina y la capa de imagen de Lottie no puede llevar esa inclinación; se exporta sin ella. El .riv sí la lleva.`);
@@ -714,7 +748,9 @@ export interface LottieExportOptions {
  * Exporta un artboard con una animación (o ninguna, para un Lottie estático).
  * Playback Speed positivo se traduce en fr; Work Area no se exporta (es del editor).
  */
-export function exportLottie(artboard: Artboard, animation: Animation | null, options: LottieExportOptions = {}): LottieAnimation {
+export function exportLottie(source: Artboard, animation: Animation | null, options: LottieExportOptions = {}): LottieAnimation {
+  // Lottie no tiene restricciones: el JSON lleva cada nodo sin restringir y exportWarnings lo avisa.
+  const artboard = withoutConstraints(source);
   assertImagesExportable([artboard], options.images);
   const duration = Math.max(1, animation?.durationFrames ?? 1);
   const pingPong = animation?.loop === 'pingPong';

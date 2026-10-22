@@ -8,6 +8,7 @@ import { addTransition, createAnimationState, createInput, createStateMachine, d
 import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, Rgba, ShapeNode, StateTransition, TextGeometry, TransitionCondition } from '../model/types';
 import { layoutText } from '../text/layout';
 import { applyPreset } from '../presets/animationPresets';
+import { gatoOjosExample } from './gatoOjosExample';
 
 const ease = (id: string): Interpolation => EASING_PRESETS.find((p) => p.id === id)!.interpolation;
 
@@ -250,4 +251,5 @@ export const EXAMPLES = [
   { file: 'exito', build: successExample },
   { file: 'boton', build: interactiveButtonExample },
   { file: 'texto-animado', build: animatedTextExample },
+  { file: 'gato-ojos', build: gatoOjosExample },
 ] as const;

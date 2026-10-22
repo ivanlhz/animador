@@ -6,6 +6,7 @@ import { visibleBackground } from '../../model/background';
 import { rgbaToArgb } from './binary';
 import { exportAnimation } from './animation';
 import { exportViewModels, resolveProperty } from './data';
+import { addConstraints } from './constraints';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { syncDocumentFonts } from '../../text/fonts';
@@ -83,6 +84,7 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
     addShape(ctx, node, transform, { hidden, trimAnimated: trimAnimated.has(node.id) });
   };
   addNodes(artboard.children, 0, false);
+  addConstraints(ctx);
 
   const machines: StateMachine[] = artboard.stateMachines;
   // Los interpoladores ocupan índices del artboard detrás de los componentes: se reservan antes de escribir animaciones y máquinas.
