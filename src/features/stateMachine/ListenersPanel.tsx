@@ -22,7 +22,7 @@ export function ListenerList({ machine }: { machine: StateMachine }) {
       </div>
       {machine.listeners.length === 0 && <p className="empty">Sin listeners. Selecciona una capa en Hierarchy o en el Stage y pulsa + Listener.</p>}
       {machine.listeners.map((listener) => {
-        const target = listener.targetId ? findNode(artboard, listener.targetId) : null;
+        const targetName = listener.targetId === artboard.id ? artboard.name : listener.targetId ? findNode(artboard, listener.targetId)?.name : undefined;
         const selected = activeMachineId === machine.id && selection?.kind === 'listener' && selection.id === listener.id;
         return (
           <div
@@ -35,7 +35,7 @@ export function ListenerList({ machine }: { machine: StateMachine }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="list-row__name">{listener.name}</div>
               <div className="list-row__meta">
-                {LISTENER_EVENT_LABELS[listener.event]} · {target ? target.name : 'sin target'} · {listener.actions.length} {listener.actions.length === 1 ? 'acción' : 'acciones'}
+                {LISTENER_EVENT_LABELS[listener.event]} · {targetName ?? 'sin target'} · {listener.actions.length} {listener.actions.length === 1 ? 'acción' : 'acciones'}
               </div>
             </div>
             <button

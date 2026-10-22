@@ -2357,3 +2357,17 @@ button {
   color: var(--ink-soft);
   min-width: 70px;
 }
+
+.constraint {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.constraint__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 13px;
+}

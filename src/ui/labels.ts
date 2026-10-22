@@ -49,10 +49,21 @@ export const LABELS = {
   actions: label('Actions', 'Qué hace el listener al dispararse: View Model Change cambia una propiedad del View Model; Input Change (deprecated) cambia un input'),
   viewModelChange: label('View Model Change', 'Fija una propiedad del View Model, alterna un Boolean o dispara un Trigger'),
   inputChange: label('Input Change (deprecated)', 'Cambia un input de la máquina. Rive lo marca como deprecated: usa View Model Change'),
+  alignTarget: label('Align Target', 'Lleva el nodo objetivo a la posición del puntero, en el espacio de su padre (normalmente un nodo invisible que otros siguen)'),
+  preserveOffset: label('Preserve offset', 'No salta al puntero: suma solo lo que el puntero se ha movido desde el evento anterior'),
   addViewModel: label('View Model', 'Nuevo View Model con su instancia Instance'),
   addViewModelProperty: label('Add View Model Property', 'Nueva propiedad: Boolean, Number, String, Trigger o Enum'),
   viewModel: label('View Model', 'View Model del artboard (Model en Rive): sus propiedades son las que leen las condiciones y cambian los listeners'),
   viewModelInstance: label('Instance', 'Instancia activa: los valores con los que arranca la State Machine'),
+
+  // Restricciones
+  constraints: label('Constraints', 'Restricciones que se aplican sobre la transformación de mundo del nodo, después de la de su padre'),
+  distanceConstraint: label('Distance', 'Distance Constraint: mantiene el nodo más cerca, más lejos o a una distancia exacta del target (entre sus puntos de posición)'),
+  addConstraint: label('Add constraint', 'Añadir una restricción al nodo'),
+  constraintTarget: label('Target', 'Nodo al que se mide la distancia'),
+  constraintDistance: label('Distance', 'Distancia en px entre la posición del nodo y la del target'),
+  constraintMode: label('Mode', 'Closer: no pasa de esa distancia. Further: no baja de ella. Exact: siempre a esa distancia'),
+  constraintStrength: label('Strength', 'Cuánto de la corrección se aplica (0 a 100 %)'),
 
   // Herramientas
   select: label('Select', 'Seleccionar y transformar (V)'),
@@ -168,6 +179,7 @@ export const LISTENER_EVENT_LABELS: Record<ListenerEvent, string> = {
   pointerExit: 'Pointer Exit',
   pointerDown: 'Pointer Down',
   pointerUp: 'Pointer Up',
+  pointerMove: 'Pointer Move',
   click: 'Click',
 };
 

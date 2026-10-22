@@ -1,4 +1,4 @@
-import type { InputChangeAction, ListenerAction, ListenerActionDraft, StateMachine, StateMachineListener, ViewModelChangeAction } from '../../model/types';
+import type { AlignTargetAction, InputChangeAction, ListenerAction, ListenerActionDraft, StateMachine, StateMachineListener, ViewModelChangeAction } from '../../model/types';
 import { findProperty } from '../../model/viewModel';
 import { editorStore, useEditor, useViewModelProperties } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
@@ -6,6 +6,7 @@ import { Icon } from '../common/icons';
 import { useDropdown } from '../common/useDropdown';
 import { PropertyValueField } from '../data/PropertyValueField';
 import { NumberField } from '../inspector/fields';
+import { NodeSelect } from '../inspector/NodeSelect';
 
 type InputKind = 'true' | 'false' | 'toggle' | 'number' | 'fire';
 
@@ -98,10 +99,33 @@ function ViewModelChangeRow({ listener, action }: { listener: StateMachineListen
   );
 }
 
+/** Align Target: lleva el nodo al puntero (en el espacio de su padre); Preserve offset solo suma lo que se mueve el puntero. */
+function AlignTargetRow({ listener, action }: { listener: StateMachineListener; action: AlignTargetAction }) {
+  const set = (patch: Partial<AlignTargetAction>) => editorStore.setListenerAction(listener.id, action.id, { ...action, ...patch });
+  return (
+    <>
+      <span className="sm-action__kind" title={LABELS.alignTarget.hint}>
+        {LABELS.alignTarget.text}
+      </span>
+      <NodeSelect label="Target de Align Target" value={action.targetId} onChange={(targetId) => set({ targetId })} />
+      <label className="checkbox" title={LABELS.preserveOffset.hint}>
+        <input type="checkbox" aria-label="Preserve offset" checked={action.preserveOffset} onChange={(event) => set({ preserveOffset: event.target.checked })} />
+        {LABELS.preserveOffset.text}
+      </label>
+    </>
+  );
+}
+
 function ActionRow({ machine, listener, action }: { machine: StateMachine; listener: StateMachineListener; action: ListenerAction }) {
   return (
     <div className="sm-condition sm-action" data-action-id={action.id}>
-      {'propertyId' in action ? <ViewModelChangeRow listener={listener} action={action} /> : <InputChangeRow machine={machine} listener={listener} action={action} />}
+      {action.type === 'alignTarget' ? (
+        <AlignTargetRow listener={listener} action={action} />
+      ) : 'propertyId' in action ? (
+        <ViewModelChangeRow listener={listener} action={action} />
+      ) : (
+        <InputChangeRow machine={machine} listener={listener} action={action} />
+      )}
       <button className="tree__toggle sm-icon-action" title="Quitar la acción" aria-label="Quitar la acción" onClick={() => editorStore.removeListenerAction(listener.id, action.id)}>
         <Icon name="trash" size={13} />
       </button>
@@ -112,7 +136,7 @@ function ActionRow({ machine, listener, action }: { machine: StateMachine; liste
 /** Panel bajo el Graph con las acciones del listener seleccionado (como en Rive: + en el panel bajo el State Machine Graph). */
 export function ListenerActionsPanel({ machine, listener }: { machine: StateMachine; listener: StateMachineListener }) {
   const menu = useDropdown<HTMLDivElement>();
-  const add = (kind: 'viewModel' | 'input') => {
+  const add = (kind: 'viewModel' | 'input' | 'alignTarget') => {
     editorStore.addListenerAction(listener.id, kind);
     menu.setOpen(false);
   };
@@ -130,6 +154,10 @@ export function ListenerActionsPanel({ machine, listener }: { machine: StateMach
               <button className="menu__item" role="menuitem" onClick={() => add('viewModel')}>
                 {LABELS.viewModelChange.text}
                 <small>{LABELS.viewModelChange.hint}</small>
+              </button>
+              <button className="menu__item" role="menuitem" onClick={() => add('alignTarget')}>
+                {LABELS.alignTarget.text}
+                <small>{LABELS.alignTarget.hint}</small>
               </button>
               <button className="menu__item" role="menuitem" onClick={() => add('input')}>
                 {LABELS.inputChange.text}

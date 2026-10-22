@@ -830,7 +830,7 @@
         "Se exportan solo al .riv (TranslationConstraint, RotationConstraint, ScaleConstraint, TransformConstraint, IKConstraint y DistanceConstraint con su target); en Lottie se omiten con aviso, o se aplanan por fotograma si solo afectan a transformaciones simples"
       ],
       "status": "pending",
-      "notes": "Depende de F61. Es lo que mueve la serpiente del vídeo de referencia (https://www.youtube.com/watch?v=0V3rK90K7HA). Prueba contra el runtime oficial: una escena por constraint: se mueve el target con una animación y se comparan las matrices de mundo del objeto restringido y de los huesos en el runtime y en nuestro motor, incluido el IK de dos huesos."
+      "notes": "Distance (DistanceConstraint, modos Closer/Further/Exact, Strength, evaluación, Inspector y export .riv) se adelantó en F73 y ya está hecha, salvo que Strength no es animable; el modelo guarda las restricciones en NodeBase.constraints, donde van las demás. Depende de F61. Es lo que mueve la serpiente del vídeo de referencia (https://www.youtube.com/watch?v=0V3rK90K7HA). Prueba contra el runtime oficial: una escena por constraint: se mueve el target con una animación y se comparan las matrices de mundo del objeto restringido y de los huesos en el runtime y en nuestro motor, incluido el IK de dos huesos."
     },
     {
       "id": "F66",
@@ -944,9 +944,9 @@
         "Exportación a .riv verificada con el runtime de Rive (listener, acción y restricción) y aviso claro en Lottie, que no tiene interactividad",
         "Ejemplo en examples/: gato con dos ojos cuyas pupilas siguen al ratón"
       ],
-      "status": "pending",
-      "evidence": "",
-      "notes": "Pedido por Iván el 21/10 para mañana. Antes de implementar, confirmar en la documentación y el runtime de Rive la semántica de Pointer Move, Align Target y Distance Constraint. Alternativa descartada por ahora: estados 1D/Direct Blend con inputs numéricos (falta cómo llevar la posición del ratón a los inputs). Lanzar cuando F72 y F70 estén integradas: tocan el mismo store."
+      "status": "done",
+      "evidence": "pnpm vitest run: 84 archivos, 1079 pasan (nuevos: stateMachine.pointerMove, geometry/constraints, export/riv/constraints, persistence/constraintsFile, store/constraintsStore, lottie.interactivity y gatoOjosExample); pnpm check:ojos con ANIMADOR_URL=http://127.0.0.1:5291/: 33 OK, 0 FALLO contra @rive-app/canvas-advanced 2.45.0 (gato exportado a .riv, 24 punteros: matrices de pupilas, centros y ojos a 1e-5 px del motor, píxeles 0,005 % distintos, la pupila nunca sale del radio de 14 px; artboard y rectángulo como target, zona pequeña, preserveOffset, orígenes/giro/escala; editor con ratón real en Play SM, Inspector y deshacer); mutaciones que lo hacen fallar: pointerMove como Up (102 fallos), modo Closer/Further cruzado y restricción sin exportar; pnpm check:riv 1877 OK, check:ui 195, check:sm 46 y check:tutorial 55 OK; tsc y pnpm build sin errores",
+      "notes": "Confirmado en el runtime 2.45.0 lo que el informe dejaba abierto: el artboard como target del Pointer Move funciona (targetId 0, todo el artboard y nada fuera); ListenerAction.flags no se escribe (0 = acción del listener); el DistanceConstraint escrito detrás de todos los nodos (parentId = nodo, targetId = target) funciona, no se probó otra posición. Pointer Move solo se dispara con el puntero dentro del target; las formas encima no lo tapan. Align Target en el espacio del padre con preserveOffset por listener (la posición anterior se reinicia al entrar). Distance Constraint en mundo después de componer el padre, sobre la posición (x, y) del nodo (la imagen de su origen, que Rive no tiene): src/geometry/constraints.ts, usado por dibujo, hit-test y matrices (render/scene.ts); modelo NodeBase.constraints (lista, para F65), AlignTargetAction y evento pointerMove. Gato (src/examples/gatoOjosExample.ts, examples/gato-ojos.anim.json): Align Target directo sobre cada pupila (hija del ojo) + Distance Closer de 14 px al centro del ojo, sin Translation Constraint ni nodo ratón. Lottie: aviso de listeners y de restricciones y se exporta sin restringir. Detalle en docs/rive-flujo.md §5.11. Pendiente en F65: Translation, Rotation, Scale, Transform e IK; Strength animable. El texto de F54 sobre listeners Move ya no vale."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",

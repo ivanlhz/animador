@@ -30,6 +30,7 @@ import type {
   ConditionOperator,
   Animation,
   Artboard,
+  DistanceConstraint,
   Geometry,
   ImageAsset,
   InputType,
@@ -1674,7 +1675,11 @@ export class EditorStore {
    * "+" del panel de acciones: View Model Change (por defecto si el View Model
    * del artboard tiene propiedades) o Input Change (deprecated en Rive).
    */
-  addListenerAction(listenerId: string, kind?: 'viewModel' | 'input'): void {
+  addListenerAction(listenerId: string, kind?: 'viewModel' | 'input' | 'alignTarget'): void {
+    if (kind === 'alignTarget') {
+      this.updateListenerDraft(listenerId, (listener) => listener.actions.push({ id: createId('action'), type: 'alignTarget', targetId: null, preserveOffset: false }));
+      return;
+    }
     const property = this.viewModelProperties[0];
     const input = this.stateMachine?.inputs[0];
     const useProperty = kind === 'viewModel' || (kind === undefined && property !== undefined);
@@ -1711,6 +1716,34 @@ export class EditorStore {
   removeListenerAction(listenerId: string, actionId: string): void {
     this.updateListenerDraft(listenerId, (listener) => {
       listener.actions = listener.actions.filter((a) => a.id !== actionId);
+    });
+  }
+
+  // Restricciones (Constraints de Rive)
+  /** Distance Constraint nuevo, sin target: closer a 100 px y fuerza completa, como los valores por defecto de Rive. */
+  addDistanceConstraint(nodeId: string): string {
+    const constraint: DistanceConstraint = { id: createId('constraint'), kind: 'distance', targetId: null, distance: 100, mode: 'closer', strength: 1 };
+    this.updateNode(nodeId, (node) => {
+      node.constraints = [...(node.constraints ?? []), constraint];
+    });
+    return constraint.id;
+  }
+
+  updateConstraint(nodeId: string, constraintId: string, patch: Partial<Pick<DistanceConstraint, 'targetId' | 'distance' | 'mode' | 'strength'>>, options?: { transient?: boolean }): void {
+    this.updateNode(
+      nodeId,
+      (node) => {
+        const constraint = node.constraints?.find((c) => c.id === constraintId);
+        if (constraint) Object.assign(constraint, patch);
+      },
+      options,
+    );
+  }
+
+  removeConstraint(nodeId: string, constraintId: string): void {
+    this.updateNode(nodeId, (node) => {
+      node.constraints = node.constraints?.filter((c) => c.id !== constraintId);
+      if (node.constraints?.length === 0) node.constraints = undefined;
     });
   }
 

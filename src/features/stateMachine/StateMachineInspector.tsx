@@ -5,7 +5,6 @@ import {
   LISTENER_EVENTS,
   type ConditionOperator,
   type ListenerEvent,
-  type SceneNode,
   type StateMachine,
   type StateMachineLayer,
   type StateTransition,
@@ -20,6 +19,7 @@ import { Icon } from '../common/icons';
 import { PropertyValueField } from '../data/PropertyValueField';
 import { commonValue } from '../inspector/commonValue';
 import { FieldRow, NameField, NumberField, Segmented } from '../inspector/fields';
+import { NodeSelect } from '../inspector/NodeSelect';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -282,17 +282,10 @@ function TransitionInspector({ machine, layer, transitionId }: { machine: StateM
   );
 }
 
-/** Capas en el orden de Hierarchy con su profundidad, para la lista de targets. */
-function flattenWithDepth(nodes: SceneNode[], depth = 0): { node: SceneNode; depth: number }[] {
-  return nodes.flatMap((node) => [{ node, depth }, ...(node.type === 'group' ? flattenWithDepth(node.children, depth + 1) : [])]);
-}
-
 function ListenerInspector({ machine, listenerId }: { machine: StateMachine; listenerId: string }) {
-  const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.selection);
   const listener = machine.listeners.find((l) => l.id === listenerId);
   if (!listener) return null;
-  const nodes = flattenWithDepth(artboard.children);
   return (
     <>
       <Section title="Listener" hint={LABELS.listeners.hint}>
@@ -300,14 +293,7 @@ function ListenerInspector({ machine, listenerId }: { machine: StateMachine; lis
           <NameField key={listener.id} value={listener.name} label="Nombre del listener" onCommit={(name) => editorStore.updateListener(listener.id, { name })} />
         </FieldRow>
         <FieldRow label={LABELS.target}>
-          <select className="select" aria-label="Target del listener" value={listener.targetId ?? ''} onChange={(event) => editorStore.updateListener(listener.id, { targetId: event.target.value || null })}>
-            <option value="">Sin target</option>
-            {nodes.map(({ node, depth }) => (
-              <option key={node.id} value={node.id}>
-                {`${'  '.repeat(depth)}${node.name}`}
-              </option>
-            ))}
-          </select>
+          <NodeSelect label="Target del listener" allowArtboard value={listener.targetId} onChange={(targetId) => editorStore.updateListener(listener.id, { targetId })} />
         </FieldRow>
         <button className="btn sm-use-selection" title={LABELS.useSelection.hint} disabled={selection.length === 0} onClick={() => editorStore.setListenerTargetFromSelection(listener.id)}>
           {LABELS.useSelection.text}

@@ -4,6 +4,7 @@ import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
+import { ConstraintsSection } from './ConstraintsSection';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
@@ -154,6 +155,8 @@ export function Inspector() {
           </div>
         </FieldRow>
       </Section>
+
+      <ConstraintsSection node={node} />
 
       {node.type === 'image' && <ImageSection node={node} />}
       {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
