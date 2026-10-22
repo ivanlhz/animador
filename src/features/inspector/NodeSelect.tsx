@@ -10,8 +10,8 @@ interface NodeSelectProps {
   value: string | null;
   onChange: (nodeId: string | null) => void;
   label: string;
-  /** Capa que no puede ser su propio target. */
-  exclude?: string;
+  /** Capas que no se ofrecen como target (la elegida ahora se conserva para que se vea). */
+  exclude?: (nodeId: string) => boolean;
   /** Ofrece el artboard como target (los listeners lo admiten, las restricciones y Align Target no). */
   allowArtboard?: boolean;
 }
@@ -24,7 +24,7 @@ export function NodeSelect({ value, onChange, label, exclude, allowArtboard }: N
       <option value="">Sin target</option>
       {allowArtboard && <option value={artboard.id}>{`${artboard.name} (artboard)`}</option>}
       {flattenWithDepth(artboard.children)
-        .filter(({ node }) => node.id !== exclude)
+        .filter(({ node }) => node.id === value || !exclude?.(node.id))
         .map(({ node, depth }) => (
           <option key={node.id} value={node.id}>
             {`${'  '.repeat(depth)}${node.name}`}

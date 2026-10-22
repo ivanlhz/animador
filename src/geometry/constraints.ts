@@ -50,9 +50,11 @@ function constrainDistance(constraint: DistanceConstraint, world: Matrix, target
 
 /**
  * Matriz local → artboard de todos los nodos con sus restricciones aplicadas. Con un ciclo
- * (A restringido por B y B por A, que Rive no permite) la restricción que cierra el ciclo se ignora.
+ * (A restringido por B y B por A, o un padre por un descendiente suyo: Rive los rechaza con "Dependency
+ * cycle!" y deja los nodos en la identidad) la restricción que cierra el ciclo se ignora, y su id se
+ * anota en `ignored` si se pasa (el exportador omite esas mismas restricciones).
  */
-export function constrainedWorlds(artboard: Artboard): Map<string, Matrix> {
+export function constrainedWorlds(artboard: Artboard, ignored?: Set<string>): Map<string, Matrix> {
   const entries = new Map<string, { node: SceneNode; parentId: string | null }>();
   const index = (nodes: SceneNode[], parentId: string | null) => {
     for (const node of nodes) {
@@ -80,7 +82,11 @@ export function constrainedWorlds(artboard: Artboard): Map<string, Matrix> {
     let rive = multiply(multiply(parent, transformToMatrix(node.transform)), origin);
     for (const constraint of node.constraints ?? []) {
       const target = constraint.targetId === null ? undefined : entries.get(constraint.targetId);
-      if (!target || closesCycle(constraint.targetId!)) continue;
+      if (!target) continue;
+      if (closesCycle(constraint.targetId!)) {
+        ignored?.add(constraint.id);
+        continue;
+      }
       rive = constrainDistance(constraint, rive, positionOf(target.node, worldOf(constraint.targetId!)));
     }
     visiting.delete(id);
@@ -90,4 +96,40 @@ export function constrainedWorlds(artboard: Artboard): Map<string, Matrix> {
   };
   for (const id of entries.keys()) worldOf(id);
   return worlds;
+}
+
+/** Ids de las restricciones que cierran un ciclo de dependencias y que el motor ignora. */
+export function cyclicConstraintIds(artboard: Artboard): Set<string> {
+  const ignored = new Set<string>();
+  if (hasConstraints(artboard)) constrainedWorlds(artboard, ignored);
+  return ignored;
+}
+
+/**
+ * ¿Crearía un ciclo restringir `nodeId` a `targetId`? Pasa si el target es el propio nodo, un descendiente suyo
+ * o algo que ya depende de él: de su padre, o del target de alguna de sus restricciones, y así transitivamente.
+ */
+export function wouldCloseCycle(artboard: Artboard, nodeId: string, targetId: string): boolean {
+  const parents = new Map<string, string | null>();
+  const nodes = new Map<string, SceneNode>();
+  const index = (children: SceneNode[], parentId: string | null) => {
+    for (const node of children) {
+      parents.set(node.id, parentId);
+      nodes.set(node.id, node);
+      if (node.type === 'group') index(node.children, node.id);
+    }
+  };
+  index(artboard.children, null);
+  const seen = new Set<string>();
+  const stack = [targetId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (id === nodeId) return true;
+    if (seen.has(id) || !nodes.has(id)) continue;
+    seen.add(id);
+    const parent = parents.get(id);
+    if (parent) stack.push(parent);
+    for (const constraint of nodes.get(id)!.constraints ?? []) if (constraint.targetId) stack.push(constraint.targetId);
+  }
+  return false;
 }

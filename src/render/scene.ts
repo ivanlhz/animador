@@ -63,8 +63,12 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
 
 /** Matrices de mundo con las restricciones aplicadas; null si el artboard no tiene ninguna (entonces valen las del árbol). */
 export function worldsWithConstraints(artboard: Artboard): Map<string, Matrix> | null {
-  return hasConstraints(artboard) ? constrainedWorlds(artboard) : null;
+  if (!worldsCache.has(artboard)) worldsCache.set(artboard, hasConstraints(artboard) ? constrainedWorlds(artboard) : null);
+  return worldsCache.get(artboard)!;
 }
+
+/** Un artboard no cambia entre commits del store (se clona antes de editar) ni dentro de una pose: se calcula una vez. */
+const worldsCache = new WeakMap<Artboard, Map<string, Matrix> | null>();
 
 /** Matriz local → artboard de cualquier nodo (incluye la suya y las restricciones). */
 export function worldMatrixOf(artboard: Artboard, nodeId: string): Matrix | null {

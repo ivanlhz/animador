@@ -254,6 +254,18 @@ try {
     check('B3. Orígenes, giro y escala: la pupila llega al borde del radio sin pasarse', Math.abs(spread - RADIUS) <= 0.02, `máx. ${spread.toFixed(4)} px, radio ${RADIUS}`);
   }
 
+  // Ciclos de restricciones: Rive imprime "Dependency cycle!" y deja los nodos en la identidad; el exportador omite
+  // la restricción que cierra cada ciclo con aviso y lo exportado coincide con el motor, sin errores en la consola.
+  const errorsBefore = pageErrors.length;
+  const cycle = await run('ciclo', [[10, 10], [380, 390], [200, 100]]);
+  check('B5. Ciclos: el runtime carga el .riv', cycle.loaded);
+  if (cycle.loaded) {
+    const cycleError = Math.max(0, ...cycle.rows.flatMap((row) => NAMES.map((name) => Math.max(...row.runtime[name].map((v, i) => Math.abs(v - row.engine[name][i]))))));
+    check('B5. Ciclos: matrices de mundo iguales a las del motor (que ignora la restricción que cierra cada ciclo)', cycleError <= 0.02, `error máx. ${cycleError.toExponential(2)} px`);
+    check('B5. Ciclos: el exportador avisa de los dos ciclos', cycle.warnings.length === 2 && cycle.warnings.every((w) => w.includes('cierra un ciclo')), cycle.warnings.join(' | '));
+    check('B5. Ciclos: el runtime no imprime "Dependency cycle!"', pageErrors.length === errorsBefore, pageErrors.slice(errorsBefore).join(' | ') || 'consola limpia');
+  }
+
   // Preserve offset: suma el desplazamiento del puntero desde el evento anterior en vez de saltar a él.
   const offset = await run('preserve-offset', [[200, 200], [210, 205], [230, 205], [225, 190], [150, 150], [400, 400]]);
   check('B4. Preserve offset: el runtime carga el .riv', offset.loaded);

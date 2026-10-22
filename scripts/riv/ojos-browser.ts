@@ -44,6 +44,13 @@ const findByName = (artboard: Artboard, name: string) => {
         if (centre) centre.transform = { ...centre.transform, originX: 3, originY: 2 };
       }
     }
+    if (variant === 'ciclo') {
+      // Dos ciclos que Rive rechaza: el centro del ojo izquierdo restringido a su pupila (que ya lo está al centro) y el
+      // grupo Ojo derecho restringido a su propio hijo, el centro.
+      const id = (name: string) => findByName(artboard, name)!.id;
+      findByName(artboard, 'Centro ojo izquierdo')!.constraints = [{ id: 'ciclo-1', kind: 'distance', targetId: id('Pupila izquierda'), distance: 5, mode: 'exact', strength: 1 }];
+      findByName(artboard, 'Ojo derecho')!.constraints = [{ id: 'ciclo-2', kind: 'distance', targetId: id('Centro ojo derecho'), distance: 5, mode: 'exact', strength: 1 }];
+    }
     if (variant === 'preserve-offset') {
       for (const action of listener.actions) if (action.type === 'alignTarget') action.preserveOffset = true;
       for (const pupil of ['Pupila izquierda', 'Pupila derecha']) {

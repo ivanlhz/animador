@@ -1,5 +1,6 @@
 import type { DistanceConstraint, DistanceMode, SceneNode } from '../../model/types';
-import { editorStore } from '../../store/useEditor';
+import { wouldCloseCycle } from '../../geometry/constraints';
+import { editorStore, useActiveArtboard } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
 import { FieldRow, NumberField, Segmented } from './fields';
@@ -12,6 +13,7 @@ const MODE_OPTIONS: { id: DistanceMode; label: string }[] = [
 ];
 
 function DistanceRow({ node, constraint }: { node: SceneNode; constraint: DistanceConstraint }) {
+  const artboard = useActiveArtboard();
   const update = (patch: Partial<DistanceConstraint>, transient = false) => editorStore.updateConstraint(node.id, constraint.id, patch, { transient });
   return (
     <div className="constraint" data-constraint-id={constraint.id}>
@@ -22,7 +24,7 @@ function DistanceRow({ node, constraint }: { node: SceneNode; constraint: Distan
         </button>
       </div>
       <FieldRow label={LABELS.constraintTarget}>
-        <NodeSelect label="Target de la restricción" value={constraint.targetId} exclude={node.id} onChange={(targetId) => update({ targetId })} />
+        <NodeSelect label="Target de la restricción" value={constraint.targetId} exclude={(targetId) => wouldCloseCycle(artboard, node.id, targetId)} onChange={(targetId) => update({ targetId })} />
       </FieldRow>
       <FieldRow label={LABELS.constraintDistance}>
         <NumberField label="Distancia de la restricción" value={constraint.distance} min={0} onChange={(distance, transient) => update({ distance }, transient)} />

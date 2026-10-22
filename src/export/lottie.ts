@@ -8,7 +8,7 @@ import { assertImagesExportable } from './imageCheck';
 import { IMAGE_MIME } from '../importers/imageFile';
 import { worldMatrixOf } from '../render/scene';
 import { locateNode, walkNodes } from '../model/tree';
-import { hasConstraints } from '../geometry/constraints';
+import { cyclicConstraintIds, hasConstraints } from '../geometry/constraints';
 import { LISTENER_EVENT_LABELS } from '../ui/labels';
 import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
 import { visibleBackground } from '../model/background';
@@ -696,6 +696,10 @@ function interactivityWarnings(artboard: Artboard): string[] {
   });
   if (constrained.length > 0) {
     warnings.push(`Restricción de distancia en ${constrained.join(', ')}: Lottie no tiene restricciones, así que esas capas se exportan sin restringir (en su posición y animación propias). El .riv sí las lleva.`);
+  }
+  const cyclic = cyclicConstraintIds(artboard);
+  if (cyclic.size > 0) {
+    warnings.push(`${cyclic.size} restricción${cyclic.size === 1 ? '' : 'es'} de distancia cierra${cyclic.size === 1 ? '' : 'n'} un ciclo de dependencias (un nodo restringido a un descendiente suyo o a algo que depende de él): Rive lo rechaza, así que tampoco se exporta al .riv.`);
   }
   return warnings;
 }
