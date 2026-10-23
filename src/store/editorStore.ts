@@ -3,7 +3,8 @@
 // solo traduzcan eventos a acciones.
 import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
 import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
-import { applyToVector, multiply, rotationDeg, scaling } from '../geometry/matrix';
+import { applyToPoint, applyToVector, invert, multiply, rotationDeg, scaling } from '../geometry/matrix';
+import { setVertexWeights as setSkinWeights } from '../geometry/skinning';
 import { alignDeltas, type AlignAction } from '../model/align';
 import {
   canConnect,
@@ -19,7 +20,8 @@ import {
   removeNodeReferences,
   removeState,
 } from '../model/stateMachine';
-import { createAnimation, createArtboard, createDocument, createId, createImage, createShape, createText, createViewModel } from '../model/factory';
+import { createAnimation, createArtboard, createBone, createDocument, createId, createImage, createShape, createText, createViewModel } from '../model/factory';
+import { isRootBone, normalizeBones } from '../model/bones';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { copyKeyframes, findTrack, lastKeyFrame, moveKeyframes, pasteKeyframes, removeKeyframes, upsertKeyframe, type KeyClip } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
@@ -30,6 +32,8 @@ import type {
   ConditionOperator,
   Animation,
   Artboard,
+  BoneNode,
+  BoneWeight,
   DistanceConstraint,
   Geometry,
   ImageAsset,
@@ -41,6 +45,7 @@ import type {
   ListenerActionDraft,
   PropertyValue,
   SceneNode,
+  ShapeNode,
   StateMachine,
   StateMachineLayer,
   StateMachineListener,
@@ -66,6 +71,9 @@ import {
   setEnumOptions,
 } from '../model/viewModel';
 import { applyPreset } from '../presets/animationPresets';
+import { bindShape } from '../render/bind';
+import { moveNodeKeepingWorld } from '../render/reparent';
+import { computeWorlds } from '../render/scene';
 import { forgetDecodedImages, releaseDecodedImage, syncImages } from '../render/imageStore';
 import { inspectImageAsset, readImageInfo } from '../importers/imageFile';
 import { bytesToBase64, documentFamilies, fontFamilies, isFamilyLoaded, loadCatalogFamily, readFontFile, syncDocumentFonts } from '../text/fonts';
@@ -112,6 +120,8 @@ export interface TextEditState {
 export type TextStylePatch = Partial<Omit<TextGeometry, 'kind' | 'text'>>;
 
 /** Por encima de este tamaño una fuente embebida se nota en cada copia del autoguardado (y en el respaldo de localStorage, ~5 MB, puede no caber). */
+/** Un hueso más corto que esto (px) es un clic sin arrastre: no se crea. */
+const MIN_BONE_LENGTH = 1;
 const LARGE_FONT_BYTES = 1024 * 1024;
 /** Lo mismo para una imagen embebida (va en base64 dentro del .anim.json). */
 const LARGE_IMAGE_BYTES = 1024 * 1024;
@@ -301,7 +311,10 @@ export class EditorStore {
     const artboardId = this.artboard.id;
     this.updateDocument((draft) => {
       const artboard = draft.artboards.find((a) => a.id === artboardId);
-      return artboard ? recipe(artboard, draft) : false;
+      if (!artboard) return false;
+      const result = recipe(artboard, draft);
+      if (result !== false) normalizeBones(artboard);
+      return result;
     }, options);
   }
 
@@ -561,6 +574,8 @@ export class EditorStore {
       if (!node) return;
       for (const [property, value] of Object.entries(values) as [AnimatableProperty, KeyframeValue][]) {
         if (!supportsProperty(node, property)) continue;
+        // Solo el hueso raíz tiene posición propia: la de un hijo es la punta de su padre.
+        if (node.type === 'bone' && (property === 'x' || property === 'y') && !isRootBone(artboard, nodeId)) continue;
         if (keying) {
           const animation = artboard.animations.find((a) => a.id === animationId)!;
           upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
@@ -827,7 +842,88 @@ export class EditorStore {
   }
 
   moveNode(nodeId: string, parentId: string | null, index: number): void {
-    this.updateArtboard((artboard) => moveNodeTo(artboard, nodeId, parentId, index));
+    this.updateArtboard((artboard) => {
+      const location = locateNode(artboard, nodeId);
+      if (!location) return false;
+      const target = parentId === null ? null : findNode(artboard, parentId);
+      // Colgar algo de un hueso (o soltarlo de él) no lo mueve en pantalla. Un hueso que pasa a otro hueso nace en su punta.
+      const throughBone = location.parent?.type === 'bone' || target?.type === 'bone';
+      const boneIntoBone = location.node.type === 'bone' && target?.type === 'bone';
+      return throughBone && !boneIntoBone ? moveNodeKeepingWorld(artboard, nodeId, parentId, index) : moveNodeTo(artboard, nodeId, parentId, index);
+    });
+  }
+
+  // ---- huesos y Bind (F61) ----
+  /**
+   * Coloca un hueso. Sin padre es un hueso raíz que nace en `from` y apunta a `to` (coordenadas del artboard). Con
+   * un hueso de padre nace en su punta y apunta a `to`; `from` no cuenta. Devuelve su id, o null si mediría 0.
+   */
+  addBone(parentId: string | null, from: Vec2, to: Vec2): string | null {
+    let created: string | null = null;
+    this.updateArtboard((artboard) => {
+      const parent = parentId === null ? null : findNode(artboard, parentId);
+      if (parentId !== null && parent?.type !== 'bone') return false;
+      let count = 0;
+      walkNodes(artboard.children, (n) => {
+        if (n.type === 'bone') count++;
+      });
+      let bone: BoneNode;
+      if (parent?.type === 'bone') {
+        const local = applyToPoint(invert(computeWorlds(artboard).get(parent.id)!), to);
+        const vector: Vec2 = [local[0] - parent.length, local[1]];
+        const length = Math.hypot(vector[0], vector[1]);
+        if (length < MIN_BONE_LENGTH) return false;
+        bone = createBone(length, { x: parent.length, y: 0, rotation: (Math.atan2(vector[1], vector[0]) * 180) / Math.PI }, `Bone ${count + 1}`);
+        parent.children.push(bone);
+      } else {
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        if (length < MIN_BONE_LENGTH) return false;
+        bone = createBone(length, { x: from[0], y: from[1], rotation: (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI }, `Bone ${count + 1}`);
+        artboard.children.push(bone);
+      }
+      created = bone.id;
+    });
+    if (created) this.set({ selection: [created], selectionAnchor: created, artboardSelected: false, selectedKeyIds: this.keysOf([created], false) });
+    return created;
+  }
+
+  /**
+   * Bind: enlaza cada trazado de la selección a los huesos de la selección, con la pose actual de diseño como reposo.
+   * Un solo paso de deshacer. Solo se enlazan trazados (BezierPath): una forma procedural hay que convertirla antes.
+   */
+  bindSelection(): void {
+    const nodes = this.state.selection.map((id) => findNode(this.artboard, id)).filter((n): n is SceneNode => n !== null);
+    const boneIds = nodes.filter((n) => n.type === 'bone').map((n) => n.id);
+    const shapes = nodes.filter((n): n is ShapeNode => n.type === 'shape');
+    if (boneIds.length === 0 || shapes.length === 0) {
+      this.notify('Para enlazar, selecciona un trazado y uno o varios huesos (Shift o Ctrl+clic en Hierarchy)', 'error');
+      return;
+    }
+    const paths = shapes.filter((shape) => shape.geometry.kind === 'path');
+    if (paths.length === 0) {
+      this.notify('Solo se enlazan trazados (Pen). Las formas procedurales hay que convertirlas antes a trazado', 'error');
+      return;
+    }
+    this.updateArtboard((artboard) => {
+      for (const shape of paths) bindShape(artboard, shape.id, boneIds);
+    });
+  }
+
+  unbindShape(shapeId: string): void {
+    this.updateNode(shapeId, (node) => {
+      if (node.type === 'shape') node.skin = undefined;
+    });
+  }
+
+  /** Pesos de un vértice enlazado: se normalizan a 100 % y se queda con los 4 mayores. */
+  setVertexWeights(shapeId: string, pathIndex: number, vertexIndex: number, weights: BoneWeight[], options?: { transient?: boolean }): void {
+    this.updateNode(
+      shapeId,
+      (node) => {
+        if (node.type === 'shape' && node.skin) setSkinWeights(node.skin, pathIndex, vertexIndex, weights);
+      },
+      options,
+    );
   }
 
   /** Flechas: empuja la selección (crea keys de x/y en Animate). */

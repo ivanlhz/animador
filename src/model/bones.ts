@@ -1,6 +1,6 @@
 // Huesos (Bone de Rive): cadena, contorno y reglas que mantiene el modelo.
 import type { Artboard, BoneNode, SceneNode, Vec2 } from './types';
-import { isContainer, locateNode } from './tree';
+import { isContainer, locateNode, pruneSkins, walkNodes } from './tree';
 
 /**
  * Contorno del hueso en sus coordenadas locales: un rombo que nace en el origen (0, 0) y acaba en la punta (length, 0),
@@ -34,6 +34,28 @@ export function syncBoneChains(nodes: SceneNode[], parent: BoneNode | null = nul
 export function hasBones(artboard: Artboard): boolean {
   const visit = (nodes: SceneNode[]): boolean => nodes.some((node) => node.type === 'bone' || (isContainer(node) && visit(node.children)));
   return visit(artboard.children);
+}
+
+/**
+ * Lo que el modelo mantiene tras cualquier edición: los huesos hijos en la punta de su padre y sin Bind obsoleto.
+ * Un Bind guarda los pesos de cada vértice; si el trazado ya no tiene los mismos vértices (se añadió o quitó alguno) o
+ * si falta un hueso, los pesos no valen y la forma vuelve a su diseño (en Rive hay que volver a hacer el Bind).
+ */
+export function normalizeBones(artboard: Artboard): void {
+  syncBoneChains(artboard.children);
+  const boneIds = new Set<string>();
+  walkNodes(artboard.children, (node) => {
+    if (node.type === 'bone') boneIds.add(node.id);
+  });
+  const missing = new Set<string>();
+  walkNodes(artboard.children, (node) => {
+    if (node.type !== 'shape' || !node.skin) return;
+    const { geometry, skin } = node;
+    const aligned = geometry.kind === 'path' && skin.weights.length === geometry.paths.length && geometry.paths.every((path, p) => skin.weights[p].length === path.vertices.length);
+    if (!aligned) node.skin = undefined;
+    else for (const tendon of skin.tendons) if (!boneIds.has(tendon.boneId)) missing.add(tendon.boneId);
+  });
+  if (missing.size > 0) pruneSkins(artboard, missing);
 }
 
 /** Un hueso raíz es el que no cuelga de otro hueso: el único con X e Y propias. */

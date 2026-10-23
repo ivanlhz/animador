@@ -107,10 +107,7 @@ function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode
     if (isContainer(n)) n.children.forEach(reassign);
   };
   reassign(copy);
-  // Una forma enlazada a huesos copiados sigue a los de la copia; a los de fuera, a los mismos.
-  walkNodes([copy], (n) => {
-    if (n.type === 'shape' && n.skin) for (const tendon of n.skin.tendons) tendon.boneId = idMap.get(tendon.boneId) ?? tendon.boneId;
-  });
+  remapSkins([copy], idMap);
   // Una restricción con target dentro de lo copiado sigue a la copia de su target; fuera de él, al mismo nodo.
   walkNodes([copy], (n) => {
     for (const constraint of n.constraints ?? []) {
@@ -121,9 +118,19 @@ function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode
   return copy;
 }
 
+/** Una forma enlazada a huesos copiados sigue a los de la copia; a los de fuera, a los mismos. */
+function remapSkins(nodes: SceneNode[], idMap: ReadonlyMap<string, string>): void {
+  walkNodes(nodes, (n) => {
+    if (n.type === 'shape' && n.skin) for (const tendon of n.skin.tendons) tendon.boneId = idMap.get(tendon.boneId) ?? tendon.boneId;
+  });
+}
+
 /** Duplica nodos (con sus pistas de animación) justo encima de los originales. */
 export function duplicateNodes(artboard: Artboard, nodeIds: string[]): string[] {
   const created: string[] = [];
+  /** Todos los ids copiados de esta llamada: una forma y los huesos a los que sigue pueden duplicarse juntos. */
+  const allCopies = new Map<string, string>();
+  const copies: SceneNode[] = [];
   for (const id of nodeIds) {
     const location = locateNode(artboard, id);
     if (!location) continue;
@@ -139,7 +146,10 @@ export function duplicateNodes(artboard: Artboard, nodeIds: string[]): string[] 
       animation.tracks.push(...copies);
     }
     created.push(copy.id);
+    copies.push(copy);
+    for (const [from, to] of idMap) allCopies.set(from, to);
   }
+  remapSkins(copies, allCopies);
   return created;
 }
 
