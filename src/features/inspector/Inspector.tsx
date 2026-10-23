@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { firstFill, firstStroke, IDENTITY_TRIM, paintProperty, setFirstPaintEnabled, shapeTrim, trimProperties, type TrimChannel } from '../../model/paints';
-import type { AnimatableProperty, Geometry, ImageNode, Rgba, SceneNode, ShapeNode, ShapePaint, StrokeCap, StrokeJoin, StrokePaint, TrimMode } from '../../model/types';
+import type { AnimatableProperty, Geometry, ImageNode, SceneNode, ShapeNode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
@@ -11,10 +10,10 @@ import { ClippingSection } from './ClippingSection';
 import { ConstraintsSection } from './ConstraintsSection';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
-import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
-import { KeyButton, type KeyState } from './KeyButton';
+import { AspectLock, FieldRow, NumberField } from './fields';
+import { KeyButton } from './KeyButton';
 import { MultiInspector } from './MultiInspector';
-import { PaintEditor } from './PaintEditor';
+import { PaintsSection } from './PaintsSection';
 import { ConvertToPath } from './ConvertToPath';
 import { PathCorners } from './PathCorners';
 import { TextFields } from './TextFields';
@@ -217,7 +216,7 @@ export function Inspector() {
       {canBeClipped(node) && <ClippingSection node={node} />}
 
       {node.type === 'image' && <ImageSection node={node} />}
-      {node.type === 'shape' && <ShapeSections shape={node} keyState={keyState} setProperty={setProperty} updateDesign={updateDesign} />}
+      {node.type === 'shape' && <ShapeSections shape={node} updateDesign={updateDesign} />}
     </aside>
   );
 }
@@ -249,40 +248,15 @@ function ImageSection({ node }: { node: ImageNode }) {
 
 interface ShapeSectionsProps {
   shape: ShapeNode;
-  keyState: (property: AnimatableProperty) => KeyState;
-  setProperty: ReturnType<typeof useInspector>['setProperty'];
   updateDesign: ReturnType<typeof useInspector>['updateDesign'];
 }
 
-/** Fill, Stroke y Trim Path de siempre, sobre la primera pintura de cada tipo (la lista completa llega en la fase D). */
-function ShapeSections({ shape, keyState, setProperty, updateDesign }: ShapeSectionsProps) {
+/** Skin, la geometría de la forma y la lista Fills and Strokes. */
+function ShapeSections({ shape, updateDesign }: ShapeSectionsProps) {
   const updateShape = (recipe: (s: ShapeNode) => void, transient: boolean) =>
     updateDesign((n) => {
       if (n.type === 'shape') recipe(n);
     }, transient);
-  const updateStroke = (recipe: (stroke: StrokePaint) => void, transient: boolean) =>
-    updateShape((s) => {
-      const stroke = firstStroke(s);
-      if (stroke) recipe(stroke);
-    }, transient);
-  const fill = firstFill(shape);
-  const stroke = firstStroke(shape);
-  const trim = shapeTrim(shape) ?? IDENTITY_TRIM;
-  const keyed = (property: AnimatableProperty) => keyState(property) !== 'none';
-  const colorKey = (paint: ShapePaint, label: string) => {
-    const property = paintProperty(paint.id, 'color');
-    return { property, button: <KeyButton nodeId={shape.id} property={property} state={keyState(property)} label={label} />, keyed: keyed(property) };
-  };
-  // El Trim es uno para toda la forma y vive en todas sus pinturas: el estado de la key es el de la primera.
-  const trimKey = (channel: TrimChannel) => {
-    const [first] = trimProperties(shape, channel);
-    return {
-      keyed: first !== undefined && keyed(first),
-      button: <KeyButton nodeId={shape.id} property={first ?? channel} state={first ? keyState(first) : 'none'} label={channel} onToggle={() => editorStore.toggleTrimKey(shape.id, channel)} />,
-    };
-  };
-  const fillColor = fill && colorKey(fill, 'fillColor');
-  const strokeColor = stroke && colorKey(stroke, 'strokeColor');
   return (
     <>
       <SkinSection shape={shape} />
@@ -293,97 +267,8 @@ function ShapeSections({ shape, keyState, setProperty, updateDesign }: ShapeSect
         <GeometryFields shape={shape} update={(geometry, transient) => updateShape((s) => (s.geometry = geometry), transient)} />
         <ConvertToPath shape={shape} />
       </Section>
-
-      <Section title={LABELS.fill.text} hint={LABELS.fill.hint}>
-        <label className="checkbox" style={{ marginBottom: 12 }}>
-          <input type="checkbox" checked={fill?.enabled === true} onChange={(e) => updateShape((s) => setFirstPaintEnabled(s, 'fill', e.target.checked), false)} />
-          Visible
-        </label>
-        {fill?.enabled && fillColor && (
-          <PaintEditor
-            shape={shape}
-            paint={fill.paint}
-            keyButton={fillColor.button}
-            keyed={fillColor.keyed}
-            onSolidColor={(color: Rgba, transient) => setProperty(fillColor.property, color, transient)}
-            onPaint={(paint, transient) =>
-              updateShape((s) => {
-                const target = firstFill(s);
-                if (target) target.paint = paint;
-              }, transient)
-            }
-          />
-        )}
-      </Section>
-
-      <Section title={LABELS.stroke.text} hint={LABELS.stroke.hint}>
-        <label className="checkbox" style={{ marginBottom: 12 }}>
-          <input type="checkbox" checked={stroke?.enabled === true} onChange={(e) => updateShape((s) => setFirstPaintEnabled(s, 'stroke', e.target.checked), false)} />
-          Visible
-        </label>
-        {stroke?.enabled && strokeColor && (
-          <>
-              <PaintEditor
-                shape={shape}
-                paint={stroke.paint}
-                keyButton={strokeColor.button}
-                keyed={strokeColor.keyed}
-                onSolidColor={(color: Rgba, transient) => setProperty(strokeColor.property, color, transient)}
-                onPaint={(paint, transient) => updateStroke((target) => (target.paint = paint), transient)}
-              />
-              <FieldRow label={LABELS.thickness}>
-                <NumberField value={stroke.width} min={0} onChange={(width, transient) => updateStroke((target) => (target.width = width), transient)} />
-              </FieldRow>
-              <FieldRow label={LABELS.cap}>
-                <Segmented<StrokeCap>
-                  value={stroke.cap}
-                  options={[
-                    { id: 'butt', label: 'Butt' },
-                    { id: 'round', label: 'Round' },
-                    { id: 'square', label: 'Square' },
-                  ]}
-                  onChange={(cap) => updateStroke((target) => (target.cap = cap), false)}
-                />
-              </FieldRow>
-              <FieldRow label={LABELS.join}>
-                <Segmented<StrokeJoin>
-                  value={stroke.join}
-                  options={[
-                    { id: 'round', label: 'Round' },
-                    { id: 'bevel', label: 'Bevel' },
-                    { id: 'miter', label: 'Miter' },
-                  ]}
-                  onChange={(join) => updateStroke((target) => (target.join = join), false)}
-                />
-              </FieldRow>
-          </>
-        )}
-      </Section>
-
-      {/* Como en Rive, el texto no tiene Trim Path. */}
-      {shape.geometry.kind !== 'text' && (
-        <Section title={LABELS.trimPath.text} hint={LABELS.trimPath.hint}>
-          <FieldRow label={LABELS.trimStart} keyButton={trimKey('trimStart').button}>
-            <NumberField prefix="%" value={trim.start * 100} decimals={1} min={0} max={100} keyed={trimKey('trimStart').keyed} onChange={(v, t) => editorStore.setTrim(shape.id, 'trimStart', v / 100, { transient: t })} />
-          </FieldRow>
-          <FieldRow label={LABELS.trimEnd} keyButton={trimKey('trimEnd').button}>
-            <NumberField prefix="%" value={trim.end * 100} decimals={1} min={0} max={100} keyed={trimKey('trimEnd').keyed} onChange={(v, t) => editorStore.setTrim(shape.id, 'trimEnd', v / 100, { transient: t })} />
-          </FieldRow>
-          <FieldRow label={LABELS.trimOffset} keyButton={trimKey('trimOffset').button}>
-            <NumberField prefix="%" value={trim.offset * 100} decimals={1} keyed={trimKey('trimOffset').keyed} onChange={(v, t) => editorStore.setTrim(shape.id, 'trimOffset', v / 100, { transient: t })} />
-          </FieldRow>
-          <FieldRow label={LABELS.trimMode}>
-            <Segmented<TrimMode>
-              value={trim.mode}
-              options={[
-                { id: 'sequential', label: 'Sequential' },
-                { id: 'synced', label: 'Synced' },
-              ]}
-              onChange={(trimMode) => editorStore.setTrimMode(shape.id, trimMode)}
-            />
-          </FieldRow>
-        </Section>
-      )}
+      <PaintsSection shape={shape} />
     </>
   );
 }
+

@@ -124,20 +124,6 @@ export function trimProperties(shape: WithPaints, channel: TrimChannel): PaintPr
   });
 }
 
-/**
- * Enciende o apaga la primera pintura del tipo. Si no hay ninguna y se enciende, se crea: el Fill detrás de todo (como
- * estaba siempre debajo del trazo) y el Stroke delante.
- */
-export function setFirstPaintEnabled(shape: WithPaints, kind: ShapePaint['kind'], enabled: boolean): void {
-  const paint = shape.paints.find((candidate) => candidate.kind === kind);
-  if (paint) paint.enabled = enabled;
-  else if (enabled) {
-    const created = kind === 'fill' ? createFillPaint() : createStrokePaint();
-    created.name = defaultPaintName(shape, kind);
-    addPaint(shape, created, kind === 'fill' ? 0 : shape.paints.length);
-  }
-}
-
 /** El grosor del Stroke más ancho que se pinta (0 si no hay ninguno). */
 export function maxStrokeWidth(shape: WithPaints): number {
   return strokesOf(shape).reduce((widest, stroke) => (stroke.enabled ? Math.max(widest, stroke.width) : widest), 0);
@@ -194,6 +180,12 @@ export function moveEffect(paint: ShapePaint, effectId: string, index: number): 
   if (from < 0) return;
   const [effect] = paint.effects.splice(from, 1);
   paint.effects.splice(Math.min(Math.max(index, 0), paint.effects.length), 0, effect);
+}
+
+/** Cambia el offset del Dash de px a % del trazado o al revés; el número no se convierte (no se sabe lo que mide el trazado) y vuelve a 0. */
+export function toggleDashOffsetUnit(effect: DashEffect): void {
+  effect.offsetIsPercentage = !effect.offsetIsPercentage;
+  effect.offset = 0;
 }
 
 /** Copia las pinturas (la animación cambia colores, grosores y efectos; el resto se comparte). */
@@ -326,11 +318,24 @@ export function remapPaintProperty(from: SceneNode, to: SceneNode, property: str
 
 const CHANNEL_LABELS: Record<PaintChannel | EffectChannel, string> = { color: 'Color', width: 'Width', trimStart: 'Trim Start', trimEnd: 'Trim End', trimOffset: 'Trim Offset', dashOffset: 'Dash Offset' };
 
-/** Nombre de la pista en el Timeline: «Stroke 2 · Trim End». null si no es una propiedad de pintura de esta forma. */
+/**
+ * Nombre de la pista en el Timeline: «Stroke 2 · Trim End». Si la pintura tiene varios efectos del mismo tipo, el
+ * número de orden entre ellos distingue las pistas: «Stroke 2 · Trim 2 End». null si no es una propiedad de pintura de esta forma.
+ */
 export function paintPropertyLabel(node: SceneNode, property: string): string | null {
   const parsed = parsePaintProperty(property);
   const paint = parsed && node.type === 'shape' ? findPaint(node, parsed.paintId) : undefined;
-  return parsed && paint ? `${paint.name} · ${CHANNEL_LABELS[parsed.channel]}` : null;
+  if (!parsed || !paint) return null;
+  let label = CHANNEL_LABELS[parsed.channel];
+  const effect = parsed.effectId === null ? undefined : findEffect(paint, parsed.effectId);
+  if (effect) {
+    const sameKind = paint.effects.filter((other) => other.kind === effect.kind);
+    if (sameKind.length > 1) {
+      const [kindWord, ...rest] = label.split(' ');
+      label = [kindWord, sameKind.indexOf(effect) + 1, ...rest].join(' ');
+    }
+  }
+  return `${paint.name} · ${label}`;
 }
 
 /**
@@ -346,3 +351,13 @@ export function paintPropertyOrder(node: SceneNode, property: string, baseCount:
   const channelIndex = [...PAINT_CHANNELS, ...EFFECT_CHANNELS].indexOf(parsed.channel);
   return baseCount - 1 + (Math.max(paintIndex, 0) * 1e3 + (effectIndex + 1) * 10 + channelIndex + 1) / 1e5;
 }
+
+// ---- Qué admite cada pintura ----
+
+/** Los efectos que admite una pintura de esta forma: el texto ninguno, y el Dash solo en un Stroke (en un Fill el runtime lo ignora). */
+export function effectKindsFor(shape: Pick<ShapeNode, 'geometry'>, paint: ShapePaint): PaintEffect['kind'][] {
+  if (shape.geometry.kind === 'text') return [];
+  return paint.kind === 'stroke' ? ['trim', 'dash'] : ['trim'];
+}
+
+export const paintAcceptsEffect = (shape: Pick<ShapeNode, 'geometry'>, paint: ShapePaint, kind: PaintEffect['kind']): boolean => effectKindsFor(shape, paint).includes(kind);

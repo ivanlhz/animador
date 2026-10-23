@@ -24,15 +24,12 @@ export function convertPaint(paint: Paint, kind: PaintKind, shape: ShapeNode): P
 interface PaintEditorProps {
   shape: ShapeNode;
   paint: Paint;
-  /** Color sólido: puede crear key en Animate. */
-  onSolidColor: (color: Rgba, transient: boolean) => void;
   /** Cambios de diseño (tipo de pintura, degradado). */
   onPaint: (paint: Paint, transient: boolean) => void;
-  keyButton: React.ReactNode;
-  keyed: boolean;
 }
 
-export function PaintEditor({ shape, paint, onSolidColor, onPaint, keyButton, keyed }: PaintEditorProps) {
+/** Tipo de pintura (Solid, Linear, Radial) y, en un degradado, el color y la posición de cada parada. El color sólido se edita en la fila. */
+export function PaintEditor({ shape, paint, onPaint }: PaintEditorProps) {
   return (
     <>
       <div style={{ marginBottom: 12 }}>
@@ -46,11 +43,7 @@ export function PaintEditor({ shape, paint, onSolidColor, onPaint, keyButton, ke
           onChange={(kind) => onPaint(convertPaint(paint, kind, shape), false)}
         />
       </div>
-      {paint.kind === 'solid' ? (
-        <FieldRow label="Color" keyButton={keyButton}>
-          <ColorField value={paint.color} keyed={keyed} onChange={onSolidColor} />
-        </FieldRow>
-      ) : (
+      {paint.kind !== 'solid' &&
         paint.stops.map((stop, index) => (
           <FieldRow key={index} label={`Stop ${index + 1}`}>
             <ColorField
@@ -68,8 +61,7 @@ export function PaintEditor({ shape, paint, onSolidColor, onPaint, keyButton, ke
               />
             </div>
           </FieldRow>
-        ))
-      )}
+        ))}
     </>
   );
 }

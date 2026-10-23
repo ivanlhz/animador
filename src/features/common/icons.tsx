@@ -54,6 +54,13 @@ const PATHS = {
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   listener: 'M9 9l10 4-4 2-2 4zM4 4l2 2M9 3v3M3 9h3',
+  sliders: 'M4 7h9M17 7h3M13 4.5v5M4 17h3M11 17h9M7 14.5v5',
+  capButt: 'M3 8h12v8H3zM15 5v14',
+  capRound: 'M3 8h10a4 4 0 0 1 0 8H3z',
+  capSquare: 'M3 8h16v8H3zM15 5v14',
+  joinRound: 'M5 20V12a8 8 0 0 1 8-8h7',
+  joinBevel: 'M5 20V10l6-6h9',
+  joinMiter: 'M5 20V4h15',
 } as const;
 
 export type IconName = keyof typeof PATHS;
