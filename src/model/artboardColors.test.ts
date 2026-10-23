@@ -153,7 +153,7 @@ describe('replaceColor', () => {
     const artboard = board(a, b);
     replaceColor(artboard, RED, GREEN);
     (a.fill.paint as { color: Rgba }).color[0] = 0.5;
-    expect((b.fill.paint as { color: Rgba }).color).toEqual(GREEN);
+    expect((b.fill.paint as { color: Rgba }).color).toEqual([0, 1, 0, 1]);
   });
 
   it('devuelve 0 si el color no está o es el mismo', () => {
