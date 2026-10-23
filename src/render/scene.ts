@@ -3,8 +3,10 @@ import { geometryToPaths, roundCorners } from '../geometry/shapes';
 import { IDENTITY, invert, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
 import { transformPath, trimPaths } from '../geometry/pathOps';
 import { deformPaths } from '../geometry/skinning';
-import { isContainer, locateNode } from '../model/tree';
+import { canBeClipSource } from '../model/clips';
+import { findNode, isContainer, locateNode } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
+import { clipRegionsOf, type ClipRegion } from './clipping';
 
 export interface ShapeRenderItem {
   kind: 'shape';
@@ -15,6 +17,8 @@ export interface ShapeRenderItem {
   opacity: number;
   /** Trazados en coordenadas locales, ya recortados por Trim Path. */
   paths: BezierPath[];
+  /** Recortes que le afectan: los suyos y los de sus ancestros (F79); se intersecan. */
+  clips: ClipRegion[];
 }
 
 /** Una imagen se pinta con su bitmap de (0, 0) a su tamaño, bajo la matriz de su nodo. */
@@ -23,6 +27,7 @@ export interface ImageRenderItem {
   image: ImageNode;
   matrix: Matrix;
   opacity: number;
+  clips: ClipRegion[];
 }
 
 export type RenderItem = ShapeRenderItem | ImageRenderItem;
@@ -34,15 +39,17 @@ export const renderItemNode = (item: RenderItem): ShapeNode | ImageNode => (item
 export function buildRenderList(artboard: Artboard): RenderItem[] {
   const items: RenderItem[] = [];
   const worlds = worldsWithConstraints(artboard);
-  const visit = (nodes: SceneNode[], parentMatrix: Matrix, parentOpacity: number) => {
+  const visit = (nodes: SceneNode[], parentMatrix: Matrix, parentOpacity: number, parentClips: ClipRegion[]) => {
     for (const node of nodes) {
       if (!node.visible) continue;
       const matrix = worlds?.get(node.id) ?? multiply(parentMatrix, transformToMatrix(node.transform));
       const opacity = parentOpacity * node.transform.opacity;
+      const own = node.clips?.length ? clipRegionsOf(node, (sourceId) => clipSourcePaths(artboard, sourceId)) : [];
+      const clips = own.length ? [...parentClips, ...own] : parentClips;
       if (isContainer(node)) {
-        visit(node.children, matrix, opacity);
+        visit(node.children, matrix, opacity, clips);
       } else if (node.type === 'image') {
-        items.push({ kind: 'image', image: node, matrix, opacity });
+        items.push({ kind: 'image', image: node, matrix, opacity, clips });
       } else {
         // Los trazados se calculan al pedirlos: el Stage pinta un texto sin ellos.
         let paths: BezierPath[] | null = null;
@@ -51,6 +58,7 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
           shape: node,
           matrix,
           opacity,
+          clips,
           get paths() {
             return (paths ??= trimPaths(shapePaths(artboard, node, matrix), node.trim));
           },
@@ -58,9 +66,27 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
       }
     }
   };
-  visit(artboard.children, IDENTITY, 1);
+  visit(artboard.children, IDENTITY, 1, []);
   return items;
 }
+
+/**
+ * Trazado de la forma que recorta, en coordenadas de artboard y en la pose de este artboard (su matriz de mundo con
+ * restricciones y, si está enlazada a huesos, deformado). Vale aunque la forma esté oculta, como en Rive; el Trim Path
+ * no cuenta. null si el nodo no existe o no puede recortar.
+ */
+export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPath[] | null {
+  let cache = clipPathsCache.get(artboard);
+  if (!cache) clipPathsCache.set(artboard, (cache = new Map()));
+  if (!cache.has(sourceId)) {
+    const source = findNode(artboard, sourceId);
+    const world = source && canBeClipSource(source) ? artboardWorlds(artboard).get(sourceId) : undefined;
+    cache.set(sourceId, source && world && canBeClipSource(source) ? shapePaths(artboard, source, world).map((path) => transformPath(path, world)) : null);
+  }
+  return cache.get(sourceId)!;
+}
+
+const clipPathsCache = new WeakMap<Artboard, Map<string, BezierPath[] | null>>();
 
 /** Matrices de mundo con las restricciones aplicadas; null si el artboard no tiene ninguna (entonces valen las del árbol). */
 export function worldsWithConstraints(artboard: Artboard): Map<string, Matrix> | null {

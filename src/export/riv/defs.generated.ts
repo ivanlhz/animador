@@ -18,6 +18,7 @@ export const RIV_CLASSES = {
   BindablePropertyString: { typeKey: 471, parent: 'BindableProperty', properties: { propertyValue: { key: 635, field: 'string' } } },
   BindablePropertyTrigger: { typeKey: 503, parent: 'BindablePropertyInteger', properties: {  } },
   Bone: { typeKey: 40, parent: 'SkeletalComponent', properties: { length: { key: 89, field: 'float' } } },
+  ClippingShape: { typeKey: 42, parent: 'Component', properties: { sourceId: { key: 92, field: 'uint' }, fillRule: { key: 93, field: 'uint' }, isVisible: { key: 94, field: 'bool' } } },
   Component: { typeKey: 10, parent: null, properties: { name: { key: 4, field: 'string' }, parentId: { key: 5, field: 'uint' } } },
   Constraint: { typeKey: 79, parent: 'Component', properties: { strength: { key: 172, field: 'float' } } },
   ContainerComponent: { typeKey: 11, parent: 'Component', properties: {  } },

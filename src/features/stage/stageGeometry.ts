@@ -1,5 +1,5 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
-import { hitArea, hitImagePixels } from '../../geometry/hitTest';
+import { hitArea, hitImagePixels, pointInClips } from '../../geometry/hitTest';
 import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { boneOutline } from '../../model/bones';
@@ -105,6 +105,8 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
   const items = pickableItems(artboard);
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
+    // Lo recortado no se ve, así que el clic pasa a lo de detrás (F79).
+    if (item.clips.length > 0 && !pointInClips(item.clips, point)) continue;
     if (item.kind === 'image') {
       if (hitImagePixels(item.image, getDecodedImage(item.image.assetId), item.matrix, point, zoom)) return item.image.id;
       continue;

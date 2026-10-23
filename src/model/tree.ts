@@ -1,6 +1,7 @@
 // Operaciones puras de consulta y edición del árbol de nodos.
 // Las funciones de edición mutan el borrador que reciben: el store clona el
 // documento antes de llamarlas (EditorStore.updateDocument).
+import { pruneClips } from './clips';
 import type { Artboard, ContainerNode, SceneNode } from './types';
 
 /** ¿Contiene otros nodos? Un grupo o un hueso. */
@@ -98,6 +99,7 @@ export function removeNode(artboard: Artboard, nodeId: string): SceneNode | null
     animation.tracks = animation.tracks.filter((track) => !removedIds.has(track.nodeId));
   }
   pruneSkins(artboard, removedIds);
+  pruneClips(artboard, removedIds);
   return location.node;
 }
 
