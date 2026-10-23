@@ -27,6 +27,8 @@ export const RIV_CLASSES = {
   CubicInterpolator: { typeKey: 139, parent: 'KeyFrameInterpolator', properties: { x1: { key: 63, field: 'float' }, y1: { key: 64, field: 'float' }, x2: { key: 65, field: 'float' }, y2: { key: 66, field: 'float' } } },
   CubicVertex: { typeKey: 36, parent: 'PathVertex', properties: {  } },
   CubicWeight: { typeKey: 46, parent: 'Weight', properties: { inValues: { key: 110, field: 'uint' }, inIndices: { key: 111, field: 'uint' }, outValues: { key: 112, field: 'uint' }, outIndices: { key: 113, field: 'uint' } } },
+  Dash: { typeKey: 507, parent: 'Component', properties: { length: { key: 692, field: 'float' }, lengthIsPercentage: { key: 693, field: 'bool' } } },
+  DashPath: { typeKey: 506, parent: 'ContainerComponent', properties: { offset: { key: 690, field: 'float' }, offsetIsPercentage: { key: 691, field: 'bool' } } },
   DataBind: { typeKey: 446, parent: null, properties: { propertyKey: { key: 586, field: 'uint' }, flags: { key: 587, field: 'uint' }, converterId: { key: 660, field: 'uint' } } },
   DataBindContext: { typeKey: 447, parent: 'DataBind', properties: { sourcePathIds: { key: 588, field: 'bytes' } } },
   DataConverter: { typeKey: 488, parent: null, properties: { name: { key: 662, field: 'string' } } },
