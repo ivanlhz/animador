@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createAnimation, createDocument, createShape, createStroke } from '../../model/factory';
+import { createAnimation, createDocument, createGroup, createShape, createStroke } from '../../model/factory';
 import { findNode } from '../../model/tree';
 import type { Rgba, ShapeNode } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
@@ -165,5 +165,81 @@ describe('useArtboardColors', () => {
     expect(hook.current.rowKey(moved)).toBe(before);
     act(() => hook.current.endEdit());
     expect(hook.current.rowKey(moved)).not.toBe(before);
+  });
+});
+
+describe('useArtboardColors con selección (Selected Colors, F84)', () => {
+  // Grupo con a (rojo, key roja) y b (azul); fuera: c (rojo) y d (azul).
+  function loadScene() {
+    const doc = createDocument();
+    const artboard = doc.artboards[0];
+    artboard.background = [1, 1, 1, 1];
+    const a = rect('a', RED);
+    const b = rect('b', BLUE);
+    const group = createGroup([a, b]);
+    const c = rect('c', RED);
+    const d = rect('d', BLUE);
+    artboard.children.push(group, c, d);
+    const animation = createAnimation('A');
+    animation.tracks.push({ nodeId: a.id, property: 'fillColor', keyframes: [{ id: 'k1', frame: 12, value: [...RED] as Rgba, interpolation: { type: 'linear' } }] });
+    artboard.animations.push(animation);
+    editorStore.loadDocument(doc);
+    return { group, a, b, c, d };
+  }
+
+  it('lista solo los colores de la selección y sus descendientes, sin el fondo', () => {
+    const { group } = loadScene();
+    const hook = render(() => useArtboardColors([group.id]));
+    expect(hook.current.groups.map((g) => [g.color, g.uses.length])).toEqual([
+      [RED, 2],
+      [BLUE, 1],
+    ]);
+  });
+
+  it('cambiar un color cambia dentro de la selección (key incluida) y no fuera, en un solo deshacer', () => {
+    const { group, a, b, c, d } = loadScene();
+    const hook = render(() => useArtboardColors([group.id]));
+    const past = editorStore.getState().history.past.length;
+    act(() => hook.current.beginEdit(hook.current.groups[0]));
+    act(() => hook.current.change(GREEN, false));
+    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(GREEN);
+    expect(fillOf(b.id)).toEqual({ kind: 'solid', color: BLUE });
+    expect(fillOf(c.id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillOf(d.id)).toEqual({ kind: 'solid', color: BLUE });
+    expect(editorStore.getState().history.past.length).toBe(past + 1);
+    act(() => editorStore.undo());
+    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: RED });
+    expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(RED);
+  });
+
+  it('con varias formas seleccionadas el ámbito son solo esas formas', () => {
+    const { a, c, d } = loadScene();
+    const hook = render(() => useArtboardColors([c.id, d.id]));
+    expect(hook.current.groups.map((g) => [g.color, g.uses.length])).toEqual([
+      [RED, 1],
+      [BLUE, 1],
+    ]);
+    act(() => hook.current.beginEdit(hook.current.groups[0]));
+    act(() => hook.current.change(GREEN, false));
+    expect(fillOf(c.id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: RED });
+  });
+
+  it('no recalcula al mover el playhead con la misma selección', () => {
+    const { group } = loadScene();
+    const selection = [group.id];
+    const hook = render(() => useArtboardColors(selection));
+    const first = hook.current.groups;
+    act(() => editorStore.setMode('animate'));
+    act(() => editorStore.setPlayhead(9));
+    expect(hook.current.groups).toBe(first);
+  });
+
+  it('selectUsers selecciona dentro de la selección actual', () => {
+    const { group, a } = loadScene();
+    const hook = render(() => useArtboardColors([group.id]));
+    act(() => hook.current.selectUsers(hook.current.groups[0]));
+    expect(editorStore.getState().selection).toEqual([a.id]);
   });
 });

@@ -2,10 +2,10 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDocument, createShape, createStroke } from '../../model/factory';
-import type { Rgba } from '../../model/types';
+import { createDocument, createGroup, createShape, createStroke } from '../../model/factory';
+import type { Rgba, ShapeNode } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { ArtboardColors } from './ArtboardColors';
+import { ArtboardColors, SelectedColors } from './ArtboardColors';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,5 +67,40 @@ describe('ArtboardColors', () => {
     const color: Rgba = [1, 0, 0, 0.5];
     const swatchColor = rows()[2].querySelector<HTMLElement>('.swatch span')!.style.backgroundColor;
     expect(swatchColor).toBe(`rgba(255, 0, 0, ${color[3]})`);
+  });
+});
+
+describe('SelectedColors (F84)', () => {
+  function mount() {
+    act(() => root!.render(<SelectedColors />));
+  }
+  const inGroup = () => {
+    const group = createGroup([createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'dentro')]);
+    (group.children[0] as ShapeNode).fill.paint = { kind: 'solid', color: [0, 0, 1, 1] };
+    editorStore.updateActiveArtboard((board) => board.children.push(group));
+    return group;
+  };
+
+  it('no sale sin selección ni con una sola forma', () => {
+    mount();
+    expect(host.querySelector('section')).toBeNull();
+    act(() => editorStore.select([editorStore.artboard.children[0].id]));
+    expect(host.querySelector('section')).toBeNull();
+  });
+
+  it('con un grupo seleccionado sale como Selected Colors y lista solo los colores del grupo', () => {
+    const group = inGroup();
+    act(() => editorStore.select([group.id]));
+    mount();
+    expect(host.querySelector('.section-title')!.textContent).toBe('Selected Colors');
+    expect(rows().map((r) => r.textContent)).toEqual(['#0000FF1 uso']);
+    expect(host.querySelector('.section-title')!.getAttribute('title')).toContain('no crea keys nuevas');
+  });
+
+  it('con varios elementos seleccionados lista los colores de esos elementos', () => {
+    const [a, b] = editorStore.artboard.children;
+    act(() => editorStore.select([a.id, b.id]));
+    mount();
+    expect(rows().map((r) => r.textContent)).toEqual(['#FF00002 usos', '#FF000050 %1 uso']);
   });
 });

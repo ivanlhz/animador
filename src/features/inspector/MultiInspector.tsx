@@ -5,6 +5,7 @@ import { editorStore, useDisplayedArtboard, useEditor } from '../../store/useEdi
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
+import { SelectedColors } from './ArtboardColors';
 import { ColorField } from './ColorField';
 import { commonValue } from './commonValue';
 import { FieldRow, NumberField } from './fields';
@@ -108,6 +109,8 @@ export function MultiInspector() {
         </FieldRow>
         <FieldRow label={LABELS.opacity}>{field('%', 'opacity')}</FieldRow>
       </Section>
+
+      <SelectedColors />
 
       {allSolid(fillColors) && (
         <Section title={LABELS.fill.text} hint={LABELS.fill.hint}>

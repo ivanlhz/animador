@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectColors, colorKey, replaceColor, selectionOf } from './artboardColors';
+import { collectColors, colorKey, replaceColor, scopeNodeIds, selectionOf, showsSelectedColors } from './artboardColors';
 import { createAnimation, createArtboard, createBone, createGroup, createShape, createStroke, createText } from './factory';
 import type { Artboard, Rgba, ShapeNode } from './types';
 
@@ -175,5 +175,84 @@ describe('selectionOf', () => {
     const artboard = board(shape('a', RED));
     const white = collectColors(artboard).find((g) => g.key === colorKey([1, 1, 1, 1]))!;
     expect(selectionOf(white)).toEqual({ nodeIds: [], artboard: true });
+  });
+});
+
+describe('ámbito de la selección (F84)', () => {
+  // Grupo con a (rojo) y b (azul, stroke verde); fuera del grupo c (rojo) y d (azul).
+  function scene() {
+    const a = shape('a', RED);
+    const b = shape('b', BLUE, GREEN);
+    const group = createGroup([a, b]);
+    const c = shape('c', RED);
+    const d = shape('d', BLUE);
+    const artboard = board();
+    artboard.children = [group, c, d];
+    return { artboard, group, a, b, c, d };
+  }
+
+  it('scopeNodeIds incluye los seleccionados y todos sus descendientes', () => {
+    const { artboard, group, a, b, c } = scene();
+    expect([...scopeNodeIds(artboard, [group.id])].sort()).toEqual([group.id, a.id, b.id].sort());
+    expect([...scopeNodeIds(artboard, [a.id, c.id])].sort()).toEqual([a.id, c.id].sort());
+  });
+
+  it('con un grupo solo lista sus colores y el fondo no entra', () => {
+    const { artboard, group } = scene();
+    const groups = collectColors(artboard, [group.id]);
+    expect(groups.map((g) => g.color).sort()).toEqual([BLUE, GREEN, RED].sort());
+    expect(groups.every((g) => g.uses.length === 1)).toBe(true);
+    expect(groups.some((g) => g.uses.some((u) => u.kind === 'background'))).toBe(false);
+  });
+
+  it('con varias formas seleccionadas suma sus colores', () => {
+    const { artboard, a, c } = scene();
+    const [red] = collectColors(artboard, [a.id, c.id]);
+    expect(red.color).toEqual(RED);
+    expect(red.uses).toHaveLength(2);
+  });
+
+  it('reemplazar dentro de la selección no toca los mismos colores de fuera ni el fondo', () => {
+    const { artboard, group, a, b, c, d } = scene();
+    expect(replaceColor(artboard, RED, GREEN, [group.id])).toBe(1);
+    expect(a.fill.paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(c.fill.paint).toEqual({ kind: 'solid', color: RED });
+    expect(replaceColor(artboard, BLUE, [1, 1, 0, 1], [group.id])).toBe(1);
+    expect(b.fill.paint).toEqual({ kind: 'solid', color: [1, 1, 0, 1] });
+    expect(d.fill.paint).toEqual({ kind: 'solid', color: BLUE });
+    expect(artboard.background).toEqual([1, 1, 1, 1]);
+  });
+
+  it('reemplazar dentro de la selección incluye las keys de sus formas y no las de fuera', () => {
+    const { artboard, group, a, c } = scene();
+    addKey(artboard, a, 'fillColor', 0, RED);
+    addKey(artboard, c, 'fillColor', 0, RED);
+    const [red] = collectColors(artboard, [group.id]);
+    expect(red.uses.map((u) => u.kind).sort()).toEqual(['fill', 'key']);
+    expect(replaceColor(artboard, RED, BLUE, [group.id])).toBe(2);
+    const values = artboard.animations[0].tracks.map((t) => [t.nodeId, t.keyframes[0].value]);
+    expect(values).toEqual([[a.id, BLUE], [c.id, RED]]);
+  });
+
+  it('una selección sin colores da lista vacía y reemplazar devuelve 0', () => {
+    const { artboard } = scene();
+    const empty = createGroup([]);
+    artboard.children.push(empty);
+    expect(collectColors(artboard, [empty.id])).toEqual([]);
+    expect(replaceColor(artboard, RED, GREEN, [empty.id])).toBe(0);
+  });
+
+  it('showsSelectedColors: con varios elementos o un contenedor sí; con una sola forma o nada, no', () => {
+    const { artboard, group, a, c } = scene();
+    expect(showsSelectedColors(artboard, [group.id])).toBe(true);
+    expect(showsSelectedColors(artboard, [a.id, c.id])).toBe(true);
+    expect(showsSelectedColors(artboard, [a.id])).toBe(false);
+    expect(showsSelectedColors(artboard, [])).toBe(false);
+  });
+
+  it('selectionOf dentro de la selección devuelve solo formas de la selección', () => {
+    const { artboard, group, a } = scene();
+    const red = collectColors(artboard, [group.id]).find((g) => g.key === colorKey(RED))!;
+    expect(selectionOf(red)).toEqual({ nodeIds: [a.id], artboard: false });
   });
 });
