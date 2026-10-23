@@ -14,6 +14,8 @@ import { canvasPalette } from '../../ui/theme';
 import type { PenDraft } from './usePenTool';
 import { boneOutlinePoints, bones, type StageBone } from './boneStage';
 import type { BoneDraft } from './useBoneTool';
+import type { VertexModel } from './vertexStage';
+import type { VertexRef } from '../../model/vertexTracks';
 
 
 export interface OverlayInput {
@@ -36,6 +38,8 @@ export interface OverlayInput {
   boneDraft: BoneDraft;
   /** Pintar los huesos (se ocultan mientras corre la State Machine, que no edita). */
   showBones: boolean;
+  /** Modo Edit Vertices: el trazado, sus vértices y cuáles están seleccionados. */
+  vertexEdit: { model: VertexModel; selected: VertexRef[] } | null;
 }
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
@@ -129,6 +133,65 @@ function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, acc
     ctx.fill();
   }
   pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : accent));
+}
+
+/**
+ * Edit Vertices: contorno del trazado (con halo, se vea o no su stroke), los vértices como cuadrados (rellenos si están
+ * seleccionados; los curvos, redondos) y las asas de los seleccionados.
+ */
+function drawVertexEdit(ctx: CanvasRenderingContext2D, edit: NonNullable<OverlayInput['vertexEdit']>, view: Matrix, color: string): void {
+  const { model, selected } = edit;
+  const toScreen = (p: Vec2) => applyToPoint(view, p);
+  // Con stroke, el contorno de edición es una línea fina encima y el stroke real se ve a sus lados; sin él, lleva halo para verse sobre cualquier fondo.
+  const passes = model.strokeVisible ? ([[color, 1]] as const) : ([['#ffffff', 4], [color, 1.5]] as const);
+  for (const [stroke, width] of passes) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    for (const path of model.outline) {
+      ctx.beginPath();
+      const first = path.vertices[0] && toScreen(path.vertices[0]);
+      if (!first) continue;
+      ctx.moveTo(first[0], first[1]);
+      for (const [, c1, c2, end] of pathSegments(path)) {
+        const [a, b, e] = [toScreen(c1), toScreen(c2), toScreen(end)];
+        ctx.bezierCurveTo(a[0], a[1], b[0], b[1], e[0], e[1]);
+      }
+      ctx.stroke();
+    }
+  }
+  const isSelected = (marker: (typeof model.markers)[number]) => selected.some((ref) => ref.path === marker.ref.path && ref.index === marker.ref.index);
+  for (const marker of model.markers) {
+    if (!isSelected(marker)) continue;
+    const [vx, vy] = toScreen(marker.point);
+    for (const handle of [marker.inHandle, marker.outHandle]) {
+      if (!handle) continue;
+      const [hx, hy] = toScreen(handle);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  for (const marker of model.markers) {
+    const [x, y] = toScreen(marker.point);
+    const filled = isSelected(marker);
+    ctx.fillStyle = filled ? color : '#ffffff';
+    ctx.strokeStyle = filled ? '#ffffff' : color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (marker.type === 'straight') ctx.rect(x - 4, y - 4, 8, 8);
+    else ctx.arc(x, y, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
 }
 
 /** Separación (px de pantalla) entre la caja del texto y el marco de edición. */
@@ -283,7 +346,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     const isBone = findNode(artboard, id)?.type === 'bone';
     const isPrimary = index === selection.length - 1;
     const isLocked = locked.has(id);
-    const editing = input.textEdit?.nodeId === id;
+    const editing = input.textEdit?.nodeId === id || input.vertexEdit?.model.nodeId === id;
     if (gizmo.outline.length && !editing && !isBone) {
       ctx.strokeStyle = isLocked ? palette.inkFaint : color;
       ctx.setLineDash(isLocked ? [5, 4] : []);
@@ -319,6 +382,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   if (input.translateGizmo) drawTranslateGizmo(ctx, input.translateGizmo);
 
   if (input.textEdit) drawTextEdit(ctx, artboard, input.textEdit, view, palette.accent);
+  if (input.vertexEdit) drawVertexEdit(ctx, input.vertexEdit, view, color);
 
   drawPen(ctx, input.pen, view, palette.accent);
   drawBoneDraft(ctx, input.boneDraft, view, color);

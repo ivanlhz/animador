@@ -22,6 +22,15 @@ export interface LottieShapePathValue {
   c: boolean;
 }
 
+/** Key de un shape animado: la forma entera y el easing del tramo que sale de ella (escalares, como los de las formas en lottie-web). */
+export interface LottieShapeKeyframe {
+  t: number;
+  s: [LottieShapePathValue];
+  o?: { x: number; y: number };
+  i?: { x: number; y: number };
+  h?: 1;
+}
+
 export interface LottieTransformItem {
   ty: 'tr';
   p: LottieProperty;
@@ -57,7 +66,7 @@ export type LottieShapeItem =
       ir?: LottieProperty;
       is?: LottieProperty;
     }
-  | { ty: 'sh'; nm: string; d: 1; ks: { a: 0; k: LottieShapePathValue } }
+  | { ty: 'sh'; nm: string; d: 1; ks: { a: 0; k: LottieShapePathValue } | { a: 1; k: LottieShapeKeyframe[] } }
   | { ty: 'fl'; nm: string; ln?: string; c: LottieProperty; o: LottieProperty; r: 1; bm: 0 }
   | {
       ty: 'gf';

@@ -1,5 +1,6 @@
 // Animaciones del documento -> LinearAnimation con sus KeyedObject, KeyedProperty y keys.
-import type { Animation, AnimatableProperty, Rgba, Track } from '../../model/types';
+import type { Animation, AnimatableProperty, BaseAnimatableProperty, Rgba, Track } from '../../model/types';
+import { isTangentChannel, parseVertexProperty } from '../../model/vertexTracks';
 import { rgbaToArgb } from './binary';
 import type { NodeSlots, RivContext } from './context';
 import { findProperty, type RivClassName } from './defs';
@@ -26,7 +27,7 @@ interface Target {
 const NODE = (property: string, scale = 1): Target => ({ objects: (slots) => [slots.transform], owner: 'Node', property, scale });
 const TRIM = (property: string): Target => ({ objects: (slots) => slots.trims, owner: 'TrimPath', property, scale: 1, clamp: property !== 'offset' });
 
-const TARGETS: Record<AnimatableProperty, Target> = {
+const TARGETS: Record<BaseAnimatableProperty, Target> = {
   x: NODE('x'),
   y: NODE('y'),
   scaleX: NODE('scaleX'),
@@ -40,6 +41,28 @@ const TARGETS: Record<AnimatableProperty, Target> = {
   trimOffset: TRIM('offset'),
   length: { objects: (slots) => [slots.transform], owner: 'Bone', property: 'length', scale: 1 },
 };
+
+/**
+ * Un vértice se anima con las propiedades del objeto que lo representa: x e y son de PathVertex (los dos tipos) y las asas,
+ * de CubicDetachedVertex (rotación en radianes y distancia, que es como el animador las interpola). El vértice de una
+ * pista de asas es cúbico siempre (shapes.ts); si no lo fuera, no hay dónde animarlas y la pista se omite.
+ */
+function vertexTarget(property: AnimatableProperty): Target | null {
+  const vertex = parseVertexProperty(property);
+  if (!vertex) return null;
+  const cubic = isTangentChannel(vertex.channel);
+  return {
+    objects: (slots) => {
+      const found = slots.vertices?.get(`${vertex.path}:${vertex.index}`);
+      return [found && (!cubic || found.cubic) ? found.object : undefined];
+    },
+    owner: cubic ? 'CubicDetachedVertex' : 'PathVertex',
+    property: vertex.channel,
+    scale: 1,
+  };
+}
+
+const targetOf = (property: AnimatableProperty): Target => vertexTarget(property) ?? TARGETS[property as BaseAnimatableProperty];
 
 /** x e y del hueso raíz son propiedades de RootBone, no de Node: llevan otra clave en el fichero. */
 const ownerOf = (target: Target, slots: NodeSlots, property: string): RivClassName => (slots.bone === 'root' && (property === 'x' || property === 'y') ? 'RootBone' : target.owner);
@@ -67,10 +90,11 @@ export function exportAnimation(ctx: RivContext, animation: Animation): RivObjec
     if (!slots) continue;
     const keyed = new Map<number, RivObject[]>();
     for (const track of tracks) {
-      const target = TARGETS[track.property];
+      const target = targetOf(track.property);
       const ids = target.objects(slots).filter((id): id is number => id !== undefined);
       if (ids.length === 0) {
-        ctx.warn(`${animation.name}: la pista ${track.property} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
+        // Una pista de vértice sin vértice (el trazado cambió) es un resto, no algo que el usuario deba arreglar: se omite sin avisar.
+        if (!parseVertexProperty(track.property)) ctx.warn(`${animation.name}: la pista ${track.property} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
         continue;
       }
       const propertyKey = findProperty(ownerOf(target, slots, target.property), target.property).key;

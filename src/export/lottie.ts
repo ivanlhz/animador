@@ -16,6 +16,8 @@ import { visibleBackground } from '../model/background';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
 import { geometryToPaths, roundCorners } from '../geometry/shapes';
+import { isVertexProperty } from '../model/vertexTracks';
+import { animatedPathItems, bakedShapeSegments } from './lottieShape';
 import type {
   AnimatableProperty,
   Animation,
@@ -191,7 +193,7 @@ class PropertyBuilder {
   constructor(
     private readonly node: SceneNode,
     animation: Animation | null,
-    private readonly timeline: ExportTimeline,
+    readonly timeline: ExportTimeline,
   ) {
     for (const track of animation?.tracks ?? []) {
       if (track.nodeId === node.id && track.keyframes.length > 0) this.tracks.set(track.property, track);
@@ -262,6 +264,11 @@ class PropertyBuilder {
       c: this.single(property, (value) => [...(value as Rgba).slice(0, 3), 1], false),
       o: this.single(property, (value) => [(value as Rgba)[3] * 100], true),
     };
+  }
+
+  /** Pistas de vértices del nodo (con keys). */
+  vertexTracks(): Track[] {
+    return [...this.tracks.values()].filter((track) => isVertexProperty(track.property));
   }
 
   has(property: AnimatableProperty): boolean {
@@ -335,7 +342,7 @@ function pathItems(paths: BezierPath[], round?: number): LottieShapeItem[] {
   }));
 }
 
-function geometryItems(shape: ShapeNode): LottieShapeItem[] {
+function geometryItems(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem[] {
   const g = shape.geometry;
   const center = staticProperty([0, 0], false);
   switch (g.kind) {
@@ -376,9 +383,11 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
           is: staticProperty([0], true),
         },
       ];
-    case 'path':
-      // Los radios por vértice se hornean en la geometría.
-      return pathItems(g.paths.map(roundCorners));
+    case 'path': {
+      // Los radios por vértice se hornean en la geometría; los vértices animados pasan a keys del shape (lottieShape.ts).
+      const vertexTracks = props.vertexTracks();
+      return vertexTracks.length > 0 ? animatedPathItems(shape, g, vertexTracks, props.timeline) : pathItems(g.paths.map(roundCorners));
+    }
     case 'text':
       // Lottie tiene capas de texto, pero dependen de las fuentes del dispositivo: se exportan los contornos.
       return pathItems(textPaths(g), 3);
@@ -410,7 +419,7 @@ function paintIsGradient(paint: Paint): paint is GradientPaint {
 }
 
 function shapeContent(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem[] {
-  const items: LottieShapeItem[] = geometryItems(shape);
+  const items: LottieShapeItem[] = geometryItems(shape, props);
   const trim = shape.trim;
   const trimmed = props.has('trimStart') || props.has('trimEnd') || props.has('trimOffset') || trim.start !== 0 || trim.end !== 1 || trim.offset !== 0;
   if (trimmed) {
@@ -746,6 +755,17 @@ export function exportWarnings(animation: Animation | null, artboard?: Artboard)
       `Playback Speed negativo (${animation.speed}x): Lottie no guarda la dirección. El JSON va hacia delante a ${Math.abs(animation.speed)}x; ` +
         'para verlo al revés, ponlo en el reproductor (speed={-1} en lottie-react-native, setDirection(-1) en web, speed = -1 en Android e iOS).',
     );
+  }
+  if (animation) {
+    const timeline = { duration: Math.max(1, animation.durationFrames), pingPong: animation.loop === 'pingPong' };
+    const nodeIds = new Set(animation.tracks.filter((track) => isVertexProperty(track.property)).map((track) => track.nodeId));
+    const segments = [...nodeIds].reduce((sum, id) => {
+      const node = artboard ? findNode(artboard, id) : null;
+      return node?.type === 'shape' && node.geometry.kind === 'path' ? sum + bakedShapeSegments(node.geometry, animation.tracks.filter((track) => track.nodeId === id), timeline) : sum;
+    }, 0);
+    if (segments > 0) {
+      warnings.push(`Vértices animados: ${segments} tramo${segments === 1 ? '' : 's'} (con Elastic, esquinas redondeadas, interpolaciones distintas entre vértices o la vuelta de un Hold en Ping-Pong) se hornea${segments === 1 ? '' : 'n'} con una key por fotograma, porque un shape de Lottie lleva una sola curva por tramo. El .riv lo lleva exacto.`);
+    }
   }
   const baked = animation ? bakedElastic(animation) : null;
   if (baked) {

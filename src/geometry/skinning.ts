@@ -119,6 +119,15 @@ export function deformPaths(paths: BezierPath[], skin: ShapeSkin, boneWorld: (bo
   });
 }
 
+/**
+ * Matriz que lleva un vértice local de su posición de diseño a donde se ve en el artboard: la mezcla de sus pesos por
+ * el Bind del trazado. Su inversa convierte un desplazamiento del ratón en el del vértice (para que lo siga).
+ */
+export function vertexPlacement(skin: ShapeSkin, boneWorld: (boneId: string) => Matrix | undefined): (pathIndex: number, vertexIndex: number) => Matrix {
+  const matrices = tendonMatrices(skin, boneWorld);
+  return (pathIndex, vertexIndex) => multiply(blend(skin.weights[pathIndex]?.[vertexIndex], matrices), skin.bind);
+}
+
 /** Un hueso tal como lo ve el Bind: su matriz de mundo y su longitud. */
 export interface BindBone {
   id: string;

@@ -54,6 +54,7 @@ export function HierarchyPanel() {
   const artboard = useActiveArtboard();
   const selection = useEditor((s) => s.selection);
   const artboardSelected = useEditor((s) => s.artboardSelected);
+  const editingVertices = useEditor((s) => s.vertexEdit?.nodeId ?? null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const lockedIds = lockedNodeIds(artboard);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -88,7 +89,8 @@ export function HierarchyPanel() {
       return (
         <li key={node.id}>
           <div
-            className={`tree__row ${selection.includes(node.id) ? 'tree__row--selected' : ''} ${dropClass} ${drag.dragging === node.id ? 'tree__row--dragging' : ''} ${node.visible ? '' : 'tree__hidden'}`}
+            className={`tree__row ${selection.includes(node.id) ? 'tree__row--selected' : ''} ${dropClass} ${drag.dragging === node.id ? 'tree__row--dragging' : ''} ${node.visible ? '' : 'tree__hidden'} ${editingVertices === node.id ? 'tree__row--vertices' : ''}`}
+            data-editing-vertices={editingVertices === node.id ? 'true' : undefined}
             style={{ paddingLeft: rowPadding(depth), ['--indent' as string]: `${rowPadding(depth)}px` }}
             onClick={(event) => onSelect(event, node.id)}
             onDoubleClick={() => setRenaming(node.id)}
@@ -124,6 +126,11 @@ export function HierarchyPanel() {
                 node.name
               )}
             </span>
+            {editingVertices === node.id && (
+              <span className="tree__chip" title="Edit Vertices activo: Esc o Enter para salir">
+                vértices
+              </span>
+            )}
             <button
               className={`tree__toggle tree__action ${node.visible ? '' : 'tree__action--on'}`}
               title={node.visible ? 'Ocultar' : 'Mostrar'}

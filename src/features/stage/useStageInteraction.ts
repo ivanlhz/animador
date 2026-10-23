@@ -12,6 +12,7 @@ import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type 
 import { hitBone } from './boneStage';
 import { useBoneTool } from './useBoneTool';
 import { usePenTool } from './usePenTool';
+import { useVertexEdit } from './useVertexEdit';
 
 type Drag =
   | { kind: 'move'; start: Vec2; axis: Exclude<GizmoPart, 'rotate'>; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
@@ -33,6 +34,8 @@ const DRAG_THRESHOLD = 2;
 const ROTATE_CURSOR = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4v5h-5'/></svg>")}") 12 12, alias`;
 
 const boundsOf = (a: Vec2, b: Vec2) => ({ minX: Math.min(a[0], b[0]), minY: Math.min(a[1], b[1]), maxX: Math.max(a[0], b[0]), maxY: Math.max(a[1], b[1]) });
+
+const pointerInfo = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }) => ({ shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey });
 
 const ordered = (a: number, b: number): [number, number] => (a <= b ? [a, b] : [b, a]);
 
@@ -73,7 +76,9 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const [draftRect, setDraftRect] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   /** Rectángulo de selección en curso (herramienta Select, desde un hueco vacío). */
   const [marquee, setMarquee] = useState<{ start: Vec2; current: Vec2 } | null>(null);
-  const pen = usePenTool(tool === 'pen', viewport.zoom);
+  const vertex = useVertexEdit(displayed, viewport);
+  // Dentro de Edit Vertices la pluma no dibuja un trazado nuevo: parte tramos del que se edita.
+  const pen = usePenTool(tool === 'pen' && !vertex.active, viewport.zoom);
   const bone = useBoneTool(tool === 'bone', viewport.zoom, displayed);
   /** Borde o esquina del artboard bajo el puntero (o el que se arrastra): da el cursor y muestra las asas. */
   const [artboardHandle, setArtboardHandle] = useState<ArtboardHandle | null>(null);
@@ -96,7 +101,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   };
   const arrows = movable.some(hasOwnPosition);
   const gizmoAnchor: TranslateAnchor | null =
-    (tool === 'select' || tool === 'translate') && !smPlaying && !textEditing && movable.length > 0 && (!originMode || movable.length === 1) ? translateAnchor(displayed, movable, viewport) : null;
+    (tool === 'select' || tool === 'translate') && !smPlaying && !textEditing && !vertex.active && movable.length > 0 && (!originMode || movable.length === 1) ? translateAnchor(displayed, movable, viewport) : null;
 
   /** El anillo de rotación solo sale con un objeto y fuera del modo origen. */
   const withRing = gizmoAnchor?.kind === 'origin' && !originMode;
@@ -176,6 +181,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         return;
       }
       editorStore.endTextEdit();
+    }
+    if (vertex.active) {
+      vertex.onPointerDown(point, pointerInfo(event));
+      return;
     }
     if (tool === 'pen') {
       pen.pointerDown(point);
@@ -296,6 +305,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     const point = screenToArtboard(viewport, screen);
     if (smPlaying && drag.current?.kind !== 'pan') {
       editorStore.stateMachinePointer('move', point);
+      return;
+    }
+    if (vertex.active && drag.current?.kind !== 'pan') {
+      vertex.onPointerMove(point, pointerInfo(event));
       return;
     }
     if (tool === 'pen') {
@@ -427,6 +440,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       editorStore.stateMachinePointer('up', screenToArtboard(viewport, localPoint(event)));
       return;
     }
+    if (vertex.active && drag.current?.kind !== 'pan') {
+      vertex.onPointerUp();
+      return;
+    }
     if (tool === 'pen') {
       pen.pointerUp();
       return;
@@ -472,7 +489,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
 
   /** Doble clic: baja un nivel dentro del grupo seleccionado; en una forma ya seleccionada edita su texto (si ya se edita, selecciona la palabra). */
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
-    if (smPlaying || event.button !== 0) return;
+    if (smPlaying || event.button !== 0 || vertex.active) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const point = screenToArtboard(viewport, [event.clientX - rect.left, event.clientY - rect.top]);
     const edit = editorStore.getState().textEdit;
@@ -492,7 +509,13 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         return;
       }
     }
-    editorStore.startTextEdit(shapeId);
+    if (editorStore.startTextEdit(shapeId)) return;
+    // Doble clic sobre un trazado de la pluma: Edit Vertices, como Enter.
+    const hit = findNode(displayed, shapeId);
+    if (hit?.type === 'shape' && hit.geometry.kind === 'path') {
+      editorStore.select([shapeId]);
+      editorStore.enterVertexEdit(shapeId);
+    }
   };
 
   /** Rueda: desplaza; con Ctrl, zoom hacia el cursor. Se engancha como listener nativo (no pasivo). */
@@ -511,6 +534,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
 
   return {
     pen: pen.draft,
+    vertexEdit: vertex,
     boneDraft: bone.draft,
     draftRect,
     marquee,

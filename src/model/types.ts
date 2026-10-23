@@ -97,7 +97,15 @@ export interface BezierPath {
    * Solo redondea un vértice recto (sin tangentes) que no sea un extremo de un trazado abierto.
    */
   radii?: number[];
+  /**
+   * Tipo de cada vértice (Straight, Mirrored, Detached o Asymmetric de Rive); ausente = el que salga de las tangentes.
+   * Solo gobierna cómo se editan las asas: la geometría la dan las tangentes. Ver geometry/vertexEdit.ts.
+   */
+  types?: VertexType[];
 }
+
+export const VERTEX_TYPES = ['straight', 'mirrored', 'detached', 'asymmetric'] as const;
+export type VertexType = (typeof VERTEX_TYPES)[number];
 
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
@@ -288,7 +296,14 @@ export const ANIMATABLE_PROPERTIES = [
   'length',
 ] as const;
 
-export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
+/** Lo que de un vértice se anima: su posición y, en los curvos, la rotación y la distancia de cada asa (CubicDetachedVertex de Rive). */
+export type VertexChannel = 'x' | 'y' | 'inRotation' | 'inDistance' | 'outRotation' | 'outDistance';
+
+/** Propiedad de un vértice de un trazado: `vertex:<trazado>:<vértice>:<canal>`. Ver model/vertexTracks.ts. */
+export type VertexProperty = `vertex:${number}:${number}:${VertexChannel}`;
+
+export type BaseAnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
+export type AnimatableProperty = BaseAnimatableProperty | VertexProperty;
 export type ColorProperty = 'fillColor' | 'strokeColor';
 export type NumericProperty = Exclude<AnimatableProperty, ColorProperty>;
 
