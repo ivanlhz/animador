@@ -5,8 +5,7 @@ import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
 import { ConstraintsSection } from './ConstraintsSection';
-import { findNode } from '../../model/tree';
-import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
+import { editorStore, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
@@ -15,6 +14,7 @@ import { PaintEditor } from './PaintEditor';
 import { PathCorners } from './PathCorners';
 import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
+import { useBoundBoneNames } from './useSkinBinding';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -97,8 +97,7 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
 
 /** Enlace del trazado a huesos: estado, Unbind y por qué una forma no se puede enlazar. Los pesos por vértice están en Path. */
 function SkinSection({ shape }: { shape: ShapeNode }) {
-  const artboard = useActiveArtboard();
-  const names = shape.skin?.tendons.map((tendon) => findNode(artboard, tendon.boneId)?.name ?? 'Hueso') ?? [];
+  const names = useBoundBoneNames(shape);
   if (shape.geometry.kind === 'text') return null;
   if (shape.geometry.kind !== 'path') {
     return (
