@@ -1,5 +1,6 @@
 // Escena de los presets de animación: cada preset se aplica con applyPreset a su propia forma y el runtime
 // oficial reproduce la animación exportada, comparada con nuestro motor en varios instantes.
+import { firstFill } from '../../src/model/paints';
 import { createShape } from '../../src/model/factory';
 import { applyPreset, PRESETS } from '../../src/presets/animationPresets';
 import { board, documentOf, solid, type Scene } from './scene';
@@ -15,7 +16,7 @@ function presets(): Scene {
       { x: 60 + (index % columns) * 95, y: 90 + Math.floor(index / columns) * 110 },
       preset.id,
     );
-    shape.fill.paint = solid(0.15 + (index % 5) * 0.15, 0.4, 0.9 - (index % 4) * 0.2);
+    firstFill(shape)!.paint = solid(0.15 + (index % 5) * 0.15, 0.4, 0.9 - (index % 4) * 0.2);
     artboard.children.push(shape);
     const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId: preset.id, target: 'new', playheadFrame: 0 });
     const animation = artboard.animations.find((a) => a.id === animationId)!;

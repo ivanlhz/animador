@@ -3,6 +3,7 @@ import { createArtboard, createGroup, createImage, createShape } from '../model/
 import { applyToPoint, invert, multiply, transformToMatrix, translation, type Matrix } from './matrix';
 import { hitImagePixels, hitTestNode, IMAGE_ALPHA_HIT, pointInPolygons, solidMaskFromAlpha } from './hitTest';
 
+import { fillOf, strokeOf } from '../model/testing/paintsTestkit';
 describe('pointInPolygons (regla nonzero)', () => {
   const square: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
   it('dentro, fuera y en un agujero con sentido contrario', () => {
@@ -49,7 +50,7 @@ describe('hitTestNode', () => {
   it('el trazo no cuenta: solo el relleno del trazado, como en Rive', () => {
     const artboard = createArtboard();
     const rect = createShape({ kind: 'rectangle', width: 60, height: 40, cornerRadius: 0 }, { x: 100, y: 100 });
-    rect.stroke = { ...rect.stroke, enabled: true, width: 20 };
+    Object.assign(strokeOf(rect), { enabled: true, width: 20 });
     artboard.children.push(rect);
     // El borde del rectángulo está en y = 120; el trazo llegaría hasta 130.
     expect(hitTestNode(artboard, rect.id, [100, 118])).toBe(true);
@@ -59,8 +60,8 @@ describe('hitTestNode', () => {
   it('una línea abierta no tiene relleno y no se pulsa', () => {
     const artboard = createArtboard();
     const line = createShape({ kind: 'path', paths: [{ vertices: [[0, 0], [100, 0]], inTangents: [[0, 0], [0, 0]], outTangents: [[0, 0], [0, 0]], closed: false }] }, { x: 0, y: 50 });
-    line.fill.enabled = false;
-    line.stroke = { ...line.stroke, enabled: true, width: 10 };
+    fillOf(line).enabled = false;
+    Object.assign(strokeOf(line), { enabled: true, width: 10 });
     artboard.children.push(line);
     expect(hitTestNode(artboard, line.id, [50, 50])).toBe(false);
     expect(hitTestNode(artboard, line.id, [50, 53])).toBe(false);

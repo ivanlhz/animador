@@ -133,7 +133,7 @@ function pintura(): Scene {
     description: 'Degradados lineal y radial en relleno y trazo (con alfa y origen desplazado), color y opacidad animados, trazo sin grosor',
     document: documentOf(artboard),
     probes: [{ kind: 'animation', animation: 'Pulso', seconds: [0, 0.25, 0.5, 0.9, 1] }],
-    warnings: ['Pintura: Pulso: la pista fillColor no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla'],
+    warnings: ['Pintura: Pulso: la pista Fill · Color no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla'],
   };
 }
 

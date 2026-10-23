@@ -23,7 +23,7 @@ function documentWith(cases: [string, number][]): AnimDocument {
     Object.assign(text.geometry as TextGeometry, { fontFamily: family, fontWeight: weight, fontSize: 28 });
     artboard.children.push(text);
   });
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 describe('fuentes del catálogo al exportar', () => {

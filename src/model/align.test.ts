@@ -4,6 +4,7 @@ import { SHORTCUTS } from '../ui/shortcuts';
 import { worldBounds } from './align';
 import { findNode } from './tree';
 
+import { strokeOf } from './testing/paintsTestkit';
 const rect = (width: number, height: number) => ({ kind: 'rectangle' as const, width, height, cornerRadius: 0 });
 
 /** Artboard de 390x844 con rectángulos centrados en su origen. */
@@ -39,8 +40,8 @@ describe('Align con un elemento: respecto al artboard', () => {
     const { store, ids, bounds } = sceneWith({ w: 100, h: 50, x: 100, y: 200 });
     store.updateNode(ids[0], (node) => {
       if (node.type !== 'shape') return;
-      node.stroke.enabled = true;
-      node.stroke.width = 10;
+      strokeOf(node).enabled = true;
+      strokeOf(node).width = 10;
     });
     store.select(ids);
     store.alignSelection('left');

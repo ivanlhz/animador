@@ -26,7 +26,7 @@ function setup(build: (machine: StateMachine, ids: { shape: string; a: string; b
   const machine = createStateMachine('SM');
   artboard.stateMachines.push(machine);
   build(machine, { shape: shape.id, a: a.id, b: b.id, layer: machine.layers[0] });
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects: Decoded[] = decodeRiv(bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls, property) => o.properties.get(findProperty(cls, property).key) }));
   return { objects, warnings, types: objects.map((o) => o.type) };
@@ -99,8 +99,8 @@ describe('transiciones', () => {
     expect([curve.get('CubicEaseInterpolator', 'x1'), curve.get('CubicEaseInterpolator', 'x2')]).toEqual([expect.closeTo(0.42, 6), expect.closeTo(0.58, 6)]);
     const [t] = ofType(objects, 'StateTransition');
     expect(t.get('StateTransition', 'interpolationType')).toBe(2);
-    // El interpolador va detrás de los componentes del artboard (Artboard, Fill, SolidColor, Shape, Rectangle, Fill, SolidColor, Stroke, SolidColor).
-    expect(t.get('StateTransition', 'interpolatorId')).toBe(9);
+    // El interpolador va detrás de los componentes del artboard (Artboard, Fill, SolidColor, Shape, Rectangle, Fill, SolidColor).
+    expect(t.get('StateTransition', 'interpolatorId')).toBe(7);
   });
 
   it('una transición sin curva cúbica no lleva interpolador y se escribe como lineal, sin avisos', () => {

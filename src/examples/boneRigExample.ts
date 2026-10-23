@@ -6,6 +6,7 @@ import { setVertexWeights } from '../geometry/skinning';
 import { bindShape } from '../render/bind';
 import { createAnimation, createArtboard, createBone, createDocument, createShape } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
+import { createStrokePaint, firstFill } from '../model/paints';
 import type { AnimDocument, BezierPath, Interpolation, Rgba, Vec2 } from '../model/types';
 
 export const BONE_RIG = {
@@ -52,8 +53,8 @@ export function boneRigExample(): AnimDocument {
   second.children.push(third);
   first.children.push(second);
   const shape = createShape({ kind: 'path', paths: [ribbon()] }, { x: BONE_RIG.root[0], y: BONE_RIG.root[1] }, BONE_RIG.shape);
-  shape.fill.paint = { kind: 'solid', color: ORANGE };
-  shape.stroke = { enabled: true, paint: { kind: 'solid', color: BROWN }, width: 3, cap: 'round', join: 'round' };
+  firstFill(shape)!.paint = { kind: 'solid', color: ORANGE };
+  shape.paints.push(createStrokePaint(BROWN, 3));
   artboard.children.push(shape, first);
 
   if (bindShape(artboard, shape.id, [first.id, second.id, third.id]) !== null) throw new Error('El Bind del ejemplo no debería fallar');

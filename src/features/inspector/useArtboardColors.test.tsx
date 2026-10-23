@@ -2,12 +2,14 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createAnimation, createDocument, createGroup, createShape, createStroke } from '../../model/factory';
+import { createAnimation, createDocument, createGroup, createShape } from '../../model/factory';
 import { findNode } from '../../model/tree';
+import { createStrokePaint } from '../../model/paints';
 import type { Rgba, ShapeNode } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
 import { useArtboardColors } from './useArtboardColors';
 
+import { colorProp, fillOf, strokeOf, trimOf } from '../../model/testing/paintsTestkit';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
@@ -34,7 +36,7 @@ const GREEN: Rgba = [0, 1, 0, 1];
 
 function rect(name: string, fill: Rgba): ShapeNode {
   const node = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, name);
-  node.fill.paint = { kind: 'solid', color: [...fill] as Rgba };
+  fillOf(node).paint = { kind: 'solid', color: [...fill] as Rgba };
   return node;
 }
 
@@ -43,16 +45,16 @@ function load(count = 3) {
   const artboard = doc.artboards[0];
   artboard.background = [1, 1, 1, 1];
   const shapes = Array.from({ length: count }, (_, i) => rect(`s${i}`, i % 2 === 0 ? RED : BLUE));
-  shapes[0].stroke = createStroke([...RED] as Rgba, 2, true);
+  shapes[0].paints.push(createStrokePaint([...RED] as Rgba, 2, true));
   artboard.children.push(...shapes);
   const animation = createAnimation('A');
-  animation.tracks.push({ nodeId: shapes[1].id, property: 'fillColor', keyframes: [{ id: 'k1', frame: 12, value: [...RED] as Rgba, interpolation: { type: 'linear' } }] });
+  animation.tracks.push({ nodeId: shapes[1].id, property: colorProp(shapes[1], 'fill'), keyframes: [{ id: 'k1', frame: 12, value: [...RED] as Rgba, interpolation: { type: 'linear' } }] });
   artboard.animations.push(animation);
   editorStore.loadDocument(doc);
   return shapes;
 }
 
-const fillOf = (id: string) => (findNode(editorStore.artboard, id) as ShapeNode).fill.paint;
+const fillPaintOf = (id: string) => fillOf(findNode(editorStore.artboard, id) as ShapeNode).paint;
 
 describe('useArtboardColors', () => {
   it('lista los colores con su recuento, de más a menos usos', () => {
@@ -73,7 +75,7 @@ describe('useArtboardColors', () => {
     act(() => editorStore.setPlayhead(7));
     act(() => editorStore.setPlayhead(30));
     expect(hook.current.groups).toBe(first);
-    act(() => editorStore.updateNode(shapes[0].id, (n) => ((n as ShapeNode).trim.end = 0.5)));
+    act(() => editorStore.updateNode(shapes[0].id, (n) => (trimOf((n as ShapeNode)).end = 0.5)));
     expect(hook.current.groups).not.toBe(first);
   });
 
@@ -82,13 +84,13 @@ describe('useArtboardColors', () => {
     const hook = render(() => useArtboardColors());
     act(() => hook.current.beginEdit(hook.current.groups[0]));
     act(() => hook.current.change(GREEN, false));
-    expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
-    expect(fillOf(shapes[2].id)).toEqual({ kind: 'solid', color: GREEN });
-    expect((findNode(editorStore.artboard, shapes[0].id) as ShapeNode).stroke.paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(shapes[2].id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(strokeOf((findNode(editorStore.artboard, shapes[0].id) as ShapeNode)).paint).toEqual({ kind: 'solid', color: GREEN });
     expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(GREEN);
-    expect(fillOf(shapes[1].id)).toEqual({ kind: 'solid', color: BLUE });
+    expect(fillPaintOf(shapes[1].id)).toEqual({ kind: 'solid', color: BLUE });
     act(() => editorStore.undo());
-    expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillPaintOf(shapes[0].id)).toEqual({ kind: 'solid', color: RED });
     expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(RED);
   });
 
@@ -101,11 +103,11 @@ describe('useArtboardColors', () => {
     act(() => hook.current.change([0.5, 0, 0, 1], true));
     act(() => hook.current.change([0.7, 0.1, 0, 1], true));
     act(() => hook.current.change(GREEN, true));
-    expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
     editorStore.endTransaction();
     expect(editorStore.getState().history.past.length).toBe(pastBefore + 1);
     act(() => editorStore.undo());
-    expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillPaintOf(shapes[0].id)).toEqual({ kind: 'solid', color: RED });
   });
 
   it('se escribe el RGBA del selector: el alfa solo cambia si se toca, y el mismo RGB con otro alfa no se toca', () => {
@@ -116,10 +118,10 @@ describe('useArtboardColors', () => {
     const blue = hook.current.groups.find((g) => g.color[0] === 0 && g.color[2] === 1 && g.color[3] === 1)!;
     act(() => hook.current.beginEdit(blue));
     act(() => hook.current.change([0, 0.5, 1, 1], false));
-    expect(fillOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 1] });
+    expect(fillPaintOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 1] });
     act(() => hook.current.change([0, 0.5, 1, 0.4], false));
-    expect(fillOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 0.4] });
-    expect(fillOf(translucent.id)).toEqual({ kind: 'solid', color: [0, 0, 1, 0.5] });
+    expect(fillPaintOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 0.4] });
+    expect(fillPaintOf(translucent.id)).toEqual({ kind: 'solid', color: [0, 0, 1, 0.5] });
   });
 
   it('en Animate reemplaza diseño y keys sin crear keys nuevas', () => {
@@ -129,7 +131,7 @@ describe('useArtboardColors', () => {
     const keysBefore = editorStore.artboard.animations[0].tracks.flatMap((t) => t.keyframes).length;
     act(() => hook.current.beginEdit(hook.current.groups[0]));
     act(() => hook.current.change(GREEN, false));
-    expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(shapes[0].id)).toEqual({ kind: 'solid', color: GREEN });
     expect(editorStore.artboard.animations[0].tracks.flatMap((t) => t.keyframes)).toHaveLength(keysBefore);
     expect(editorStore.artboard.animations[0].tracks).toHaveLength(1);
   });
@@ -181,7 +183,7 @@ describe('useArtboardColors con selección (Selected Colors, F84)', () => {
     const d = rect('d', BLUE);
     artboard.children.push(group, c, d);
     const animation = createAnimation('A');
-    animation.tracks.push({ nodeId: a.id, property: 'fillColor', keyframes: [{ id: 'k1', frame: 12, value: [...RED] as Rgba, interpolation: { type: 'linear' } }] });
+    animation.tracks.push({ nodeId: a.id, property: colorProp(a, 'fill'), keyframes: [{ id: 'k1', frame: 12, value: [...RED] as Rgba, interpolation: { type: 'linear' } }] });
     artboard.animations.push(animation);
     editorStore.loadDocument(doc);
     return { group, a, b, c, d };
@@ -202,14 +204,14 @@ describe('useArtboardColors con selección (Selected Colors, F84)', () => {
     const past = editorStore.getState().history.past.length;
     act(() => hook.current.beginEdit(hook.current.groups[0]));
     act(() => hook.current.change(GREEN, false));
-    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(a.id)).toEqual({ kind: 'solid', color: GREEN });
     expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(GREEN);
-    expect(fillOf(b.id)).toEqual({ kind: 'solid', color: BLUE });
-    expect(fillOf(c.id)).toEqual({ kind: 'solid', color: RED });
-    expect(fillOf(d.id)).toEqual({ kind: 'solid', color: BLUE });
+    expect(fillPaintOf(b.id)).toEqual({ kind: 'solid', color: BLUE });
+    expect(fillPaintOf(c.id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillPaintOf(d.id)).toEqual({ kind: 'solid', color: BLUE });
     expect(editorStore.getState().history.past.length).toBe(past + 1);
     act(() => editorStore.undo());
-    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillPaintOf(a.id)).toEqual({ kind: 'solid', color: RED });
     expect(editorStore.artboard.animations[0].tracks[0].keyframes[0].value).toEqual(RED);
   });
 
@@ -222,8 +224,8 @@ describe('useArtboardColors con selección (Selected Colors, F84)', () => {
     ]);
     act(() => hook.current.beginEdit(hook.current.groups[0]));
     act(() => hook.current.change(GREEN, false));
-    expect(fillOf(c.id)).toEqual({ kind: 'solid', color: GREEN });
-    expect(fillOf(a.id)).toEqual({ kind: 'solid', color: RED });
+    expect(fillPaintOf(c.id)).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillPaintOf(a.id)).toEqual({ kind: 'solid', color: RED });
   });
 
   it('no recalcula al mover el playhead con la misma selección', () => {

@@ -4,6 +4,7 @@ import { transformPath, type Bounds } from '../../geometry/pathOps';
 import { dragHandle, nearestSegment, vertexType } from '../../geometry/vertexEdit';
 import type { VertexPatch } from '../../model/vertexEditing';
 import type { Artboard, BezierPath, ShapeNode, Vec2, VertexType } from '../../model/types';
+import { maxStrokeWidth } from '../../model/paints';
 import { findNode } from '../../model/tree';
 import { sameVertex, type VertexRef } from '../../model/vertexTracks';
 import { shapePaths, skinnedWorldPaths, worldMatrixOf } from '../../render/scene';
@@ -50,7 +51,7 @@ export function buildVertexModel(displayed: Artboard, design: ShapeNode): Vertex
   );
   const world = worldMatrixOf(displayed, shown.id);
   const outline = skinnedWorldPaths(displayed, shown) ?? (world ? shapePaths(displayed, shown, world).map((path) => transformPath(path, world)) : space.paths);
-  return { nodeId: design.id, markers, outline, paths: space.paths, toLocalDelta: space.toLocalDelta, strokeVisible: design.stroke.enabled && design.stroke.width > 0 };
+  return { nodeId: design.id, markers, outline, paths: space.paths, toLocalDelta: space.toLocalDelta, strokeVisible: maxStrokeWidth(design) > 0 };
 }
 
 /**

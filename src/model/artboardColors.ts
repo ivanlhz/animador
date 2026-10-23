@@ -1,5 +1,6 @@
 // Colores sólidos de un artboard: dónde se usan y cómo se reemplazan a la vez (F83).
 // Es solo edición: lee y escribe los valores que ya existen, no cambia la forma del modelo.
+import { findPaint, parsePaintProperty } from './paints';
 import { findNode, isContainer, walkNodes } from './tree';
 import type { Artboard, Paint, Rgba, SceneNode } from './types';
 
@@ -55,7 +56,7 @@ export function scopeNodeIds(artboard: Artboard, selection: readonly string[]): 
 }
 
 /**
- * Todas las posiciones de color, en el orden del documento: fondo, formas (Fill y Stroke activos, con las paradas de
+ * Todas las posiciones de color, en el orden del documento: fondo, formas (pinturas activas, con las paradas de
  * sus degradados) y keys de color de las animaciones. Un Fill o Stroke apagado no se pinta y no cuenta, ni sus keys.
  * Con `selection` solo entran esos nodos y sus descendientes, y el fondo no.
  */
@@ -69,16 +70,15 @@ function colorSlots(artboard: Artboard, selection?: readonly string[]): ColorSlo
   walkNodes(artboard.children, (node) => {
     shapes.set(node.id, node);
     if (node.type !== 'shape' || (scope && !scope.has(node.id))) return;
-    if (node.fill.enabled) paintSlots(node, 'fill', node.fill.paint, slots);
-    if (node.stroke.enabled) paintSlots(node, 'stroke', node.stroke.paint, slots);
+    for (const paint of node.paints) if (paint.enabled) paintSlots(node, paint.kind, paint.paint, slots);
   });
   for (const animation of artboard.animations) {
     for (const track of animation.tracks) {
-      if (track.property !== 'fillColor' && track.property !== 'strokeColor') continue;
+      const parsed = parsePaintProperty(track.property);
+      if (parsed?.channel !== 'color') continue;
       if (scope && !scope.has(track.nodeId)) continue;
       const node = shapes.get(track.nodeId);
-      if (node?.type !== 'shape') continue;
-      if (!(track.property === 'fillColor' ? node.fill.enabled : node.stroke.enabled)) continue;
+      if (node?.type !== 'shape' || !findPaint(node, parsed.paintId)?.enabled) continue;
       for (const key of track.keyframes) {
         if (typeof key.value === 'number') continue;
         slots.push({ use: { kind: 'key', nodeId: node.id, animationId: animation.id, keyId: key.id }, color: key.value, write: (c) => (key.value = c) });

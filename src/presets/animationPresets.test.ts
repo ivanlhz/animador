@@ -17,7 +17,7 @@ function setup(presetId: string) {
   const artboard = createArtboard('Presets', 390, 844);
   const shape = createShape({ kind: 'rectangle', width: 120, height: 60, cornerRadius: 12 }, { x: 195, y: 400 });
   artboard.children.push(shape);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId, target: 'new', playheadFrame: 0 });
   const animation = artboard.animations.find((a) => a.id === animationId)!;
   const at = (property: AnimatableProperty, frame: number) => {
@@ -130,7 +130,7 @@ describe('presets nuevos: lo que hace cada uno', () => {
     const artboard = createArtboard('R', 100, 100);
     const shape = createShape({ kind: 'ellipse', width: 20, height: 20 }, { rotation: 30 });
     artboard.children.push(shape);
-    const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+    const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
     applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId: 'wiggle', target: 'new', playheadFrame: 0 });
     const values = artboard.animations[0].tracks[0].keyframes.map((k) => k.value as number);
     expect(values[0]).toBe(30);
@@ -191,7 +191,7 @@ describe('presets: exportan sin avisos inesperados', () => {
     const artboard = createArtboard('T', 300, 200);
     const label: ShapeNode = createText('Hola', { x: 20, y: 20 });
     artboard.children.push(label);
-    const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+    const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
     applyPreset(document, { artboardId: artboard.id, nodeId: label.id, presetId: 'bounceIn', target: 'new', playheadFrame: 0 });
     expect(exportRiv(document).warnings).toEqual([]);
   });

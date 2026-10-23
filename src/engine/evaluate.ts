@@ -1,3 +1,4 @@
+import { clonePaints } from '../model/paints';
 import { readProperty, writeProperty } from '../model/properties';
 import { isContainer } from '../model/tree';
 import { applyVertexValues, isVertexProperty, parseVertexProperty, supportsVertexProperty, type PathGeometry, type VertexValue } from '../model/vertexTracks';
@@ -85,7 +86,7 @@ function groupTracksByNode(animation: Animation): NodeOverrides {
   return byNode;
 }
 
-/** Copia lo que una animación puede cambiar (transform, pinturas, trim); la geometría se comparte. */
+/** Copia lo que una animación puede cambiar (transform y pinturas con sus efectos); la geometría se comparte. */
 export function cloneNode(node: SceneNode): SceneNode {
   if (node.type !== 'shape') {
     return { ...node, transform: { ...node.transform } };
@@ -93,9 +94,7 @@ export function cloneNode(node: SceneNode): SceneNode {
   return {
     ...node,
     transform: { ...node.transform },
-    fill: { ...node.fill, paint: { ...node.fill.paint } },
-    stroke: { ...node.stroke, paint: { ...node.stroke.paint } },
-    trim: { ...node.trim },
+    paints: clonePaints(node.paints),
   };
 }
 

@@ -38,7 +38,7 @@ describe('fondo del artboard: modelo y exportación', () => {
 
   it('.riv: el Fill del artboard solo está si hay fondo visible', () => {
     const fills = (artboard: ReturnType<typeof createArtboard>) =>
-      decodeRiv(exportRiv({ version: 1 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } }).bytes).objects.filter((o) => o.typeKey === classDef('Fill').typeKey).length;
+      decodeRiv(exportRiv({ version: 2 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } }).bytes).objects.filter((o) => o.typeKey === classDef('Fill').typeKey).length;
     const artboard = createArtboard();
     expect(fills(artboard)).toBe(1);
     artboard.backgroundEnabled = false;
@@ -51,7 +51,7 @@ describe('fondo del artboard: modelo y exportación', () => {
   it('se guarda en el .anim.json y un documento antiguo (sin el campo) sigue teniendo fondo', () => {
     const artboard = createArtboard();
     artboard.backgroundEnabled = false;
-    const document = { version: 1 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
+    const document = { version: 2 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
     expect(parseProject(serializeProject(document)).artboards[0].backgroundEnabled).toBe(false);
     const old = JSON.parse(serializeProject({ ...document, artboards: [createArtboard()] }));
     expect('backgroundEnabled' in old.document.artboards[0]).toBe(false);

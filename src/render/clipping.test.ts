@@ -8,6 +8,7 @@ import type { Artboard, Clip, ShapeNode } from '../model/types';
 import { INVERT_HALF_SIZE } from './clipping';
 import { buildRenderList, clipSourcePaths } from './scene';
 
+import { fillOf, setTrim } from '../model/testing/paintsTestkit';
 const rect = (name: string, x: number, y: number, w = 100, h = 100) => createShape({ kind: 'rectangle', width: w, height: h, cornerRadius: 0 }, { x: x + w / 2, y: y + h / 2 }, name);
 const clipOf = (source: ShapeNode, patch: Partial<Clip> = {}): Clip => ({ id: `c-${source.id}`, sourceId: source.id, invert: false, ...patch });
 
@@ -95,11 +96,11 @@ describe('lista de dibujo con recortes', () => {
     const { artboard, source } = scene();
     const inside = (artboardToTest: Artboard) => pointInClips(buildRenderList(artboardToTest)[0].clips, [120, 120]);
     expect(inside(artboard)).toBe(true);
-    source.trim = { start: 0, end: 0.5, offset: 0, mode: 'synced' };
+    setTrim(source, { start: 0, end: 0.5, offset: 0, mode: 'synced' });
     // Media vuelta del rectángulo (arriba y derecha, desde la esquina superior izquierda) cerrada por la diagonal: el rincón de abajo a la izquierda queda fuera.
     expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [120, 180])).toBe(false);
     expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 120])).toBe(true);
-    source.fill.enabled = false;
+    fillOf(source).enabled = false;
     expect(inside(structuredClone(artboard))).toBe(true);
   });
 

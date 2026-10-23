@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { collectColors, colorKey, replaceColor, scopeNodeIds, selectionOf, showsSelectedColors } from './artboardColors';
-import { createAnimation, createArtboard, createBone, createGroup, createShape, createStroke, createText } from './factory';
+import { createAnimation, createArtboard, createBone, createGroup, createShape, createText } from './factory';
+import { createStrokePaint } from './paints';
 import type { Artboard, Rgba, ShapeNode } from './types';
 
+import { colorProp, fillOf, strokeOf } from './testing/paintsTestkit';
 const RED: Rgba = [1, 0, 0, 1];
 const BLUE: Rgba = [0, 0, 1, 1];
 const GREEN: Rgba = [0, 1, 0, 1];
 
 function shape(name: string, fill: Rgba, stroke?: Rgba): ShapeNode {
   const node = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, name);
-  node.fill.paint = { kind: 'solid', color: [...fill] as Rgba };
-  if (stroke) node.stroke = createStroke([...stroke] as Rgba, 2, true);
+  fillOf(node).paint = { kind: 'solid', color: [...fill] as Rgba };
+  if (stroke) node.paints.push(createStrokePaint([...stroke] as Rgba, 2, true));
   return node;
 }
 
@@ -21,7 +23,8 @@ function board(...nodes: ShapeNode[]): Artboard {
   return artboard;
 }
 
-function addKey(artboard: Artboard, node: ShapeNode, property: 'fillColor' | 'strokeColor', frame: number, value: Rgba) {
+function addKey(artboard: Artboard, node: ShapeNode, kind: 'fillColor' | 'strokeColor', frame: number, value: Rgba) {
+  const property = colorProp(node, kind === 'fillColor' ? 'fill' : 'stroke');
   let animation = artboard.animations[0];
   if (!animation) {
     animation = createAnimation('A');
@@ -32,7 +35,7 @@ function addKey(artboard: Artboard, node: ShapeNode, property: 'fillColor' | 'st
     track = { nodeId: node.id, property, keyframes: [] };
     animation.tracks.push(track);
   }
-  track.keyframes.push({ id: `k${frame}${property}`, frame, value: [...value] as Rgba, interpolation: { type: 'linear' } });
+  track.keyframes.push({ id: `k${frame}${kind}`, frame, value: [...value] as Rgba, interpolation: { type: 'linear' } });
 }
 
 describe('collectColors', () => {
@@ -52,7 +55,7 @@ describe('collectColors', () => {
 
   it('recoge paradas de degradado, fondo y keys; ignora fill y stroke desactivados', () => {
     const a = shape('a', RED);
-    a.fill.paint = {
+    fillOf(a).paint = {
       kind: 'linear',
       start: [0, 0],
       end: [1, 1],
@@ -62,7 +65,7 @@ describe('collectColors', () => {
       ],
     };
     const b = shape('b', RED);
-    b.stroke = createStroke([0.3, 0.3, 0.3, 1], 2, false);
+    b.paints.push(createStrokePaint([0.3, 0.3, 0.3, 1], 2, false));
     const artboard = board(a, b);
     addKey(artboard, b, 'fillColor', 10, GREEN);
     const groups = collectColors(artboard);
@@ -97,8 +100,8 @@ describe('replaceColor', () => {
     addKey(artboard, a, 'fillColor', 0, RED);
     addKey(artboard, a, 'fillColor', 20, BLUE);
     expect(replaceColor(artboard, RED, GREEN)).toBe(3);
-    expect(a.fill.paint).toEqual({ kind: 'solid', color: GREEN });
-    expect(b.stroke.paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillOf(a).paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(strokeOf(b).paint).toEqual({ kind: 'solid', color: GREEN });
     expect(artboard.animations[0].tracks[0].keyframes.map((k) => k.value)).toEqual([GREEN, BLUE]);
     expect(artboard.animations[0].tracks.flatMap((t) => t.keyframes)).toHaveLength(2);
     expect(collectColors(artboard).some((g) => g.key === colorKey(RED))).toBe(false);
@@ -109,20 +112,20 @@ describe('replaceColor', () => {
     const b = shape('b', [1, 0, 0, 0.5]);
     const artboard = board(a, b);
     expect(replaceColor(artboard, RED, [0, 1, 0, 0.2])).toBe(1);
-    expect(a.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.2] });
-    expect(b.fill.paint).toEqual({ kind: 'solid', color: [1, 0, 0, 0.5] });
+    expect(fillOf(a).paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.2] });
+    expect(fillOf(b).paint).toEqual({ kind: 'solid', color: [1, 0, 0, 0.5] });
   });
 
   it('cambiar solo el RGB que trae el selector (con su mismo alfa) deja el alfa como estaba', () => {
     const a = shape('a', [1, 0, 0, 0.5]);
     const artboard = board(a);
     replaceColor(artboard, [1, 0, 0, 0.5], [0, 1, 0, 0.5]);
-    expect(a.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.5] });
+    expect(fillOf(a).paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.5] });
   });
 
   it('recoge y reemplaza el Fill de un texto y de las formas colgadas de un hueso', () => {
     const label = createText('Hola');
-    label.fill.paint = { kind: 'solid', color: [...RED] as Rgba };
+    fillOf(label).paint = { kind: 'solid', color: [...RED] as Rgba };
     const child = shape('hijo', RED, RED);
     const bone = createBone(50);
     bone.children = [child];
@@ -133,18 +136,18 @@ describe('replaceColor', () => {
     expect(group.uses).toHaveLength(3);
     expect(group.nodeIds).toEqual([label.id, child.id]);
     expect(replaceColor(artboard, RED, GREEN)).toBe(3);
-    expect(label.fill.paint).toEqual({ kind: 'solid', color: GREEN });
-    expect(child.stroke.paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillOf(label).paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(strokeOf(child).paint).toEqual({ kind: 'solid', color: GREEN });
   });
 
   it('reemplaza paradas y fondo, y no toca otros colores', () => {
     const a = shape('a', BLUE);
-    a.fill.paint = { kind: 'radial', center: [0, 0], radius: 5, stops: [{ offset: 0, color: [...RED] as Rgba }, { offset: 1, color: [...BLUE] as Rgba }] };
+    fillOf(a).paint = { kind: 'radial', center: [0, 0], radius: 5, stops: [{ offset: 0, color: [...RED] as Rgba }, { offset: 1, color: [...BLUE] as Rgba }] };
     const artboard = board(a);
     artboard.background = [...RED] as Rgba;
     expect(replaceColor(artboard, RED, GREEN)).toBe(2);
     expect(artboard.background).toEqual(GREEN);
-    expect((a.fill.paint as { stops: { color: Rgba }[] }).stops.map((s) => s.color)).toEqual([GREEN, BLUE]);
+    expect((fillOf(a).paint as { stops: { color: Rgba }[] }).stops.map((s) => s.color)).toEqual([GREEN, BLUE]);
   });
 
   it('los colores de las apariciones no se comparten entre sí', () => {
@@ -152,8 +155,8 @@ describe('replaceColor', () => {
     const b = shape('b', RED);
     const artboard = board(a, b);
     replaceColor(artboard, RED, GREEN);
-    (a.fill.paint as { color: Rgba }).color[0] = 0.5;
-    expect((b.fill.paint as { color: Rgba }).color).toEqual([0, 1, 0, 1]);
+    (fillOf(a).paint as { color: Rgba }).color[0] = 0.5;
+    expect((fillOf(b).paint as { color: Rgba }).color).toEqual([0, 1, 0, 1]);
   });
 
   it('devuelve 0 si el color no está o es el mismo', () => {
@@ -215,11 +218,11 @@ describe('ámbito de la selección (F84)', () => {
   it('reemplazar dentro de la selección no toca los mismos colores de fuera ni el fondo', () => {
     const { artboard, group, a, b, c, d } = scene();
     expect(replaceColor(artboard, RED, GREEN, [group.id])).toBe(1);
-    expect(a.fill.paint).toEqual({ kind: 'solid', color: GREEN });
-    expect(c.fill.paint).toEqual({ kind: 'solid', color: RED });
+    expect(fillOf(a).paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(fillOf(c).paint).toEqual({ kind: 'solid', color: RED });
     expect(replaceColor(artboard, BLUE, [1, 1, 0, 1], [group.id])).toBe(1);
-    expect(b.fill.paint).toEqual({ kind: 'solid', color: [1, 1, 0, 1] });
-    expect(d.fill.paint).toEqual({ kind: 'solid', color: BLUE });
+    expect(fillOf(b).paint).toEqual({ kind: 'solid', color: [1, 1, 0, 1] });
+    expect(fillOf(d).paint).toEqual({ kind: 'solid', color: BLUE });
     expect(artboard.background).toEqual([1, 1, 1, 1]);
   });
 

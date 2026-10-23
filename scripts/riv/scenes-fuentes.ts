@@ -1,5 +1,6 @@
 // Escena del catálogo de fuentes: textos en varias familias del catálogo (Regular y Bold), exportados al .riv con la
 // fuente embebida y pintados por el runtime oficial con HarfBuzz; se comparan con nuestros contornos.
+import { firstFill } from '../../src/model/paints';
 import { createText } from '../../src/model/factory';
 import type { ShapeNode, TextGeometry } from '../../src/model/types';
 import { animation, board, documentOf, key, solid, type Scene } from './scene';
@@ -20,7 +21,7 @@ function catalogo(families: [string, number][] = FAMILIES, name = 'fuentes-catal
     const node = createText(`${family} ${weight}`, { x: 16, y: 14 + i * 52 }, null);
     node.name = family.replace(/\s+/g, '');
     Object.assign(node.geometry as TextGeometry, { fontFamily: family, fontWeight: weight, fontSize: 26 });
-    node.fill.paint = solid(0.1 + (i % 3) * 0.2, 0.2, 0.7 - (i % 4) * 0.15);
+    firstFill(node)!.paint = solid(0.1 + (i % 3) * 0.2, 0.2, 0.7 - (i % 4) * 0.15);
     return node;
   });
   artboard.children.push(...nodes);

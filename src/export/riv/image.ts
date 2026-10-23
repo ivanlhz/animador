@@ -21,6 +21,6 @@ export function addImage(ctx: RivContext, node: ImageNode, transform: TransformF
       drawableFlags: hidden ? DRAWABLE_HIDDEN : undefined,
     }),
   );
-  const slots: NodeSlots = { transform: index, trims: [] };
+  const slots: NodeSlots = { transform: index };
   ctx.slots.set(node.id, slots);
 }

@@ -56,7 +56,7 @@ function documentUsingEmbedded(license: string | undefined, licenseUrl?: string)
   const text = createText('Hola');
   if (text.geometry.kind === 'text') text.geometry.fontFamily = 'Mi fuente';
   artboard.children.push(text);
-  const document: AnimDocument = { version: 1, fonts: [font], viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, fonts: [font], viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   syncDocumentFonts(document.fonts);
   return document;
 }

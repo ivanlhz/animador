@@ -4,6 +4,7 @@ import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matr
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
 import { boneOutline } from '../../model/bones';
 import { localBounds } from '../../model/editing';
+import { firstStroke, hasEnabledFill, maxStrokeWidth } from '../../model/paints';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
 import { indexAtPoint, layoutText } from '../../text/layout';
@@ -112,16 +113,17 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
       continue;
     }
     // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
-    const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: item.shape.fill.enabled };
+    const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: hasEnabledFill(item.shape) };
     if (area.paths.length === 0) continue;
     const local = applyToPoint(invert(item.matrix), point);
     const path = new Path2D();
     tracePaths(path, area.paths);
     const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
-    ctx.lineWidth = Math.max(item.shape.stroke.enabled ? item.shape.stroke.width : 0, 8 / (zoom * scale));
+    const stroke = firstStroke(item.shape);
+    ctx.lineWidth = Math.max(maxStrokeWidth(item.shape), 8 / (zoom * scale));
     // Mismos remates que al pintar: con butt, el extremo de un trazado abierto no se podría pulsar.
-    ctx.lineCap = item.shape.stroke.cap;
-    ctx.lineJoin = item.shape.stroke.join;
+    ctx.lineCap = stroke?.cap ?? 'round';
+    ctx.lineJoin = stroke?.join ?? 'round';
     if ((area.solid && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
       return item.shape.id;
     }

@@ -8,6 +8,7 @@
 // el ClippingShape apunta a ese Node y usa Even-Odd.
 import { activeClips, canBeClipSource } from '../../model/clips';
 import { createGroup, createId, createShape } from '../../model/factory';
+import { parsePaintProperty } from '../../model/paints';
 import { locateNode, walkNodes } from '../../model/tree';
 import type { Artboard, GroupNode, SceneNode, ShapeNode } from '../../model/types';
 import { invertFramePath } from '../../render/clipping';
@@ -25,7 +26,9 @@ const COPY_SUFFIX = ':copia-para-recortar';
 export const invertHelperId = (sourceId: string) => `${sourceId}${HELPER_SUFFIX}`;
 
 /** Propiedades que mueven la forma o recortan su trazado: las que la copia de la fuente tiene que repetir. */
-const FOLLOWED_PROPERTIES = new Set(['x', 'y', 'scaleX', 'scaleY', 'rotation', 'trimStart', 'trimEnd', 'trimOffset']);
+const FOLLOWED_TRANSFORM = new Set(['x', 'y', 'scaleX', 'scaleY', 'rotation']);
+
+const isFollowed = (property: string) => FOLLOWED_TRANSFORM.has(property) || parsePaintProperty(property)?.channel.startsWith('trim') === true;
 
 /**
  * El Node auxiliar de una forma que recorta por fuera: dos formas ocultas y sin trazo, una copia de la fuente (mismo
@@ -38,13 +41,12 @@ function invertHelper(source: ShapeNode): GroupNode {
   copy.id = `${source.id}${COPY_SUFFIX}`;
   copy.name = `${source.name} (copia para recortar)`;
   copy.visible = false;
-  copy.stroke.enabled = false;
+  for (const paint of copy.paints) if (paint.kind === 'stroke') paint.enabled = false;
   copy.clips = undefined;
   for (const constraint of copy.constraints ?? []) constraint.id = createId('constraint');
   const frame = createShape({ kind: 'path', paths: [invertFramePath()] }, {}, `${source.name} (rectángulo enorme)`);
   frame.visible = false;
-  frame.fill.enabled = false;
-  frame.stroke.enabled = false;
+  for (const paint of frame.paints) paint.enabled = false;
   const helper = createGroup([copy, frame], {}, `${source.name} (recorte invertido)`);
   helper.id = invertHelperId(source.id);
   return helper;
@@ -68,7 +70,7 @@ export function withInvertHelpers(artboard: Artboard): Artboard {
     location.siblings.splice(location.index + 1, 0, helper);
     for (const animation of copy.animations) {
       const tracks = animation.tracks
-        .filter((track) => track.nodeId === sourceId && FOLLOWED_PROPERTIES.has(track.property))
+        .filter((track) => track.nodeId === sourceId && isFollowed(track.property))
         .map((track) => ({ ...structuredClone(track), nodeId: `${sourceId}${COPY_SUFFIX}`, keyframes: track.keyframes.map((key) => ({ ...structuredClone(key), id: createId('key') })) }));
       animation.tracks.push(...tracks);
     }

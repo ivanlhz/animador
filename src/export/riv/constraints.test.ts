@@ -23,7 +23,7 @@ function setup(configure?: (ctx: { artboardId: string; zone: SceneNode; pupil: S
   const machine = createStateMachine('SM');
   machine.listeners.push(...(configure ? configure({ artboardId: artboard.id, zone, pupil, centre }) : []));
   artboard.stateMachines.push(machine);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects = decodeRiv(bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
   return { objects, warnings, artboard };

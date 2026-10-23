@@ -4,6 +4,7 @@ import type { ShapeNode, TextGeometry } from '../model/types';
 import { bundledFontBytes as woff, resolveFont, syncDocumentFonts } from '../text/fonts';
 import { MISSING_SHORTCUTS, SHORTCUTS } from '../ui/shortcuts';
 import { EditorStore } from './editorStore';
+import { colorProp } from '../model/testing/paintsTestkit';
 
 const textOf = (store: EditorStore, id: string) => (findNode(store.artboard, id) as ShapeNode).geometry as TextGeometry;
 
@@ -122,9 +123,10 @@ describe('estilo del texto', () => {
     store.endTextEdit();
     store.addAnimation();
     store.setMode('animate');
-    store.setProperty(id, 'fillColor', [1, 0, 0, 1]);
-    store.setProperty(id, 'trimEnd', 0.5);
-    expect(store.animation!.tracks.map((t) => t.property)).toEqual(['fillColor']);
+    const color = colorProp(store.artboard.children.find((node) => node.id === id) as ShapeNode, 'fill');
+    store.setProperty(id, color, [1, 0, 0, 1]);
+    store.setProperty(id, 'paint:nope:efecto:trimEnd', 0.5);
+    expect(store.animation!.tracks.map((t) => t.property)).toEqual([color]);
   });
 });
 

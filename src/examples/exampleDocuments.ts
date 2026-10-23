@@ -3,6 +3,7 @@
 import { EASING_PRESETS } from '../engine/easing';
 import { importSvg } from '../importers/svgImport';
 import { createAnimation, createArtboard, createGroup, createId, createShape, createText } from '../model/factory';
+import { createStrokePaint, firstColorProperty, firstFill, setShapeTrim, trimProperties } from '../model/paints';
 import { upsertKeyframe } from '../model/keyframes';
 import { addTransition, createAnimationState, createInput, createStateMachine, defaultCondition, fixedState } from '../model/stateMachine';
 import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, Rgba, ShapeNode, StateTransition, TextGeometry, TransitionCondition } from '../model/types';
@@ -16,6 +17,11 @@ function key(animation: Animation, nodeId: string, property: AnimatableProperty,
   upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation });
 }
 
+/** Key de un canal del Trim Path de la forma en todas sus pinturas. */
+function keyTrim(animation: Animation, shape: ShapeNode, channel: 'trimStart' | 'trimEnd' | 'trimOffset', frame: number, value: number, interpolation?: Interpolation) {
+  for (const property of trimProperties(shape, channel)) key(animation, shape.id, property, frame, value, interpolation);
+}
+
 const HEART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -36 80 72">
   <path d="M0 28 C -30 8 -34 -14 -20 -24 C -10 -31 0 -24 0 -16 C 0 -24 10 -31 20 -24 C 34 -14 30 8 0 28 Z" fill="#9ca3af"/>
 </svg>`;
@@ -24,19 +30,18 @@ const HEART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -36 80 7
 export function likeButtonExample(): AnimDocument {
   const artboard = createArtboard('Me gusta', 512, 512);
   const ring = createShape({ kind: 'ellipse', width: 300, height: 300 }, { x: 256, y: 256 }, 'Aro');
-  ring.fill.enabled = false;
-  ring.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 0.23, 0.36, 1] }, width: 10, cap: 'round', join: 'round' };
-  ring.trim = { start: 0, end: 0, offset: 0, mode: 'synced' };
+  ring.paints = [createStrokePaint([1, 0.23, 0.36, 1], 10)];
+  setShapeTrim(ring, { end: 0 });
   const { group: heart } = importSvg(HEART_SVG, 'Corazón');
   heart.transform = { ...heart.transform, x: 256, y: 262, scaleX: 3, scaleY: 3 };
   artboard.children.push(ring, heart);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const heartShape = heart.children[0];
   const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: heartShape.id, presetId: 'like', target: 'new', playheadFrame: 0 });
   const animation = artboard.animations.find((a) => a.id === animationId)!;
   animation.name = 'Like';
-  key(animation, ring.id, 'trimEnd', 4, 0, ease('easeOut'));
-  key(animation, ring.id, 'trimEnd', 24, 1);
+  keyTrim(animation, ring, 'trimEnd', 4, 0, ease('easeOut'));
+  keyTrim(animation, ring, 'trimEnd', 24, 1);
   key(animation, ring.id, 'opacity', 0, 1, { type: 'hold' });
   key(animation, ring.id, 'opacity', 26, 1, ease('easeIn'));
   key(animation, ring.id, 'opacity', 40, 0);
@@ -50,19 +55,18 @@ export function loaderExample(): AnimDocument {
   const artboard = createArtboard('Cargando', 360, 800);
   artboard.background = [0.07, 0.09, 0.15, 1];
   const arc = createShape({ kind: 'ellipse', width: 120, height: 120 }, { x: 180, y: 360 }, 'Arco');
-  arc.fill.enabled = false;
-  arc.stroke = { enabled: true, paint: { kind: 'solid', color: [0.38, 0.65, 0.98, 1] }, width: 12, cap: 'round', join: 'round' };
-  arc.trim = { start: 0, end: 0.3, offset: 0, mode: 'synced' };
+  arc.paints = [createStrokePaint([0.38, 0.65, 0.98, 1], 12)];
+  setShapeTrim(arc, { end: 0.3 });
   const hexagon = createShape({ kind: 'polygon', points: 6, radius: 22 }, { x: 180, y: 360 }, 'Hexágono');
-  hexagon.fill.paint = { kind: 'linear', start: [-22, -22], end: [22, 22], stops: [{ offset: 0, color: [0.38, 0.65, 0.98, 1] }, { offset: 1, color: [0.55, 0.36, 0.96, 1] }] };
+  firstFill(hexagon)!.paint = { kind: 'linear', start: [-22, -22], end: [22, 22], stops: [{ offset: 0, color: [0.38, 0.65, 0.98, 1] }, { offset: 1, color: [0.55, 0.36, 0.96, 1] }] };
   artboard.children.push(arc, hexagon);
 
   const spin = createAnimation('Spin', { fps: 60, durationFrames: 72, loop: 'loop' });
   key(spin, arc.id, 'rotation', 0, 0);
   key(spin, arc.id, 'rotation', 72, 360);
-  key(spin, arc.id, 'trimEnd', 0, 0.15, ease('easeInOut'));
-  key(spin, arc.id, 'trimEnd', 36, 0.75, ease('easeInOut'));
-  key(spin, arc.id, 'trimEnd', 72, 0.15);
+  keyTrim(spin, arc, 'trimEnd', 0, 0.15, ease('easeInOut'));
+  keyTrim(spin, arc, 'trimEnd', 36, 0.75, ease('easeInOut'));
+  keyTrim(spin, arc, 'trimEnd', 72, 0.15);
   key(spin, hexagon.id, 'rotation', 0, 0, ease('easeInOut'));
   key(spin, hexagon.id, 'rotation', 72, -120);
   artboard.animations.push(spin);
@@ -70,7 +74,7 @@ export function loaderExample(): AnimDocument {
   const dots = createAnimation('Dots', { fps: 60, durationFrames: 30, loop: 'pingPong' });
   [-40, 0, 40].forEach((dx, index) => {
     const dot = createShape({ kind: 'ellipse', width: 18, height: 18 }, { x: 180 + dx, y: 470 }, `Punto ${index + 1}`);
-    dot.fill.paint = { kind: 'solid', color: [0.9, 0.93, 0.98, 1] };
+    firstFill(dot)!.paint = { kind: 'solid', color: [0.9, 0.93, 0.98, 1] };
     artboard.children.push(dot);
     key(dots, dot.id, 'y', index * 6, 470, ease('easeOut'));
     key(dots, dot.id, 'y', index * 6 + 18, 450);
@@ -78,43 +82,42 @@ export function loaderExample(): AnimDocument {
     key(dots, dot.id, 'opacity', index * 6 + 10, 1);
   });
   artboard.animations.push(dots);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 /** Pantalla de éxito para móvil: círculo con degradado, check dibujado, estrella y texto que entra. */
 export function successExample(): AnimDocument {
   const artboard = createArtboard('Éxito', 390, 844);
   const circle = createShape({ kind: 'ellipse', width: 160, height: 160 }, { x: 195, y: 360 }, 'Círculo');
-  circle.fill.paint = { kind: 'radial', center: [0, -20], radius: 100, stops: [{ offset: 0, color: [0.3, 0.87, 0.5, 1] }, { offset: 1, color: [0.09, 0.64, 0.29, 1] }] };
+  firstFill(circle)!.paint = { kind: 'radial', center: [0, -20], radius: 100, stops: [{ offset: 0, color: [0.3, 0.87, 0.5, 1] }, { offset: 1, color: [0.09, 0.64, 0.29, 1] }] };
   const check = createShape(
     { kind: 'path', paths: [{ vertices: [[-34, 2], [-10, 26], [36, -22]], inTangents: [[0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0]], closed: false }] },
     { x: 195, y: 360 },
     'Check',
   );
-  check.fill.enabled = false;
-  check.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 1, 1, 1] }, width: 12, cap: 'round', join: 'round' };
-  check.trim = { start: 0, end: 0, offset: 0, mode: 'synced' };
+  check.paints = [createStrokePaint([1, 1, 1, 1], 12)];
+  setShapeTrim(check, { end: 0 });
   const star = createShape({ kind: 'star', points: 4, outerRadius: 18, innerRadius: 6 }, { x: 290, y: 270 }, 'Destello');
-  star.fill.paint = { kind: 'solid', color: [0.98, 0.8, 0.2, 1] };
+  firstFill(star)!.paint = { kind: 'solid', color: [0.98, 0.8, 0.2, 1] };
   const label = createShape({ kind: 'rectangle', width: 220, height: 52, cornerRadius: 26 }, { x: 195, y: 520 }, 'Etiqueta');
-  label.fill.paint = { kind: 'linear', start: [-110, 0], end: [110, 0], stops: [{ offset: 0, color: [0.07, 0.09, 0.15, 1] }, { offset: 1, color: [0.22, 0.25, 0.32, 1] }] };
+  firstFill(label)!.paint = { kind: 'linear', start: [-110, 0], end: [110, 0], stops: [{ offset: 0, color: [0.07, 0.09, 0.15, 1] }, { offset: 1, color: [0.22, 0.25, 0.32, 1] }] };
   artboard.children.push(circle, check, star, label);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 
   const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: circle.id, presetId: 'pop', target: 'new', playheadFrame: 0 });
   const animation = artboard.animations.find((a) => a.id === animationId)!;
   animation.name = 'Success';
   animation.durationFrames = 90;
-  key(animation, check.id, 'trimEnd', 18, 0, ease('easeOut'));
-  key(animation, check.id, 'trimEnd', 46, 1);
+  keyTrim(animation, check, 'trimEnd', 18, 0, ease('easeOut'));
+  keyTrim(animation, check, 'trimEnd', 46, 1);
   key(animation, star.id, 'scaleX', 30, 0, ease('backOut'));
   key(animation, star.id, 'scaleX', 48, 1);
   key(animation, star.id, 'scaleY', 30, 0, ease('backOut'));
   key(animation, star.id, 'scaleY', 48, 1);
   key(animation, star.id, 'rotation', 30, -45, ease('easeOut'));
   key(animation, star.id, 'rotation', 60, 45);
-  key(animation, star.id, 'fillColor', 48, [0.98, 0.8, 0.2, 1], { type: 'hold' });
-  key(animation, star.id, 'fillColor', 60, [1, 1, 1, 1]);
+  key(animation, star.id, firstColorProperty(star, 'fill'), 48, [0.98, 0.8, 0.2, 1], { type: 'hold' });
+  key(animation, star.id, firstColorProperty(star, 'fill'), 60, [1, 1, 1, 1]);
   applyPreset(document, { artboardId: artboard.id, nodeId: label.id, presetId: 'fadeSlideIn', target: 'current', animationId, playheadFrame: 40 });
   return document;
 }
@@ -132,14 +135,13 @@ export function interactiveButtonExample(): AnimDocument {
   const artboard = createArtboard('Botón', 360, 240);
   artboard.background = [0.96, 0.97, 0.98, 1];
   const background = createShape({ kind: 'rectangle', width: 200, height: 64, cornerRadius: 32 }, {}, 'Fondo');
-  background.fill.paint = { kind: 'solid', color: BLUE };
+  firstFill(background)!.paint = { kind: 'solid', color: BLUE };
   const arrow = createShape(
     { kind: 'path', paths: [{ vertices: [[-7, -11], [5, 0], [-7, 11]], inTangents: [[0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0]], closed: false }] },
     { x: 2 },
     'Flecha',
   );
-  arrow.fill.enabled = false;
-  arrow.stroke = { enabled: true, paint: { kind: 'solid', color: [1, 1, 1, 1] }, width: 5, cap: 'round', join: 'round' };
+  arrow.paints = [createStrokePaint([1, 1, 1, 1], 5)];
   const button = createGroup([background, arrow], { x: 180, y: 120 }, 'Botón');
   artboard.children.push(button);
 
@@ -151,19 +153,19 @@ export function interactiveButtonExample(): AnimDocument {
   scale(idle, 0, 1, ease('easeInOut'));
   scale(idle, 60, 1.02, ease('easeInOut'));
   scale(idle, 120, 1);
-  key(idle, background.id, 'fillColor', 0, BLUE);
+  key(idle, background.id, firstColorProperty(background, 'fill'), 0, BLUE);
   const hover = createAnimation('Hover', { durationFrames: 18, loop: 'oneShot' });
   scale(hover, 0, 1, ease('easeOut'));
   scale(hover, 18, 1.08);
-  key(hover, background.id, 'fillColor', 0, BLUE, ease('easeOut'));
-  key(hover, background.id, 'fillColor', 18, BLUE_HOVER);
+  key(hover, background.id, firstColorProperty(background, 'fill'), 0, BLUE, ease('easeOut'));
+  key(hover, background.id, firstColorProperty(background, 'fill'), 18, BLUE_HOVER);
   const press = createAnimation('Press', { durationFrames: 24, loop: 'oneShot' });
   scale(press, 0, 1.08, ease('easeOut'));
   scale(press, 6, 0.92, ease('backOut'));
   scale(press, 24, 1.08);
-  key(press, background.id, 'fillColor', 0, BLUE_HOVER, ease('easeOut'));
-  key(press, background.id, 'fillColor', 6, BLUE_PRESS, ease('easeInOut'));
-  key(press, background.id, 'fillColor', 24, BLUE_HOVER);
+  key(press, background.id, firstColorProperty(background, 'fill'), 0, BLUE_HOVER, ease('easeOut'));
+  key(press, background.id, firstColorProperty(background, 'fill'), 6, BLUE_PRESS, ease('easeInOut'));
+  key(press, background.id, firstColorProperty(background, 'fill'), 24, BLUE_HOVER);
   artboard.animations.push(idle, hover, press);
 
   const machine = createStateMachine('Botón');
@@ -189,7 +191,7 @@ export function interactiveButtonExample(): AnimDocument {
     { id: createId('listener'), name: 'Press', targetId: button.id, event: 'pointerDown', actions: [{ id: createId('action'), inputId: pressInput.id, type: 'fireTrigger' }] },
   );
   artboard.stateMachines.push(machine);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 const INK: Rgba = [0.07, 0.09, 0.15, 1];
@@ -209,9 +211,9 @@ export function animatedTextExample(): AnimDocument {
   const artboard = createArtboard('Bienvenida', 390, 320);
   artboard.background = [0.98, 0.98, 0.99, 1];
   const title = centeredText('¡Bienvenida!', { fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 44, align: 'center', width: 330 }, 195, 110, 'Título');
-  title.fill.paint = { kind: 'solid', color: INK };
+  firstFill(title)!.paint = { kind: 'solid', color: INK };
   const bar = createShape({ kind: 'rectangle', width: 64, height: 6, cornerRadius: 3 }, { x: 195, y: 158 }, 'Barra');
-  bar.fill.paint = { kind: 'solid', color: BLUE };
+  firstFill(bar)!.paint = { kind: 'solid', color: BLUE };
   const subtitle = centeredText(
     'Tu progreso se guarda solo.\nSigue donde lo dejaste.',
     { fontSize: 18, lineHeight: 26, align: 'center', width: 300 },
@@ -219,7 +221,7 @@ export function animatedTextExample(): AnimDocument {
     214,
     'Subtítulo',
   );
-  subtitle.fill.paint = { kind: 'linear', start: [0, 0], end: [300, 0], stops: [{ offset: 0, color: [0.28, 0.32, 0.4, 1] }, { offset: 1, color: BLUE }] };
+  firstFill(subtitle)!.paint = { kind: 'linear', start: [0, 0], end: [300, 0], stops: [{ offset: 0, color: [0.28, 0.32, 0.4, 1] }, { offset: 1, color: BLUE }] };
   artboard.children.push(title, bar, subtitle);
 
   const animation = createAnimation('Entrada', { durationFrames: 60, loop: 'oneShot' });
@@ -232,9 +234,9 @@ export function animatedTextExample(): AnimDocument {
     key(animation, title.id, axis, 0, 0.9, ease('backOut'));
     key(animation, title.id, axis, 24, 1);
   }
-  key(animation, title.id, 'fillColor', 24, INK, ease('easeOut'));
-  key(animation, title.id, 'fillColor', 36, BLUE, ease('easeInOut'));
-  key(animation, title.id, 'fillColor', 56, INK);
+  key(animation, title.id, firstColorProperty(title, 'fill'), 24, INK, ease('easeOut'));
+  key(animation, title.id, firstColorProperty(title, 'fill'), 36, BLUE, ease('easeInOut'));
+  key(animation, title.id, firstColorProperty(title, 'fill'), 56, INK);
   key(animation, bar.id, 'scaleX', 20, 0, ease('backOut'));
   key(animation, bar.id, 'scaleX', 40, 1);
   key(animation, subtitle.id, 'opacity', 14, 0, ease('easeOut'));
@@ -242,7 +244,7 @@ export function animatedTextExample(): AnimDocument {
   key(animation, subtitle.id, 'y', 14, 230, ease('easeOut'));
   key(animation, subtitle.id, 'y', 34, 214);
   artboard.animations.push(animation);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 export const EXAMPLES = [

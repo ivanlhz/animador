@@ -10,7 +10,7 @@ import { cyclicConstraintIds, wouldCloseCycle } from './constraints';
 
 const distance = (id: string, targetId: string): DistanceConstraint => ({ id, kind: 'distance', targetId, distance: 10, mode: 'exact', strength: 1 });
 const dot = (name: string, x: number) => createShape({ kind: 'ellipse', width: 4, height: 4 }, { x, y: 0 }, name);
-const documentOf = (artboard: ReturnType<typeof createArtboard>): AnimDocument => ({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
+const documentOf = (artboard: ReturnType<typeof createArtboard>): AnimDocument => ({ version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } });
 
 /** A (0, 0) restringida a B y B (100, 0) restringida a A. */
 function mutual() {

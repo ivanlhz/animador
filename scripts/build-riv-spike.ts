@@ -2,6 +2,7 @@
 // dice que debe pasar (valores de la animación en varios tiempos y una secuencia
 // de la State Machine). scripts/check-riv.mjs lo compara con el runtime de Rive.
 // Uso: pnpm exec vite-node scripts/build-riv-spike.ts
+import { firstFill } from '../src/model/paints';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { evaluateProperty, frameAtTime } from '../src/engine/evaluate';
@@ -76,7 +77,7 @@ const expected = {
   artboard: artboard.name,
   size: [artboard.width, artboard.height],
   background: artboard.background,
-  shape: { name: rect.name, color: rect.type === 'shape' && rect.fill.paint.kind === 'solid' ? rect.fill.paint.color : null, y: rect.transform.y, width: 120, height: 80 },
+  shape: { name: rect.name, color: rect.type === 'shape' && firstFill(rect)?.paint.kind === 'solid' ? (firstFill(rect)!.paint as { color: number[] }).color : null, y: rect.transform.y, width: 120, height: 80 },
   animations: artboard.animations.map((a) => a.name),
   stateMachine: artboard.stateMachines[0].name,
   inputs: artboard.stateMachines[0].inputs.map((i) => ({ name: i.name, type: i.type })),

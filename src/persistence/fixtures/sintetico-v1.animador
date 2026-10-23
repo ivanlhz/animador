@@ -1,0 +1,1272 @@
+{
+  "format": "animador",
+  "version": 1,
+  "savedAt": "2026-10-23T00:00:00.000Z",
+  "document": {
+    "version": 1,
+    "viewModels": [
+      {
+        "id": "vm_r848tiy1",
+        "name": "ViewModel1",
+        "properties": [],
+        "instances": [
+          {
+            "id": "vminst_8gxwxyn0",
+            "name": "Instance",
+            "values": {}
+          }
+        ]
+      }
+    ],
+    "artboards": [
+      {
+        "id": "artboard_zie8wn2a",
+        "name": "Artboard",
+        "width": 390,
+        "height": 844,
+        "background": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "children": [
+          {
+            "id": "shape_c01u2mu3",
+            "type": "shape",
+            "name": "Card",
+            "visible": true,
+            "transform": {
+              "x": 40,
+              "y": 40,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 120,
+              "height": 80,
+              "cornerRadius": 8
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 6,
+              "cap": "square",
+              "join": "bevel"
+            },
+            "trim": {
+              "start": 0.1,
+              "end": 0.8,
+              "offset": 0.2,
+              "mode": "sequential"
+            }
+          },
+          {
+            "id": "shape_se85cc3e",
+            "type": "shape",
+            "name": "Gradient",
+            "visible": true,
+            "transform": {
+              "x": 200,
+              "y": 60,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 90,
+              "height": 60
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "linear",
+                "start": [
+                  0,
+                  0
+                ],
+                "end": [
+                  90,
+                  0
+                ],
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "radial",
+                "center": [
+                  45,
+                  30
+                ],
+                "radius": 50,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      1,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0.5,
+                      0,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_3j5t6h2g",
+            "type": "shape",
+            "name": "Ring",
+            "visible": true,
+            "transform": {
+              "x": 80,
+              "y": 220,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "star",
+              "points": 5,
+              "outerRadius": 40,
+              "innerRadius": 18
+            },
+            "fill": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 5,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 0.5,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_egr7quyh",
+            "type": "shape",
+            "name": "Open",
+            "visible": true,
+            "transform": {
+              "x": 200,
+              "y": 200,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "path",
+              "paths": [
+                {
+                  "vertices": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      60,
+                      0
+                    ],
+                    [
+                      60,
+                      60
+                    ]
+                  ],
+                  "inTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "outTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "closed": false
+                },
+                {
+                  "vertices": [
+                    [
+                      0,
+                      80
+                    ],
+                    [
+                      60,
+                      100
+                    ]
+                  ],
+                  "inTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "outTangents": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "closed": false
+                }
+              ]
+            },
+            "fill": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 8,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "shape_uvfnqss3",
+            "type": "shape",
+            "name": "Text",
+            "visible": true,
+            "transform": {
+              "x": 30,
+              "y": 330,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "text",
+              "text": "Hola",
+              "fontFamily": "Inter",
+              "fontWeight": 400,
+              "fontSize": 32,
+              "lineHeight": null,
+              "letterSpacing": 0,
+              "align": "left",
+              "width": null
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 2,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "group_l6v7fpbr",
+            "type": "group",
+            "name": "Group",
+            "visible": true,
+            "transform": {
+              "x": 250,
+              "y": 330,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 0.5
+            },
+            "children": [
+              {
+                "id": "shape_w3aas8ho",
+                "type": "shape",
+                "name": "Dim",
+                "visible": true,
+                "transform": {
+                  "x": 0,
+                  "y": 0,
+                  "originX": 0,
+                  "originY": 0,
+                  "scaleX": 1,
+                  "scaleY": 1,
+                  "rotation": 0,
+                  "opacity": 1
+                },
+                "geometry": {
+                  "kind": "rectangle",
+                  "width": 40,
+                  "height": 40,
+                  "cornerRadius": 0
+                },
+                "fill": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.18,
+                      0.47,
+                      0.98,
+                      1
+                    ]
+                  }
+                },
+                "stroke": {
+                  "enabled": true,
+                  "paint": {
+                    "kind": "solid",
+                    "color": [
+                      0.07,
+                      0.09,
+                      0.15,
+                      1
+                    ]
+                  },
+                  "width": 0,
+                  "cap": "round",
+                  "join": "round"
+                },
+                "trim": {
+                  "start": 0,
+                  "end": 1,
+                  "offset": 0,
+                  "mode": "synced"
+                }
+              }
+            ]
+          },
+          {
+            "id": "clip-src-trim",
+            "type": "shape",
+            "name": "ClipSrcTrim",
+            "visible": false,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 70,
+              "height": 50,
+              "cornerRadius": 0
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 6,
+              "cap": "square",
+              "join": "bevel"
+            },
+            "trim": {
+              "start": 0.1,
+              "end": 0.6,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "clip-src-nofill",
+            "type": "shape",
+            "name": "ClipSrcNoFill",
+            "visible": false,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 70,
+              "height": 50,
+              "cornerRadius": 0
+            },
+            "fill": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 6,
+              "cap": "square",
+              "join": "bevel"
+            },
+            "trim": {
+              "start": 0,
+              "end": 0.5,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "clip-src-anim",
+            "type": "shape",
+            "name": "ClipSrcAnim",
+            "visible": false,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "rectangle",
+              "width": 70,
+              "height": 50,
+              "cornerRadius": 0
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.18,
+                  0.47,
+                  0.98,
+                  1
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": false,
+              "paint": {
+                "kind": "solid",
+                "color": [
+                  0.07,
+                  0.09,
+                  0.15,
+                  1
+                ]
+              },
+              "width": 6,
+              "cap": "square",
+              "join": "bevel"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            }
+          },
+          {
+            "id": "clip-dst-trim",
+            "type": "shape",
+            "name": "ClipDstTrim",
+            "visible": true,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 120,
+              "height": 120
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "linear",
+                "start": [
+                  0,
+                  0
+                ],
+                "end": [
+                  90,
+                  0
+                ],
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "radial",
+                "center": [
+                  45,
+                  30
+                ],
+                "radius": 50,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      1,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0.5,
+                      0,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            },
+            "clips": [
+              {
+                "id": "clip-dst-trim-clip",
+                "sourceId": "clip-src-trim",
+                "invert": false
+              }
+            ]
+          },
+          {
+            "id": "clip-dst-nofill",
+            "type": "shape",
+            "name": "ClipDstNoFill",
+            "visible": true,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 120,
+              "height": 120
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "linear",
+                "start": [
+                  0,
+                  0
+                ],
+                "end": [
+                  90,
+                  0
+                ],
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "radial",
+                "center": [
+                  45,
+                  30
+                ],
+                "radius": 50,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      1,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0.5,
+                      0,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            },
+            "clips": [
+              {
+                "id": "clip-dst-nofill-clip",
+                "sourceId": "clip-src-nofill",
+                "invert": false
+              }
+            ]
+          },
+          {
+            "id": "clip-dst-anim",
+            "type": "shape",
+            "name": "ClipDstAnim",
+            "visible": true,
+            "transform": {
+              "x": 300,
+              "y": 140,
+              "originX": 0,
+              "originY": 0,
+              "scaleX": 1,
+              "scaleY": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "geometry": {
+              "kind": "ellipse",
+              "width": 120,
+              "height": 120
+            },
+            "fill": {
+              "enabled": true,
+              "paint": {
+                "kind": "linear",
+                "start": [
+                  0,
+                  0
+                ],
+                "end": [
+                  90,
+                  0
+                ],
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              }
+            },
+            "stroke": {
+              "enabled": true,
+              "paint": {
+                "kind": "radial",
+                "center": [
+                  45,
+                  30
+                ],
+                "radius": 50,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": [
+                      1,
+                      1,
+                      0,
+                      1
+                    ]
+                  },
+                  {
+                    "offset": 1,
+                    "color": [
+                      0,
+                      0.5,
+                      0,
+                      1
+                    ]
+                  }
+                ]
+              },
+              "width": 4,
+              "cap": "round",
+              "join": "round"
+            },
+            "trim": {
+              "start": 0,
+              "end": 1,
+              "offset": 0,
+              "mode": "synced"
+            },
+            "clips": [
+              {
+                "id": "clip-dst-anim-clip",
+                "sourceId": "clip-src-anim",
+                "invert": false
+              }
+            ]
+          }
+        ],
+        "animations": [
+          {
+            "id": "anim_9nog1yu9",
+            "name": "Anim",
+            "fps": 60,
+            "durationFrames": 60,
+            "loop": "loop",
+            "speed": 1,
+            "workArea": {
+              "enabled": false,
+              "start": 0,
+              "end": 60
+            },
+            "tracks": [
+              {
+                "nodeId": "shape_c01u2mu3",
+                "property": "trimEnd",
+                "keyframes": [
+                  {
+                    "id": "a",
+                    "frame": 0,
+                    "value": 0.2,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "b",
+                    "frame": 60,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_c01u2mu3",
+                "property": "trimOffset",
+                "keyframes": [
+                  {
+                    "id": "c",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "d",
+                    "frame": 60,
+                    "value": 0.5,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_c01u2mu3",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "e",
+                    "frame": 0,
+                    "value": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "f",
+                    "frame": 60,
+                    "value": [
+                      0,
+                      1,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_c01u2mu3",
+                "property": "strokeColor",
+                "keyframes": [
+                  {
+                    "id": "g",
+                    "frame": 0,
+                    "value": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "h",
+                    "frame": 60,
+                    "value": [
+                      1,
+                      1,
+                      1,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_3j5t6h2g",
+                "property": "trimStart",
+                "keyframes": [
+                  {
+                    "id": "i",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "j",
+                    "frame": 60,
+                    "value": 0.4,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_3j5t6h2g",
+                "property": "strokeColor",
+                "keyframes": [
+                  {
+                    "id": "k",
+                    "frame": 0,
+                    "value": [
+                      1,
+                      0,
+                      1,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "l",
+                    "frame": 60,
+                    "value": [
+                      0,
+                      1,
+                      1,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_se85cc3e",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "m",
+                    "frame": 0,
+                    "value": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "n",
+                    "frame": 60,
+                    "value": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_uvfnqss3",
+                "property": "fillColor",
+                "keyframes": [
+                  {
+                    "id": "o",
+                    "frame": 0,
+                    "value": [
+                      0,
+                      0,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "p",
+                    "frame": 60,
+                    "value": [
+                      1,
+                      0,
+                      0,
+                      1
+                    ],
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "shape_egr7quyh",
+                "property": "rotation",
+                "keyframes": [
+                  {
+                    "id": "q",
+                    "frame": 0,
+                    "value": 0,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "r",
+                    "frame": 60,
+                    "value": 30,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              },
+              {
+                "nodeId": "clip-src-anim",
+                "property": "trimEnd",
+                "keyframes": [
+                  {
+                    "id": "clip-k1",
+                    "frame": 0,
+                    "value": 0.2,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  },
+                  {
+                    "id": "clip-k2",
+                    "frame": 60,
+                    "value": 1,
+                    "interpolation": {
+                      "type": "linear"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "stateMachines": [],
+        "viewModelId": "vm_r848tiy1",
+        "viewModelInstanceId": "vminst_8gxwxyn0"
+      }
+    ],
+    "defaultInterpolation": {
+      "type": "linear"
+    }
+  }
+}

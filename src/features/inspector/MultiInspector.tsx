@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { findNode } from '../../model/tree';
-import type { AnimatableProperty, Rgba, SceneNode, ShapeNode } from '../../model/types';
+import { firstFill, firstStroke, paintProperty } from '../../model/paints';
+import type { AnimatableProperty, Rgba, SceneNode, ShapeNode, ShapePaint } from '../../model/types';
 import { editorStore, useDisplayedArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
@@ -23,7 +24,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** Color sólido de la pintura de una forma (relleno o trazo), o null si no está activa o es un degradado. */
-const solidColor = (paint: { enabled: boolean; paint: ShapeNode['fill']['paint'] }): Rgba | null => (paint.enabled && paint.paint.kind === 'solid' ? paint.paint.color : null);
+const solidColor = (paint: ShapePaint | undefined): Rgba | null => (paint?.enabled && paint.paint.kind === 'solid' ? paint.paint.color : null);
 
 type TransformField = 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'opacity';
 
@@ -75,10 +76,17 @@ export function MultiInspector() {
     return <NumberField prefix={prefix} value={common.value} mixed={common.mixed} onChange={setAll(property)} />;
   };
 
-  const fillColors = allShapes ? shapes.map((s) => solidColor(s.fill)) : [];
-  const strokeColors = allShapes ? shapes.map((s) => solidColor(s.stroke)) : [];
+  const fillColors = allShapes ? shapes.map((s) => solidColor(firstFill(s))) : [];
+  const strokeColors = allShapes ? shapes.map((s) => solidColor(firstStroke(s))) : [];
+  /** El color de la primera pintura del tipo de cada elemento: una key en Animate, el valor de diseño en Design. */
+  const setFirstColor = (kind: 'fill' | 'stroke', color: Rgba, transient: boolean) =>
+    editorStore.editSelection((id) => {
+      const shape = findNode(displayed, id);
+      const paint = shape?.type === 'shape' ? (kind === 'fill' ? firstFill(shape) : firstStroke(shape)) : undefined;
+      if (paint) editorStore.setProperty(id, paintProperty(paint.id, 'color'), color, { transient });
+    });
   const allSolid = (colors: (Rgba | null)[]): colors is Rgba[] => colors.length > 0 && colors.every((c) => c !== null);
-  const widths = allShapes && shapes.every((s) => s.stroke.enabled) ? commonValue(shapes.map((s) => s.stroke.width)) : null;
+  const widths = allShapes && shapes.every((s) => firstStroke(s)?.enabled) ? commonValue(shapes.map((s) => firstStroke(s)!.width)) : null;
 
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text} data-multi={nodes.length}>
@@ -118,7 +126,7 @@ export function MultiInspector() {
             <ColorField
               value={fillColors[0]}
               mixed={commonValue(fillColors).mixed}
-              onChange={(color, transient) => editorStore.editSelection((id) => editorStore.setProperty(id, 'fillColor', color, { transient }))}
+              onChange={(color, transient) => setFirstColor('fill', color, transient)}
             />
           </FieldRow>
         </Section>
@@ -130,7 +138,7 @@ export function MultiInspector() {
             <ColorField
               value={strokeColors[0]}
               mixed={commonValue(strokeColors).mixed}
-              onChange={(color, transient) => editorStore.editSelection((id) => editorStore.setProperty(id, 'strokeColor', color, { transient }))}
+              onChange={(color, transient) => setFirstColor('stroke', color, transient)}
             />
           </FieldRow>
           <FieldRow label={LABELS.thickness}>
@@ -143,7 +151,7 @@ export function MultiInspector() {
                   editorStore.updateNode(
                     id,
                     (node) => {
-                      if (node.type === 'shape') node.stroke.width = width;
+                      if (node.type === 'shape' && firstStroke(node)) firstStroke(node)!.width = width;
                     },
                     { transient },
                   ),

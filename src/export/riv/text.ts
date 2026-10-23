@@ -4,7 +4,7 @@
 import type { ShapeNode, TextAlign, TextGeometry } from '../../model/types';
 import type { NodeSlots, RivContext } from './context';
 import { rivObject } from './file';
-import { addFillAndStroke, DRAWABLE_HIDDEN, type ShapeOptions, type TransformFields } from './shapes';
+import { addPaints, DRAWABLE_HIDDEN, type ShapeOptions, type TransformFields } from './shapes';
 
 /** rive::TextAlign y rive::TextSizing. */
 const TEXT_ALIGN: Record<TextAlign, number> = { left: 0, right: 1, center: 2 };
@@ -30,7 +30,7 @@ export function addText(ctx: RivContext, node: ShapeNode & { geometry: TextGeome
   } else {
     textId = outer = ctx.add(rivObject('Text', { ...transform, drawableFlags: flags, ...textFields }));
   }
-  const slots: NodeSlots = { transform: outer, trims: [] };
+  const slots: NodeSlots = { transform: outer };
   ctx.slots.set(node.id, slots);
   const style = ctx.add(
     rivObject('TextStylePaint', {
@@ -41,7 +41,7 @@ export function addText(ctx: RivContext, node: ShapeNode & { geometry: TextGeome
       fontAssetId: ctx.fontIndex(geometry),
     }),
   );
-  addFillAndStroke(ctx, node, style, slots, (point) => point, false);
+  addPaints(ctx, node, style, slots, (point) => point, new Set());
   // El run lleva el nombre del nodo: rive-react-native lo cambia con setTextRunValue(nombre, texto).
   ctx.add(rivObject('TextValueRun', { name: node.name, parentId: textId, styleId: style, text: geometry.text }));
 }

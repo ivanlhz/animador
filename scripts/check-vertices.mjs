@@ -67,7 +67,7 @@ try {
   const pathNow = () =>
     state(() => {
       const node = window.__editor.artboard.children.find((n) => n.type === 'shape' && n.geometry.kind === 'path');
-      return node ? JSON.parse(JSON.stringify({ id: node.id, name: node.name, ...node.geometry.paths[0], stroke: node.stroke, fill: node.fill })) : null;
+      return node ? JSON.parse(JSON.stringify({ id: node.id, name: node.name, ...node.geometry.paths[0], stroke: node.paints.find((p) => p.kind === 'stroke'), fill: node.paints.find((p) => p.kind === 'fill') })) : null;
     });
   /** Vértices tal como se ven (evaluados en el playhead en Animate), en coordenadas del artboard, con el motor de la app. */
   const markers = () =>

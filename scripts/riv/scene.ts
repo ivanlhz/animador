@@ -1,7 +1,9 @@
 // Escenas de scripts/check-riv.mjs: un documento de animador, qué se mira en él y,
 // calculado con NUESTRO motor, lo que el runtime oficial debe reproducir.
 import { createAnimation, createArtboard, createId, createShape } from '../../src/model/factory';
+import { createStrokePaint } from '../../src/model/paints';
 import { upsertKeyframe } from '../../src/model/keyframes';
+import { isLegacyPaintProperty, legacyPaintProperties, paintsFromLegacy, type LegacyPaintProperty } from '../../src/persistence/paintsMigration';
 import { addTransition, createAnimationState, createInput, createLayer, defaultCondition, fixedState } from '../../src/model/stateMachine';
 import type {
   AnimatableProperty,
@@ -26,8 +28,11 @@ import type {
   StateMachineInput,
   StateMachineLayer,
   StateTransition,
+  StrokeCap,
+  StrokeJoin,
   TimeAmount,
   Transform,
+  TrimPath,
   TransitionCondition,
 } from '../../src/model/types';
 
@@ -77,26 +82,44 @@ export function board(name: string, width = 400, height = 300): Artboard {
 }
 
 export function documentOf(artboard: Artboard): AnimDocument {
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: LINEAR };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: LINEAR };
 }
 
 export interface ShapeStyle {
   fill?: Paint | null;
-  stroke?: { paint: Paint; width: number; cap?: ShapeNode['stroke']['cap']; join?: ShapeNode['stroke']['join'] } | null;
-  trim?: Partial<ShapeNode['trim']>;
+  stroke?: { paint: Paint; width: number; cap?: StrokeCap; join?: StrokeJoin } | null;
+  trim?: Partial<TrimPath>;
+}
+
+/**
+ * Las escenas se escribieron cuando una forma llevaba fill, stroke y trim, y siguen pidiendo `fillColor`, `strokeColor` y
+ * `trim*`. Esos nombres se traducen a las pistas de pintura de la forma con los ids de la migración (`<forma>-fill`,
+ * `<forma>-stroke`, `<pintura>-trim`), que `shape()` y `withLegacyIds` dan a las pinturas.
+ */
+export type SceneProperty = AnimatableProperty | LegacyPaintProperty;
+
+/** Da a las pinturas de una forma o texto los ids de la migración, para que las escenas las nombren con los de la v1. */
+export function withLegacyIds<T extends ShapeNode>(node: T): T {
+  for (const paint of node.paints) paint.id = `${node.id}-${paint.kind}`;
+  return node;
 }
 
 export const solid = (r: number, g: number, b: number, a = 1): Paint => ({ kind: 'solid', color: [r, g, b, a] });
 
-/** Forma con relleno y trazo explícitos (null = desactivado). */
+/** Forma con relleno y trazo explícitos (null = desactivado). Lleva un Fill, un Stroke (apagado si no se pide) y un Trim en los dos. */
 export function shape(name: string, geometry: Geometry, transform: Partial<Transform>, style: ShapeStyle): ShapeNode {
   const node = createShape(geometry, transform, name);
-  if (style.fill === null) node.fill.enabled = false;
-  else if (style.fill) node.fill.paint = style.fill;
-  if (style.stroke) {
-    node.stroke = { enabled: true, paint: style.stroke.paint, width: style.stroke.width, cap: style.stroke.cap ?? 'butt', join: style.stroke.join ?? 'miter' };
-  }
-  node.trim = { ...node.trim, ...style.trim };
+  const fill = node.paints[0];
+  const stroke = style.stroke;
+  node.paints = paintsFromLegacy(
+    node.id,
+    {
+      fill: { enabled: style.fill !== null, paint: style.fill ?? fill.paint },
+      stroke: { enabled: !!stroke, paint: stroke?.paint ?? createStrokePaint().paint, width: stroke?.width ?? 4, cap: stroke?.cap ?? (stroke ? 'butt' : 'round'), join: stroke?.join ?? (stroke ? 'miter' : 'round') },
+      trim: { start: 0, end: 1, offset: 0, mode: 'synced', ...style.trim },
+    },
+    true,
+  );
   return node;
 }
 
@@ -105,14 +128,15 @@ export function animation(name: string, overrides: Partial<Animation> = {}): Ani
 }
 
 /** Key en un frame con la interpolación que rige el tramo que sale de ella. */
-export function key(anim: Animation, nodeId: string, property: AnimatableProperty, frame: number, value: KeyframeValue, interpolation: Interpolation = LINEAR): void {
-  upsertKeyframe(anim, nodeId, property, { id: createId('key'), frame, value, interpolation });
+export function key(anim: Animation, nodeId: string, property: SceneProperty, frame: number, value: KeyframeValue, interpolation: Interpolation = LINEAR): void {
+  const properties = isLegacyPaintProperty(property) ? legacyPaintProperties(nodeId, property) : [property];
+  for (const target of properties) upsertKeyframe(anim, nodeId, target, { id: createId('key'), frame, value, interpolation });
 }
 
 // ---- State Machine ----
 
 /** Animación de un solo tramo: la propiedad va de `from` a `to` entre el frame 0 y el último. */
-export function sweep(name: string, nodeId: string, property: AnimatableProperty, from: KeyframeValue, to: KeyframeValue, overrides: Partial<Animation> = {}): Animation {
+export function sweep(name: string, nodeId: string, property: SceneProperty, from: KeyframeValue, to: KeyframeValue, overrides: Partial<Animation> = {}): Animation {
   const anim = animation(name, overrides);
   key(anim, nodeId, property, 0, from);
   key(anim, nodeId, property, anim.durationFrames, to);
@@ -120,7 +144,7 @@ export function sweep(name: string, nodeId: string, property: AnimatableProperty
 }
 
 /** Animación de un solo valor fijo: sirve para saber en qué estado está la máquina mirando la pose. */
-export function pose(name: string, nodeId: string, property: AnimatableProperty, value: KeyframeValue, overrides: Partial<Animation> = {}): Animation {
+export function pose(name: string, nodeId: string, property: SceneProperty, value: KeyframeValue, overrides: Partial<Animation> = {}): Animation {
   const anim = animation(name, { durationFrames: 10, ...overrides });
   key(anim, nodeId, property, 0, value);
   return anim;

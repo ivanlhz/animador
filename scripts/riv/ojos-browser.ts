@@ -1,5 +1,6 @@
 // Se empaqueta con Vite en check-ojos.mjs y se carga en la página junto al runtime de Rive: construye el gato,
 // lo exporta a .riv con el exportador de la app y mueve el puntero sobre NUESTRO motor para compararlo con el runtime.
+import { firstFill } from '../../src/model/paints';
 import { StateMachineInstance } from '../../src/engine/stateMachine';
 import { exportRiv } from '../../src/export/riv/serialize';
 import { IDENTITY, multiply, translation } from '../../src/geometry/matrix';
@@ -29,7 +30,7 @@ const findByName = (artboard: Artboard, name: string) => {
     if (variant === 'zona-grande' || variant === 'zona-pequena') {
       const size = variant === 'zona-grande' ? 400 : 100;
       const area = createShape({ kind: 'rectangle', width: size, height: size, cornerRadius: 0 }, { x: 200, y: 200 }, 'Zona del ratón');
-      area.fill.paint = { kind: 'solid', color: [0, 0, 0, 0] };
+      firstFill(area)!.paint = { kind: 'solid', color: [0, 0, 0, 0] };
       artboard.children.unshift(area);
       listener.targetId = area.id;
     }

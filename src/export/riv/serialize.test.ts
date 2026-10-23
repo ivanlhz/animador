@@ -61,7 +61,7 @@ describe('exportRiv del caso del spike', () => {
   it('orden de objetos: backboard, artboard, componentes, interpolador, animaciones y máquina', () => {
     expect(objects.map((o) => o.type)).toEqual([
       'Backboard',
-      'Artboard', 'Fill', 'SolidColor', 'Shape', 'Rectangle', 'Fill', 'SolidColor', 'Stroke', 'SolidColor', 'CubicEaseInterpolator',
+      'Artboard', 'Fill', 'SolidColor', 'Shape', 'Rectangle', 'Fill', 'SolidColor', 'CubicEaseInterpolator',
       'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyedProperty', 'KeyFrameDouble',
       'LinearAnimation', 'KeyedObject', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameDouble', 'KeyedProperty', 'KeyFrameDouble', 'KeyFrameDouble',
       'StateMachine', 'StateMachineBool', 'StateMachineLayer',
@@ -76,22 +76,22 @@ describe('exportRiv del caso del spike', () => {
     const shape = objects[4];
     expect(shape.properties.get(key('Shape', 'parentId'))).toBe(0);
     expect(objects[5].properties.get(key('Rectangle', 'parentId'))).toBe(3);
-    expect(objects[18].properties.get(key('KeyedObject', 'objectId'))).toBe(3);
-    // La key cúbica apunta al interpolador (índice 9 del artboard).
-    const cubicKey = objects[20];
+    expect(objects[16].properties.get(key('KeyedObject', 'objectId'))).toBe(3);
+    // La key cúbica apunta al interpolador (índice 7 del artboard).
+    const cubicKey = objects[18];
     expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolationType'))).toBe(2);
-    expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolatorId'))).toBe(9);
+    expect(cubicKey.properties.get(key('KeyFrameDouble', 'interpolatorId'))).toBe(7);
     // Entry -> Idle (estado 3 de la layer: Entry, Any, Exit, Idle, Hover).
-    expect(objects[29].properties.get(key('StateTransition', 'stateToId'))).toBe(3);
-    expect(objects[32].properties.get(key('AnimationState', 'animationId'))).toBe(0);
-    expect(objects[33].properties.get(key('StateTransition', 'stateToId'))).toBe(4);
+    expect(objects[27].properties.get(key('StateTransition', 'stateToId'))).toBe(3);
+    expect(objects[30].properties.get(key('AnimationState', 'animationId'))).toBe(0);
+    expect(objects[31].properties.get(key('StateTransition', 'stateToId'))).toBe(4);
     // hover == true -> equal; hover == false -> notEqual.
-    expect(objects[34].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(0);
-    expect(objects[37].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(1);
-    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'targetId'))).toBe(3);
-    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(0);
-    expect(objects[40].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(1);
-    expect(objects[41].properties.get(key('ListenerBoolChange', 'value'))).toBe(0);
+    expect(objects[32].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(0);
+    expect(objects[35].properties.get(key('TransitionBoolCondition', 'opValue'))).toBe(1);
+    expect(objects[36].properties.get(key('StateMachineListenerSingle', 'targetId'))).toBe(3);
+    expect(objects[36].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(0);
+    expect(objects[38].properties.get(key('StateMachineListenerSingle', 'listenerTypeValue'))).toBe(1);
+    expect(objects[39].properties.get(key('ListenerBoolChange', 'value'))).toBe(0);
   });
 
   it('el origen de la forma se resta en el rectángulo y la rotación va en radianes', () => {

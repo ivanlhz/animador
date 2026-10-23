@@ -8,6 +8,7 @@ import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv } from './file';
 import { exportRiv } from './serialize';
+import { setTrim } from '../../model/testing/paintsTestkit';
 
 const typeName = new Map<number, string>();
 for (const name of Object.keys(RIV_CLASSES) as RivClassName[]) typeName.set(classDef(name).typeKey, name);
@@ -20,7 +21,7 @@ function build(configure: (nodes: { clipped: ShapeNode; source: ShapeNode; artbo
   const source = circle('Fuente');
   artboard.children.push(clipped, source);
   configure({ clipped, source, artboard });
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects = decodeRiv(bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
   const base = objects.findIndex((o) => o.type === 'Artboard');
@@ -84,7 +85,7 @@ describe('Invert', () => {
 
   it('con Trim Path en la fuente, la copia lo lleva en su Fill y el rectángulo enorme no', () => {
     const { objects } = build(({ clipped, source }) => {
-      source.trim = { start: 0, end: 0.5, offset: 0, mode: 'synced' };
+      setTrim(source, { start: 0, end: 0.5, offset: 0, mode: 'synced' });
       clipped.clips = [clip(source, { invert: true })];
     });
     // La fuente y su copia llevan TrimPath (en el Fill y en el Stroke de cada una solo el Fill está activo); el rectángulo, ninguno.

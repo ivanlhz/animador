@@ -23,7 +23,7 @@ function documentWith(...interpolations: Parameters<typeof JSON.stringify>[0][])
     });
   });
   artboard.animations.push(animation);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 describe('exportRiv: Elastic', () => {

@@ -5,15 +5,16 @@ import { findNode } from '../model/tree';
 import type { Geometry, ShapeNode } from '../model/types';
 import { EditorStore } from './editorStore';
 
+import { fillOf, strokeOf } from '../model/testing/paintsTestkit';
 function setup(geometry: Geometry) {
   const store = new EditorStore();
   const id = store.addShape(geometry, { x: 120, y: 90, rotation: 20, scaleX: 1.5 });
   store.updateNode(id, (node) => {
     if (node.type !== 'shape') return;
-    node.fill.paint = { kind: 'solid', color: [1, 0.5, 0.2, 1] };
-    node.stroke.enabled = true;
-    node.stroke.width = 9;
-    node.stroke.cap = 'round';
+    fillOf(node).paint = { kind: 'solid', color: [1, 0.5, 0.2, 1] };
+    strokeOf(node).enabled = true;
+    strokeOf(node).width = 9;
+    strokeOf(node).cap = 'round';
   });
   return { store, id };
 }
@@ -30,8 +31,8 @@ describe('convertToPath', () => {
     expect(after.geometry.kind).toBe('path');
     expect(geometryToPaths(after.geometry)).toEqual(geometryToPaths(geometry));
     expect(after.transform).toEqual(before.transform);
-    expect(after.fill).toEqual(before.fill);
-    expect(after.stroke).toEqual(before.stroke);
+    expect(fillOf(after)).toEqual(fillOf(before));
+    expect(strokeOf(after)).toEqual(strokeOf(before));
     expect(after.id).toBe(id);
     expect(after.name).toBe(before.name);
   });

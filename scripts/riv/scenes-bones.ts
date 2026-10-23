@@ -1,6 +1,7 @@
 // Escenas de huesos (F61): una cadena de 3 huesos con un trazado enlazado (se comparan los vértices que dibuja el
 // runtime con nuestro skinning, además de las matrices de los huesos y los píxeles) y formas colgadas de huesos
 // (parenting rígido: solo cambia la jerarquía, no hay deformación).
+import { firstFill, firstStroke } from '../../src/model/paints';
 import { boneRigExample, BONE_RIG } from '../../src/examples/boneRigExample';
 import { createBone, createGroup } from '../../src/model/factory';
 import { animation, board, documentOf, EASE_IN_OUT, key, shape, solid, type Scene } from './scene';
@@ -19,13 +20,14 @@ function cintaDegradado(): Scene {
   const ribbon = document.artboards[0].children.find((node) => node.name === BONE_RIG.shape);
   if (ribbon?.type !== 'shape') throw new Error('La cinta del ejemplo no existe');
   const last = BONE_RIG.columns[BONE_RIG.columns.length - 1];
-  ribbon.fill.paint = {
+  firstFill(ribbon)!.paint = {
     kind: 'linear',
     start: [0, 0],
     end: [last, 0],
     stops: [{ offset: 0, color: [0.95, 0.2, 0.2, 1] }, { offset: 0.5, color: [0.98, 0.85, 0.2, 1] }, { offset: 1, color: [0.2, 0.4, 0.95, 1] }],
   };
-  if (ribbon.stroke) ribbon.stroke.paint = { kind: 'radial', center: [last / 2, 0], radius: last / 2, stops: [{ offset: 0, color: [0.1, 0.1, 0.1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
+  const ribbonStroke = firstStroke(ribbon);
+  if (ribbonStroke) ribbonStroke.paint = { kind: 'radial', center: [last / 2, 0], radius: last / 2, stops: [{ offset: 0, color: [0.1, 0.1, 0.1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
   return {
     name: 'bones-cinta-degradado',
     description: 'La misma cinta enlazada con un degradado lineal de tres paradas en el relleno y uno radial en el trazo. Se mide que el runtime y el Stage dan los mismos píxeles con degradados en una forma enlazada',

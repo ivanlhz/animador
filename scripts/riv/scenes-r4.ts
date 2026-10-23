@@ -1,4 +1,5 @@
 // Escenas de la fase R4: texto.
+import { createStrokePaint, firstFill } from '../../src/model/paints';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { toSfnt } from '../../src/export/riv/font';
@@ -6,10 +7,10 @@ import { createGroup, createText } from '../../src/model/factory';
 import { createStateMachine } from '../../src/model/stateMachine';
 import { bytesToBase64 } from '../../src/text/fonts';
 import type { ShapeNode, TextGeometry } from '../../src/model/types';
-import { addInput, advance, animation, board, documentOf, dot, EASE_IN_OUT, key, layerOf, link, listen, move, pose, solid, stateOf, type Scene, type Step } from './scene';
+import { addInput, withLegacyIds, advance, animation, board, documentOf, dot, EASE_IN_OUT, key, layerOf, link, listen, move, pose, solid, stateOf, type Scene, type Step } from './scene';
 
 function text(name: string, content: string, transform: Partial<ShapeNode['transform']>, changes: Partial<TextGeometry> = {}, width: number | null = null): ShapeNode {
-  const node = createText(content, transform, width);
+  const node = withLegacyIds(createText(content, transform, width));
   node.name = name;
   if (node.geometry.kind === 'text') Object.assign(node.geometry, changes);
   return node;
@@ -22,12 +23,12 @@ function texto(): Scene {
   const right = text('Derecha', 'Alineado\na la derecha', { x: 220, y: 60 }, { fontSize: 18, align: 'right' }, 160);
   const grotesk = text('Grotesk', 'Space Grotesk', { x: 20, y: 150 }, { fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 28, letterSpacing: 3, lineHeight: 40 });
   const stroked = text('Contorno', 'Contorno', { x: 20, y: 210 }, { fontSize: 40, fontWeight: 700 });
-  stroked.fill.enabled = false;
-  stroked.stroke = { enabled: true, paint: solid(0.8, 0.1, 0.3), width: 1.5, cap: 'round', join: 'round' };
+  firstFill(stroked)!.enabled = false;
+  stroked.paints.push({ ...createStrokePaint(), paint: solid(0.8, 0.1, 0.3), width: 1.5 });
   const gradient = text('Degradado', 'Degradado', { x: 20, y: 270 }, { fontSize: 40, fontWeight: 700 });
-  gradient.fill.paint = { kind: 'linear', start: [0, 0], end: [180, 0], stops: [{ offset: 0, color: [1, 0.2, 0.2, 1] }, { offset: 1, color: [0.2, 0.3, 1, 1] }] };
+  firstFill(gradient)!.paint = { kind: 'linear', start: [0, 0], end: [180, 0], stops: [{ offset: 0, color: [1, 0.2, 0.2, 1] }, { offset: 1, color: [0.2, 0.3, 1, 1] }] };
   const turned = text('Girado', 'Girado', { x: 300, y: 330, originX: 40, originY: 14, rotation: -20, scaleX: 1.3, opacity: 0.8 }, { fontSize: 28, fontWeight: 500 });
-  turned.fill.paint = solid(0.1, 0.5, 0.3);
+  firstFill(turned)!.paint = solid(0.1, 0.5, 0.3);
   const small = text('Pequeño', 'Texto pequeño en Inter 600', { x: 20, y: 340 }, { fontSize: 12, fontWeight: 600 });
   artboard.children.push(plain, centered, right, grotesk, stroked, gradient, turned, small);
   const play = animation('Color', { durationFrames: 60, loop: 'loop' });
@@ -84,7 +85,7 @@ function cambioDeRun(): Scene {
   const title = text('Titulo', 'Título', { x: 20, y: 20 }, { fontSize: 30, fontWeight: 700, align: 'center' }, 360);
   const subtitle = text('Subtitulo', 'Subtítulo corto', { x: 20, y: 80 }, { fontSize: 18 });
   const label = text('Etiqueta', 'Aceptar', { x: 20, y: 130 }, { fontSize: 24, fontWeight: 600 });
-  label.fill.paint = solid(0.1, 0.4, 0.8);
+  firstFill(label)!.paint = solid(0.1, 0.4, 0.8);
   artboard.children.push(title, subtitle, label);
   const hold = animation('Quieto', { durationFrames: 10, loop: 'loop' });
   key(hold, title.id, 'opacity', 0, 1);

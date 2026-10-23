@@ -21,7 +21,7 @@ function exportNodes(children: SceneNode[], images: ImageAsset[] = [cuerpo, braz
   const artboard = createArtboard('A', 400, 300);
   artboard.children.push(...children);
   tweak?.(artboard);
-  const document: AnimDocument = { version: 1, images, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, images, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const decoded = decodeRiv(bytes);
   const objects = decoded.objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
@@ -134,7 +134,7 @@ describe('imágenes en el .riv', () => {
     const unused: FontAsset = { id: 'font_sin_usar', name: 'sin-usar.woff', family: 'Fuente Sin Usar', weight: 400, format: 'woff', data: bytesToBase64(bundledFontBytes('inter-latin-700-normal.woff')) };
     const artboard = createArtboard('A', 400, 300);
     artboard.children.push(text('Uno', 'Inter', 400), text('Dos', 'Space Grotesk', 700), createImage(cuerpo, {}, 'cuerpo'), createImage(brazo, {}, 'brazo'));
-    const document: AnimDocument = { version: 1, fonts: [unused], images: [cuerpo, brazo], viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+    const document: AnimDocument = { version: 2, fonts: [unused], images: [cuerpo, brazo], viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
     const objects = decodeRiv(exportRiv(document).bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
     expect(objects.filter((o) => o.type === 'FontAsset').map((o) => o.get('FontAsset', 'name'))).toEqual(['Inter 400', 'Space Grotesk 700']);
     const imageAssets = objects.filter((o) => o.type === 'ImageAsset');

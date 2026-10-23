@@ -1,0 +1,366 @@
+{
+ "examples/boton-continuar.anim.json": {
+  "Boton|null|0": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|0|0": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|0|22.2": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|0|30": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|0|60": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|1|0": {
+   "hash": "5f6ad944d4210537",
+   "calls": 103
+  },
+  "Boton|1|22.2": {
+   "hash": "5f6ad944d4210537",
+   "calls": 103
+  },
+  "Boton|1|30": {
+   "hash": "5f6ad944d4210537",
+   "calls": 103
+  },
+  "Boton|1|60": {
+   "hash": "5f6ad944d4210537",
+   "calls": 103
+  },
+  "Boton|2|0": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  },
+  "Boton|2|22.2": {
+   "hash": "43657081857ee997",
+   "calls": 103
+  },
+  "Boton|2|30": {
+   "hash": "e366e771c5deab96",
+   "calls": 103
+  },
+  "Boton|2|60": {
+   "hash": "2d660d9210118b48",
+   "calls": 103
+  }
+ },
+ "examples/boton-rive101.anim.json": {
+  "Artboard|null|0": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|0|0": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|0|22.2": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|0|30": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|0|60": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|1|0": {
+   "hash": "08a35d59a80ac788",
+   "calls": 33
+  },
+  "Artboard|1|22.2": {
+   "hash": "08a35d59a80ac788",
+   "calls": 33
+  },
+  "Artboard|1|30": {
+   "hash": "08a35d59a80ac788",
+   "calls": 33
+  },
+  "Artboard|1|60": {
+   "hash": "08a35d59a80ac788",
+   "calls": 33
+  },
+  "Artboard|2|0": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  },
+  "Artboard|2|22.2": {
+   "hash": "ed3979aa6e76f35f",
+   "calls": 33
+  },
+  "Artboard|2|30": {
+   "hash": "ec6022be0ba39f1c",
+   "calls": 33
+  },
+  "Artboard|2|60": {
+   "hash": "ef26c05111b0324c",
+   "calls": 33
+  }
+ },
+ "examples/boton.anim.json": {
+  "Botón|null|0": {
+   "hash": "b28768b57f1f86c7",
+   "calls": 34
+  },
+  "Botón|0|0": {
+   "hash": "b28768b57f1f86c7",
+   "calls": 34
+  },
+  "Botón|0|44.4": {
+   "hash": "98acd504d421969f",
+   "calls": 34
+  },
+  "Botón|0|60": {
+   "hash": "033a32d3bf5aa851",
+   "calls": 34
+  },
+  "Botón|0|120": {
+   "hash": "b28768b57f1f86c7",
+   "calls": 34
+  },
+  "Botón|1|0": {
+   "hash": "b28768b57f1f86c7",
+   "calls": 34
+  },
+  "Botón|1|6.66": {
+   "hash": "66d40980bd8836cf",
+   "calls": 34
+  },
+  "Botón|1|9": {
+   "hash": "008b5b269185624c",
+   "calls": 34
+  },
+  "Botón|1|18": {
+   "hash": "1f5fa29386d24b0e",
+   "calls": 34
+  },
+  "Botón|2|0": {
+   "hash": "1f5fa29386d24b0e",
+   "calls": 34
+  },
+  "Botón|2|8.879999999999999": {
+   "hash": "c18b5855694fd58a",
+   "calls": 34
+  },
+  "Botón|2|12": {
+   "hash": "9dd7258a8a03fea5",
+   "calls": 34
+  },
+  "Botón|2|24": {
+   "hash": "1f5fa29386d24b0e",
+   "calls": 34
+  }
+ },
+ "examples/cargando.anim.json": {
+  "Cargando|null|0": {
+   "hash": "4604c39b5e4dd9cc",
+   "calls": 65
+  },
+  "Cargando|0|0": {
+   "hash": "ed28f53f6f503569",
+   "calls": 64
+  },
+  "Cargando|0|26.64": {
+   "hash": "206f073ed01705c1",
+   "calls": 66
+  },
+  "Cargando|0|36": {
+   "hash": "83f80a49cb3c3a6b",
+   "calls": 66
+  },
+  "Cargando|0|72": {
+   "hash": "267dcb1e63f33731",
+   "calls": 64
+  },
+  "Cargando|1|0": {
+   "hash": "13f40be85691b1b9",
+   "calls": 65
+  },
+  "Cargando|1|11.1": {
+   "hash": "5276bd1cd0902d16",
+   "calls": 65
+  },
+  "Cargando|1|15": {
+   "hash": "38d4823f8eb162da",
+   "calls": 65
+  },
+  "Cargando|1|30": {
+   "hash": "32cd9c4c489e83e7",
+   "calls": 65
+  }
+ },
+ "examples/exito.anim.json": {
+  "Éxito|null|0": {
+   "hash": "8232cfa88524573f",
+   "calls": 49
+  },
+  "Éxito|0|0": {
+   "hash": "4b16d84db956255d",
+   "calls": 23
+  },
+  "Éxito|0|33.3": {
+   "hash": "1887b8eb0cd10e28",
+   "calls": 45
+  },
+  "Éxito|0|45": {
+   "hash": "e3fdecb2b15cddc3",
+   "calls": 60
+  },
+  "Éxito|0|90": {
+   "hash": "3a135342caf8d3c2",
+   "calls": 60
+  }
+ },
+ "examples/gato-ojos.anim.json": {
+  "Gato|null|0": {
+   "hash": "c4799c777b00878a",
+   "calls": 250
+  },
+  "Gato|0|0": {
+   "hash": "b4321d7e5233b934",
+   "calls": 250
+  },
+  "Gato|0|44.4": {
+   "hash": "1742e7192707a280",
+   "calls": 250
+  },
+  "Gato|0|60": {
+   "hash": "5c1ecf210760791c",
+   "calls": 250
+  },
+  "Gato|0|120": {
+   "hash": "923825972ea44b45",
+   "calls": 250
+  }
+ },
+ "examples/gato.anim.json": {
+  "Gato|null|0": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|0|0": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|0|44.4": {
+   "hash": "bfeeffb3660c2f45",
+   "calls": 249
+  },
+  "Gato|0|60": {
+   "hash": "057b905e7693cbd0",
+   "calls": 249
+  },
+  "Gato|0|120": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|1|0": {
+   "hash": "a6b18718845f7500",
+   "calls": 249
+  },
+  "Gato|1|33.3": {
+   "hash": "129cd293b494af7c",
+   "calls": 249
+  },
+  "Gato|1|45": {
+   "hash": "6af93e3740130a33",
+   "calls": 249
+  },
+  "Gato|1|90": {
+   "hash": "34fc55b2302ee5ce",
+   "calls": 249
+  },
+  "Gato|2|0": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|2|88.8": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|2|120": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  },
+  "Gato|2|240": {
+   "hash": "55867b8499981697",
+   "calls": 249
+  }
+ },
+ "examples/me-gusta.anim.json": {
+  "Me gusta|null|0": {
+   "hash": "536e1d2548562880",
+   "calls": 19
+  },
+  "Me gusta|0|0": {
+   "hash": "536e1d2548562880",
+   "calls": 19
+  },
+  "Me gusta|0|14.8": {
+   "hash": "5d3e4532193a9dd2",
+   "calls": 31
+  },
+  "Me gusta|0|20": {
+   "hash": "66ed7b54d70d427a",
+   "calls": 32
+  },
+  "Me gusta|0|40": {
+   "hash": "466fc7c848202b53",
+   "calls": 19
+  }
+ },
+ "examples/texto-animado.anim.json": {
+  "Bienvenida|null|0": {
+   "hash": "d85e341e19a2cdf9",
+   "calls": 84
+  },
+  "Bienvenida|0|0": {
+   "hash": "bf1d53f82be474f0",
+   "calls": 23
+  },
+  "Bienvenida|0|22.2": {
+   "hash": "bda5d4dcd547755f",
+   "calls": 84
+  },
+  "Bienvenida|0|30": {
+   "hash": "23dc9596b55c4343",
+   "calls": 84
+  },
+  "Bienvenida|0|60": {
+   "hash": "d85e341e19a2cdf9",
+   "calls": 84
+  }
+ },
+ "src/persistence/fixtures/sintetico-v1.animador": {
+  "Artboard|null|0": {
+   "hash": "13f768ff87e483ee",
+   "calls": 175
+  },
+  "Artboard|0|0": {
+   "hash": "9fa9b420be73953d",
+   "calls": 165
+  },
+  "Artboard|0|22.2": {
+   "hash": "6f65eb17bda7fa85",
+   "calls": 169
+  },
+  "Artboard|0|30": {
+   "hash": "8edd03ce9d8cc6a6",
+   "calls": 169
+  },
+  "Artboard|0|60": {
+   "hash": "ed4364869bc2cb92",
+   "calls": 171
+  }
+ }
+}

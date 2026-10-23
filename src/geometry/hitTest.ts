@@ -1,4 +1,5 @@
 // Hit-testing sin canvas (lo usa el motor de la State Machine, que corre fuera del DOM).
+import { hasEnabledFill } from '../model/paints';
 import { findNode, isContainer } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
@@ -73,7 +74,7 @@ export function pointInClips(clips: readonly ClipRegion[], point: Vec2): boolean
  */
 export function hitArea(shape: ShapeNode): { paths: BezierPath[]; solid: boolean } {
   if (shape.geometry.kind === 'text') return { paths: [textBoxPath(shape.geometry)], solid: true };
-  return { paths: geometryToPaths(shape.geometry), solid: shape.fill.enabled };
+  return { paths: geometryToPaths(shape.geometry), solid: hasEnabledFill(shape) };
 }
 
 /** Radio de acierto del puntero en Rive (HitDrawable::hitRadius). */

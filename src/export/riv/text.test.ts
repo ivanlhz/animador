@@ -9,6 +9,7 @@ import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv } from './file';
 import { toSfnt } from './font';
 import { exportRiv } from './serialize';
+import { colorProp } from '../../model/testing/paintsTestkit';
 
 const typeName = new Map<number, string>();
 for (const name of Object.keys(RIV_CLASSES) as RivClassName[]) typeName.set(classDef(name).typeKey, name);
@@ -17,7 +18,7 @@ function exportNodes(children: SceneNode[], tweak?: (artboard: ReturnType<typeof
   const artboard = createArtboard('A', 400, 300);
   artboard.children.push(...children);
   tweak?.(artboard);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects = decodeRiv(bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, get: (cls: RivClassName, property: string) => o.properties.get(findProperty(cls, property).key) }));
   return { objects, types: objects.map((o) => o.type), warnings };
@@ -31,11 +32,11 @@ const label = (text: string, name = 'label', changes: Partial<TextGeometry> = {}
 };
 
 describe('texto en el .riv', () => {
-  it('Text con su estilo, el relleno y el trazo del estilo y un run con el contenido, tras la fuente embebida', () => {
+  it('Text con su estilo, el relleno del estilo y un run con el contenido, tras la fuente embebida', () => {
     const { types, warnings } = exportNodes([label('Hola')]);
     expect(warnings).toEqual([]);
     expect(types.slice(types.indexOf('FontAsset'))).toEqual([
-      'FontAsset', 'FileAssetContents', 'Artboard', 'Fill', 'SolidColor', 'Text', 'TextStylePaint', 'Fill', 'SolidColor', 'Stroke', 'SolidColor', 'TextValueRun',
+      'FontAsset', 'FileAssetContents', 'Artboard', 'Fill', 'SolidColor', 'Text', 'TextStylePaint', 'Fill', 'SolidColor', 'TextValueRun',
     ]);
   });
 
@@ -73,7 +74,7 @@ describe('texto en el .riv', () => {
     const colored = label('Color', 'color');
     const { objects } = exportNodes([hidden, colored], (artboard) => {
       const animation = createAnimation('Color');
-      upsertKeyframe(animation, colored.id, 'fillColor', { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
+      upsertKeyframe(animation, colored.id, colorProp(colored, 'fill'), { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
       artboard.animations.push(animation);
     });
     expect(objects.filter((o) => o.type === 'Text').map((t) => t.get('Text', 'drawableFlags'))).toEqual([undefined, 1]);

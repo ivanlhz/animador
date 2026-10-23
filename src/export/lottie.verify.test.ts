@@ -16,6 +16,8 @@ import { exportLottie, exportWarnings } from './lottie';
 import { compareFrames } from './lottieComparison';
 import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
 
+import { parsePaintProperty } from '../model/paints';
+import { colorProp, fillOf, strokeOf, trimOf, trimProp } from '../model/testing/paintsTestkit';
 const easing = (id: string): Interpolation => EASING_PRESETS.find((preset) => preset.id === id)!.interpolation;
 
 let keyCounter = 0;
@@ -84,7 +86,7 @@ function expectTrimMatches(artboard: Artboard, animation: Animation, shapeIds: s
     const resolved = resolveArtboard(artboard, animation, sourceFrame(animation, frame));
     for (const id of shapeIds) {
       const shape = locateNode(resolved, id)!.node as ShapeNode;
-      const ours = trimPaths(geometryToPaths(shape.geometry), shape.trim);
+      const ours = trimPaths(geometryToPaths(shape.geometry), trimOf(shape));
       const ourLength = ours.reduce((sum, path) => sum + pathLength(path), 0);
       const lottieSegments = parseLottiePathData(probe!.pathDataOf(id, 'stroke')).flat();
       const lottieLength = lottieSegments.reduce(
@@ -106,8 +108,9 @@ function expectFillMatches(artboard: Artboard, animation: Animation, shapeId: st
   for (const frame of frames) {
     probe!.goTo(frame);
     const shape = locateNode(resolveArtboard(artboard, animation, sourceFrame(animation, frame)), shapeId)!.node as ShapeNode;
-    if (shape.fill.paint.kind !== 'solid') throw new Error('se esperaba relleno sólido');
-    const color = shape.fill.paint.color;
+    const { paint } = fillOf(shape);
+    if (paint.kind !== 'solid') throw new Error('se esperaba relleno sólido');
+    const { color } = paint;
     const lottie = probe!.paintOf(shapeId, 'fill');
     lottie.rgb.forEach((channel, i) => expect(Math.abs(channel - color[i] * 255), `frame ${frame} canal ${i}`).toBeLessThanOrEqual(1.5));
     expect(lottie.opacity, `frame ${frame} alfa`).toBeCloseTo(color[3], 2);
@@ -221,19 +224,19 @@ describe('Lottie exportado contra lottie-web', () => {
   it('color de relleno y de trazo con su alfa', async () => {
     const artboard = createArtboard('Color', 200, 200);
     const shape = rectangle();
-    shape.stroke.enabled = true;
+    strokeOf(shape).enabled = true;
     artboard.children.push(shape);
     const animation = createAnimation('Color', { fps: 30, durationFrames: 30 });
     animation.tracks.push(
-      { nodeId: shape.id, property: 'fillColor', keyframes: [key(0, [1, 0, 0, 1], easing('easeInOut')), key(30, [0, 0, 1, 0.5])] },
-      { nodeId: shape.id, property: 'strokeColor', keyframes: [key(0, [0, 1, 0, 1]), key(30, [0, 0, 0, 1])] },
+      { nodeId: shape.id, property: colorProp(shape, 'fill'), keyframes: [key(0, [1, 0, 0, 1], easing('easeInOut')), key(30, [0, 0, 1, 0.5])] },
+      { nodeId: shape.id, property: colorProp(shape, 'stroke'), keyframes: [key(0, [0, 1, 0, 1]), key(30, [0, 0, 0, 1])] },
     );
     probe = await probeLottie(exportLottie(artboard, animation));
     for (const frame of [0, 7.5, 15, 22, 29.99]) {
       probe.goTo(frame);
       const resolved = resolveArtboard(artboard, animation, frame).children[0] as ShapeNode;
       for (const kind of ['fill', 'stroke'] as const) {
-        const paint = (kind === 'fill' ? resolved.fill.paint : resolved.stroke.paint) as { color: number[] };
+        const paint = (kind === 'fill' ? fillOf(resolved).paint : strokeOf(resolved).paint) as { color: number[] };
         const lottiePaint = probe.paintOf(shape.id, kind);
         lottiePaint.rgb.forEach((channel, i) => expect(Math.abs(channel - paint.color[i] * 255)).toBeLessThanOrEqual(1.5));
         expect(lottiePaint.opacity).toBeCloseTo(paint.color[3], 2);
@@ -244,17 +247,17 @@ describe('Lottie exportado contra lottie-web', () => {
   it('degradados lineal y radial: geometría, colores y stops', async () => {
     const artboard = createArtboard('Degradados', 300, 300);
     const linearFill = createShape({ kind: 'rectangle', width: 120, height: 60, cornerRadius: 10 }, { x: 100, y: 100 });
-    linearFill.fill.paint = { kind: 'linear', start: [-60, -10], end: [60, 20], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 0.4, color: [1, 0.8, 0, 1] }, { offset: 1, color: [0, 0, 1, 0.5] }] };
-    linearFill.stroke = { enabled: true, width: 6, cap: 'butt', join: 'miter', paint: { kind: 'radial', center: [5, 0], radius: 70, stops: [{ offset: 0, color: [0, 1, 0, 1] }, { offset: 1, color: [0.2, 0.2, 0.2, 1] }] } };
+    fillOf(linearFill).paint = { kind: 'linear', start: [-60, -10], end: [60, 20], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 0.4, color: [1, 0.8, 0, 1] }, { offset: 1, color: [0, 0, 1, 0.5] }] };
+    Object.assign(strokeOf(linearFill), { enabled: true, width: 6, cap: 'butt', join: 'miter', paint: { kind: 'radial', center: [5, 0], radius: 70, stops: [{ offset: 0, color: [0, 1, 0, 1] }, { offset: 1, color: [0.2, 0.2, 0.2, 1] }] } });
     const radialFill = createShape({ kind: 'ellipse', width: 100, height: 100 }, { x: 200, y: 200 });
-    radialFill.fill.paint = { kind: 'radial', center: [0, -10], radius: 60, stops: [{ offset: 0, color: [1, 1, 1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
-    radialFill.stroke = { enabled: true, width: 3, cap: 'round', join: 'round', paint: { kind: 'linear', start: [-50, 0], end: [50, 0], stops: [{ offset: 0, color: [0, 0, 0, 1] }, { offset: 1, color: [0.5, 0.5, 1, 1] }] } };
+    fillOf(radialFill).paint = { kind: 'radial', center: [0, -10], radius: 60, stops: [{ offset: 0, color: [1, 1, 1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
+    Object.assign(strokeOf(radialFill), { enabled: true, width: 3, cap: 'round', join: 'round', paint: { kind: 'linear', start: [-50, 0], end: [50, 0], stops: [{ offset: 0, color: [0, 0, 0, 1] }, { offset: 1, color: [0.5, 0.5, 1, 1] }] } });
     artboard.children.push(linearFill, radialFill);
     probe = await probeLottie(exportLottie(artboard, null));
     probe.goTo(0);
     for (const shape of [linearFill, radialFill]) {
       for (const kind of ['fill', 'stroke'] as const) {
-        const paint = kind === 'fill' ? shape.fill.paint : shape.stroke.paint;
+        const paint = kind === 'fill' ? fillOf(shape).paint : strokeOf(shape).paint;
         if (paint.kind === 'solid') throw new Error('se esperaba un degradado');
         const gradient = probe.gradientOf(shape.id, kind);
         const context = `${shape.name} ${kind}`;
@@ -286,11 +289,11 @@ describe('Lottie exportado contra lottie-web', () => {
     ];
     const animation = createAnimation('Dibujar', { fps: 30, durationFrames: 30 });
     for (const shape of shapes) {
-      shape.stroke.enabled = true;
+      strokeOf(shape).enabled = true;
       artboard.children.push(shape);
       animation.tracks.push(
-        { nodeId: shape.id, property: 'trimEnd', keyframes: [key(0, 0, easing('easeInOut')), key(30, 1)] },
-        { nodeId: shape.id, property: 'trimOffset', keyframes: [key(0, 0), key(30, 0.25)] },
+        { nodeId: shape.id, property: trimProp(shape, 'trimEnd'), keyframes: [key(0, 0, easing('easeInOut')), key(30, 1)] },
+        { nodeId: shape.id, property: trimProp(shape, 'trimOffset'), keyframes: [key(0, 0), key(30, 0.25)] },
       );
     }
     probe = await probeLottie(exportLottie(artboard, animation));
@@ -322,7 +325,7 @@ describe('Lottie exportado contra lottie-web', () => {
     const artboard = createArtboard('Texto', 500, 300);
     const label = createText('Hola, ¿qué tal?\nAVATAR',{ x: 30, y: 40, rotation: 8, scaleX: 1.2 }, 300);
     Object.assign(label.geometry, { fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 40, align: 'center', letterSpacing: 1.5 });
-    label.stroke = { enabled: true, width: 2, cap: 'round', join: 'round', paint: { kind: 'solid', color: [1, 0.3, 0.2, 1] } };
+    Object.assign(strokeOf(label), { enabled: true, width: 2, cap: 'round', join: 'round', paint: { kind: 'solid', color: [1, 0.3, 0.2, 1] } });
     artboard.children.push(label);
     probe = await probeLottie(exportLottie(artboard, null));
     probe.goTo(0);
@@ -358,7 +361,7 @@ describe('Lottie exportado contra lottie-web', () => {
       { nodeId: label.id, property: 'scaleY', keyframes: [key(0, 0.6, easing('easeOut')), key(20, 1)] },
       { nodeId: label.id, property: 'rotation', keyframes: [key(0, -10), key(30, 0)] },
       { nodeId: label.id, property: 'opacity', keyframes: [key(0, 0), key(12, 1)] },
-      { nodeId: label.id, property: 'fillColor', keyframes: [key(0, [0.1, 0.1, 0.1, 1]), key(30, [0.15, 0.39, 0.92, 1])] },
+      { nodeId: label.id, property: colorProp(label, 'fill'), keyframes: [key(0, [0.1, 0.1, 0.1, 1]), key(30, [0.15, 0.39, 0.92, 1])] },
     );
     await compareTransforms(artboard, animation, [label.id]);
     expectFillMatches(artboard, animation, label.id, sampleFrames(animation));
@@ -368,17 +371,17 @@ describe('Lottie exportado contra lottie-web', () => {
     const artboard = createArtboard('Presets', 390, 844);
     const shape = createShape({ kind: 'ellipse', width: 120, height: 120 }, { x: 195, y: 400 });
     artboard.children.push(shape);
-    const document = { version: 1 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
+    const document = { version: 2 as const, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' as const } };
     const { animationId } = applyPreset(document, { artboardId: artboard.id, nodeId: shape.id, presetId, target: 'new', playheadFrame: 0 });
     const animation = artboard.animations.find((a) => a.id === animationId)!;
     await compareTransforms(artboard, animation, [shape.id]);
     // Los presets que tocan Trim Path o el color también se comparan en eso, no solo en transformaciones.
-    const animated = new Set(animation.tracks.map((track) => track.property));
+    const animated = new Set(animation.tracks.map((track) => parsePaintProperty(track.property)?.channel));
     const frames = sampleFrames(animation);
     if (animated.has('trimStart') || animated.has('trimEnd') || animated.has('trimOffset')) {
       expectTrimMatches(artboard, animation, [shape.id], frames);
     }
-    if (animated.has('fillColor')) expectFillMatches(artboard, animation, shape.id, frames);
+    if (animated.has('color')) expectFillMatches(artboard, animation, shape.id, frames);
   });
 });
 

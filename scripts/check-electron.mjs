@@ -391,7 +391,7 @@ const startups = [];
     });
     await page.goto('http://riv.local/');
     const saved = readProject(projectFile).document.artboards[0];
-    const fill = saved.children[0].fill.paint.color;
+    const fill = saved.children[0].paints.find((p) => p.kind === 'fill').paint.color;
     const expected = [fill[0], fill[1], fill[2]].map((v) => Math.round(v * 255));
     const result = await page.evaluate(async ({ width, height }) => {
       const { default: RiveCanvas } = await import('/canvas_advanced.mjs');

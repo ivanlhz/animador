@@ -11,6 +11,7 @@ import { exportLottie, exportWarnings } from './lottie';
 import { planShapeSegments } from './lottieShape';
 import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
 
+import { fillOf } from '../model/testing/paintsTestkit';
 const zero: Vec2 = [0, 0];
 const EASE: Interpolation = { type: 'cubic', x1: 0.42, y1: 0, x2: 0.58, y2: 1 };
 
@@ -19,7 +20,7 @@ function scene(loop: Animation['loop'] = 'loop', radii?: number[]) {
     kind: 'path',
     paths: [{ vertices: [[-60, 0], [0, -50], [60, 0], [0, 50]], inTangents: [zero, [-25, 0], zero, [25, 0]], outTangents: [zero, [25, 0], zero, [-25, 0]], closed: true, radii }],
   }, { x: 100, y: 100 });
-  shape.fill.enabled = true;
+  fillOf(shape).enabled = true;
   const artboard = createArtboard('A', 300, 200);
   artboard.children.push(shape);
   const animation = createAnimation('Anim', { durationFrames: 60, loop });
