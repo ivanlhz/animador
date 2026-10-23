@@ -14,20 +14,24 @@ export function boneOutline(length: number): Vec2[] {
 
 /**
  * Deja cada hueso hijo de otro hueso en la punta de su padre: x = longitud del padre, y = 0 y sin origen
- * (Bone::x() y Bone::y() de rive-runtime). Solo el hueso raíz conserva su posición. Muta los nodos que recibe.
+ * (Bone::x() y Bone::y() de rive-runtime). Solo el hueso raíz conserva su posición. Muta los nodos que recibe y
+ * devuelve el nombre de los huesos hijos que estaban fuera de su sitio (los que de verdad se movieron).
  */
-export function syncBoneChains(nodes: SceneNode[], parent: BoneNode | null = null): void {
+export function syncBoneChains(nodes: SceneNode[], parent: BoneNode | null = null): string[] {
+  const moved: string[] = [];
   for (const node of nodes) {
     if (node.type === 'bone') {
       if (parent) {
+        if (Math.abs(node.transform.x - parent.length) > 1e-9 || node.transform.y !== 0) moved.push(node.name);
         node.transform.x = parent.length;
         node.transform.y = 0;
       }
       node.transform.originX = 0;
       node.transform.originY = 0;
     }
-    if (isContainer(node)) syncBoneChains(node.children, node.type === 'bone' ? node : null);
+    if (isContainer(node)) moved.push(...syncBoneChains(node.children, node.type === 'bone' ? node : null));
   }
+  return moved;
 }
 
 /** ¿Hay algún hueso en el artboard? */

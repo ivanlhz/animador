@@ -1,4 +1,5 @@
 // Formato de proyecto (.animador, antes .anim.json) y autoguardado en localStorage.
+import { isSingular, type Matrix } from '../geometry/matrix';
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { syncBoneChains } from '../model/bones';
 import { operatorsFor } from '../model/stateMachine';
@@ -127,8 +128,13 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
 
 const isMatrix = (value: unknown): boolean => Array.isArray(value) && value.length === 6 && value.every(isNumber);
 
-/** Bind de las formas: hueso que existe, matrices válidas y, por vértice, de 1 a 4 pesos positivos que suman 1. */
-function assertSkins(artboard: Artboard, path: string): void {
+/**
+ * Bind de las formas: hueso que existe, matrices válidas y, por vértice, de 1 a 4 pesos positivos que suman 1.
+ * Una matriz singular (por ejemplo, toda a ceros) no tiene inversa y el skinning no puede deshacerla: es un archivo
+ * dañado pero abrible, así que se quita el Bind de esa forma (vuelve a su diseño, como cuando un trazado cambia de
+ * vértices) y se avisa en `notes` en lugar de rechazar el proyecto entero.
+ */
+function assertSkins(artboard: Artboard, path: string, notes: string[]): void {
   walkNodes(artboard.children, (node) => {
     if (node.type !== 'shape' || node.skin === undefined) return;
     const skin: unknown = node.skin;
@@ -155,6 +161,11 @@ function assertSkins(artboard: Artboard, path: string): void {
         if (Math.abs(total - 1) > 1e-6) return fail();
       }
     });
+    const matrices = [skin.bind as Matrix, ...(tendons as { bind: Matrix }[]).map((tendon) => tendon.bind)];
+    if (matrices.some(isSingular)) {
+      node.skin = undefined;
+      notes.push(`${node.name} (${artboard.name}): su Bind tenía una matriz sin inversa y no se puede deformar con ella; la forma vuelve a su diseño sin Bind. Hay que enlazarla otra vez`);
+    }
   });
 }
 
@@ -357,7 +368,7 @@ function assertViewModel(viewModel: unknown, path: string): asserts viewModel is
   }
 }
 
-function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets: ReadonlyMap<string, unknown>, path: string): asserts artboard is Artboard {
+function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets: ReadonlyMap<string, unknown>, path: string, notes: string[]): asserts artboard is Artboard {
   if (!isObject(artboard) || typeof artboard.id !== 'string' || !isNumber(artboard.width) || !isNumber(artboard.height)) {
     throw new Error(`Artboard no válido en ${path}`);
   }
@@ -367,9 +378,11 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   assertConstraints(artboard as unknown as Artboard, path);
-  assertSkins(artboard as unknown as Artboard, path);
+  assertSkins(artboard as unknown as Artboard, path, notes);
   // Un hueso hijo de otro nace en su punta: se recoloca por si el archivo se editó a mano.
-  syncBoneChains(artboard.children as SceneNode[]);
+  for (const name of syncBoneChains(artboard.children as SceneNode[])) {
+    notes.push(`${name} (${artboard.name}): su posición no coincidía con la punta de su hueso padre y se ha recolocado allí`);
+  }
   // Archivos anteriores a la fase 2c no tienen View Model asignado.
   artboard.viewModelId ??= null;
   artboard.viewModelInstanceId ??= null;
@@ -437,10 +450,11 @@ export function parseProjectWithNotes(text: string): ParsedProject {
   if (!Array.isArray(document.viewModels)) throw new Error('View Models no válidos');
   document.viewModels.forEach((viewModel, i) => assertViewModel(viewModel, `viewModels[${i}]`));
   const viewModels = document.viewModels as ViewModel[];
-  document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, imageAssets, `artboards[${i}]`));
+  const repairs: string[] = [];
+  document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, imageAssets, `artboards[${i}]`, repairs));
   const parsed = document as unknown as AnimDocument;
   const result: AnimDocument = { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
-  return { document: result, notes: [...migrateHoldTransitions(result), ...damagedImageNotes(result)] };
+  return { document: result, notes: [...migrateHoldTransitions(result), ...damagedImageNotes(result), ...repairs] };
 }
 
 function damagedImageNotes(document: AnimDocument): string[] {

@@ -16,9 +16,14 @@ export function multiply(m: Matrix, n: Matrix): Matrix {
   ];
 }
 
+/** Una matriz sin inversa (determinante casi cero): aplasta el plano y `invert` devuelve la identidad. */
+export function isSingular(m: Matrix): boolean {
+  return Math.abs(m[0] * m[3] - m[1] * m[2]) < 1e-12;
+}
+
 export function invert(m: Matrix): Matrix {
+  if (isSingular(m)) return [...IDENTITY];
   const det = m[0] * m[3] - m[1] * m[2];
-  if (Math.abs(det) < 1e-12) return [...IDENTITY];
   const inv = 1 / det;
   return [
     m[3] * inv,
