@@ -20,6 +20,7 @@ const api: DesktopApi = {
   setDocumentState: (state) => ipcRenderer.send('animador:document-state', state),
   closeWindow: () => ipcRenderer.send('animador:close-window'),
   openNotices: () => ipcRenderer.invoke('animador:open-notices'),
+  captureWindow: () => ipcRenderer.invoke('animador:capture-window'),
   onCommand: (listener) => subscribe<DesktopCommand>('animador:command', listener),
   onOpenFile: (listener) => subscribe<DesktopFile>('animador:open-file', listener),
   ready: () => ipcRenderer.send('animador:ready'),

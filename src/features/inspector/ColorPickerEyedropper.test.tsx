@@ -8,7 +8,7 @@ import { ArtboardInspector } from './ArtboardInspector';
 
 const win = window as unknown as { EyeDropper?: unknown };
 
-describe('selector de color: cuentagotas', () => {
+describe('selector de color: cuentagotas nativo del navegador', () => {
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe('selector de color: cuentagotas', () => {
     delete win.EyeDropper;
   });
 
-  const eyedropper = () => document.querySelector<HTMLButtonElement>('button[aria-label="Eyedropper"]')!;
+  const eyedropper = () => document.querySelector<HTMLButtonElement>('button[aria-label="Screen eyedropper"]')!;
 
   it('aplica el color elegido al fondo, conserva el alfa y se deshace de una vez', async () => {
     win.EyeDropper = class {
@@ -53,8 +53,24 @@ describe('selector de color: cuentagotas', () => {
     expect(editorStore.getState().history.past.length).toBe(before);
   });
 
-  it('sin EyeDropper el botón está desactivado y explica por qué', () => {
-    expect(eyedropper().disabled).toBe(true);
-    expect(eyedropper().title).toContain('no ofrece cuentagotas');
+  it('sin EyeDropper no hay botón nativo', () => {
+    expect(eyedropper()).toBeNull();
+  });
+
+  it('el popover no se cierra mientras el selector nativo está abierto, ni con Esc, clic fuera o resize', async () => {
+    let finish: (value: { sRGBHex: string }) => void = () => {};
+    win.EyeDropper = class {
+      open = () => new Promise<{ sRGBHex: string }>((resolve) => (finish = resolve));
+    };
+    act(() => root.render(<ArtboardInspector />));
+    await act(async () => eyedropper().click());
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(document.querySelector('.cp')).not.toBeNull();
+    await act(async () => finish({ sRGBHex: '#00ff00' }));
+    expect(editorStore.artboard.background).toEqual([0, 1, 0, 0.5]);
   });
 });

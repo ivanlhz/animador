@@ -6,7 +6,7 @@ import { autoUpdater } from 'electron-updater';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { APP_REPOSITORY_URL } from '../src/appInfo';
-import type { DesktopCommand, DesktopFile, DesktopSaved, FileFilter, PickedBytes } from '../src/platform/desktopApi';
+import type { DesktopCommand, DesktopFile, DesktopSaved, FileFilter, PickedBytes, WindowCapture } from '../src/platform/desktopApi';
 import { APP_ORIGIN, APP_SCHEME, APP_URL, CONTENT_SECURITY_POLICY, mimeFor, resolveAppFile } from './appProtocol';
 import { buildMenu } from './menu';
 import { isProjectPath, projectPathFromArgv } from './openArgs';
@@ -284,6 +284,15 @@ function registerIpc(): void {
   });
 
   handle('animador:open-notices', () => openNotices());
+
+  // Lupa del cuentagotas: solo la imagen de la ventana que lo pide, sin permisos de captura de pantalla.
+  handle('animador:capture-window', async (event): Promise<WindowCapture | null> => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return null;
+    const image = await mainWindow.webContents.capturePage();
+    if (image.isEmpty()) return null;
+    const { width, height } = image.getSize();
+    return { png: new Uint8Array(image.toPNG()), width, height };
+  });
 
   ipcMain.on('animador:version', (event) => {
     event.returnValue = isTrustedSender(event) ? app.getVersion() : '';

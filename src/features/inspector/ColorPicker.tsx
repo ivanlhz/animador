@@ -7,6 +7,9 @@ import { editorStore } from '../../store/useEditor';
 import { formatHex, hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbaEqual, rgbToHsv, toByte, type Hsv } from '../../ui/color';
 import { Icon } from '../common/icons';
 import { NumberField, Segmented } from './fields';
+import { ColorLoupe } from './ColorLoupe';
+import { isDesktop, loadPixelSource, pixelSourceAvailable } from './pixelSource';
+import { useColorLoupe } from './useColorLoupe';
 import { useEyeDropper } from './useEyeDropper';
 
 type Mode = 'rgb' | 'hsl';
@@ -60,6 +63,8 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
   const [mode, setMode] = useState<Mode>('rgb');
   const popoverRef = useRef<HTMLDivElement>(null);
   const svRef = useRef<HTMLDivElement>(null);
+  /** true mientras hay un cuentagotas abierto: ni pulsar fuera ni Esc ni el tamaño cierran el popover. */
+  const pickingRef = useRef(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
   // Si el valor cambia desde fuera (deshacer, otra capa), se vuelve a leer sin perder el tono de los grises.
@@ -84,21 +89,23 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
   // Cierra al pulsar fuera, con Esc o al cambiar el tamaño de la ventana.
   useEffect(() => {
     const onPointerDown = (event: globalThis.PointerEvent) => {
+      if (pickingRef.current) return;
       const target = event.target as Node;
       if (!popoverRef.current?.contains(target) && !anchor.contains(target)) onClose();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.code !== 'Escape') return;
+      if (event.code !== 'Escape' || pickingRef.current) return;
       event.preventDefault();
       onClose();
     };
+    const onResize = () => !pickingRef.current && onClose();
     window.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('resize', onClose);
+    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('resize', onClose);
+      window.removeEventListener('resize', onResize);
     };
   }, [anchor, onClose]);
 
@@ -140,6 +147,8 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
   const emitRgb = (next: [number, number, number], nextAlpha = alpha) => emit(rgbToHsv(next, hsv.h), nextAlpha);
 
   const eyeDropper = useEyeDropper([...rgb, alpha], (color) => emitRgb([color[0], color[1], color[2]], color[3]));
+  const loupe = useColorLoupe(loadPixelSource, (color) => emitRgb(color));
+  pickingRef.current = loupe.picking || eyeDropper.picking;
 
   const pickSv = (event: PointerEvent<HTMLDivElement>) => {
     const rect = svRef.current!.getBoundingClientRect();
@@ -243,13 +252,28 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
         <button
           className="cp__eyedropper"
           aria-label="Eyedropper"
-          aria-pressed={eyeDropper.picking}
-          disabled={!eyeDropper.supported}
-          title={eyeDropper.supported ? 'Cuentagotas: coge el color de cualquier punto de la pantalla (Esc cancela)' : 'Este navegador no ofrece cuentagotas. Usa Chrome, Edge o la app de escritorio'}
-          onClick={() => void eyeDropper.pick()}
+          aria-pressed={loupe.picking}
+          disabled={!pixelSourceAvailable()}
+          title="Cuentagotas con lupa: coge el color de un punto de la ventana (clic coge, Esc cancela)"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const keyboard = event.detail === 0;
+            void loupe.start({ x: keyboard ? rect.left + rect.width / 2 : event.clientX, y: keyboard ? rect.top + rect.height / 2 : event.clientY });
+          }}
         >
           <Icon name="eyedropper" size={16} />
         </button>
+        {!isDesktop() && eyeDropper.supported && (
+          <button
+            className="cp__eyedropper"
+            aria-label="Screen eyedropper"
+            aria-pressed={eyeDropper.picking}
+            title="Cuentagotas del navegador: coge el color de cualquier punto de la pantalla, también fuera de la app (Esc cancela)"
+            onClick={() => void eyeDropper.pick()}
+          >
+            <Icon name="screen" size={16} />
+          </button>
+        )}
         <HexField rgb={rgb} onCommit={commitHex} />
       </div>
 
@@ -277,6 +301,7 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
         )}
         <NumberField prefix="A" value={alpha * 100} decimals={0} min={0} max={100} onChange={(percent) => percent !== Math.round(alpha * 100) && emit(hsv, percent / 100)} />
       </div>
+      {loupe.picking && <ColorLoupe lens={loupe.lens} x={loupe.point.x} y={loupe.point.y} />}
     </div>,
     document.body,
   );
