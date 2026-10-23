@@ -14,7 +14,7 @@ export function ColorField({ value, onChange, keyed, mixed }: { value: Rgba; onC
         <span style={{ backgroundColor: `rgba(${value.slice(0, 3).map((c) => Math.round(c * 255))}, ${value[3]})` }} />
       </button>
       <span className="color-field__hex">{mixed ? 'Mixto' : formatHex(value)}</span>
-      <div style={{ width: 74, flex: 'none' }}>
+      <div className="color-field__alpha">
         <NumberField value={value[3] * 100} mixed={mixed} decimals={0} min={0} max={100} prefix="A" keyed={keyed} onChange={(alpha, transient) => onChange([value[0], value[1], value[2], alpha / 100], transient)} />
       </div>
       {open && swatch && <ColorPicker value={value} onChange={onChange} anchor={swatch} onClose={() => setOpen(false)} />}

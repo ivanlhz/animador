@@ -783,40 +783,26 @@ button {
   user-select: none;
 }
 
+/* Las filas de dos valores (o de un color con alfa) no comparten línea con su etiqueta: la etiqueta va encima y los campos usan todo el ancho del panel. Así 1234.5 cabe entero con la letra de 15 px y sin apretar nada. */
+.field-row:has(.field-pair, .color-field) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
 .field-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
-/* Con la key de Animate al lado, cada campo del par ocupa todo el hueco y se aprieta lo justo para que quepa 1234.5 sin cortarse. */
-.field-pair:not(.field-pair--lock) .number-field {
+.field-pair .number-field {
   flex: 1;
   min-width: 0;
-}
-
-.field-pair:not(.field-pair--lock) .number-field span {
-  padding: 0 2px 0 5px;
-}
-
-.field-pair:not(.field-pair--lock) .number-field input {
-  padding: 6px 4px 6px 1px;
 }
 
 .field-pair--lock {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px;
-}
-
-/* Con la cadena cada campo pierde ~20 px: prefijo e input más compactos para que quepa un valor como 1024.5. */
-.field-pair--lock .number-field span {
-  padding: 0 2px 0 5px;
-}
-
-.field-pair--lock .number-field input {
-  padding-left: 1px;
-  padding-right: 2px;
 }
 
 .aspect-lock {
@@ -1023,11 +1009,6 @@ button {
   user-select: none;
 }
 
-.field-pair--lock .number-field__suffix {
-  padding-right: 4px;
-  padding-left: 0;
-}
-
 .number-field input {
   border: 0;
   outline: 0;
@@ -1086,6 +1067,17 @@ button {
   font-family: ui-monospace, 'Cascadia Code', monospace;
   font-size: 12px;
   color: var(--ink-soft);
+}
+
+.color-field__alpha {
+  flex: 1;
+  min-width: 0;
+}
+
+/* El Background del artboard anida un color-field tras el botón del ojo: ocupa el resto de la línea. */
+.color-field .color-field {
+  flex: 1;
+  min-width: 0;
 }
 
 .key-btn {
@@ -1657,8 +1649,10 @@ button {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* Anterior/nuevo y cuentagotas arriba; el HEX en su propia línea a todo el ancho. */
 .cp__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
@@ -1765,11 +1759,11 @@ button {
 }
 
 .cp__hex {
-  flex: 1;
+  flex: 1 1 100%;
   min-width: 0;
   padding: 6px 8px;
   font-family: ui-monospace, 'Cascadia Code', monospace;
-  font-size: 13px;
+  font-size: 15px;
   background: var(--paper);
   border: 1px solid var(--line-strong);
   border-radius: 6px;
@@ -1780,18 +1774,11 @@ button {
   border-color: var(--accent);
 }
 
+/* Dos columnas (R G / B A, H S / L A): en cuatro el input quedaba en ~30 px y 1234.5 no cabía. */
 .cp__fields {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-.cp__fields .number-field span {
-  padding: 0 2px 0 6px;
-}
-
-.cp__fields .number-field input {
-  padding: 6px 2px 6px 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .menu__item--row {
@@ -2547,15 +2534,6 @@ button {
 
 .vertex-section {
   border-left: 3px solid var(--accent);
-}
-
-/* Las asas llevan prefijo de dos letras (px) y la key al lado: la etiqueta cede ancho para que 1234.5 se lea entero. */
-.vertex-section .field-row {
-  grid-template-columns: 84px 1fr;
-}
-
-.vertex-section .field-pair:not(.field-pair--lock) .number-field span {
-  padding: 0 1px 0 4px;
 }
 
 .convert-path {

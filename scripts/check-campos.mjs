@@ -140,6 +140,63 @@ async function auditFields(target, where) {
 }
 
 /**
+ * Ancho útil medido con 1234,5: en cada campo del inventario se escribe "1234.5" en el input (sin confirmar ni enfocar), se mide
+ * el texto con la tipografía del input contra el ancho útil (clientWidth sin relleno y sin lo que tapan los steppers) y contra
+ * scrollWidth, y que el campo no se salga de su panel. Después se devuelve el texto de antes.
+ */
+const FIT_TEXT = '1234.5';
+const fitRows = [];
+async function auditFit(target, where, scope = 'body') {
+  await target.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  const rows = await target.evaluate(([fitText, scopeSelector]) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const write = (input, text) => {
+      setter.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const ctx = document.createElement('canvas').getContext('2d');
+    const inputs = [...document.querySelector(scopeSelector).querySelectorAll('.number-field input, .cp__hex')].filter((input) => input.offsetParent !== null);
+    const out = [];
+    for (const input of inputs) {
+      const field = input.closest('.number-field');
+      const original = input.value;
+      const probe = field ? fitText : '#1234AB';
+      write(input, probe);
+      const style = getComputedStyle(input);
+      ctx.font = style.font;
+      const text = ctx.measureText(probe).width;
+      const steppers = field?.querySelector('.number-field__steppers');
+      const covered = steppers ? input.getBoundingClientRect().right - steppers.getBoundingClientRect().left : 0;
+      const useful = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - covered;
+      const panel = input.closest('.inspector, .cp, .timeline') ?? document.body;
+      const outside = (field ?? input).getBoundingClientRect().right > panel.getBoundingClientRect().right + 0.5;
+      const prefix = field?.querySelector(':scope > span');
+      const context = input.closest('.timeline__control, .sm-amount, .sm-condition, .sm-input, .data-property, .field-row, .cp__fields, .cp__row');
+      const name = input.getAttribute('aria-label') || prefix?.textContent || (context?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || '?';
+      out.push({ number: Boolean(field && input.closest('.field-row, .cp__fields')), name, prefix: prefix?.textContent ?? '', font: style.fontSize, width: Math.round(input.getBoundingClientRect().width), useful: Math.round(useful), text: Math.round(text), clipped: input.scrollWidth > input.clientWidth, outside, steppers: Boolean(steppers) });
+      write(input, original);
+    }
+    return out;
+  }, [FIT_TEXT, scope]);
+  for (const row of rows) fitRows.push({ where, ...row });
+  const bad = rows.filter((row) => row.clipped || row.outside || row.text > row.useful || (row.number && row.font !== '15px'));
+  check(`Ancho útil (${where}): 1234,5 entero en los ${rows.length} campos y dentro del panel`, rows.length > 0 && bad.length === 0, bad.map((row) => `${row.name} ${row.prefix} ${row.text}/${row.useful}px${row.clipped ? ' recortado' : ''}${row.outside ? ' fuera del panel' : ''}`).join(', '));
+}
+
+/** Abre el selector de color del primer relleno visible, mide sus campos (RGB y HSL, alfa y HEX) y lo cierra con Escape. */
+async function auditColorPicker(state) {
+  await page.locator('.inspector .swatch').first().click();
+  await page.locator('.cp').waitFor();
+  await auditFit(page, `${state}: selector de color RGB`, '.cp');
+  await page.locator('.cp .segmented button', { hasText: 'HSL' }).click();
+  await until(() => page.locator('.cp__fields .number-field span', { hasText: /^H$/ }).count(), (n) => n === 1);
+  await auditFit(page, `${state}: selector de color HSL`, '.cp');
+  await page.locator('.cp .segmented button', { hasText: 'RGB' }).click();
+  await page.keyboard.press('Escape');
+  await until(() => page.locator('.cp').count(), (n) => n === 0);
+}
+
+/**
  * Grosor del trazo en píxeles del Stage: se cuentan los píxeles oscuros (el trazo #121726 sobre el artboard blanco y el relleno azul)
  * de una fila a un 40 % de la altura del rectángulo, lejos de las esquinas y de los tiradores del gizmo.
  */
@@ -184,9 +241,12 @@ const startPixels = await until(strokePixels, (px) => px > 0 && near(px, 4 * zoo
 pixelOffset = startPixels - 4 * zoomNow;
 check('Punto de partida: Thickness 4 y su trazo medido en el Stage', startWidth === 4 && startPixels > 0, `${startWidth} u, ${startPixels.toFixed(1)} px a zoom ${zoomNow}, desfase del borde de selección ${pixelOffset.toFixed(1)} px`);
 await auditFields(page, 'Design: rectángulo con trazo');
+await auditFit(page, 'Design: rectángulo con trazo');
+await auditColorPicker('Design');
 await page.locator('.tree__row--artboard').first().click();
 await page.locator('.inspector h3', { hasText: /^Artboard$/ }).waitFor();
 await auditFields(page, 'Design: artboard');
+await auditFit(page, 'Design: artboard');
 await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
 await thickness.waitFor();
 
@@ -457,6 +517,8 @@ check('Animate: el documento guarda la key en el frame 20', track?.keyframes?.so
 
 // 10b. Los campos del Timeline no tienen prefijo ni fila: se arrastran desde el propio input mientras no tiene el foco.
 await auditFields(page, 'Animate: Timeline y Transform');
+await auditFit(page, 'Animate: Timeline y Transform');
+await auditColorPicker('Animate');
 const durationInput = page.locator('.timeline__control', { hasText: 'Duration' }).locator('input');
 const durationStart = Number(await durationInput.inputValue());
 await dragBy(await centerOf(durationInput), 20);
@@ -552,12 +614,14 @@ check('Y un solo Ctrl+Z devuelve el valor de partida (el arrastre no confirmó c
 
 // 14. State Machine, Inputs y Data: campos sin prefijo ni fila, se arrastran desde el input; Inputs ignora los transient.
 await auditFields(page, 'State Machine: estados seleccionados');
+await auditFit(page, 'State Machine: estados seleccionados');
 await page.getByRole('tab', { name: 'Inputs (legacy)' }).click();
 await page.getByRole('button', { name: '+ Input' }).click();
 await page.getByRole('menuitem', { name: /^Number/ }).click();
 const smNumber = page.locator('.sm-input .number-field input').first();
 await smNumber.waitFor();
 await auditFields(page, 'State Machine: Inputs');
+await auditFit(page, 'State Machine: Inputs');
 const smStart = Number(await smNumber.inputValue());
 await dragBy(await centerOf(smNumber), 20);
 const smAfter = await until(async () => Number(await smNumber.inputValue()), (v) => v === smStart + 10);
@@ -569,6 +633,7 @@ await page.getByRole('button', { name: 'Add View Model Property a ViewModel1' })
 await page.getByRole('menuitem', { name: /^Number/ }).click();
 await page.locator('.data-property .number-field input').first().waitFor();
 await auditFields(page, 'Data: propiedad Number');
+await auditFit(page, 'Data: propiedad Number');
 const dataNumber = page.locator('.data-property .number-field input').first();
 const dataStart = Number(await dataNumber.inputValue());
 await dragBy(await centerOf(dataNumber), 20);
@@ -599,6 +664,7 @@ await vp.mouse.click(vc.x, vc.y - 40);
 const inDistance = vp.getByLabel('in distance', { exact: true });
 await inDistance.waitFor();
 await auditFields(vp, 'Vértices: asas');
+await auditFit(vp, 'Vértices: asas');
 await inDistance.fill('1234.5');
 await inDistance.press('Enter');
 await until(() => inDistance.inputValue(), (v) => v === '1234.5');
@@ -616,6 +682,9 @@ await vertexContext.close();
 
 console.log('\nInventario de campos numéricos medidos (estado | campo | prefijo | ancho del input | steppers | vía con el ratón):');
 for (const row of inventory) console.log(`  ${row.where} | ${row.name} | ${row.prefix || '-'} | ${row.width} px | ${row.steppers ? 'sí' : 'no'} | ${row.via.join('+')}`);
+
+console.log('\nAncho útil con 1234,5 (estado | campo | prefijo | letra | ancho del input | ancho útil | texto | steppers):');
+for (const row of fitRows) console.log(`  ${row.where} | ${row.name} | ${row.prefix || '-'} | ${row.font} | ${row.width} px | ${row.useful} px | ${row.text} px${row.text > row.useful || row.clipped || row.outside ? ' | NO CABE' : ''} | ${row.steppers ? 'sí' : 'no'}`);
 
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await browser.close();
