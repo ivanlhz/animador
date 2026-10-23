@@ -1149,6 +1149,20 @@
       "status": "done",
       "evidence": "pnpm vitest run: 126 archivos, 1576 pasan (los de F84 en model/artboardColors, useArtboardColors y ArtboardColors). pnpm exec tsc -b y tsc -p tsconfig.scripts.json sin errores. node scripts/check-colores-seleccion.mjs (pnpm check:colores-seleccion) contra vite en 127.0.0.1:5471: 24 OK y 0 FALLO en 5 ejecuciones seguidas. Mutación que lo hace fallar: replaceColor sin el parámetro selection en el hook (4 FALLO: X y Y fuera de la selección cambian). check:colores 35 OK x3, check:ui 195 OK, check:campos 0 FALLO, check:cuentagotas 37 OK. Capturas en evidence/colores-sel-1-grupo.png, colores-sel-2-grupo-cambiado.png y colores-sel-3-marquee.png (ignoradas).",
       "notes": "Pedido por Iván el 23/10/2026: al seleccionar un grupo no salían sus colores para modificarlos. Rive lo muestra como Selected Colors (visto en el tutorial de personaje con tres grupos seleccionados). Decisiones: (1) Los helpers de F83 reciben un parámetro opcional selection (ids): collectColors y replaceColor limitan los slots a esos nodos y sus descendientes (scopeNodeIds) y sin selection se comportan como antes, así que no hay lógica duplicada. En el ámbito el fondo no entra y las keys solo cuentan si su pista es de un nodo del ámbito. (2) useArtboardColors(selection?) y ArtboardColors({ selection? }) son los mismos; SelectedColors decide si sale (showsSelectedColors: varios elementos o un contenedor, grupo o hueso) y se pinta en Inspector (tras Transform) y en MultiInspector. Con una sola forma no sale. (3) La lista sale de useMemo sobre [artboard, selection]; selection es la referencia del store, así que el playhead no la recalcula (hay prueba). (4) Seleccionar lo que usa un color deja la selección en esas formas, así que la lista se estrecha a ellas; es lo pedido (\"dentro de la selección actual\"). (5) Los puntos de medida del check se separan del centro de la forma porque el gizmo de una forma seleccionada pinta el marcador del origen justo en el centro. (6) Los tests de los helpers se escribieron antes que el código pero no se vio en rojo antes de implementar (se editó el modelo antes de ejecutarlos); la mutación del check sí demuestra que detectan la regresión. No verificado: Electron, y la doc pública de Rive (sin acceso web)."
+    },
+    {
+      "id": "F85",
+      "name": "Fills and Strokes como en Rive",
+      "acceptance": [
+        "Una forma tiene una lista ordenada de Fills y Strokes (sección Fills and Strokes con +), arriba la que queda delante, como en Rive; cada una con nombre, ojo, color o degradado, y los Strokes con grosor, cap, join y Apply transform",
+        "Cada pintura tiene su lista ordenada de efectos (Trim y Dash en Strokes; Trim en Fills), con la semántica del runtime 2.45.0 de docs/rive-flujo.md §5.14",
+        "Color, grosor y parámetros de efecto son animables por pintura",
+        "Los archivos v1 abren migrados y se ven igual; una forma nueva sale solo con un Fill sólido",
+        "Stage, Lottie y .riv coinciden (check:riv y lottie.verify), colores F83/F84 y clipping F79 siguen funcionando",
+        "Fases A-G de docs/f85-plan.md, cada una con su rama y reviewer"
+      ],
+      "status": "in_progress",
+      "notes": "Pedido por Iván el 23/10/2026 (dos strokes de 48 y 36 en un trazado de pluma, como en el tutorial). Fase A (spike de runtime) en master d865917. Decisiones sacadas de la doc pública de Rive: ver docs/f85-plan.md."
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
