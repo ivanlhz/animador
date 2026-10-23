@@ -6,6 +6,17 @@ import { FieldRow, NumberField } from './fields';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
+let inputWidth = 176;
+
+/** jsdom no mide: el ResizeObserver de mentira informa del ancho que fije cada prueba. */
+class FakeResizeObserver {
+  constructor(private callback: (entries: { contentRect: { width: number } }[]) => void) {}
+  observe() {
+    this.callback([{ contentRect: { width: inputWidth } }]);
+  }
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 
 function render(node: React.ReactNode) {
   const host = document.createElement('div');
@@ -16,6 +27,7 @@ function render(node: React.ReactNode) {
 }
 
 afterEach(() => {
+  inputWidth = 176;
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -51,6 +63,12 @@ describe('NumberField: accesibilidad', () => {
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Aumentar', 'Disminuir']);
     expect(buttons.every((b) => b.tabIndex === -1)).toBe(true);
     expect(host.querySelector('.number-field__steppers')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('en un campo estrecho (W/H, X/Y) no hay steppers que tapen el número', () => {
+    inputWidth = 48;
+    const host = render(<NumberField label="W" prefix="W" value={1234.5} onChange={() => {}} />);
+    expect(host.querySelector('.number-field__steppers')).toBeNull();
   });
 
   it('desactivado no tiene steppers', () => {
@@ -140,6 +158,72 @@ describe('NumberField: edición', () => {
     });
     act(() => input.blur());
     expect(onChange).toHaveBeenLastCalledWith(13, false);
+  });
+
+  const type = (input: HTMLInputElement, text: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    act(() => {
+      setter.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  const enter = (input: HTMLInputElement) => act(() => void input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+
+  it('Enter confirma siempre, aunque lo escrito coincida con lo mostrado (así crea la key en Animate)', () => {
+    const onChange = vi.fn();
+    const input = render(<NumberField label="X" value={4} onChange={onChange} />).querySelector('input')!;
+    act(() => input.focus());
+    enter(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(4, false);
+  });
+
+  it('Enter confirma una sola vez (la salida del campo no repite)', () => {
+    const onChange = vi.fn();
+    const input = render(<NumberField label="X" value={4} onChange={onChange} />).querySelector('input')!;
+    act(() => input.focus());
+    type(input, '9');
+    enter(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(9, false);
+  });
+
+  it('escribir 184.7 sobre 184.7073 y pulsar Enter aplica 184.7', () => {
+    const onChange = vi.fn();
+    const input = render(<NumberField label="X" value={184.7073} onChange={onChange} />).querySelector('input')!;
+    act(() => input.focus());
+    type(input, '184.7');
+    enter(input);
+    expect(onChange).toHaveBeenLastCalledWith(184.7, false);
+  });
+
+  it('al salir, "4.0" sobre 4 no confirma (no gasta un paso de deshacer)', () => {
+    const onChange = vi.fn();
+    const input = render(<NumberField label="X" value={4} onChange={onChange} />).querySelector('input')!;
+    act(() => input.focus());
+    type(input, '4.0');
+    act(() => input.blur());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.value).toBe('4');
+  });
+
+  it('al salir, un número distinto sí confirma', () => {
+    const onChange = vi.fn();
+    const input = render(<NumberField label="X" value={4} onChange={onChange} />).querySelector('input')!;
+    act(() => input.focus());
+    type(input, '5');
+    act(() => input.blur());
+    expect(onChange).toHaveBeenLastCalledWith(5, false);
+  });
+
+  it('la rueda sobre el stepper (que tapa parte del input) cambia el valor con el foco', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField label="X" value={4} onChange={onChange} />);
+    act(() => host.querySelector('input')!.focus());
+    const event = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    act(() => void host.querySelector('.number-field__steppers')!.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith(5, true);
   });
 
   it('enfocar y salir sin teclear no confirma nada', () => {

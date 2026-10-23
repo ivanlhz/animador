@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { editorStore } from '../../store/useEditor';
-import { applyTicks, HOLD_DELAY_MS, modifierFactor, repeatSchedule, takeTicks, wheelTicks } from './numberScrub';
+import { applyTicks, DRAG_THRESHOLD_PX, HOLD_DELAY_MS, modifierFactor, repeatSchedule, takeTicks, wheelTicks } from './numberScrub';
 
 export interface NumberScrubOptions {
   value: number;
@@ -10,6 +10,8 @@ export interface NumberScrubOptions {
   max?: number;
   disabled?: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
+  /** Todo el campo (prefijo, input y steppers): la rueda se escucha aquí para que un stepper encima del input no la robe. */
+  fieldRef: RefObject<HTMLElement | null>;
   onChange: (value: number, transient: boolean) => void;
 }
 
@@ -18,8 +20,6 @@ export type NumberScrubApi = ReturnType<typeof useNumberScrub>;
 /** Una sacudida de pointermove mayor que esto es un salto espurio del pointer lock, no una mano. */
 const MAX_LOCKED_MOVE = 300;
 const WHEEL_IDLE_MS = 300;
-/** Unidades de rueda por línea cuando el navegador manda deltaMode = línea (Firefox). */
-const WHEEL_LINE = 33;
 
 /**
  * Lógica de edición de un campo numérico sin escribir: arrastre del prefijo o la etiqueta, steppers con
@@ -61,17 +61,24 @@ export function useNumberScrub(options: NumberScrubOptions) {
       const edit = openEdit();
       let lastX = event.clientX;
       let carry = 0;
-      let moved = false;
-      requestLock(handle);
+      let total = 0;
+      let dragging = false;
 
       const onMove = (move: PointerEvent) => {
         const locked = Boolean(document.pointerLockElement);
         const dx = locked ? (Math.abs(move.movementX) > MAX_LOCKED_MOVE ? 0 : move.movementX || 0) : move.clientX - lastX;
         lastX = move.clientX;
-        const taken = takeTicks(carry + dx);
+        total += dx;
+        carry += dx;
+        if (!dragging) {
+          // Un clic no es un arrastre: ni oculta el cursor con el pointer lock ni cambia el valor.
+          if (Math.abs(total) < DRAG_THRESHOLD_PX) return;
+          dragging = true;
+          requestLock(handle);
+        }
+        const taken = takeTicks(carry);
         carry = taken.rest;
         if (taken.ticks === 0) return;
-        moved = true;
         edit.push(taken.ticks, modifierFactor(move));
       };
       const stop = (commit: boolean) => {
@@ -79,9 +86,10 @@ export function useNumberScrub(options: NumberScrubOptions) {
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         cleanups.current.delete(unmount);
-        releaseLock(handle);
+        if (dragging) releaseLock(handle);
         edit.close(commit);
-        if (moved) swallowNextClick();
+        if (dragging) swallowNextClick();
+        else if (commit) live.current.inputRef.current?.focus();
       };
       const onUp = () => stop(true);
       const unmount = () => stop(false);
@@ -134,10 +142,11 @@ export function useNumberScrub(options: NumberScrubOptions) {
   }, []);
 
   // La rueda solo actúa con el foco en el campo: sin él, desplaza el panel como siempre.
-  const { inputRef } = options;
+  const { inputRef, fieldRef } = options;
   useEffect(() => {
     const input = inputRef.current;
-    if (!input) return;
+    const field = fieldRef.current;
+    if (!input || !field) return;
     let edit: ReturnType<typeof openEdit> | null = null;
     let rest = 0;
     let idle: ReturnType<typeof setTimeout> | undefined;
@@ -152,8 +161,7 @@ export function useNumberScrub(options: NumberScrubOptions) {
     const onWheel = (event: WheelEvent) => {
       if (live.current.disabled || document.activeElement !== input) return;
       event.preventDefault();
-      const delta = (event.deltaY || event.deltaX) * (event.deltaMode === 1 ? WHEEL_LINE : 1);
-      const taken = wheelTicks(rest, delta);
+      const taken = wheelTicks(rest, event.deltaY || event.deltaX, event.deltaMode);
       rest = taken.rest;
       if (taken.ticks !== 0) {
         if (!edit) {
@@ -166,14 +174,14 @@ export function useNumberScrub(options: NumberScrubOptions) {
       idle = setTimeout(() => finish(), WHEEL_IDLE_MS);
     };
     const onBlur = () => finish();
-    input.addEventListener('wheel', onWheel, { passive: false });
+    field.addEventListener('wheel', onWheel, { passive: false });
     input.addEventListener('blur', onBlur);
     return () => {
-      input.removeEventListener('wheel', onWheel);
+      field.removeEventListener('wheel', onWheel);
       input.removeEventListener('blur', onBlur);
       finish(false);
     };
-  }, [inputRef, openEdit]);
+  }, [inputRef, fieldRef, openEdit]);
 
   useEffect(
     () => () => {

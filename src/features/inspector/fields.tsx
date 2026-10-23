@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Icon } from '../common/icons';
 import type { Label } from '../../ui/labels';
-import { clampValue } from './numberScrub';
+import { clampValue, hasRoomForSteppers, isEdit } from './numberScrub';
 import { useNumberScrub } from './useNumberScrub';
 
 const format = (value: number, decimals: number) => {
@@ -53,6 +53,9 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
   const shown = () => (mixed ? '' : format(value, decimals));
   const [text, setText] = useState(shown());
   const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLLabelElement>(null);
+  const enterPressed = useRef(false);
+  const [roomy, setRoomy] = useState(false);
   const registerLabel = useContext(ScrubLabelContext);
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
   useEffect(() => {
@@ -63,24 +66,35 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
     setText(format(next, decimals));
     onChange(next, transient);
   };
-  const scrub = useNumberScrub({ value, step, decimals, min, max, disabled, inputRef, onChange: apply });
+  const scrub = useNumberScrub({ value, step, decimals, min, max, disabled, inputRef, fieldRef, onChange: apply });
+
+  // Los steppers solo salen si el input tiene sitio para un número largo a su izquierda; en los campos estrechos (pares W/H, X/Y) taparían el texto.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setRoomy(hasRoomForSteppers(entry.contentRect.width)));
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (prefix || disabled || !registerLabel) return;
     return registerLabel(scrub.startScrub);
   }, [prefix, disabled, registerLabel, scrub.startScrub]);
 
-  const commit = () => {
-    const parsed = Number(text.replace(',', '.'));
+  /** Enter confirma siempre lo escrito (en Animate crea la key); al salir solo si el número difiere del mostrado. */
+  const commit = (explicit: boolean) => {
     if (mixed && text.trim() === '') return;
-    // Entrar y salir sin teclear nada no es una edición: no gasta un paso de deshacer ni redondea el valor.
-    if (text === shown()) return;
-    if (Number.isFinite(parsed)) onChange(clampValue(decimals === 0 ? Math.round(parsed) : parsed, min, max), false);
-    else setText(shown());
+    const parsed = Number(text.replace(',', '.'));
+    if (!Number.isFinite(parsed)) return setText(shown());
+    if (!isEdit(parsed, Number(shown()), explicit)) return setText(shown());
+    const next = clampValue(decimals === 0 ? Math.round(parsed) : parsed, min, max);
+    setText(format(next, decimals));
+    onChange(next, false);
   };
 
   return (
-    <label className={`number-field ${keyed ? 'number-field--keyed' : ''}`} title={title}>
+    <label ref={fieldRef} className={`number-field ${keyed ? 'number-field--keyed' : ''}`} title={title}>
       {prefix && (
         <span title={disabled ? undefined : SCRUB_HINT} onPointerDown={scrub.startScrub}>
           {prefix}
@@ -99,15 +113,21 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
         placeholder={mixed ? 'Mixto' : undefined}
         value={text}
         onFocus={(event) => event.target.select()}
-        onBlur={commit}
+        onBlur={() => {
+          if (enterPressed.current) enterPressed.current = false;
+          else commit(false);
+        }}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-          else scrub.onKeyDown(event);
+          if (event.key === 'Enter') {
+            enterPressed.current = true;
+            commit(true);
+            event.currentTarget.blur();
+          } else scrub.onKeyDown(event);
         }}
       />
       {suffix && <em className="number-field__suffix">{suffix}</em>}
-      {!disabled && (
+      {!disabled && roomy && (
         <div className="number-field__steppers" aria-hidden="true">
           <button type="button" tabIndex={-1} className="number-field__step" aria-label="Aumentar" title="Aumentar (mantén pulsado para repetir; Shift x10, Ctrl x0,1)" onPointerDown={(event) => scrub.startHold(1, event)}>
             <StepperArrow direction="up" />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTicks, clampValue, decimalsOf, modifierFactor, PIXELS_PER_STEP, repeatSchedule, roundTo, stepSize, takeTicks, wheelTicks } from './numberScrub';
+import { applyTicks, clampValue, decimalsOf, hasRoomForSteppers, isEdit, modifierFactor, PIXELS_PER_STEP, repeatSchedule, roundTo, stepSize, takeTicks, wheelTicks } from './numberScrub';
 
 describe('decimalsOf', () => {
   it('cuenta los decimales de un paso', () => {
@@ -123,18 +123,49 @@ describe('repeatSchedule', () => {
 });
 
 describe('wheelTicks', () => {
-  it('una muesca de rueda (100) es un paso y hacia arriba suma', () => {
-    expect(wheelTicks(0, -100)).toEqual({ ticks: 1, rest: 0 });
-    expect(wheelTicks(0, 100)).toEqual({ ticks: -1, rest: 0 });
-  });
-  it('los gestos finos del trackpad se acumulan', () => {
-    let rest = 0;
-    let total = 0;
-    for (let i = 0; i < 10; i++) {
-      const taken = wheelTicks(rest, -25);
-      rest = taken.rest;
-      total += taken.ticks;
+  it('una muesca da exactamente un paso a escala 1, 1,5 y 2 (100, 67 y 50 píxeles)', () => {
+    for (const notch of [100, 67, 50]) {
+      expect(wheelTicks(0, -notch)).toEqual({ ticks: 1, rest: 0 });
+      expect(wheelTicks(0, notch)).toEqual({ ticks: -1, rest: 0 });
     }
-    expect(total).toBe(2);
+  });
+  it('una muesca nunca da dos pasos aunque llegue grande', () => {
+    expect(wheelTicks(0, -400)).toEqual({ ticks: 1, rest: 0 });
+  });
+  it('en líneas o páginas cada evento es un paso, sea cual sea el delta', () => {
+    expect(wheelTicks(0, -3, 1)).toEqual({ ticks: 1, rest: 0 });
+    expect(wheelTicks(0, 1, 2)).toEqual({ ticks: -1, rest: 0 });
+  });
+  it('un trackpad (deltas de 2 px) no dispara un paso por evento', () => {
+    let rest = 0;
+    let steps = 0;
+    for (let i = 0; i < 30; i++) {
+      const taken = wheelTicks(rest, -2);
+      rest = taken.rest;
+      steps += taken.ticks;
+    }
+    expect(steps).toBe(1);
+  });
+  it('un delta cero no hace nada', () => {
+    expect(wheelTicks(10, 0)).toEqual({ ticks: 0, rest: 10 });
+  });
+});
+
+describe('hasRoomForSteppers', () => {
+  it('los inputs estrechos (pares W/H y X/Y) no tienen steppers y los anchos sí', () => {
+    expect(hasRoomForSteppers(48)).toBe(false);
+    expect(hasRoomForSteppers(70)).toBe(false);
+    expect(hasRoomForSteppers(176)).toBe(true);
+  });
+});
+
+describe('isEdit', () => {
+  it('Enter siempre es una edición, aunque coincida con lo mostrado', () => {
+    expect(isEdit(4, 4, true)).toBe(true);
+  });
+  it('al salir solo lo es si el número difiere del mostrado', () => {
+    expect(isEdit(4, 4, false)).toBe(false);
+    expect(isEdit(Number('4.0'), 4, false)).toBe(false);
+    expect(isEdit(5, 4, false)).toBe(true);
   });
 });

@@ -12,19 +12,27 @@ let api: NumberScrubApi;
 let input: HTMLInputElement;
 const calls: [number, boolean][] = [];
 
-type Props = Partial<Omit<NumberScrubOptions, 'inputRef' | 'onChange'>>;
+type Props = Partial<Omit<NumberScrubOptions, 'inputRef' | 'fieldRef' | 'onChange'>>;
+let cover: HTMLElement;
 
 function mount(props: Props = {}) {
   function Probe() {
     const ref = useRef<HTMLInputElement>(null);
-    api = useNumberScrub({ value: 10, step: 1, decimals: 1, ...props, inputRef: ref, onChange: (value, transient) => calls.push([value, transient]) });
-    return <input ref={ref} />;
+    const field = useRef<HTMLLabelElement>(null);
+    api = useNumberScrub({ value: 10, step: 1, decimals: 1, ...props, inputRef: ref, fieldRef: field, onChange: (value, transient) => calls.push([value, transient]) });
+    return (
+      <label ref={field}>
+        <input ref={ref} />
+        <div className="cover" />
+      </label>
+    );
   }
   const host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
   act(() => root!.render(<Probe />));
   input = host.querySelector('input')!;
+  cover = host.querySelector('.cover')!;
 }
 
 const press = (init: Partial<PointerEvent & { button: number }> = {}) =>
@@ -138,11 +146,32 @@ describe('scrub con el ratón', () => {
     target.requestPointerLock = vi.fn();
     Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => target });
     act(() => api.startScrub(press({ currentTarget: target } as never)));
-    expect(target.requestPointerLock).toHaveBeenCalled();
+    expect(target.requestPointerLock).not.toHaveBeenCalled();
     move(100, { movementX: 8 });
+    expect(target.requestPointerLock).toHaveBeenCalledTimes(1);
     expect(lastValue()).toBe(14);
     release();
     delete (document as { pointerLockElement?: unknown }).pointerLockElement;
+  });
+
+  it('un clic sin mover no pide pointer lock, enfoca el input y no cambia nada', () => {
+    mount();
+    const target = document.createElement('span');
+    target.requestPointerLock = vi.fn();
+    act(() => api.startScrub(press({ currentTarget: target } as never)));
+    move(101);
+    release();
+    expect(target.requestPointerLock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(calls).toEqual([]);
+  });
+
+  it('tras arrastrar no enfoca el input', () => {
+    mount();
+    act(() => api.startScrub(press()));
+    move(110);
+    release();
+    expect(document.activeElement).not.toBe(input);
   });
 
   it('desactivado no hace nada', () => {
@@ -271,6 +300,34 @@ describe('rueda', () => {
     expect(lastValue()).toBe(11);
     wheel(100);
     expect(lastValue()).toBe(10);
+  });
+
+  it('con un stepper (o cualquier cosa del campo) encima del input la rueda sigue funcionando', () => {
+    mount();
+    input.focus();
+    const event = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    act(() => void cover.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(lastValue()).toBe(11);
+  });
+
+  it('una muesca da un paso a escala 1, 1,5 y 2 (deltaY 100, 67 y 50)', () => {
+    mount();
+    input.focus();
+    for (const delta of [-100, -67, -50]) {
+      calls.length = 0;
+      wheel(delta);
+      expect(lastValue()).toBe(11);
+      act(() => void input.blur());
+      input.focus();
+    }
+  });
+
+  it('en deltaMode de línea cada evento es un paso', () => {
+    mount();
+    input.focus();
+    wheel(-3, { deltaMode: 1 });
+    expect(lastValue()).toBe(11);
   });
 
   it('Shift x10', () => {

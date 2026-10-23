@@ -2,10 +2,14 @@
 
 /** Píxeles de arrastre que valen un paso. */
 export const PIXELS_PER_STEP = 2;
+/** Píxeles que hay que mover el ratón antes de que sea un arrastre (y no un clic). */
+export const DRAG_THRESHOLD_PX = PIXELS_PER_STEP;
 /** Espera antes de que un stepper pulsado empiece a repetir. */
 export const HOLD_DELAY_MS = 400;
-/** Unidades de rueda que valen un paso (una muesca de ratón en Chrome son 100). */
-const WHEEL_UNITS_PER_STEP = 100;
+/** Píxeles de rueda acumulados que valen un paso. */
+const WHEEL_PIXELS_TO_STEP = 40;
+/** Ancho mínimo del input para enseñar steppers: ocho cifras de 15 px caben en lo que deja libre el stepper. */
+const MIN_INPUT_FOR_STEPPERS = 96;
 const MAX_DIGITS = 6;
 
 export interface Modifiers {
@@ -66,11 +70,29 @@ export function takeTicks(pixels: number): { ticks: number; rest: number } {
   return { ticks: clean(ticks), rest: clean(pixels - ticks * PIXELS_PER_STEP) };
 }
 
-/** Igual para la rueda: hacia arriba (deltaY negativo) suma. */
-export function wheelTicks(rest: number, deltaY: number): { ticks: number; rest: number } {
+/**
+ * Pasos de un evento de rueda. Con deltaMode de línea o de página cada evento es una muesca: un paso. En píxeles
+ * el navegador reparte la muesca según la escala de pantalla (100 a escala 1, ~67 a 1,5, 50 a 2), así que se
+ * acumula hasta WHEEL_PIXELS_TO_STEP y entonces es un paso y se vacía el acumulador: una muesca da siempre un
+ * paso, y un trackpad (deltas de pocas unidades) solo avanza un paso cada vez que junta ese umbral.
+ * Hacia arriba (deltaY negativo) suma.
+ */
+export function wheelTicks(rest: number, deltaY: number, deltaMode = 0): { ticks: number; rest: number } {
+  if (deltaY === 0) return { ticks: 0, rest };
+  if (deltaMode !== 0) return { ticks: clean(-Math.sign(deltaY)), rest: 0 };
   const total = rest - deltaY;
-  const ticks = Math.trunc(total / WHEEL_UNITS_PER_STEP);
-  return { ticks: clean(ticks), rest: clean(total - ticks * WHEEL_UNITS_PER_STEP) };
+  if (Math.abs(total) < WHEEL_PIXELS_TO_STEP) return { ticks: 0, rest: total };
+  return { ticks: Math.sign(total), rest: 0 };
+}
+
+/** El stepper tapa unos 22 px del input: solo hay sitio si el texto de un número largo cabe a su izquierda. */
+export function hasRoomForSteppers(inputWidth: number): boolean {
+  return inputWidth >= MIN_INPUT_FOR_STEPPERS;
+}
+
+/** Decide si lo escrito es una edición: Enter siempre lo es; al salir solo si el número difiere del mostrado. */
+export function isEdit(typed: number, shown: number, explicit: boolean): boolean {
+  return explicit || typed !== shown;
 }
 
 /** Repetición de un stepper mantenido: el intervalo baja y el salto crece con cada repetición. */

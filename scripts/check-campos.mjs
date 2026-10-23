@@ -17,7 +17,8 @@ const executablePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath, headless: true });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+const SCALE = Number(process.env.ANIMADOR_SCALE ?? 1);
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: SCALE });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 let failed = 0;
@@ -88,13 +89,18 @@ const widthOf = async () => Number(await thickness.inputValue());
 const waitWidth = (expected) => until(widthOf, (v) => near(v, expected, 0.001));
 const tick = () => page.waitForTimeout(100);
 
-/** Arrastre real: botón pulsado sobre `from`, se mueve `dx` px en horizontal y se suelta. */
-async function dragBy(from, dx, { steps = 12, modifier } = {}) {
+/**
+ * Arrastre real: botón pulsado sobre `from`, se mueve `dx` px en horizontal y se suelta. El ratón avanza en pasos de
+ * 2 píxeles enteros: con el pointer lock, Chrome entrega movementX redondeado a enteros, y los pasos fraccionarios
+ * de Playwright perderían décimas que un ratón físico (siempre en píxeles enteros) no pierde.
+ */
+async function dragBy(from, dx, { modifier } = {}) {
   if (modifier) await page.keyboard.down(modifier);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x + dx / 2, from.y, { steps });
-  await page.mouse.move(from.x + dx, from.y, { steps });
+  const sign = Math.sign(dx);
+  for (let moved = 2; moved < Math.abs(dx); moved += 2) await page.mouse.move(from.x + sign * moved, from.y);
+  await page.mouse.move(from.x + dx, from.y);
   await page.mouse.up();
   if (modifier) await page.keyboard.up(modifier);
 }
@@ -118,8 +124,10 @@ const strokePixels = () =>
       const k = canvas.width / r.width;
       const ctx = canvas.getContext('2d');
       let dark = 0;
-      for (let x = left - 70; x <= left + 70; x++) {
-        const [red, green] = ctx.getImageData(Math.round((x - r.left) * k), Math.round((y - r.top) * k), 1, 1).data;
+      const from = Math.round((left - 70 - r.left) * k);
+      const to = Math.round((left + 70 - r.left) * k);
+      for (let x = from; x <= to; x++) {
+        const [red, green] = ctx.getImageData(x, Math.round((y - r.top) * k), 1, 1).data;
         if (red < 90 && green < 90) dark++;
       }
       return dark / k;
@@ -174,6 +182,23 @@ await page.keyboard.press('Control+Shift+KeyZ');
 check('Ctrl+Shift+Z lo rehace de una vez (4 -> 24)', (await waitWidth(24)) === 24);
 await page.keyboard.press('Control+KeyZ');
 await waitWidth(4);
+
+// 3b. Un clic sin mover en la etiqueta enfoca el input, no cambia el valor, no gasta un paso de deshacer y no pide pointer lock.
+await page.evaluate(() => {
+  window.__locks = 0;
+  const original = Element.prototype.requestPointerLock;
+  Element.prototype.requestPointerLock = function (...args) {
+    window.__locks++;
+    return original.apply(this, args);
+  };
+});
+await page.mouse.move(label.x, label.y);
+await page.mouse.down();
+await page.mouse.up();
+const clickFocus = await until(() => page.evaluate(() => document.activeElement?.getAttribute('role') === 'spinbutton'), (v) => v, 2000);
+check('Un clic sin mover en la etiqueta Thickness enfoca el input', clickFocus);
+check('Y el clic no pidió pointer lock ni cambió el valor', (await page.evaluate(() => window.__locks)) === 0 && (await widthOf()) === 4);
+await page.evaluate(() => document.activeElement.blur());
 
 // 4. Shift (x10), Ctrl (x0,1), los dos a la vez, y los límites.
 await dragBy(label, 6, { modifier: 'Shift' });
@@ -272,6 +297,11 @@ for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
 check('Rueda con foco: tres muescas hacia arriba suman 3 (4 -> 7)', (await waitWidth(7)) === 7, String(await widthOf()));
 await page.mouse.wheel(0, 100);
 check('Rueda con foco: una muesca hacia abajo resta 1', (await waitWidth(6)) === 6, String(await widthOf()));
+await page.mouse.move(...Object.values(await centerOf(up)));
+await page.mouse.wheel(0, -100);
+check('Rueda con el ratón sobre el stepper (que tapa parte del input): también cambia el valor', (await waitWidth(7)) === 7, String(await widthOf()));
+await page.mouse.wheel(0, 100);
+await waitWidth(6);
 const scrollWithFocus = await scrollTop();
 check('Rueda con foco: no desplaza el panel', scrollWithFocus === scrollBefore, `${scrollBefore} -> ${scrollWithFocus}`);
 const wheelSaved = await savedRect((r) => r.stroke.width === 6);
@@ -321,10 +351,45 @@ const lockProbe = await (async () => {
 })();
 check('Pointer lock: si se concedió, se libera al soltar', lockProbe.released, `concedido: ${lockProbe.locked ? 'sí' : 'no en este Chrome'}`);
 await page.keyboard.press('Control+KeyZ');
+check('Y ese arrastre también se deshace de una vez (vuelve a 4)', (await waitWidth(4)) === 4, String(await widthOf()));
+
+// 9b. Un número largo (1234,5) nunca queda tapado: los campos estrechos (W/H) no tienen steppers y en los anchos el texto cabe a la izquierda del stepper.
+const textFit = (input) =>
+  input.evaluate((el) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const style = getComputedStyle(el);
+    ctx.font = style.font;
+    const text = ctx.measureText(el.value).width;
+    const steppers = el.closest('.number-field').querySelector('.number-field__steppers');
+    const covered = steppers ? el.getBoundingClientRect().right - steppers.getBoundingClientRect().left : 0;
+    return { text, room: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - covered, steppers: Boolean(steppers), clipped: el.scrollWidth > el.clientWidth };
+  });
+const sizeRow = page.locator('.field-row', { has: page.locator('.field-row__label', { hasText: /^Size$/ }) });
+const widthField = sizeRow.locator('.number-field').first();
+const widthInput = widthField.locator('input');
+await widthInput.fill('1234.5');
+await widthInput.press('Enter');
+await until(() => widthInput.inputValue(), (v) => v === '1234.5');
+await page.mouse.move(...Object.values(await centerOf(widthInput)));
+await page.waitForTimeout(150);
+const wFit = await textFit(widthInput);
+check('W con 1234,5: el campo estrecho no tiene steppers y el texto no queda cortado ni tapado', !wFit.steppers && !wFit.clipped && wFit.text <= wFit.room, JSON.stringify({ ...wFit, text: Math.round(wFit.text), room: Math.round(wFit.room) }));
+await page.screenshot({ path: path.join(OUT, 'campos-4-W-1234-5.png'), clip: { x: 1280, y: Math.max(0, (await sizeRow.boundingBox()).y - 30), width: 320, height: 110 } });
+await page.keyboard.press('Control+KeyZ');
+check('Y deshacer devuelve el ancho', (await until(() => widthInput.inputValue(), (v) => v !== '1234.5')) !== '1234.5');
+await thickness.fill('1234.5');
+await thickness.press('Enter');
+await until(() => thickness.inputValue(), (v) => v === '1234.5');
+await page.mouse.move(...Object.values(await centerOf(thickness)));
+await until(opacity, (o) => o === '1');
+const tFit = await textFit(thickness);
+check('Thickness con 1234,5: hay steppers y el número cabe a su izquierda sin taparse', tFit.steppers && !tFit.clipped && tFit.text <= tFit.room, JSON.stringify({ ...tFit, text: Math.round(tFit.text), room: Math.round(tFit.room) }));
+await page.screenshot({ path: path.join(OUT, 'campos-5-thickness-1234-5.png'), clip: { x: 1280, y: Math.max(0, (await thicknessRow.boundingBox()).y - 30), width: 320, height: 110 } });
+await page.keyboard.press('Control+KeyZ');
+await waitWidth(4);
 
 // 10. Animate: arrastrar X crea la key en el playhead y un Ctrl+Z la deshace con el valor.
 await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
-await page.keyboard.press('Control+KeyZ');
 const modeButton = page.locator('button[aria-pressed]', { hasText: /^animate$/i });
 await modeButton.click();
 await page.waitForFunction(() => [...document.querySelectorAll('button[aria-pressed="true"]')].some((b) => b.textContent.trim().toLowerCase() === 'animate'));
@@ -354,6 +419,61 @@ check('Animate: rehacer devuelve valor y key', (await until(xValue, (v) => near(
 const animationDoc = await until(readSaved, (doc) => Boolean(doc) && (doc.artboards[0].animations?.[0]?.tracks?.length ?? 0) > 0, 6000);
 const track = animationDoc?.artboards[0].animations?.[0]?.tracks?.[0];
 check('Animate: el documento guarda la key en el frame 20', track?.keyframes?.some((k) => k.frame === 20), JSON.stringify(track?.keyframes?.map((k) => k.frame)));
+
+// 11. Enter siempre confirma (crea la key aunque no cambie nada); salir solo confirma si el número difiere.
+const setFrame = async (n) => {
+  await frame.fill(String(n));
+  await frame.press('Enter');
+  await until(() => frame.inputValue(), (v) => v === String(n));
+};
+await setFrame(40);
+const keysAt40 = await keys();
+const shownX = await xInput.inputValue();
+await xInput.click();
+await xInput.press('Enter');
+check('Enter sobre un valor sin cambios crea la key en Animate', (await until(keys, (n) => n > keysAt40)) > keysAt40, `${keysAt40} -> ${await keys()}`);
+const saved40 = await until(readSaved, (doc) => doc?.artboards[0].animations?.[0]?.tracks?.some((t) => t.keyframes.some((k) => k.frame === 40)), 6000);
+const key40 = saved40?.artboards[0].animations?.[0]?.tracks?.flatMap((t) => t.keyframes).find((k) => k.frame === 40);
+check('Y el valor guardado es el escrito (el mostrado, redondeado), no el interno', key40 !== undefined && Math.abs(Number(key40.value) - Number(shownX)) < 1e-9, `${key40?.value} vs ${shownX}`);
+await setFrame(60);
+const keysAt60 = await keys();
+await xInput.click();
+await xInput.fill(`${await xInput.inputValue()}0`);
+await xInput.press('Tab');
+await page.waitForTimeout(500);
+check('Salir con el mismo número escrito de otra forma (4.0 sobre 4) no crea key ni paso de deshacer', (await keys()) === keysAt60 && (await xInput.inputValue()) === shownX, `${keysAt60} -> ${await keys()}, ${await xInput.inputValue()}`);
+await xInput.click();
+await xInput.fill(String(Number(shownX) + 5));
+await xInput.press('Tab');
+check('Salir con un número distinto sí confirma y crea la key', (await until(keys, (n) => n > keysAt60)) > keysAt60);
+
+// 12. X con 1234,5 en un par estrecho de Animate: sin steppers y legible.
+await xInput.fill('1234.5');
+await xInput.press('Enter');
+await until(() => xInput.inputValue(), (v) => v === '1234.5');
+await page.mouse.move(...Object.values(await centerOf(xInput)));
+await page.waitForTimeout(150);
+const xFit = await textFit(xInput);
+check('X con 1234,5 en Animate: el campo estrecho no tiene steppers y el texto se lee entero', !xFit.steppers && !xFit.clipped && xFit.text <= xFit.room, JSON.stringify({ ...xFit, text: Math.round(xFit.text), room: Math.round(xFit.room) }));
+await page.screenshot({ path: path.join(OUT, 'campos-6-X-1234-5.png'), clip: { x: 1280, y: Math.max(0, (await positionRow.boundingBox()).y - 30), width: 320, height: 110 } });
+
+// 13. Un arrastre es UN paso de deshacer aunque el campo ignore los cambios transient (Speed de un estado de la State Machine):
+// si cada paso del arrastre se confirmara, Ctrl+Z solo quitaría el último.
+await page.getByRole('button', { name: '+ State Machine' }).click();
+const animationState = page.locator('.sm-node').filter({ hasNotText: /^(Entry|Any State|Exit)$/ }).first();
+await animationState.waitFor();
+await animationState.click();
+const speedRow = page.locator('.field-row', { has: page.locator('.field-row__label', { hasText: /^Speed$/ }) });
+const speedInput = speedRow.locator('input');
+await speedInput.waitFor();
+const speedStart = Number(await speedInput.inputValue());
+await dragBy(await centerOf(speedRow.locator('.field-row__label')), 20);
+const speedAfter = await until(async () => Number(await speedInput.inputValue()), (v) => near(v, speedStart + 1, 0.001));
+check('Speed de un estado: arrastrar la etiqueta 20 px sube 10 pasos de 0,1', near(speedAfter, speedStart + 1, 0.001), `${speedStart} -> ${speedAfter}`);
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press('Control+KeyZ');
+const speedUndone = await until(async () => Number(await speedInput.inputValue()), (v) => near(v, speedStart, 0.001));
+check('Y un solo Ctrl+Z devuelve el valor de partida (el arrastre no confirmó cada paso)', near(speedUndone, speedStart, 0.001), `${speedAfter} -> ${speedUndone}`);
 
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await browser.close();
