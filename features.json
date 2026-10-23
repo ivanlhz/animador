@@ -1089,7 +1089,8 @@
         "Scale X/Y (con sufijo %), el alfa del color, los pares X/Y de vértice y cualquier otro campo numérico muestran 1234,5 entero sin recortar, en Design y en Animate, con la letra base de 15 px y sin apretar la fila",
         "check:campos mide con un valor largo (1234,5) que en ningún campo del inventario el texto supera el ancho útil del input"
       ],
-      "status": "pending",
+      "status": "done",
+      "evidence": "Las filas de dos valores y las de color pasan a etiqueta encima y campos a todo el ancho (.field-row:has(.field-pair, .color-field) en styles.css), sin tocar la letra de 15 px; el selector de color pone R G / B A en 2 columnas y el HEX en su línea. check:campos mide 1234.5 en todo el inventario, Design y Animate, y con el selector abierto (RGB y HSL): ancho útil Scale X/Y 25 a 83 px, alfa 41 a 129 px, X/Y de vértice 47 a 86 px, HEX 42 a 204 px; 91 OK en tres ejecuciones seguidas, check:ui 195 OK, vitest 1555, tsc limpio. Capturas en evidence/F81-*.png",
       "notes": "Hallazgo del reviewer de F78 (23/10/2026): Scale X/Y tiene 28 px útiles y ya recorta 150.5; el alfa del color mide 51 px y los X/Y de vértice 58 px. Es de la maqueta de esas filas (cadena, dos keys y sufijo), anterior a F78."
     },
     {
