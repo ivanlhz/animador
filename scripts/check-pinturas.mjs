@@ -4,7 +4,8 @@
 //   Alt+flechas, eliminar con Supr, Ctrl+Z y rehacer, y las keys de color, grosor y efecto en Animate (con sus etiquetas del
 //   Timeline). Un Fill nuevo: solo Trim, sin Dash ni cap/join. Medida: el estado del documento (el store del dev server) y,
 //   donde el render lo pinta (grosor, ojo y Trim End sobre la banda exterior del trazo ancho), píxeles del Stage.
-//   El Trim y el Dash por pintura los pinta la fase C del render: aquí solo se mide su estado.
+//   Al final, el render por pintura (fase C) en píxeles: Trim propio de cada Stroke, Dash visible (trazos y huecos, y una raya
+//   continua sin él) y Apply transform apagado con la forma al 200 % (el trazo conserva su grosor).
 // Las esperas son por estado (se sondea el store, el DOM o los píxeles); no hay pausas fijas.
 // Uso: vite en un puerto libre (pnpm exec vite --port 5611 --strictPort) y node scripts/check-pinturas.mjs   (pnpm check:pinturas)
 //   Otro puerto: $env:ANIMADOR_URL='http://127.0.0.1:5611/'. $env:HEADED='1' abre Chrome con ventana.
@@ -386,6 +387,118 @@ try {
   });
   check('Filas de 48 px como mínimo, letra de 14 a 15 px y sin desbordar el panel', layout.heights.every((h) => h >= 48) && layout.fonts.every((f) => ['14px', '15px'].includes(f)) && !layout.overflow, JSON.stringify(layout));
   await shot('7-lista');
+
+  // ====================== 11. Píxeles del render por pintura (fase C): Trim propio, Dash y Apply transform ======================
+  const isRed = (px) => Math.abs(px[0] - RED[0]) < 30 && Math.abs(px[1] - RED[1]) < 45 && Math.abs(px[2] - RED[2]) < 45;
+  /** Rojo (true) o no (false) en cada píxel de la recta de (x0, y0) a (x1, y1), horizontal o vertical. */
+  const scan = (x0, y0, x1, y1) =>
+    read(
+      ([ax, ay, bx, by]) => {
+        const canvas = document.querySelector('.stage canvas');
+        const rect = canvas.getBoundingClientRect();
+        const ctx = canvas.getContext('2d');
+        const kx = canvas.width / rect.width;
+        const ky = canvas.height / rect.height;
+        const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+        const out = [];
+        for (let i = 0; i <= steps; i++) {
+          const x = Math.round(ax + ((bx - ax) * i) / steps);
+          const y = Math.round(ay + ((by - ay) * i) / steps);
+          out.push(Array.from(ctx.getImageData(Math.round((x - rect.left) * kx), Math.round((y - rect.top) * ky), 1, 1).data.slice(0, 3)));
+        }
+        return out;
+      },
+      [x0, y0, x1, y1],
+    );
+  const redScan = async (...line) => (await scan(...line)).map(isRed);
+  const runs = (mask) => mask.reduce((n, on, i) => n + (on && !mask[i - 1] ? 1 : 0), 0);
+  const zoomNow = async () => (await doc()).zoom;
+  const drawPen = async (y) => {
+    await page.keyboard.press('p');
+    await until(() => read(() => window.__editor.getState().tool), (tool) => tool === 'pen');
+    await page.mouse.click(c.x - 150, y);
+    await page.mouse.click(c.x + 150, y);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('KeyV');
+    await strokeRow(page).waitFor();
+  };
+  /** Mide sin selección (el gizmo y las líneas de selección tapan píxeles del trazo) y vuelve a seleccionar la última capa. */
+  const deselected = async (get, ok) => {
+    await page.keyboard.press('Escape');
+    await until(() => read(() => window.__editor.getState().selection.length), (n) => n === 0);
+    const result = await until(get, ok);
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    await strokeRow(page).waitFor();
+    return result;
+  };
+  const Y2 = c.y + 200;
+  const Y3 = c.y + 290;
+
+  // Un trazado con dos Stroke rojos: X (30, Trim End 50 %) y D (20, topes planos, Dash 10 y hueco 10), sobre el de la pluma.
+  await drawPen(Y2);
+  await addPaint(page, 'stroke');
+  await setWidth('Stroke 2', 30);
+  await setHex('Stroke 2', '#E11D48');
+  await openOptions(page, rowOf('Stroke 2'));
+  await addEffect('Trim');
+  await effectInput(effectCard(0), 'Trim End').fill('50');
+  await effectInput(effectCard(0), 'Trim End').press('Enter');
+  await closeOptions(page);
+  await addPaint(page, 'stroke');
+  await setWidth('Stroke 3', 20);
+  await setHex('Stroke 3', '#E11D48');
+  await openOptions(page, rowOf('Stroke 3'));
+  await optionsPopover(page).getByRole('button', { name: 'Cap Butt', exact: true }).click();
+  await addEffect('Dash');
+  await effectInput(effectCard(0), 'Dash 1').fill('10');
+  await effectInput(effectCard(0), 'Dash 1').press('Enter');
+  await effectInput(effectCard(0), 'Gap 1').fill('10');
+  await effectInput(effectCard(0), 'Gap 1').press('Enter');
+  await closeOptions(page);
+  const z = await zoomNow();
+  const xAt = (fraction) => Math.round(c.x - 150 + 300 * fraction);
+  // El Trim es de X y no de D: a un cuarto la banda de X (a 12 unidades) es roja, a tres cuartos no, y D sigue pintado a tres cuartos.
+  const bandY = Math.round(Y2 - 12 * z);
+  const dashY = Math.round(Y2 + 6 * z);
+  const trimOwn = await until(async () => [(await redScan(xAt(0.25), bandY, xAt(0.25), bandY))[0], (await redScan(xAt(0.75), bandY, xAt(0.75), bandY))[0], runs(await redScan(xAt(0.6), dashY, xAt(0.95), dashY))], (v) => v[0] === true && v[1] === false && v[2] >= 3);
+  check('Trim por pintura: el de X recorta solo a X; D, sin Trim, sigue pintado donde X ya no está', trimOwn.ok, JSON.stringify(trimOwn.value));
+  const dashMask = await redScan(xAt(0.6), dashY, xAt(0.95), dashY);
+  const onShare = dashMask.filter(Boolean).length / dashMask.length;
+  check('Dash visible: trazos y huecos alternados a lo largo del trazado (50 % pintado, periodo de 20 unidades)', runs(dashMask) >= 3 && onShare > 0.35 && onShare < 0.65, `${runs(dashMask)} trazos, ${(onShare * 100).toFixed(0)} % pintado`);
+  await shot('8-dash-pixeles');
+  await openOptions(page, rowOf('Stroke 3'));
+  await optionsPopover(page).getByRole('button', { name: 'Quitar efecto 1' }).click();
+  await closeOptions(page);
+  const solid = await deselected(async () => {
+    const mask = await redScan(xAt(0.6), dashY, xAt(0.95), dashY);
+    return mask.filter(Boolean).length / mask.length;
+  }, (share) => share > 0.9);
+  check('Sin el Dash el mismo tramo es una raya continua', solid.ok, `${(solid.value * 100).toFixed(0)} % pintado`);
+  await undo();
+  const dashedAgain = await until(async () => runs(await redScan(xAt(0.6), dashY, xAt(0.95), dashY)), (n) => n >= 3);
+  check('Ctrl+Z devuelve el Dash', dashedAgain.ok, `${dashedAgain.value} trazos`);
+
+  // Apply transform: un trazado de 20 de grosor escalado al 200 %.
+  await drawPen(Y3);
+  await setWidth('Stroke', 20);
+  await setHex('Stroke', '#E11D48');
+  const thickness = async () => (await redScan(c.x - 100, Y3 - 60, c.x - 100, Y3 + 60)).filter(Boolean).length;
+  const near2 = (value, expected) => Math.abs(value - expected) <= 3;
+  const plain = await deselected(thickness, (n) => near2(n, 20 * z));
+  check('Sin escalar el trazo mide 20 unidades en el Stage', plain.ok, `${plain.value} px, esperado ${(20 * z).toFixed(1)}`);
+  const scaleField = (axis) => page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Scale$/ }) }).locator('.number-field', { has: page.locator(`span:text-is("${axis}")`) }).locator('input');
+  for (const axis of ['X', 'Y']) {
+    await scaleField(axis).fill('200');
+    await scaleField(axis).press('Enter');
+  }
+  const scaled = await deselected(thickness, (n) => near2(n, 40 * z));
+  check('Con Apply transform (lo normal) el trazo se escala con la forma: 40 unidades', scaled.ok, `${scaled.value} px, esperado ${(40 * z).toFixed(1)}`);
+  await openOptions(page, rowOf('Stroke'));
+  await optionsPopover(page).getByRole('switch', { name: 'Apply transform' }).uncheck();
+  await closeOptions(page);
+  const unscaled = await deselected(thickness, (n) => near2(n, 20 * z));
+  check('Con Apply transform apagado la forma sigue al 200 % y el trazo conserva sus 20 unidades', unscaled.ok, `${unscaled.value} px, esperado ${(20 * z).toFixed(1)}`);
+  await shot('9-apply-transform');
 
   check('Sin errores de página', errors.length === 0, errors.join(' | '));
 } finally {
