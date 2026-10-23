@@ -985,6 +985,27 @@
       "status": "done",
       "evidence": "pnpm vitest run: 89 archivos, 1111 pasan (9 nuevos: useEyeDropper.test.tsx 6 y ColorPickerEyedropper.test.tsx 3). pnpm exec tsc -b sin errores. node scripts/check-cuentagotas.mjs contra vite en 127.0.0.1:5298: 18 comprobaciones OK, 12 ejecuciones seguidas sin un fallo; la selección múltiple usa clic y Shift+clic sobre dos formas sólidas, comprueba cada forma por separado y que un Ctrl+Z deshace las dos, y una mutación (aplicar solo a la primera forma) la hace fallar. node scripts/check-electron.mjs: 47 OK, 0 FALLO, incluida 'EyeDropper está disponible en Electron y abre (se aborta por señal)' con resultado AbortError. Capturas en evidence/cuentagotas-*.png",
       "notes": "Decisiones: (1) fallback sin EyeDropper = botón desactivado con tooltip, no muestreo del Stage (el canvas incluye gizmos y selección, y Firefox y Safari no son objetivo: la app es Chrome y Electron). (2) El cuentagotas llama al mismo emitRgb que el campo HEX, por eso hereda el paso único de deshacer y la key de Animate sin código nuevo. (3) El hook recibe el color actual para conservar su alfa y usa un AbortController que se aborta al desmontar, para no aplicar un color a un picker cerrado. (4) electron/main.ts no cambia: EyeDropper no pasa por el gestor de permisos, que sigue negándolo todo. (5) Sin atajo. No verificado: el selector nativo real en Chrome (necesita un gesto y un clic humano sobre la pantalla); en Electron solo se prueba que abre y se aborta, no que devuelva un color."
+    },
+    {
+      "id": "F78",
+      "name": "Campos numéricos con arrastre y flechas",
+      "acceptance": [
+        "Scrub: arrastrar en horizontal sobre el prefijo del campo, o sobre la etiqueta de su fila cuando no tiene prefijo (Thickness, Points, Radius...), cambia el valor en 'step' por cada 2 píxeles. El cursor es ew-resize. Shift multiplica por 10 y Ctrl por 0,1 (no se usa AltGr: el teclado es español); los dos juntos se anulan. Respeta min y max. Usa pointer lock si el navegador lo da, para no chocar con el borde de la pantalla, y si no, sigue por la posición del puntero",
+        "Todo el arrastre es un solo paso de deshacer: los cambios van transient mientras dura y se confirman al soltar, también en los campos que ignoran los cambios transient. En Animate crea o actualiza la key igual que al escribir. Un clic sin mover enfoca el campo, como antes",
+        "Steppers: dos botones pequeños (arriba y abajo) que aparecen al pasar el ratón o al enfocar el campo, superpuestos sin ocupar sitio: no mueven el layout. Un clic suma o resta un 'step' (Shift x10, Ctrl x0,1). Mantener pulsado espera 400 ms y repite con aceleración (el intervalo baja y el salto crece), y toda la pulsación larga es un solo paso de deshacer",
+        "Rueda del ratón: solo cuando el campo tiene el foco, para no cambiar valores sin querer al hacer scroll por el panel. Sin foco la rueda desplaza el panel. Un gesto de rueda es un solo paso de deshacer",
+        "Teclado: las flechas arriba y abajo siguen igual (Shift x10) y Ctrl las multiplica por 0,1",
+        "Los campos con valores enteros (decimals 0: frames, fps, puntos, canales de color) redondean y nunca bajan de un paso de 1; el resto redondea a su precisión sin ruido de coma flotante",
+        "Todos los campos numéricos de la app son este componente. Se revisó todo '<input' de src/features: el resto son texto (nombres, HEX, opciones del Enum), casillas o los deslizadores de matiz y alfa del ColorPicker, que ya se arrastran con el ratón",
+        "Accesibilidad: el input lleva role spinbutton con aria-valuenow, aria-valuemin y aria-valuemax (sin ellos si el campo no tiene límite); en un campo Mixto no hay aria-valuenow y aria-valuetext dice 'Mixto'. Los steppers no entran en el orden de tabulación y tienen nombre accesible",
+        "Estética de la guía del proyecto: letra base de 15 px, sin apretar, y el stepper usa la paleta existente (nada de degradados) en claro y oscuro",
+        "La lógica vive en el hook useNumberScrub y en helpers puros (numberScrub.ts: delta por píxel, modificadores, límites, redondeo, calendario de la repetición); el componente NumberField solo pinta. Pruebas unitarias de los helpers, del hook y del componente",
+        "scripts/check-campos.mjs (pnpm check:campos) comprueba por la interfaz real en Chrome, con capturas en evidence/ (ignorada): arrastre real de la etiqueta Thickness de un stroke, con el cambio medido en el documento y en píxeles del Stage; Shift y Ctrl; los steppers con mantener pulsado; la rueda con y sin foco; un Ctrl+Z que deshace el arrastre entero; y la key en Animate. Estable en ejecuciones seguidas, con esperas por estado. check:ui, check:sm y check:tutorial siguen pasando",
+        "Rive no documenta el arrastre de campos numéricos (se comprobó en rive.app/docs: Inspector, Fill and Stroke y atajos): es comportamiento propio de animador y no se inventa ningún atajo"
+      ],
+      "status": "pending",
+      "evidence": "",
+      "notes": ""
     }
   ],
   "devServer": "http://localhost:5280 (127.0.0.1, strictPort)",
