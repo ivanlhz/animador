@@ -29,6 +29,7 @@ import { scenesTrim } from './scenes-trim';
 import { scenesFondo } from './scenes-fondo';
 import { scenesFuentes } from './scenes-fuentes';
 import { scenesImagenes } from './scenes-imagenes';
+import { scenesPaintsRender } from './scenes-paints-render';
 import { scenesPresets } from './scenes-presets';
 import { scenesR4 } from './scenes-r4';
 import type { ProbeDef, Scene, Step } from './scene';
@@ -127,7 +128,7 @@ if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpet
 mkdirSync(outDir, { recursive: true });
 
 const only = process.env.RIV_SCENES ? new RegExp(process.env.RIV_SCENES) : null;
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets(), ...scenesFuentes(), ...scenesImagenes(), ...scenesBones(), ...scenesClip(), ...scenesVertices(), ...scenesConvertidas(), ...scenesTrim()].filter((scene) => !only || only.test(scene.name));
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets(), ...scenesFuentes(), ...scenesImagenes(), ...scenesBones(), ...scenesClip(), ...scenesVertices(), ...scenesConvertidas(), ...scenesTrim(), ...scenesPaintsRender()].filter((scene) => !only || only.test(scene.name));
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);

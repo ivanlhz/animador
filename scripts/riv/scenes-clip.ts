@@ -158,7 +158,7 @@ function invertidoHuesos(): Scene {
 
 /**
  * El Trim Path de la forma que recorta cuenta (medido en 2.45.0: el TrimPath cuelga del Fill y el recorte usa el trazado
- * ya recortado), con el relleno activo; con el relleno apagado la forma se exporta sin Trim y recorta entera.
+ * ya recortado) de cada Fill, también apagado (F85 fase C; antes un Fill apagado no escribía su TrimPath y recortaba entera).
  */
 function trim(name: string, description: string, options: { invert: boolean; fill: boolean }): Scene {
   const artboard = board(name, 400, 300);
@@ -186,7 +186,7 @@ function trims(): Scene[] {
   return [
     trim('Trim', 'Una losa recortada por un disco oculto con Fill, Stroke y Trim Path (start 0,1, end 0,6, offset 0,05) cuyo end y offset se animan: el recorte usa el trazado recortado', { invert: false, fill: true }),
     trim('Trim-invertido', 'Lo mismo con Invert: la copia de la fuente lleva su Trim Path y el rectángulo enorme va aparte para que el Trim no lo recorte', { invert: true, fill: true }),
-    trim('Trim-sin-relleno', 'El disco sin relleno (solo trazo) con el mismo Trim Path: no se exporta Trim al Fill, así que recorta con el círculo entero', { invert: false, fill: false }),
+    trim('Trim-sin-relleno', 'El disco con el Fill apagado (y trazo) con el mismo Trim Path animado: el Fill apagado sigue recortando con su Trim, como en el runtime', { invert: false, fill: false }),
   ];
 }
 

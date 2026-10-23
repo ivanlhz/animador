@@ -835,17 +835,17 @@ const MATTE_FILL: LottieShapeItem = { ty: 'fl', nm: 'Matte', c: staticProperty([
 /**
  * Capa matte de un recorte: la forma que recorta con la cadena de grupos y las pistas que tiene en el artboard, pero
  * sin opacidad (en un matte la opacidad restaría recorte) y con relleno opaco aunque la forma no lo tenga. No importa si
- * la forma está oculta. Su Trim Path cuenta si su relleno está activo (como en el .riv, donde cuelga del Fill). Una forma
+ * la forma está oculta. Su Trim Path es el de su primer Fill, esté o no activo (como en el .riv y en el Stage, donde el runtime recorta con el Fill apagado; la unión de varios Fill llega con la fase F). Una forma
  * enlazada a huesos va sin deformar (ver clipWarnings).
  */
 function matteLayer(artboard: Artboard, animation: Animation | null, timeline: ExportTimeline, clip: Clip, op: number): LottieShapeLayer {
   const source = findNode(artboard, clip.sourceId!) as ShapeNode;
   const opaque = <T extends SceneNode>(node: T): T => ({ ...node, transform: { ...node.transform, opacity: 1 } });
   const fill = firstFill(source);
-  const trims = fill?.enabled === true;
+  const trims = fill !== undefined;
   const dropped = (property: AnimatableProperty) => property === 'opacity' || (!trims && parsePaintProperty(property)?.channel.startsWith('trim') === true);
   const flat = animation && { ...animation, tracks: animation.tracks.filter((track) => !dropped(track.property)) };
-  // Solo el Fill activo aporta su Trim Path al recorte; las pinturas van apagadas porque el matte no pinta con ellas.
+  // Solo el primer Fill aporta su Trim Path al recorte; las pinturas van apagadas porque el matte no pinta con ellas.
   const solid = { ...opaque(source), paints: fill && trims ? [{ ...fill, enabled: false }] : [] };
   const props = new PropertyBuilder(solid, flat, timeline);
   // shapeContent sin relleno ni trazo da el trazado y su Trim Path, que es lo que recorta.

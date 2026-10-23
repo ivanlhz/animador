@@ -1,0 +1,24 @@
+{
+ "src/persistence/fixtures/sintetico-v1.animador": {
+  "Artboard|null|0": {
+   "hash": "d7a19c15ead2eaf1",
+   "calls": 172
+  },
+  "Artboard|0|0": {
+   "hash": "59fcb0c84b06a1be",
+   "calls": 162
+  },
+  "Artboard|0|22.2": {
+   "hash": "7d2fb647f45cafc7",
+   "calls": 166
+  },
+  "Artboard|0|30": {
+   "hash": "10eadcd2197debcd",
+   "calls": 166
+  },
+  "Artboard|0|60": {
+   "hash": "b51a104aabe5803e",
+   "calls": 168
+  }
+ }
+}

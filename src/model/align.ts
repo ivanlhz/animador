@@ -27,7 +27,7 @@ export function worldBounds(artboard: Artboard, nodeId: string): Bounds | null {
   const location = locateNode(artboard, nodeId);
   const world = worldMatrixOf(artboard, nodeId);
   if (!location || !world) return null;
-  const local = localBounds(location.node);
+  const local = localBounds(location.node, world);
   if (isEmptyBounds(local)) return null;
   const corners: Vec2[] = [
     [local.minX, local.minY],

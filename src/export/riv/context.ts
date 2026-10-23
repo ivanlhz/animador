@@ -15,7 +15,7 @@ export interface NodeSlots {
   /** Shape o Node que lleva la transformación. */
   transform: number;
   /** Fill o Stroke de cada pintura de la forma (por id de pintura) y su SolidColor si el color es sólido. */
-  paints?: Map<string, { object: number; color?: number; visible: boolean }>;
+  paints?: Map<string, { object: number; color?: number; visible: boolean; writesTrim: boolean }>;
   /** TrimPath de cada efecto Trim que se exporta, por «pintura:efecto». */
   effects?: Map<string, number>;
   /** Es un hueso: el raíz (RootBone, con x e y propias) o uno hijo de otro hueso (Bone). */

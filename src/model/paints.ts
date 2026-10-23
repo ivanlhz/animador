@@ -79,8 +79,6 @@ export function shapeTrimSource(shape: WithPaints): { paint: ShapePaint; trim: T
   return null;
 }
 
-export const shapeTrim = (shape: WithPaints): TrimPath | null => shapeTrimSource(shape)?.trim ?? null;
-
 /** La propiedad de un canal del recorte de la forma (el de shapeTrimSource), o null si no tiene recorte. */
 export function shapeTrimProperty(shape: WithPaints, channel: TrimChannel): PaintProperty | null {
   const source = shapeTrimSource(shape);

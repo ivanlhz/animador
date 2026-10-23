@@ -1,13 +1,14 @@
 import { constrainedWorlds, hasConstraints } from '../geometry/constraints';
 import { geometryToPaths, roundCorners } from '../geometry/shapes';
 import { IDENTITY, invert, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
-import { transformPath, trimPaths } from '../geometry/pathOps';
+import { transformPath } from '../geometry/pathOps';
 import { deformPaths } from '../geometry/skinning';
 import { canBeClipSource } from '../model/clips';
-import { firstFill, IDENTITY_TRIM, shapeTrim, trimEffectOf } from '../model/paints';
+import { fillsOf } from '../model/paints';
 import { findNode, isContainer, locateNode } from '../model/tree';
-import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
+import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, ShapePaint } from '../model/types';
 import { clipRegionsOf, type ClipRegion } from './clipping';
+import { clipPaths, createPaintPaths } from './paintPaths';
 
 export interface ShapeRenderItem {
   kind: 'shape';
@@ -16,8 +17,10 @@ export interface ShapeRenderItem {
   matrix: Matrix;
   /** Opacidad acumulada de la cadena de padres. */
   opacity: number;
-  /** Trazados en coordenadas locales, ya recortados por Trim Path. */
+  /** Trazados de la forma en coordenadas locales, sin efectos. */
   paths: BezierPath[];
+  /** Trazados con los que se pinta una pintura: los de la forma con sus efectos (Trim y Dash) aplicados en orden. */
+  paintPaths(paint: ShapePaint): BezierPath[];
   /** Recortes que le afectan: los suyos y los de sus ancestros (F79); se intersecan. */
   clips: ClipRegion[];
 }
@@ -54,6 +57,7 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
       } else {
         // Los trazados se calculan al pedirlos: el Stage pinta un texto sin ellos.
         let paths: BezierPath[] | null = null;
+        const base = () => (paths ??= shapePaths(artboard, node, matrix));
         items.push({
           kind: 'shape',
           shape: node,
@@ -61,8 +65,9 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
           opacity,
           clips,
           get paths() {
-            return (paths ??= trimPaths(shapePaths(artboard, node, matrix), shapeTrim(node) ?? IDENTITY_TRIM));
+            return base();
           },
+          paintPaths: createPaintPaths(base),
         });
       }
     }
@@ -73,10 +78,10 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
 
 /**
  * Trazado de la forma que recorta, en coordenadas de artboard y en la pose de este artboard (su matriz de mundo con
- * restricciones y, si está enlazada a huesos, deformado). Vale aunque la forma esté oculta, como en Rive. El Trim Path
- * cuenta cuando el relleno está activo (medido en el runtime 2.45.0: el TrimPath cuelga del Fill y ClippingShape usa el
- * trazado ya recortado de los Fill); con el relleno apagado no se exporta y el recorte usa el trazado entero. null si el
- * nodo no existe o no puede recortar.
+ * restricciones y, si está enlazada a huesos, deformado). Vale aunque la forma esté oculta, como en Rive. Es la unión de
+ * los trazados de sus Fill con su Trim (medido en el runtime 2.45.0: ClippingShape recorre los Fill, también los
+ * apagados, y usa el trazado ya recortado de cada uno); sin ningún Fill, el trazado entero. null si el nodo no existe o
+ * no puede recortar.
  */
 export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPath[] | null {
   let cache = clipPathsCache.get(artboard);
@@ -84,15 +89,14 @@ export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPat
   if (!cache.has(sourceId)) {
     const source = findNode(artboard, sourceId);
     const world = source && canBeClipSource(source) ? artboardWorlds(artboard).get(sourceId) : undefined;
-    cache.set(sourceId, source && world && canBeClipSource(source) ? trimPaths(shapePaths(artboard, source, world), clipTrim(source)).map((path) => transformPath(path, world)) : null);
+    if (source?.type === 'shape' && world) {
+      const base = () => shapePaths(artboard, source, world);
+      cache.set(sourceId, clipPaths(fillsOf(source), createPaintPaths(base), base).map((path) => transformPath(path, world)));
+    } else {
+      cache.set(sourceId, null);
+    }
   }
   return cache.get(sourceId)!;
-}
-
-/** El recorte que cuenta para el ClippingShape: el del primer Fill si está activo (hasta la unión de Fills, fase C). */
-function clipTrim(source: ShapeNode) {
-  const fill = firstFill(source);
-  return (fill?.enabled && trimEffectOf(fill)) || IDENTITY_TRIM;
 }
 
 const clipPathsCache = new WeakMap<Artboard, Map<string, BezierPath[] | null>>();

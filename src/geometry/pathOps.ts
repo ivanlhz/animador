@@ -1,4 +1,4 @@
-import type { BezierPath, TrimPath, Vec2 } from '../model/types';
+import type { BezierPath, DashEffect, TrimPath, Vec2 } from '../model/types';
 import { applyToPoint, type Matrix } from './matrix';
 
 /** Segmento cúbico con puntos absolutos: inicio, control 1, control 2, fin. */
@@ -108,13 +108,31 @@ function pathFromSegments(segments: CubicSegment[]): BezierPath {
   return { vertices, inTangents, outTangents, closed: false };
 }
 
-/** Extrae el tramo [from, to] (en unidades de longitud) de un trazado. */
-function extractRange(path: BezierPath, from: number, to: number): CubicSegment[] {
-  const result: CubicSegment[] = [];
-  let offset = 0;
-  for (const segment of pathSegments(path)) {
+interface MeasuredSegment {
+  segment: CubicSegment;
+  table: number[];
+  /** Longitud acumulada al empezar el segmento. */
+  start: number;
+  length: number;
+}
+
+/** Los segmentos de un trazado con su tabla de longitudes, para extraer muchos tramos sin recalcularla. */
+function measureSegments(path: BezierPath): MeasuredSegment[] {
+  let start = 0;
+  return pathSegments(path).map((segment) => {
     const table = lengthTable(segment);
     const length = table[table.length - 1];
+    const measured = { segment, table, start, length };
+    start += length;
+    return measured;
+  });
+}
+
+/** Extrae el tramo [from, to] (en unidades de longitud) de un trazado ya medido. */
+function extractMeasured(measured: MeasuredSegment[], from: number, to: number): CubicSegment[] {
+  const result: CubicSegment[] = [];
+  for (const { segment, table, start: offset, length } of measured) {
+    if (offset > to) break;
     const start = Math.max(from, offset);
     const end = Math.min(to, offset + length);
     if (end > start || (length === 0 && start === end && from <= offset && offset <= to)) {
@@ -122,10 +140,13 @@ function extractRange(path: BezierPath, from: number, to: number): CubicSegment[
       const t1 = tAtLength(table, end - offset);
       result.push(t0 === 0 && t1 === 1 ? segment : subSegment(segment, t0, t1));
     }
-    offset += length;
-    if (offset > to) break;
   }
   return result;
+}
+
+/** Extrae el tramo [from, to] (en unidades de longitud) de un trazado. */
+function extractRange(path: BezierPath, from: number, to: number): CubicSegment[] {
+  return extractMeasured(measureSegments(path), from, to);
 }
 
 /**
@@ -191,6 +212,59 @@ export function trimPaths(paths: BezierPath[], trim: TrimPath): BezierPath[] {
       }
     }
     offset += length;
+  });
+  return result;
+}
+
+/** Parámetros de un efecto Dash Path (los de DashEffect sin identidad). */
+export type DashSpec = Pick<DashEffect, 'dashes' | 'offset' | 'offsetIsPercentage'>;
+
+/** Tope de trazos por llamada: un patrón diminuto sobre un trazado largo se deja continuo en lugar de colgar el render. */
+const MAX_DASHES = 20000;
+
+/**
+ * Discontinúa los trazados como el Dash Path del runtime de Rive (medido en la escena `dash`, docs/rive-flujo.md 5.14):
+ * los Dash alternan trazo y hueco por orden y un número impar de ellos se completa con el mismo patrón (un Dash de 20 da
+ * 20 de trazo y 20 de hueco); la longitud y el offset en porcentaje son fracciones 0..1 de la longitud TOTAL de todos los
+ * contornos; un offset positivo empuja el patrón hacia el final del trazado; y la fase es continua: el segundo
+ * contorno sigue donde acabó el primero. Cada trazo sale como un trazado abierto.
+ */
+export function dashPaths(paths: BezierPath[], dash: DashSpec): BezierPath[] {
+  const measured = paths.map(measureSegments);
+  const lengths = measured.map((segments) => segments.reduce((sum, { length }) => sum + length, 0));
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  const lengthOf = (value: number, isPercentage: boolean) => Math.max(isPercentage ? value * total : value, 0);
+  const base = dash.dashes.map(({ length, isPercentage }) => lengthOf(length, isPercentage));
+  const pattern = base.length % 2 === 1 ? [...base, ...base] : base;
+  const period = pattern.reduce((sum, length) => sum + length, 0);
+  if (total === 0 || period <= 0 || (total / period) * pattern.length > MAX_DASHES) return paths;
+
+  const shift = dash.offsetIsPercentage ? dash.offset * total : dash.offset;
+  let phase = ((-shift % period) + period) % period;
+  let index = 0;
+  for (let guard = 0; guard < pattern.length && phase >= pattern[index]; guard++) {
+    phase -= pattern[index];
+    index = (index + 1) % pattern.length;
+  }
+  let remaining = Math.max(pattern[index] - phase, 0);
+
+  const result: BezierPath[] = [];
+  measured.forEach((segments, p) => {
+    const length = lengths[p];
+    let at = 0;
+    while (at < length) {
+      const step = Math.min(remaining, length - at);
+      if (index % 2 === 0 && step > 0) {
+        const pieces = extractMeasured(segments, at, at + step);
+        if (pieces.length) result.push(pathFromSegments(pieces));
+      }
+      at += step;
+      remaining -= step;
+      if (remaining <= 1e-9) {
+        index = (index + 1) % pattern.length;
+        remaining = pattern[index];
+      }
+    }
   });
   return result;
 }

@@ -28,7 +28,7 @@ import {
   remapPaintProperty,
   removeEffect,
   removePaint,
-  shapeTrim,
+  shapeTrimSource,
   strokesOf,
   supportsPaintProperty,
   trimProperties,
@@ -260,13 +260,13 @@ describe('Trim de la forma', () => {
     expect(shape.paints.every((paint) => paint.effects.length === 1)).toBe(true);
   });
 
-  it('shapeTrim es el primer Trim que aparece en las pinturas y trimProperties da una pista por pintura', () => {
+  it('shapeTrimSource es el primer Trim que aparece en las pinturas y trimProperties da una pista por pintura', () => {
     const { shape } = twoStrokes();
-    expect(shapeTrim(shape)).toBeNull();
+    expect(shapeTrimSource(shape)).toBeNull();
     const [, second] = ensureTrimEffects(shape);
     second.trim.end = 0.4;
     shape.paints[0].effects = [];
-    expect(shapeTrim(shape)?.end).toBe(0.4);
+    expect(shapeTrimSource(shape)?.trim.end).toBe(0.4);
     expect(trimProperties(shape, 'trimEnd')).toHaveLength(2);
   });
 });
