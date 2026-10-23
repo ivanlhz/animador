@@ -9,7 +9,7 @@ import { worldMatrixOf } from '../render/scene';
 import { bytesToBase64 } from '../text/fonts';
 import { exportLottie, exportWarnings } from './lottie';
 import { compareFrames } from './lottieComparison';
-import type { LottieImageLayer, LottieShapeLayer } from './lottieTypes';
+import type { LottieImageAsset, LottieImageLayer, LottieShapeLayer } from './lottieTypes';
 import { probeLottie, type LottieProbe } from './testing/lottieWebHarness';
 
 const bytes = makeTestPng(48, 40);
@@ -52,7 +52,7 @@ describe('exportLottie: imágenes', () => {
     const layer = json.layers[0] as LottieImageLayer;
     expect(layer).toMatchObject({ ty: 2, nm: 'Cuerpo', refId: asset.id, ip: 0, op: json.op });
     expect(json.assets).toEqual([{ id: asset.id, nm: 'cuerpo.png', w: 48, h: 40, u: '', p: `data:image/png;base64,${asset.data}`, e: 1 }]);
-    expect(json.assets[0].p.split(',')[1]).toBe(bytesToBase64(bytes.slice().buffer));
+    expect((json.assets[0] as LottieImageAsset).p.split(',')[1]).toBe(bytesToBase64(bytes.slice().buffer));
     // Transformación de la capa: posición, ancla (el origen en el bitmap), escala, giro y opacidad.
     expect(layer.ks).toMatchObject({ p: { a: 0, k: [100, 80] }, a: { a: 0, k: [24, 20] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } });
     expect(json.layers[json.layers.length - 1].nm).toBe('Background');
