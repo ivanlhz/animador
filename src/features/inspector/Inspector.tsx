@@ -4,6 +4,8 @@ import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
+import { canBeClipped } from '../../model/clips';
+import { ClippingSection } from './ClippingSection';
 import { ConstraintsSection } from './ConstraintsSection';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
@@ -204,6 +206,7 @@ export function Inspector() {
       </Section>
 
       {!isBone && <ConstraintsSection node={node} />}
+      {canBeClipped(node) && <ClippingSection node={node} />}
 
       {node.type === 'image' && <ImageSection node={node} />}
       {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
