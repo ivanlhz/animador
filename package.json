@@ -25,6 +25,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "check:ui": "node scripts/check-interactions.mjs",
     "check:colores": "node scripts/check-colores.mjs",
+    "check:colores-seleccion": "node scripts/check-colores-seleccion.mjs",
     "check:cuentagotas": "node scripts/check-cuentagotas.mjs",
     "check:campos": "node scripts/check-campos.mjs",
     "check:sm": "node scripts/check-state-machine.mjs",

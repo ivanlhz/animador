@@ -1,4 +1,4 @@
-// Lógica de la sección Colores del artboard (F83). El componente solo pinta.
+// Lógica de la sección Colors del artboard (F83) y de Selected Colors (F84). El componente solo pinta.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { collectColors, colorKey, replaceColor, selectionOf, type ColorGroup } from '../../model/artboardColors';
 import type { Rgba } from '../../model/types';
@@ -27,12 +27,13 @@ export interface ArtboardColors {
 }
 
 /**
- * Colores que usa el artboard activo. La lista depende solo del artboard, no del playhead ni del modo, así que no se
+ * Colores que usa el artboard activo o, con `selection`, esos nodos y sus descendientes (F84). La lista depende solo del
+ * artboard y de la selección, no del playhead ni del modo, así que no se
  * recalcula en cada fotograma del Play: solo cuando una edición cambia el documento.
  */
-export function useArtboardColors(): ArtboardColors {
+export function useArtboardColors(selection?: readonly string[]): ArtboardColors {
   const artboard = useActiveArtboard();
-  const groups = useMemo(() => collectColors(artboard), [artboard]);
+  const groups = useMemo(() => collectColors(artboard, selection), [artboard, selection]);
   const [editing, setEditing] = useState<Editing | null>(null);
   // El selector emite varias veces entre dos pintados: el color actual se lee de aquí, no del estado.
   const editingRef = useRef<Editing | null>(null);
@@ -48,10 +49,10 @@ export function useArtboardColors(): ArtboardColors {
     (color: Rgba, transient: boolean) => {
       const state = editingRef.current;
       if (!state) return;
-      editorStore.updateActiveArtboard((board) => replaceColor(board, state.current, color) > 0, { transient });
+      editorStore.updateActiveArtboard((board) => replaceColor(board, state.current, color, selection) > 0, { transient });
       setBoth({ base: state.base, current: color });
     },
-    [setBoth],
+    [selection, setBoth],
   );
 
   // Un deshacer o un cambio externo puede quitar el color en edición: no se deja un selector huérfano.

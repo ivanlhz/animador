@@ -3,6 +3,7 @@ import type { AnimatableProperty, Geometry, ImageNode, Rgba, SceneNode, ShapeNod
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
+import { SelectedColors } from './ArtboardColors';
 import { ArtboardInspector } from './ArtboardInspector';
 import { canBeClipped } from '../../model/clips';
 import { ClippingSection } from './ClippingSection';
@@ -208,6 +209,8 @@ export function Inspector() {
           </>
         )}
       </Section>
+
+      <SelectedColors />
 
       {!isBone && <ConstraintsSection node={node} />}
       {canBeClipped(node) && <ClippingSection node={node} />}
