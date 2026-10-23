@@ -8,6 +8,7 @@ import path from 'node:path';
 import { APP_REPOSITORY_URL } from '../src/appInfo';
 import type { DesktopCommand, DesktopFile, DesktopSaved, FileFilter, PickedBytes } from '../src/platform/desktopApi';
 import { APP_ORIGIN, APP_SCHEME, APP_URL, CONTENT_SECURITY_POLICY, mimeFor, resolveAppFile } from './appProtocol';
+import { automaticResponse, isAutomation } from './automation';
 import { buildMenu } from './menu';
 import { isProjectPath, projectPathFromArgv } from './openArgs';
 import { RecentFiles } from './recent';
@@ -22,6 +23,13 @@ const CHANNEL = {
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 const devUrl = (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || undefined;
+
+if (isAutomation(process.env)) {
+  dialog.showMessageBox = (async (...args: unknown[]) => {
+    const options = args[args.length - 1] as Electron.MessageBoxOptions;
+    return { response: automaticResponse(options), checkboxChecked: false };
+  }) as typeof dialog.showMessageBox;
+}
 const distRoot = path.join(app.getAppPath(), 'dist');
 
 let mainWindow: BrowserWindow | null = null;
