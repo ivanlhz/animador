@@ -372,7 +372,7 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
         missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node}${matricesOk ? '' : `: ${worst.detail}; cambios del runtime [${result.changed ?? ''}], estados del motor [${result.expectedLayers ?? ''}]`})`,
       );
       for (const vertices of result.vertices ?? []) {
-        const what = `${label}: vértices deformados de ${vertices.shape} (trazado ${vertices.path + 1}, ${vertices.segments} segmentos)`;
+        const what = `${label}: vértices que dibuja el runtime de ${vertices.shape} (trazado ${vertices.path + 1}, ${vertices.segments} segmentos)`;
         if (vertices.missing) check(what, false, `el runtime no pintó un trazado de ${vertices.segments} segmentos; pintó trazados de ${vertices.seen.join(', ')}`);
         else check(what, vertices.error <= VERTEX_TOLERANCE, `error máx. ${vertices.error.toExponential(1)} px, límite ${VERTEX_TOLERANCE}`);
       }

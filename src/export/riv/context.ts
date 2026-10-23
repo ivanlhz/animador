@@ -22,6 +22,8 @@ export interface NodeSlots {
   trims: number[];
   /** Es un hueso: el raíz (RootBone, con x e y propias) o uno hijo de otro hueso (Bone). */
   bone?: 'root' | 'child';
+  /** Vértices de los trazados de la forma, por «trazado:vértice»: el objeto y si es cúbico (CubicDetachedVertex) o recto (StraightVertex). */
+  vertices?: Map<string, { object: number; cubic: boolean }>;
 }
 
 /** Skin ya escrito cuyos Tendon faltan: se añaden cuando todos los huesos tienen índice. */

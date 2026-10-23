@@ -41,7 +41,7 @@ describe('vértices en el archivo', () => {
   it('descarta unos tipos que no son válidos y lo avisa', () => {
     for (const types of [['straight', 'zigzag', 'straight'], ['straight'], 'mirrored']) {
       const { document, shape } = sample();
-      (shape.geometry as { paths: Record<string, unknown>[] }).paths[0].types = types;
+      (shape.geometry as unknown as { paths: Record<string, unknown>[] }).paths[0].types = types;
       const opened = roundTrip(document);
       const path = (opened.document.artboards[0].children[0] as ShapeNode).geometry;
       expect(path.kind === 'path' && path.paths[0].types).toBeUndefined();
