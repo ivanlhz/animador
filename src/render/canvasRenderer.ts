@@ -175,7 +175,8 @@ function drawRenderItem(ctx: CanvasRenderingContext2D, item: RenderItem, view: M
   const glyphs = textPath2Ds(shape);
   if (item.opacity <= 0) return;
   // Una forma sin ningún trazado que pintar (p. ej. todo recortado a nada) no deja rastro en el contexto.
-  if (!glyphs && !(shape.paints.length ? shape.paints.some((paint) => item.paintPaths(paint).length > 0) : item.paths.length > 0)) return;
+  const active = shape.paints.filter((paint) => paint.enabled);
+  if (!glyphs && !(active.length ? active.some((paint) => item.paintPaths(paint).length > 0) : item.paths.length > 0)) return;
   const m = item.matrix;
   const local = toCanvas(view, m);
   ctx.setTransform(...local);
@@ -188,7 +189,7 @@ function drawRenderItem(ctx: CanvasRenderingContext2D, item: RenderItem, view: M
     tracePaths(ctx, paths);
     traced = paths;
   };
-  if (!glyphs) trace(shape.paints.length ? item.paintPaths(shape.paints[0]) : item.paths);
+  if (!glyphs) trace(active.length ? item.paintPaths(active[0]) : item.paths);
   for (const paint of shape.paints) {
     if (!paint.enabled) continue;
     if (paint.kind === 'fill') {

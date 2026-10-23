@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createArtboard, createGroup, createImage, createShape } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
+import { addEffect, createFillPaint, createTrimEffect } from '../model/paints';
 import type { Artboard, Clip, ImageAsset, ShapeNode } from '../model/types';
 import { boneRigExample, BONE_RIG } from '../examples/boneRigExample';
 import { makeTestPng } from '../importers/testing/pngFixture';
@@ -160,6 +161,20 @@ describe('avisos de recortes en Lottie', () => {
     artboard.children.push(slab);
     const warnings = exportWarnings(artboard.animations[0], artboard);
     expect(warnings.some((w) => w.includes('Recorte con una forma enlazada a huesos') && w.includes(BONE_RIG.shape))).toBe(true);
+  });
+
+  it('una fuente con varios Fill de Trim distinto avisa de que Lottie solo usa el del primero', () => {
+    const artboard = board();
+    const slab = rect('Losa');
+    const hole = circle('Disco');
+    hole.paints = [createFillPaint(), createFillPaint()];
+    addEffect(hole.paints[0], createTrimEffect({ start: 0, end: 0.5 }));
+    addEffect(hole.paints[1], createTrimEffect({ start: 0.5, end: 1 }));
+    slab.clips = [clip(hole)];
+    artboard.children.push(slab, hole);
+    expect(exportWarnings(null, artboard).some((w) => w.includes('varios Fill de Trim distinto') && w.includes('Disco'))).toBe(true);
+    hole.paints[1].effects = hole.paints[0].effects.map((effect) => ({ ...effect }));
+    expect(exportWarnings(null, artboard).some((w) => w.includes('varios Fill'))).toBe(false);
   });
 
   it('sin recortes problemáticos no hay avisos de recorte', () => {

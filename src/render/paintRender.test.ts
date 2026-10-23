@@ -2,8 +2,9 @@
 // se ignora, Apply transform apagado deja el grosor sin escalar y el recorte es la unión de los Fill recortados.
 import { describe, expect, it } from 'vitest';
 import { pathLength, pathsBounds } from '../geometry/pathOps';
-import { createArtboard, createShape } from '../model/factory';
-import { localBounds } from '../model/editing';
+import { createArtboard, createGroup, createShape } from '../model/factory';
+import { boundsInParent, localBounds } from '../model/editing';
+import { transformToMatrix } from '../geometry/matrix';
 import { addEffect, createDashEffect, createFillPaint, createStrokePaint, createTrimEffect } from '../model/paints';
 import type { Artboard, Clip, FillPaint, ShapeNode, StrokePaint, TrimEffect } from '../model/types';
 import { buildRenderList, clipSourcePaths, type ShapeRenderItem } from './scene';
@@ -185,8 +186,34 @@ describe('caja con el Stroke más ancho', () => {
     expect(pad([createFillPaint(), narrow, wide, off])).toBe(50 + 10);
   });
 
+  const fixed = { ...createStrokePaint(undefined, 40), transformAffectsStroke: false };
+  const extent = (bounds: ReturnType<typeof localBounds>) => ({ x: -50 - bounds.minX, y: -50 - bounds.minY });
+
   it('un Stroke sin Apply transform ocupa en local su grosor dividido por la escala de la forma', () => {
-    const fixed = { ...createStrokePaint(undefined, 20), transformAffectsStroke: false };
-    expect(pad([fixed], { scaleX: 2, scaleY: 4 })).toBe(50 + 20 / 2 / 2);
+    const { shape } = shapeWith([{ ...fixed, width: 20 }], { scaleX: 2, scaleY: 4 });
+    // El rectángulo de la prueba mide 100 x 70: la mitad en y es 35, no 50.
+    const bounds = localBounds(shape);
+    expect([-50 - bounds.minX, -35 - bounds.minY]).toEqual([5, 2.5]);
+  });
+
+  it('con la forma dentro de un grupo escalado descuenta la escala de toda la cadena', () => {
+    const shape = createShape({ kind: 'rectangle', width: 100, height: 100, cornerRadius: 0 }, {}, 'Dentro');
+    shape.paints = [fixed];
+    const group = createGroup([shape], { scaleX: 0.25, scaleY: 0.25 });
+    const world = transformToMatrix(group.transform);
+    // 40 de grosor en el artboard son 20 de margen en el artboard y 80 en el espacio de la forma (escala 0,25).
+    expect(extent(localBounds(shape, world))).toEqual({ x: 80, y: 80 });
+    // Sin el mundo del padre se tomaría la escala 1 del propio nodo: ese es el defecto que esto evita.
+    expect(extent(localBounds(shape))).toEqual({ x: 20, y: 20 });
+    // La caja del grupo en su padre lleva el margen en el artboard: 100 * 0,25 / 2 + 20.
+    expect(boundsInParent(group).maxX).toBeCloseTo(12.5 + 20, 9);
+  });
+
+  it('con escala no uniforme del grupo cada eje recibe su margen', () => {
+    const shape = createShape({ kind: 'rectangle', width: 100, height: 100, cornerRadius: 0 }, {}, 'Dentro');
+    shape.paints = [fixed];
+    const group = createGroup([shape], { scaleX: 0.5, scaleY: 0.25 });
+    expect(extent(localBounds(shape, transformToMatrix(group.transform)))).toEqual({ x: 40, y: 80 });
+    expect(boundsInParent(group)).toMatchObject({ maxX: 25 + 20, maxY: 12.5 + 20 });
   });
 });

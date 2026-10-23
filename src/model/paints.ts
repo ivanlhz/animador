@@ -138,12 +138,9 @@ export function setFirstPaintEnabled(shape: WithPaints, kind: ShapePaint['kind']
   }
 }
 
-/**
- * El grosor del Stroke más ancho que se pinta (0 si no hay ninguno), en unidades locales de la forma. Un Stroke sin
- * Apply transform mide su grosor en el artboard, así que en local son `width / scale`; sin `scale` (1) vale el grosor.
- */
-export function maxStrokeWidth(shape: WithPaints, scale = 1): number {
-  return strokesOf(shape).reduce((widest, stroke) => (stroke.enabled ? Math.max(widest, stroke.transformAffectsStroke ? stroke.width : stroke.width / scale) : widest), 0);
+/** El grosor del Stroke más ancho que se pinta (0 si no hay ninguno). */
+export function maxStrokeWidth(shape: WithPaints): number {
+  return strokesOf(shape).reduce((widest, stroke) => (stroke.enabled ? Math.max(widest, stroke.width) : widest), 0);
 }
 
 /** El color de la pintura; de un degradado, el de su primera parada. */

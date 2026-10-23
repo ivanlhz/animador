@@ -6,8 +6,10 @@
 // opaco; la capa recibe tt = 1 (alfa) o tt = 2 (alfa invertido, el Invert). Varios recortes, o un nodo cuyo contenido
 // ocupa varias capas, se agrupan en una composición (ty 0) que es la que recibe el matte: así se intersecan.
 import { activeClips, canBeClipSource } from '../model/clips';
+import { fillsOf } from '../model/paints';
 import { findNode, isContainer, walkNodes } from '../model/tree';
 import type { Artboard, Clip, SceneNode } from '../model/types';
+import { effectKey } from '../render/paintPaths';
 import type { LottieLayer, LottieShapeLayer } from './lottieTypes';
 
 /** Qué nodos llevan recortes exportables: los activos cuya forma existe y puede recortar. */
@@ -62,15 +64,18 @@ export function clipWarnings(artboard: Artboard): string[] {
   const lookup = clipLookup(artboard);
   const skinned = new Set<string>();
   const constrained = new Set<string>();
+  const manyFills = new Set<string>();
   walkNodes(artboard.children, (node) => {
     for (const clip of lookup.of(node)) {
       const source = findNode(artboard, clip.sourceId!);
       if (source?.type === 'shape' && source.skin) skinned.add(source.name);
+      if (source?.type === 'shape' && new Set(fillsOf(source).map((fill) => fill.effects.map(effectKey).join(';'))).size > 1) manyFills.add(source.name);
       if (source?.constraints?.length) constrained.add(source.name);
     }
   });
   const warnings: string[] = [];
   if (skinned.size > 0) warnings.push(`Recorte con una forma enlazada a huesos (${[...skinned].join(', ')}): Lottie no puede deformarla con los huesos, así que recorta con su trazado de diseño. El .riv sí recorta con el trazado deformado.`);
   if (constrained.size > 0) warnings.push(`Recorte con una forma restringida (${[...constrained].join(', ')}): Lottie no tiene restricciones, así que recorta desde su posición y animación propias. El .riv sí las lleva.`);
+  if (manyFills.size > 0) warnings.push(`Recorte con una forma con varios Fill de Trim distinto (${[...manyFills].join(', ')}): Lottie recorta solo con el Trim del primer Fill. El .riv y el Stage recortan con la unión de todos.`);
   return warnings;
 }

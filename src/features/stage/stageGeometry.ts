@@ -52,7 +52,7 @@ export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewp
   const origin = applyToPoint(matrix, [node.transform.originX, node.transform.originY]);
   // Un hueso se marca con su rombo; no tiene manejadores de escala ni origen que mover.
   if (node.type === 'bone') return { nodeId, matrix, bounds: null, outline: boneOutline(node.length).map((point) => applyToPoint(matrix, point)), handles: [], origin };
-  const raw = localBounds(node);
+  const raw = localBounds(node, world);
   if (isEmptyBounds(raw)) {
     return { nodeId, matrix, bounds: null, outline: [], handles: [{ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] }], origin };
   }
@@ -229,7 +229,7 @@ export function worldBounds(artboard: Artboard, nodeId: string): Bounds | null {
   const node = findNode(artboard, nodeId);
   const world = worldMatrixOf(artboard, nodeId);
   if (!node || !world) return null;
-  const local = localBounds(node);
+  const local = localBounds(node, world);
   if (isEmptyBounds(local)) return null;
   const corners: Vec2[] = [[local.minX, local.minY], [local.maxX, local.minY], [local.maxX, local.maxY], [local.minX, local.maxY]];
   const points = corners.map((corner) => applyToPoint(world, corner));
