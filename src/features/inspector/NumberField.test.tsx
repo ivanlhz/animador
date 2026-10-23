@@ -142,6 +142,15 @@ describe('NumberField: edición', () => {
     expect(onChange).toHaveBeenLastCalledWith(13, false);
   });
 
+  it('enfocar y salir sin teclear no confirma nada', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField label="X" value={33.3} decimals={0} onChange={onChange} />);
+    const input = host.querySelector('input')!;
+    act(() => input.focus());
+    act(() => input.blur());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('la flecha con Ctrl afina x0,1', () => {
     const onChange = vi.fn();
     const host = render(<NumberField label="X" value={5} onChange={onChange} />);

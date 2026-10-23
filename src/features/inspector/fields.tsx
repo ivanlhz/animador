@@ -73,6 +73,8 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
   const commit = () => {
     const parsed = Number(text.replace(',', '.'));
     if (mixed && text.trim() === '') return;
+    // Entrar y salir sin teclear nada no es una edición: no gasta un paso de deshacer ni redondea el valor.
+    if (text === shown()) return;
     if (Number.isFinite(parsed)) onChange(clampValue(decimals === 0 ? Math.round(parsed) : parsed, min, max), false);
     else setText(shown());
   };

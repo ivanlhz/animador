@@ -57,7 +57,6 @@ export function useNumberScrub(options: NumberScrubOptions) {
   const startScrub = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       if (live.current.disabled || event.button !== 0) return;
-      event.preventDefault();
       const handle = event.currentTarget;
       const edit = openEdit();
       let lastX = event.clientX;
