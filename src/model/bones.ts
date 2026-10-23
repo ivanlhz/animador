@@ -67,3 +67,18 @@ export function isRootBone(artboard: Artboard, boneId: string): boolean {
   const location = locateNode(artboard, boneId);
   return location !== null && location.node.type === 'bone' && location.parent?.type !== 'bone';
 }
+
+/**
+ * Un hueso hijo no tiene posición propia (es la punta de su padre) y el motor ignora sus pistas x e y. Al colgar un
+ * hueso raíz de otro se quitan esas pistas de todas las animaciones para que no queden en el archivo ni salgan en un
+ * Lottie como transformación del grupo. Devuelve cuántas pistas quitó.
+ */
+export function removeBonePositionTracks(artboard: Artboard, boneId: string): number {
+  let removed = 0;
+  for (const animation of artboard.animations) {
+    const kept = animation.tracks.filter((track) => !(track.nodeId === boneId && (track.property === 'x' || track.property === 'y')));
+    removed += animation.tracks.length - kept.length;
+    animation.tracks = kept;
+  }
+  return removed;
+}
