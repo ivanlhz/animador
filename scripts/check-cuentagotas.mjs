@@ -63,6 +63,31 @@ const alphaOf = (scope) => scope.locator('.number-field input').last().inputValu
 const dropper = page.locator('.cp button[aria-label="Eyedropper"]');
 const keyCount = () => page.locator('.keyframe:not(.keyframe--summary)').count();
 
+/** Cambia de modo y espera a que el botón quede pulsado de verdad. */
+async function setMode(mode) {
+  const button = page.locator("button[aria-pressed]", { hasText: new RegExp(`^${mode}$`, 'i') });
+  await button.click();
+  await page.waitForFunction(([label]) => [...document.querySelectorAll('button[aria-pressed="true"]')].some((b) => b.textContent.trim().toLowerCase() === label), [mode]);
+}
+/** Shift+clic real: la tecla pulsada con el teclado, como en capture-nuevas.mjs. */
+async function shiftClick(point) {
+  await page.keyboard.down('Shift');
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.up('Shift');
+}
+/** El rectángulo B por su fila de Hierarchy (la segunda, debajo de C): Animate redimensiona el Stage y las coordenadas de pantalla cambian. */
+async function selectRowB() {
+  await page.locator('.tree__row:not(.tree__row--artboard)').nth(1).click();
+  await page.locator('.tree__row--selected:not(.tree__row--artboard)').first().waitFor();
+  await page.locator('.inspector:not([data-multi])').waitFor();
+}
+/** Clic en una forma del Stage y espera a que sea la única seleccionada (fila de Hierarchy e Inspector de una forma). */
+async function selectOnly(point) {
+  await page.mouse.click(point.x, point.y);
+  await page.locator('.tree__row--selected:not(.tree__row--artboard)').first().waitFor();
+  await page.locator('.inspector:not([data-multi])').waitFor();
+}
+
 async function pickWith(swatch, color) {
   await setPick(color);
   await swatch.click();
@@ -126,20 +151,48 @@ await pickWith(background.locator('.swatch'), '#223344');
 check('Fondo del artboard: el cuentagotas aplica el color', (await background.locator('.color-field__hex').textContent()) === '#223344');
 await page.keyboard.press('Escape');
 
-// 6. Selección múltiple: dos rectángulos, color común.
+// 6. Selección múltiple: dos rectángulos de relleno sólido (clic y Shift+clic), el Inspector multi muestra el Fill.
+const POINT_B = { x: c.x + 150, y: c.y - 10 };
+const POINT_C = { x: c.x - 130, y: c.y + 160 };
 await drawRect([c.x + 100, c.y - 60], [c.x + 200, c.y + 40]);
-await page.keyboard.press('Control+KeyA');
-await tick();
+await drawRect([c.x - 170, c.y + 120], [c.x - 90, c.y + 200]);
+await page.keyboard.press('KeyV');
+await page.mouse.click(POINT_B.x, POINT_B.y);
+await page.locator('.inspector[data-multi]').waitFor({ state: 'detached' });
+await shiftClick(POINT_C);
+await page.locator('.inspector[data-multi="2"]').waitFor();
+check('Hay 2 formas seleccionadas (Inspector multi)', (await page.locator('.inspector[data-multi="2"]').count()) === 1);
 const multiFill = section('Fill');
+const EMPTY = { x: c.x - 330, y: c.y - 300 };
+const fillOfShape = async (point) => {
+  // Un clic sobre una forma ya seleccionada conserva la selección múltiple: se deselecciona antes en el vacío.
+  await page.mouse.click(EMPTY.x, EMPTY.y);
+  await selectOnly(point);
+  return hexOf(section('Fill'));
+};
+const beforeB = await fillOfShape(POINT_B);
+const beforeC = await fillOfShape(POINT_C);
+await page.mouse.click(POINT_B.x, POINT_B.y);
+await shiftClick(POINT_C);
+await page.locator('.inspector[data-multi="2"]').waitFor();
 await pickWith(multiFill.locator('.swatch').first(), '#abcdef');
-check('Selección múltiple: el cuentagotas aplica el color a todos', (await hexOf(multiFill)) === '#ABCDEF', await hexOf(multiFill));
 await page.screenshot({ path: path.join(OUT, 'cuentagotas-4-multiple.png') });
 await page.keyboard.press('Escape');
+const afterB = await fillOfShape(POINT_B);
+const afterC = await fillOfShape(POINT_C);
+check('Selección múltiple: el cuentagotas aplica el color a cada forma', afterB === '#ABCDEF' && afterC === '#ABCDEF', `${beforeB}->${afterB}, ${beforeC}->${afterC}`);
+await page.mouse.click(POINT_B.x, POINT_B.y);
+await shiftClick(POINT_C);
+await page.locator('.inspector[data-multi="2"]').waitFor();
+await page.keyboard.press('Control+KeyZ');
+const undoneB = await fillOfShape(POINT_B);
+const undoneC = await fillOfShape(POINT_C);
+check('Selección múltiple: un solo Ctrl+Z lo deshace en las dos', undoneB === beforeB && undoneC === beforeC, `${undoneB}, ${undoneC}`);
 
 // 7. Animate: crea una key como editar el color a mano.
 await page.keyboard.press('Escape');
-await page.mouse.click(c.x + 150, c.y - 10);
-await page.keyboard.press('Tab');
+await selectRowB();
+await setMode('animate');
 const addTl = page.locator('.timeline').getByRole('button', { name: '+ Timeline' });
 if (await addTl.count()) await addTl.click();
 const frameInput = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
@@ -154,11 +207,11 @@ await page.keyboard.press('Escape');
 await page.keyboard.press('Control+KeyZ');
 await tick();
 check('Animate: un Ctrl+Z quita esa key', (await keyCount()) === keysBefore, `keys=${await keyCount()}`);
-await page.keyboard.press('Tab');
+await setMode('design');
 
 // 8. Sin EyeDropper (Firefox, Safari): botón desactivado con tooltip.
 await page.evaluate(() => delete window.EyeDropper);
-await page.mouse.click(c.x + 150, c.y - 10);
+await selectRowB();
 await section('Fill').locator('.swatch').first().click();
 check('Sin EyeDropper el botón está desactivado', await dropper.isDisabled());
 check('Y el tooltip explica por qué', ((await dropper.getAttribute('title')) ?? '').includes('no ofrece cuentagotas'));
