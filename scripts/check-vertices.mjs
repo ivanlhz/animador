@@ -150,6 +150,16 @@ try {
       { x, y, left: canvasBox.x, top: canvasBox.y },
     );
   };
+  /** Color del píxel del documento en un punto del artboard, sin la capa de interfaz (la línea del trazado seleccionado y los vértices no cuentan). */
+  const cleanPixelAt = async (point) => {
+    const [x, y] = screen(point);
+    return page.evaluate(async ({ x, y }) => {
+      const { sampleStage } = await import('/src/features/stage/cleanStage.ts');
+      const source = sampleStage();
+      const at = (Math.round(y - source.rect.top) * source.image.width + Math.round(x - source.rect.left)) * 4;
+      return [...source.image.data.slice(at, at + 4)];
+    }, { x, y });
+  };
   /** El trazo por defecto es casi negro (rgb 18, 23, 38); el fondo del artboard, blanco. */
   const isStroke = (pixel) => pixel[0] < 90 && pixel[1] < 90 && pixel[2] < 110;
   const isBackground = (pixel) => pixel[0] > 235 && pixel[1] > 235 && pixel[2] > 235;
@@ -330,7 +340,7 @@ try {
   check('6a. Esc sale del modo y el trazado sigue seleccionado', !(await editing()) && (await state(() => window.__editor.getState().selection.length)) === 1);
   check('6b. Sin modo, ya no hay insignia ni fila marcada', (await page.locator('.stage__badge--vertices').count()) === 0 && (await page.locator('.tree__chip').count()) === 0);
   const midpoint = await curvePoint(0, 0.5);
-  check('6c. Con el modo cerrado se ve el stroke del trazado en los píxeles del Stage', isStroke(await pixelAt(midpoint)), `rgb ${(await pixelAt(midpoint)).slice(0, 3)}`);
+  check('6c. Con el modo cerrado se ve el stroke del trazado en los píxeles del Stage', isStroke(await cleanPixelAt(midpoint)), `rgb ${(await cleanPixelAt(midpoint)).slice(0, 3)}`);
   await page.keyboard.press('Enter');
   await until(() => window.__editor.getState().vertexEdit !== null);
   await page.keyboard.press('Enter');
@@ -390,11 +400,11 @@ try {
   await painted();
   // Píxeles: sin overlay, el trazo pasa por el punto medio del último tramo en el frame 30 y ya no en el sitio de reposo.
   const lastMid30 = await curvePoint(1, 0.5);
-  check('7g. En el frame 30 el stroke pasa por el punto medio del tramo movido (píxeles del Stage)', isStroke(await pixelAt(lastMid30)), `rgb ${(await pixelAt(lastMid30)).slice(0, 3)}`);
+  check('7g. En el frame 30 el stroke pasa por el punto medio del tramo movido (píxeles del Stage)', isStroke(await cleanPixelAt(lastMid30)), `rgb ${(await cleanPixelAt(lastMid30)).slice(0, 3)}`);
   await setFrame(0);
-  const restPixel = await pixelAt(lastMid30);
+  const restPixel = await cleanPixelAt(lastMid30);
   check('7h. En el frame 0 ese punto ya no es trazo', !isStroke(restPixel), `rgb ${restPixel.slice(0, 3)}`);
-  check('7i. En el frame 0 el trazo sigue pasando por el punto medio de reposo', isStroke(await pixelAt(await curvePoint(1, 0.5))));
+  check('7i. En el frame 0 el trazo sigue pasando por el punto medio de reposo', isStroke(await cleanPixelAt(await curvePoint(1, 0.5))));
   check('7j. El tramo que no se mueve no cambia entre el frame 0 y el 30', near((await curvePoint(0, 0.5))[0], restMid[0], 1e-6) && isBackground(await pixelAt([restMid[0] + 120, restMid[1] + 120])));
   await shot('vertices-3-animate.png');
 

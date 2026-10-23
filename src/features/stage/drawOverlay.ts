@@ -40,7 +40,18 @@ export interface OverlayInput {
   showBones: boolean;
   /** Modo Edit Vertices: el trazado, sus vértices y cuáles están seleccionados. */
   vertexEdit: { model: VertexModel; selected: VertexRef[] } | null;
+  /** Trazados seleccionados fuera del modo: su línea central y sus vértices, encima del dibujo (F82). */
+  pathPreviews: VertexModel[];
 }
+
+/** Borde oscuro y translúcido de las líneas y los vértices: los separa de un stroke blanco grueso sin tapar lo de debajo. */
+const CASING = 'rgba(17, 24, 39, 0.5)';
+
+/** Opacidad del gizmo y de la caja de un trazado seleccionado: discretos, como en Rive, para que no tapen la línea. */
+const QUIET_GIZMO_ALPHA = 0.55;
+
+/** Medio lado (px de pantalla) de la marca de un vértice dentro de Edit Vertices. */
+const VERTEX_MARK_HALF = 5;
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
   ctx.fillStyle = '#fff';
@@ -135,30 +146,60 @@ function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, acc
   pen.vertices.forEach((vertex, i) => handleSquare(ctx, toScreen(vertex), i === 0 ? '#111827' : accent));
 }
 
+/** Traza en pantalla los contornos de un modelo de vértices (con las esquinas redondeadas tal como se pintan). */
+function strokeOutline(ctx: CanvasRenderingContext2D, model: VertexModel, view: Matrix, stroke: string, width: number): void {
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  for (const path of model.outline) {
+    const first = path.vertices[0] && applyToPoint(view, path.vertices[0]);
+    if (!first) continue;
+    ctx.beginPath();
+    ctx.moveTo(first[0], first[1]);
+    for (const [, c1, c2, end] of pathSegments(path)) {
+      const [a, b, e] = [applyToPoint(view, c1), applyToPoint(view, c2), applyToPoint(view, end)];
+      ctx.bezierCurveTo(a[0], a[1], b[0], b[1], e[0], e[1]);
+    }
+    ctx.stroke();
+  }
+}
+
+/** Marca de un vértice (cuadrado si es recto, círculo si es curvo) de `half` px de radio, con borde oscuro por fuera. */
+function vertexMark(ctx: CanvasRenderingContext2D, [x, y]: Vec2, straight: boolean, half: number, fill: string | null, stroke: string, width: number): void {
+  const trace = () => {
+    ctx.beginPath();
+    if (straight) ctx.rect(x - half, y - half, half * 2, half * 2);
+    else ctx.arc(x, y, half * 1.2, 0, Math.PI * 2);
+  };
+  trace();
+  ctx.strokeStyle = CASING;
+  ctx.lineWidth = width + 3;
+  ctx.stroke();
+  trace();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/** Trazado seleccionado, todavía sin Edit Vertices: línea central fina y vértices como cuadraditos huecos, como en Rive. */
+function drawPathPreview(ctx: CanvasRenderingContext2D, model: VertexModel, view: Matrix, color: string): void {
+  strokeOutline(ctx, model, view, CASING, 3);
+  strokeOutline(ctx, model, view, color, 1.25);
+  for (const marker of model.markers) vertexMark(ctx, applyToPoint(view, marker.point), marker.type === 'straight', 5, null, color, 1.5);
+}
+
 /**
- * Edit Vertices: contorno del trazado (con halo, se vea o no su stroke), los vértices como cuadrados (rellenos si están
- * seleccionados; los curvos, redondos) y las asas de los seleccionados.
+ * Edit Vertices: contorno del trazado (sin stroke, con halo blanco; con stroke, una línea fina con borde oscuro encima del
+ * stroke real), los vértices (rellenos si están seleccionados; los curvos, redondos) y las asas de los seleccionados.
  */
 function drawVertexEdit(ctx: CanvasRenderingContext2D, edit: NonNullable<OverlayInput['vertexEdit']>, view: Matrix, color: string): void {
   const { model, selected } = edit;
   const toScreen = (p: Vec2) => applyToPoint(view, p);
-  // Con stroke, el contorno de edición es una línea fina encima y el stroke real se ve a sus lados; sin él, lleva halo para verse sobre cualquier fondo.
-  const passes = model.strokeVisible ? ([[color, 1]] as const) : ([['#ffffff', 4], [color, 1.5]] as const);
-  for (const [stroke, width] of passes) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
-    for (const path of model.outline) {
-      ctx.beginPath();
-      const first = path.vertices[0] && toScreen(path.vertices[0]);
-      if (!first) continue;
-      ctx.moveTo(first[0], first[1]);
-      for (const [, c1, c2, end] of pathSegments(path)) {
-        const [a, b, e] = [toScreen(c1), toScreen(c2), toScreen(end)];
-        ctx.bezierCurveTo(a[0], a[1], b[0], b[1], e[0], e[1]);
-      }
-      ctx.stroke();
-    }
-  }
+  const passes = model.strokeVisible ? ([[CASING, 3.5], [color, 1.5]] as const) : ([['#ffffff', 4], [color, 1.5]] as const);
+  for (const [stroke, width] of passes) strokeOutline(ctx, model, view, stroke, width);
   const isSelected = (marker: (typeof model.markers)[number]) => selected.some((ref) => ref.path === marker.ref.path && ref.index === marker.ref.index);
   for (const marker of model.markers) {
     if (!isSelected(marker)) continue;
@@ -173,24 +214,20 @@ function drawVertexEdit(ctx: CanvasRenderingContext2D, edit: NonNullable<Overlay
       ctx.lineTo(hx, hy);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+      ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+      ctx.strokeStyle = CASING;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.fill();
+      ctx.strokeStyle = color;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   }
   for (const marker of model.markers) {
-    const [x, y] = toScreen(marker.point);
     const filled = isSelected(marker);
-    ctx.fillStyle = filled ? color : '#ffffff';
-    ctx.strokeStyle = filled ? '#ffffff' : color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    if (marker.type === 'straight') ctx.rect(x - 4, y - 4, 8, 8);
-    else ctx.arc(x, y, 4.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    vertexMark(ctx, toScreen(marker.point), marker.type === 'straight', VERTEX_MARK_HALF, filled ? color : '#ffffff', filled ? '#ffffff' : color, 1.75);
   }
 }
 
@@ -360,6 +397,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     // Bloqueada: solo el contorno. Texto en edición: su marco (drawTextEdit). Ninguno lleva manejadores ni origen.
     if (isLocked || !isPrimary || input.tool === 'pen' || input.tool === 'bone' || editing || isBone) return;
     const showScale = input.tool !== 'translate' && input.tool !== 'rotate';
+    ctx.globalAlpha = input.pathPreviews.some((model) => model.nodeId === id) ? QUIET_GIZMO_ALPHA : 1;
     for (const handle of gizmo.handles) {
       if (handle.id === 'origin') continue;
       if (showScale) handleSquare(ctx, handle.point, color);
@@ -377,9 +415,17 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
       ctx.lineTo(ox, oy + 10);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
   });
 
-  if (input.translateGizmo) drawTranslateGizmo(ctx, input.translateGizmo);
+  // Con un trazado seleccionado el gizmo se atenúa y la línea y los vértices del trazado van encima, para que el gizmo no lo tape.
+  const quiet = input.pathPreviews.some((model) => model.nodeId === selection[selection.length - 1]);
+  if (input.translateGizmo) {
+    ctx.globalAlpha = quiet ? QUIET_GIZMO_ALPHA : 1;
+    drawTranslateGizmo(ctx, input.translateGizmo);
+    ctx.globalAlpha = 1;
+  }
+  for (const model of input.pathPreviews) drawPathPreview(ctx, model, view, color);
 
   if (input.textEdit) drawTextEdit(ctx, artboard, input.textEdit, view, palette.accent);
   if (input.vertexEdit) drawVertexEdit(ctx, input.vertexEdit, view, color);

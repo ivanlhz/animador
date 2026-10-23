@@ -121,30 +121,37 @@ export function roundCorners(path: BezierPath): BezierPath {
   return { vertices, inTangents, outTangents, closed: path.closed };
 }
 
-function radialPath(radii: number[], cornerRadius = 0): BezierPath {
+/** Polígono o estrella con vértices rectos y el radio de esquina como `radii` por vértice (F56), sin redondear todavía. */
+function rawRadialPath(radii: number[], cornerRadius = 0): BezierPath {
   const angle = (Math.PI * 2) / radii.length;
   const vertices: Vec2[] = radii.map((radius, i) => {
     const a = -Math.PI / 2 + angle * i;
     return [radius * Math.cos(a), radius * Math.sin(a)];
   });
-  return roundCorners({
+  return {
     vertices,
     inTangents: vertices.map(() => [0, 0]),
     outTangents: vertices.map(() => [0, 0]),
     closed: true,
     radii: vertices.map(() => cornerRadius),
-  });
+  };
 }
 
-export function polygonPath(points: number, radius: number, cornerRadius = 0): BezierPath {
+/** Polígono sin redondear: `roundCorners` de él es `polygonPath`. */
+export function rawPolygonPath(points: number, radius: number, cornerRadius = 0): BezierPath {
   const count = Math.max(3, Math.floor(points));
-  return radialPath(Array.from({ length: count }, () => radius), Math.max(0, cornerRadius));
+  return rawRadialPath(Array.from({ length: count }, () => radius), Math.max(0, cornerRadius));
 }
 
-export function starPath(points: number, outerRadius: number, innerRadius: number, cornerRadius = 0): BezierPath {
+export function rawStarPath(points: number, outerRadius: number, innerRadius: number, cornerRadius = 0): BezierPath {
   const count = Math.max(3, Math.floor(points));
-  return radialPath(Array.from({ length: count * 2 }, (_, i) => (i % 2 === 0 ? outerRadius : innerRadius)), Math.max(0, cornerRadius));
+  return rawRadialPath(Array.from({ length: count * 2 }, (_, i) => (i % 2 === 0 ? outerRadius : innerRadius)), Math.max(0, cornerRadius));
 }
+
+export const polygonPath = (points: number, radius: number, cornerRadius = 0): BezierPath => roundCorners(rawPolygonPath(points, radius, cornerRadius));
+
+export const starPath = (points: number, outerRadius: number, innerRadius: number, cornerRadius = 0): BezierPath =>
+  roundCorners(rawStarPath(points, outerRadius, innerRadius, cornerRadius));
 
 export function geometryToPaths(geometry: Geometry): BezierPath[] {
   switch (geometry.kind) {

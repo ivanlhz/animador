@@ -13,6 +13,7 @@ import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
 import { MultiInspector } from './MultiInspector';
 import { PaintEditor } from './PaintEditor';
+import { ConvertToPath } from './ConvertToPath';
 import { PathCorners } from './PathCorners';
 import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
@@ -264,6 +265,7 @@ function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: S
         hint={shape.geometry.kind === 'text' ? LABELS.text.hint : undefined}
       >
         <GeometryFields shape={shape} update={(geometry, transient) => updateShape((s) => (s.geometry = geometry), transient)} />
+        <ConvertToPath shape={shape} />
       </Section>
 
       <Section title={LABELS.fill.text} hint={LABELS.fill.hint}>

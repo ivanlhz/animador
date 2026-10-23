@@ -4,6 +4,7 @@
 import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
 import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
 import { applyToPoint, applyToVector, invert, multiply, rotationDeg, scaling } from '../geometry/matrix';
+import { isProcedural, proceduralToPaths } from '../geometry/convertToPath';
 import { setVertexWeights as setSkinWeights } from '../geometry/skinning';
 import { vertexType } from '../geometry/vertexEdit';
 import {
@@ -979,6 +980,14 @@ export class EditorStore {
   enterVertexEdit(nodeId?: string): boolean {
     const id = nodeId ?? (this.state.selection.length === 1 ? this.state.selection[0] : null);
     const node = id ? findNode(this.artboard, id) : null;
+    if (node?.type === 'shape' && isProcedural(node.geometry)) {
+      this.notify('Esta forma no tiene vértices que editar: pulsa «Convertir en trazado» en el Inspector y luego Enter', 'info');
+      return false;
+    }
+    if (node?.type === 'group') {
+      this.notify('Hay un grupo seleccionado: haz doble clic sobre el trazado para entrar en el grupo y seleccionarlo, y después Enter o doble clic otra vez para editar sus vértices', 'info');
+      return false;
+    }
     if (!id || node?.type !== 'shape' || node.geometry.kind !== 'path') {
       this.notify('Enter edita los vértices de un trazado de la pluma: selecciona uno', 'info');
       return false;
@@ -989,6 +998,31 @@ export class EditorStore {
     }
     this.endTextEdit();
     this.set({ vertexEdit: { nodeId: id, selected: [] }, selection: [id], selectionAnchor: id, artboardSelected: false, originMode: false, tool: this.state.tool === 'pen' ? 'pen' : 'select' });
+    return true;
+  }
+
+  /**
+   * Convertir en trazado: la elipse, el rectángulo, el polígono o la estrella pasan a ser un trazado de la pluma con el
+   * mismo dibujo, para poder editar sus vértices. Es el mismo nodo (fill, stroke, transformación, pistas y recortes siguen
+   * donde estaban) y un solo paso de deshacer.
+   */
+  convertToPath(nodeId?: string): boolean {
+    const id = nodeId ?? (this.state.selection.length === 1 ? this.state.selection[0] : null);
+    const node = id ? findNode(this.artboard, id) : null;
+    const paths = node?.type === 'shape' ? proceduralToPaths(node.geometry) : null;
+    if (!id || !paths) {
+      this.notify('Convertir en trazado vale para rectángulos, elipses, polígonos y estrellas: selecciona una', 'info');
+      return false;
+    }
+    if (lockedNodeIds(this.artboard).has(id)) {
+      this.notify('La forma está bloqueada: desbloquéala para convertirla en trazado', 'info');
+      return false;
+    }
+    this.updateArtboard((artboard) => {
+      const target = findNode(artboard, id);
+      if (target?.type !== 'shape') return false;
+      target.geometry = { kind: 'path', paths };
+    });
     return true;
   }
 

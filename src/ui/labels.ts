@@ -114,6 +114,7 @@ export const LABELS = {
   radius: label('Radius', 'Radio exterior'),
   vertex: label('Vertex', 'Vértice del trazado cuyo radio de esquina se edita'),
   editVertices: label('Edit Vertices', 'Edición de vértices del trazado (Enter). Esc o Enter para salir'),
+  convertToPath: label('Convertir en trazado', 'La forma pasa a ser un trazado de la pluma con el mismo dibujo, con vértices que se pueden editar. Se deshace con Ctrl+Z'),
   doneEditing: label('Done Editing', 'Salir de Edit Vertices (Esc o Enter)'),
   openPath: label('Open Path', 'Desconecta el último vértice del primero'),
   closePath: label('Close Path', 'Conecta el último vértice con el primero'),
