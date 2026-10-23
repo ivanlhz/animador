@@ -34,6 +34,7 @@
     "riv:spike": "vite-node scripts/build-riv-spike.ts",
     "spike:fills-strokes": "node scripts/spike-fills-strokes.mjs",
     "check:riv": "node scripts/check-riv.mjs",
+    "check:pinturas-render": "node scripts/check-pinturas-render.mjs",
     "check:boton": "node scripts/check-boton-continuar.mjs",
     "check:grupo": "node scripts/check-doble-clic-grupo.mjs",
     "check:imagenes": "node scripts/check-imagenes.mjs",
