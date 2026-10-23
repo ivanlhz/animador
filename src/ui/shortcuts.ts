@@ -53,10 +53,10 @@ const SIDEBAR_KEYS: Record<string, SidebarTab> = { Digit1: 'hierarchy', Digit2: 
 /** Borra lo que toque según el contexto: Graph, keys seleccionadas o capas. Lo comparten la tecla y Edit > Delete del menú nativo. */
 export function deleteCurrentSelection(s: EditorStore): void {
   const state = s.getState();
-  // En Edit Vertices, Supr borra vértices; nunca el trazado (para eso se sale del modo).
-  if (state.vertexEdit) s.deleteSelectedVertices();
-  else if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
+  if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
   else if (state.selectedKeyIds.length) s.deleteSelectedKeys();
+  // En Edit Vertices, sin keys seleccionadas, Supr borra vértices; nunca el trazado (para eso se sale del modo).
+  else if (state.vertexEdit) s.deleteSelectedVertices();
   else s.deleteSelection();
 }
 

@@ -57,6 +57,23 @@ describe('atajos de Edit Vertices', () => {
     expect(shape.geometry.kind === 'path' && shape.geometry.paths[0].vertices).toHaveLength(2);
   });
 
+  it('en Animate, con keys seleccionadas en el Timeline, Supr borra las keys y no los vértices', () => {
+    const store = withPath();
+    store.enterVertexEdit();
+    store.keyAllVertices();
+    store.selectVertices([{ path: 0, index: 1 }]);
+    const track = store.animation!.tracks[0];
+    store.selectKeys([track.keyframes[0].id]);
+    const tracks = store.animation!.tracks.length;
+    deleteCurrentSelection(store);
+    expect(store.animation!.tracks.length).toBe(tracks - 1);
+    const shape = store.vertexEditShape!;
+    expect(shape.geometry.kind === 'path' && shape.geometry.paths[0].vertices).toHaveLength(3);
+    // Sin keys seleccionadas va a los vértices, y en Animate avisa de que se borran en Design.
+    deleteCurrentSelection(store);
+    expect(store.getState().notice?.text).toMatch(/Design/);
+  });
+
   it('Shift+K pone key a los vértices', () => {
     const store = withPath();
     press(store, 'KeyK', { shiftKey: true });

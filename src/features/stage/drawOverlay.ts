@@ -142,7 +142,9 @@ function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, acc
 function drawVertexEdit(ctx: CanvasRenderingContext2D, edit: NonNullable<OverlayInput['vertexEdit']>, view: Matrix, color: string): void {
   const { model, selected } = edit;
   const toScreen = (p: Vec2) => applyToPoint(view, p);
-  for (const [stroke, width] of [['#ffffff', 4], [color, 1.5]] as const) {
+  // Con stroke, el contorno de edición es una línea fina encima y el stroke real se ve a sus lados; sin él, lleva halo para verse sobre cualquier fondo.
+  const passes = model.strokeVisible ? ([[color, 1]] as const) : ([['#ffffff', 4], [color, 1.5]] as const);
+  for (const [stroke, width] of passes) {
     ctx.strokeStyle = stroke;
     ctx.lineWidth = width;
     for (const path of model.outline) {

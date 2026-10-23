@@ -168,12 +168,8 @@ try {
   check('1b. El vértice del medio es curvo (mirrored) y los de los extremos rectos', Math.hypot(...path.outTangents[1]) > 20 && Math.hypot(...path.outTangents[0]) === 0 && Math.hypot(...path.outTangents[2]) === 0);
   await refreshGeometry();
 
-  // Stroke: el grosor desde el Inspector.
-  const thickness = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: /^Thickness$/ }) }).locator('input');
-  await thickness.fill('10');
-  await thickness.press('Enter');
-  await until(() => window.__editor.artboard.children.find((n) => n.type === 'shape').stroke.width === 10);
-  check('1c. El stroke se cambia desde el Inspector (grosor 10)', (await pathNow()).stroke.width === 10 && (await pathNow()).stroke.enabled === true);
+  // Stroke: el de por defecto (4 px), que es el que más se tapa con el contorno de edición.
+  check('1c. La pluma deja el stroke por defecto activo (grosor 4)', (await pathNow()).stroke.width === 4 && (await pathNow()).stroke.enabled === true);
 
   // ---------- 2. Enter entra: Stage, Hierarchy e Inspector ----------
   const entryDepth = await undoDepth();
@@ -235,6 +231,40 @@ try {
   const typeButton = (name) => page.locator('[data-testid="vertex-section"] .segmented button', { hasText: new RegExp(`^${name}$`) });
   check('4a. El Inspector muestra el tipo del vértice del medio: Mirrored', (await typeButton('Mirrored').getAttribute('aria-pressed')) === 'true');
   check('4b. Aparecen las asas del vértice seleccionado en el modelo', (await markers())[1].outHandle !== null);
+  // El Inspector no se desborda y los cuatro tipos se ven dentro del panel, sin scroll.
+  const panel = await page.locator('.inspector').evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+  check('4b1. El Inspector no tiene desbordamiento horizontal con un vértice seleccionado', panel.scrollWidth <= panel.clientWidth, `scrollWidth ${panel.scrollWidth}, clientWidth ${panel.clientWidth}`);
+  const panelBox = await page.locator('.inspector').boundingBox();
+  const insideAll = [];
+  for (const name of ['Straight', 'Mirrored', 'Detached', 'Asymmetric']) {
+    const box = await typeButton(name).boundingBox();
+    insideAll.push(box !== null && box.x >= panelBox.x && box.x + box.width <= panelBox.x + panelBox.width + 0.5 && (await typeButton(name).isVisible()));
+  }
+  check('4b2. Los 4 botones de tipo son visibles dentro del panel sin scroll', insideAll.every(Boolean), insideAll.join(', '));
+  const stripe = await page.locator('.inspector').evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflow === 'visible').length);
+  check('4b3. Ningún campo del Inspector se sale de su caja', stripe === 0, `${stripe} elementos`);
+  // Contorno de edición fino: junto al centro del tramo se ve el stroke real (color oscuro por defecto), no el halo del contorno.
+  const aMid = await curvePoint(0, 0.5);
+  const near1 = await curvePoint(0, 0.5 - 0.01);
+  const near2 = await curvePoint(0, 0.5 + 0.01);
+  const tangent = [near2[0] - near1[0], near2[1] - near1[1]];
+  const length = Math.hypot(...tangent);
+  // El contorno de edición mide 1 px y el stroke 4: un barrido perpendicular al tramo (de -3 a 3 px en pasos de 0,25) tiene que
+  // encontrar píxeles con el color real del stroke a los dos lados del centro, y el halo blanco de antes los tapaba todos.
+  const scan = [];
+  for (let offset = -3; offset <= 3; offset += 0.25) {
+    const step = offset / geometry.scale / length;
+    scan.push({ offset, pixel: await pixelAt([aMid[0] - tangent[1] * step, aMid[1] + tangent[0] * step]) });
+  }
+  const strokeSamples = scan.filter(({ pixel }) => isStroke(pixel));
+  const whiteSamples = scan.filter(({ pixel }) => isBackground(pixel) && Math.abs(scan.find((s) => s.pixel === pixel).offset) < 2);
+  check(
+    '4b4. Dentro del modo se ve el stroke real (4 px, color del stroke) a los dos lados del contorno de edición',
+    strokeSamples.some(({ offset }) => offset < 0) && strokeSamples.some(({ offset }) => offset > 0) && strokeSamples.length >= 4 && whiteSamples.length === 0,
+    `${strokeSamples.length} muestras con el color del stroke, ${whiteSamples.length} blancas dentro del stroke; centro rgb ${scan.find((s) => s.offset === 0).pixel.slice(0, 3)}`,
+  );
+  await shot('vertices-2b-inspector-y-stroke.png');
+  await page.locator('.inspector').screenshot({ path: nodePath.join(EVIDENCE, 'vertices-2c-inspector-tipos.png') });
   // Arrastrar el asa de salida respeta Mirrored.
   m = await markers();
   const handleBefore = m[1].outHandle;
@@ -367,6 +397,40 @@ try {
   check('7i. En el frame 0 el trazo sigue pasando por el punto medio de reposo', isStroke(await pixelAt(await curvePoint(1, 0.5))));
   check('7j. El tramo que no se mueve no cambia entre el frame 0 y el 30', near((await curvePoint(0, 0.5))[0], restMid[0], 1e-6) && isBackground(await pixelAt([restMid[0] + 120, restMid[1] + 120])));
   await shot('vertices-3-animate.png');
+
+  // ---------- 8. Herramienta Bone y trazado enlazado con el hueso girado ----------
+  await page.keyboard.press('Tab');
+  await until(() => window.__editor.getState().mode === 'design');
+  await refreshGeometry();
+  check('8. Antes de la herramienta Bone el trazado sigue seleccionado y fuera del modo', (await state(() => window.__editor.getState().selection.length)) === 1 && !(await editing()));
+  await page.keyboard.press('b');
+  await until(() => window.__editor.getState().tool === 'bone');
+  await page.keyboard.press('Enter');
+  await until(() => window.__editor.getState().vertexEdit !== null);
+  check('8a. Enter con la herramienta Bone activa y sin cadena empezada entra en Edit Vertices (pasa a Select)', (await state(() => window.__editor.getState().tool)) === 'select');
+  await page.keyboard.press('Escape');
+  await until(() => window.__editor.getState().vertexEdit === null);
+  const rig = await state(() => {
+    const e = window.__editor;
+    const shapeId = e.artboard.children.find((n) => n.type === 'shape' && n.geometry.kind === 'path').id;
+    const boneId = e.addBone(null, [100, 520], [260, 520]);
+    e.select([shapeId, boneId]);
+    e.bindSelection();
+    e.updateNode(boneId, (n) => (n.transform.rotation = 90));
+    e.select([shapeId]);
+    e.enterVertexEdit(shapeId);
+    return { shapeId, boneId, bound: e.artboard.children.find((n) => n.id === shapeId).skin !== undefined };
+  });
+  await until(() => window.__editor.getState().vertexEdit !== null);
+  check('8b. El trazado queda enlazado al hueso, que se gira 90 grados', rig.bound);
+  await refreshGeometry();
+  m = await markers();
+  const delta = [40, 25];
+  await drag(m[0].point, [m[0].point[0] + delta[0], m[0].point[1] + delta[1]]);
+  const after = (await markers())[0].point;
+  const error = Math.hypot(after[0] - m[0].point[0] - delta[0], after[1] - m[0].point[1] - delta[1]);
+  check('8c. Con el hueso girado, el vértice deformado sigue al ratón', error < 0.6, `error ${error.toFixed(2)} px`);
+  check('8d. Mover el vértice conserva el Bind', await state((id) => window.__editor.artboard.children.find((n) => n.id === id).skin !== undefined, rig.shapeId));
 
   check('9. La consola de la página no registra errores', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {

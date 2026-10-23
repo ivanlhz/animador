@@ -45,8 +45,8 @@ export function VertexSection({ shape }: { shape: ShapeNode }) {
       <h3 className="section-title" title={LABELS.editVertices.hint}>
         {LABELS.editVertices.text}
       </h3>
-      <p className="eyebrow" role="status">
-        Editando vértices: elige uno en el Stage. Esc o Enter para salir
+      <p className="vertex-hint" role="status">
+        Editando vértices: elige uno en el Stage. Esc o Enter para salir.
       </p>
       <div className="field-pair">
         <button type="button" className="btn" title={LABELS.doneEditing.hint} onClick={vertex.exit}>
@@ -67,14 +67,16 @@ export function VertexSection({ shape }: { shape: ShapeNode }) {
           <p className="empty" aria-label="Vértice seleccionado">
             {vertex.selected.length > 1 ? `${vertex.selected.length} vértices (se muestra el último)` : `Vertex ${vertex.primary.index + 1}`}
           </p>
-          <FieldRow label={LABELS.vertexType}>
+          <div className="vertex-types" title={LABELS.vertexType.hint}>
+            <div className="field-row__label">{LABELS.vertexType.text}</div>
             <Segmented<VertexType>
+              className="segmented--grid"
               value={vertex.type}
               disabled={vertex.structureLocked}
               options={VERTEX_TYPES.map((type) => ({ id: type, label: TYPE_LABELS[type] }))}
               onChange={vertex.setType}
             />
-          </FieldRow>
+          </div>
           <FieldRow label={LABELS.vertexPosition}>
             <div className="field-pair">
               {withKey('x', <NumberField prefix="X" label="Vertex X" value={vertex.position[0]} keyed={keyed('x')} onChange={(v, t) => vertex.setPosition(0, v, t)} />)}
