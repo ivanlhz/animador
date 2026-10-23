@@ -35,6 +35,7 @@
     "check:timeline": "node scripts/check-timeline-keys.mjs",
     "check:ojos": "node scripts/check-ojos.mjs",
     "check:huesos": "node scripts/check-huesos.mjs",
+    "check:clip": "node scripts/check-clip.mjs",
     "check:arranque": "node scripts/check-arranque.mjs",
     "notices": "node scripts/gen-third-party-notices.mjs",
     "check:electron": "node scripts/check-electron.mjs"

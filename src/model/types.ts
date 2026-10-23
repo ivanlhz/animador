@@ -148,6 +148,23 @@ interface NodeBase {
   transform: Transform;
   /** Restricciones del nodo (Constraints de Rive), en el orden en que se aplican; ausente = ninguna. */
   constraints?: Constraint[];
+  /** Recortes del nodo (ClippingShape de Rive): se intersecan. Ausente = ninguno. Un hueso no se recorta. */
+  clips?: Clip[];
+}
+
+/**
+ * Un recorte: la forma `sourceId` (una forma que no sea texto) recorta al nodo y a todo lo que cuelga de él. Como
+ * ClippingShape en Rive, vale el trazado de la forma aunque esté oculta (ocultarla solo evita que se pinte). invert
+ * deja visible solo lo de fuera (en Rive se hace con un trazado grande y Even-Odd; aquí es una casilla).
+ */
+export interface Clip {
+  id: string;
+  /** Forma que recorta; null = aún sin elegir (no recorta ni se exporta). */
+  sourceId: string | null;
+  /** Recorta por fuera: se ve lo que queda fuera de la forma. */
+  invert: boolean;
+  /** ClippingShape.isVisible de Rive: false apaga el recorte sin quitarlo; ausente = activo. */
+  enabled?: boolean;
 }
 
 /** Distance Constraint de Rive: mantiene el nodo más cerca (closer), más lejos (further) o a una distancia exacta del target. */

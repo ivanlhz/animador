@@ -2,6 +2,7 @@
 import { isSingular, type Matrix } from '../geometry/matrix';
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { syncBoneChains } from '../model/bones';
+import { assertClips } from './clipsValidation';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode, walkNodes } from '../model/tree';
 import {
@@ -378,6 +379,7 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   assertConstraints(artboard as unknown as Artboard, path);
+  assertClips(artboard as unknown as Artboard, path);
   assertSkins(artboard as unknown as Artboard, path, notes);
   // Un hueso hijo de otro nace en su punta: se recoloca por si el archivo se editó a mano.
   for (const name of syncBoneChains(artboard.children as SceneNode[])) {

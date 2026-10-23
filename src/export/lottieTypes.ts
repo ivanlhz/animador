@@ -112,6 +112,10 @@ export interface LottieShapeLayer {
   op: number;
   st: 0;
   bm: 0;
+  /** Esta capa es el matte (alfa) de la capa de debajo y no se pinta. */
+  td?: 1;
+  /** Tipo de matte que recibe: 1 = alfa, 2 = alfa invertido (el matte es la capa de encima). */
+  tt?: 1 | 2;
 }
 
 /** Capa de imagen (ty 2): el bitmap viene del asset refId, con la transformación de la propia capa. */
@@ -130,9 +134,36 @@ export interface LottieImageLayer {
   op: number;
   st: 0;
   bm: 0;
+  tt?: 1 | 2;
 }
 
-export type LottieLayer = LottieShapeLayer | LottieImageLayer;
+/** Capa de composición (ty 0): pinta las capas del asset refId, del tamaño del artboard. Agrupa lo que recibe un matte. */
+export interface LottiePrecompLayer {
+  ddd: 0;
+  ind: number;
+  ty: 0;
+  nm: string;
+  refId: string;
+  sr: 1;
+  ks: LottieShapeLayer['ks'];
+  ao: 0;
+  w: number;
+  h: number;
+  ip: number;
+  op: number;
+  st: 0;
+  bm: 0;
+  tt?: 1 | 2;
+}
+
+export type LottieLayer = LottieShapeLayer | LottieImageLayer | LottiePrecompLayer;
+
+/** Composición con sus capas, para agrupar un nodo recortado por varios recortes o con contenido en varias capas. */
+export interface LottiePrecompAsset {
+  id: string;
+  nm: string;
+  layers: LottieLayer[];
+}
 
 /** Imagen embebida: p es un data URI y e = 1 lo marca como embebido (u queda vacío). */
 export interface LottieImageAsset {
@@ -154,7 +185,7 @@ export interface LottieAnimation {
   h: number;
   nm: string;
   ddd: 0;
-  assets: LottieImageAsset[];
+  assets: (LottieImageAsset | LottiePrecompAsset)[];
   layers: LottieLayer[];
   markers: [];
   /** Metadatos propios: el modo de bucle recomendado para el reproductor. */

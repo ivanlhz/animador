@@ -2,6 +2,7 @@
 import { findNode, isContainer } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
+import type { ClipRegion } from '../render/clipping';
 import { parentMatrixOf, skinnedWorldPaths, worldsWithConstraints } from '../render/scene';
 import { applyToPoint, IDENTITY, invert, multiply, transformToMatrix, type Matrix } from './matrix';
 import { pathSegments, pointOnSegment } from './pathOps';
@@ -38,6 +39,31 @@ export function pointInPolygons(polygons: Vec2[][], [px, py]: Vec2): boolean {
     }
   }
   return winding !== 0;
+}
+
+/** Regla even-odd: cuenta los cruces de un rayo horizontal con los lados de todos los polígonos. */
+function pointInPolygonsEvenOdd(polygons: Vec2[][], [px, py]: Vec2): boolean {
+  let inside = false;
+  for (const polygon of polygons) {
+    for (let i = 0; i < polygon.length; i++) {
+      const [x0, y0] = polygon[i];
+      const [x1, y1] = polygon[(i + 1) % polygon.length];
+      if (y0 > py !== y1 > py && px < x0 + ((py - y0) / (y1 - y0)) * (x1 - x0)) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * ¿Deja ver el punto (coordenadas de artboard) la intersección de los recortes? Es el hit-test del Stage: se elige
+ * lo que se ve. Los listeners de la State Machine NO lo usan: el runtime de Rive (2.45.0) no mira el recorte al
+ * acertar el puntero (medido en scripts/riv/scenes-clip.ts, escena clip-listener).
+ */
+export function pointInClips(clips: readonly ClipRegion[], point: Vec2): boolean {
+  return clips.every(({ paths, invert }) => {
+    const polygons = flattenPaths(paths);
+    return invert ? !pointInPolygonsEvenOdd(polygons, point) : pointInPolygons(polygons, point);
+  });
 }
 
 /**
