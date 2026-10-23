@@ -485,6 +485,8 @@ const startups = [];
     await page.locator('.cp__hex').fill(S_HEX);
     await page.locator('.cp__hex').press('Enter');
     await page.keyboard.press('Escape');
+    await waitFor('color de S aplicado', async () => (await fillHex()) === S_HEX && S_HEX);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     // La captura: el PNG de la ventana, en píxeles físicos, con el color de S donde está S.
     const capture = await page.evaluate(async ([x, y]) => {
