@@ -115,9 +115,10 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
         inputMode="decimal"
         placeholder={mixed ? 'Mixto' : undefined}
         value={text}
-        onPointerDown={(event) => dragFromInput && unfocused(event.currentTarget) && scrub.startScrub(event)}
+        onPointerDown={(event) => event.button === 0 && dragFromInput && unfocused(event.currentTarget) && scrub.startScrub(event)}
         // Sin esto el clic enfoca al bajar el botón y ya no se puede distinguir un clic de un arrastre: el foco lo da el clic sin mover.
-        onMouseDown={(event) => dragFromInput && unfocused(event.currentTarget) && event.preventDefault()}
+        // Solo el botón principal: el derecho enfoca como siempre para que Pegar del menú contextual tenga destino.
+        onMouseDown={(event) => event.button === 0 && dragFromInput && unfocused(event.currentTarget) && event.preventDefault()}
         onFocus={(event) => event.target.select()}
         onBlur={() => {
           if (enterPressed.current) enterPressed.current = false;

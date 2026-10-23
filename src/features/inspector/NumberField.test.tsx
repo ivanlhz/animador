@@ -142,6 +142,19 @@ describe('NumberField: edición', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('el botón derecho sobre ese input no se cancela (enfoca y el menú contextual puede pegar)', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField value={10} decimals={0} onChange={onChange} />);
+    const input = host.querySelector('input')!;
+    const down = pointer('mousedown', { button: 2 });
+    act(() => void input.dispatchEvent(down));
+    expect(down.defaultPrevented).toBe(false);
+    act(() => void input.dispatchEvent(pointer('pointerdown', { button: 2, clientX: 0 })));
+    act(() => void window.dispatchEvent(pointer('pointermove', { clientX: 30 })));
+    act(() => void window.dispatchEvent(pointer('pointerup')));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('con el foco puesto arrastrar en el input no cambia el valor (selecciona texto)', () => {
     const onChange = vi.fn();
     const host = render(<NumberField value={10} decimals={0} onChange={onChange} />);
