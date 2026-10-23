@@ -1,6 +1,6 @@
 import { readProperty, writeProperty } from '../model/properties';
 import { isContainer } from '../model/tree';
-import { applyVertexValues, parseVertexProperty, supportsVertexProperty, type VertexValue } from '../model/vertexTracks';
+import { applyVertexValues, isVertexProperty, parseVertexProperty, supportsVertexProperty, type PathGeometry, type VertexValue } from '../model/vertexTracks';
 import type { Animation, Artboard, ContainerNode, KeyframeValue, Rgba, SceneNode, Track } from '../model/types';
 import { easeProgress } from './easing';
 
@@ -99,23 +99,31 @@ export function cloneNode(node: SceneNode): SceneNode {
   };
 }
 
+/**
+ * La geometría de un trazado con sus pistas de vértices evaluadas en un fotograma (la misma si no tiene ninguna). Los
+ * canales de un vértice se aplican juntos (ver applyVertexValues): una asa sin longitud no tiene rotación.
+ */
+export function vertexGeometryAt(geometry: PathGeometry, node: SceneNode, tracks: readonly Track[], frame: number): PathGeometry {
+  const values: VertexValue[] = [];
+  for (const track of tracks) {
+    const vertex = parseVertexProperty(track.property);
+    const value = vertex ? evaluateTrack(track, frame) : undefined;
+    if (vertex && typeof value === 'number' && supportsVertexProperty(node, track.property)) values.push({ ...vertex, value });
+  }
+  return values.length > 0 ? applyVertexValues(geometry, values) : geometry;
+}
+
 function resolveNodes(nodes: SceneNode[], overrides: NodeOverrides, frame: number): SceneNode[] {
   return nodes.map((node) => {
     const tracks = overrides.get(node.id);
     let resolved: SceneNode = node;
     if (tracks) {
       resolved = cloneNode(node);
-      const vertexValues: VertexValue[] = [];
       for (const track of tracks) {
         const value = evaluateTrack(track, frame);
-        if (value === undefined) continue;
-        const vertex = parseVertexProperty(track.property);
-        // Los canales de un vértice se aplican juntos (ver applyVertexValues): una asa sin longitud no tiene rotación.
-        if (vertex) {
-          if (typeof value === 'number' && supportsVertexProperty(resolved, track.property)) vertexValues.push({ ...vertex, value });
-        } else writeProperty(resolved, track.property, value);
+        if (value !== undefined && !isVertexProperty(track.property)) writeProperty(resolved, track.property, value);
       }
-      if (vertexValues.length > 0 && resolved.type === 'shape' && resolved.geometry.kind === 'path') resolved.geometry = applyVertexValues(resolved.geometry, vertexValues);
+      if (resolved.type === 'shape' && resolved.geometry.kind === 'path') resolved.geometry = vertexGeometryAt(resolved.geometry, resolved, tracks, frame);
     }
     if (isContainer(resolved)) resolved = withChildren(resolved, resolveNodes(resolved.children, overrides, frame));
     return resolved;
