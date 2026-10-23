@@ -777,10 +777,30 @@ button {
   color: var(--ink-soft);
 }
 
+/* Etiqueta de un campo sin prefijo: se arrastra para cambiar el valor. */
+.field-row__label--scrub {
+  cursor: ew-resize;
+  user-select: none;
+}
+
 .field-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+/* Con la key de Animate al lado, cada campo del par ocupa todo el hueco y se aprieta lo justo para que quepa 1234.5 sin cortarse. */
+.field-pair:not(.field-pair--lock) .number-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-pair:not(.field-pair--lock) .number-field span {
+  padding: 0 2px 0 5px;
+}
+
+.field-pair:not(.field-pair--lock) .number-field input {
+  padding: 6px 4px 6px 1px;
 }
 
 .field-pair--lock {
@@ -932,8 +952,58 @@ button {
   overflow: hidden;
 }
 
+.number-field {
+  position: relative;
+}
+
 .number-field:focus-within {
   border-color: var(--accent);
+}
+
+/* Steppers: flotan sobre el borde derecho y solo existen al pasar el ratón, así que no mueven el layout. */
+.number-field__steppers {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--paper-soft);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.number-field:hover .number-field__steppers {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.number-field__step {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.number-field__step:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.number-field__step:active {
+  background: var(--accent);
+  color: var(--on-ink);
+}
+
+.number-field__step + .number-field__step {
+  border-top: 1px solid var(--line);
 }
 
 .number-field span {
@@ -965,6 +1035,10 @@ button {
   padding: 6px 8px 6px 2px;
   min-width: 0;
   background: transparent;
+}
+
+.number-field--drag input:not(:focus) {
+  cursor: ew-resize;
 }
 
 .number-field--keyed {
@@ -2473,6 +2547,15 @@ button {
 
 .vertex-section {
   border-left: 3px solid var(--accent);
+}
+
+/* Las asas llevan prefijo de dos letras (px) y la key al lado: la etiqueta cede ancho para que 1234.5 se lea entero. */
+.vertex-section .field-row {
+  grid-template-columns: 84px 1fr;
+}
+
+.vertex-section .field-pair:not(.field-pair--lock) .number-field span {
+  padding: 0 1px 0 4px;
 }
 
 .vertex-hint {

@@ -24,6 +24,7 @@
     "examples": "vite-node scripts/build-examples.ts",
     "screenshots": "node scripts/screenshots.mjs",
     "check:ui": "node scripts/check-interactions.mjs",
+    "check:campos": "node scripts/check-campos.mjs",
     "check:sm": "node scripts/check-state-machine.mjs",
     "check:tutorial": "node scripts/check-tutorial-button.mjs",
     "tutorial:gato": "node scripts/tutorial-gato.mjs",
