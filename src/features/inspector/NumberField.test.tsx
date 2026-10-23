@@ -114,6 +114,58 @@ describe('NumberField: edición', () => {
     expect(onChange).toHaveBeenLastCalledWith(5, false);
   });
 
+  it('un campo sin prefijo ni fila (Duration del Timeline) se arrastra desde el propio input sin foco', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField value={10} decimals={0} onChange={onChange} />);
+    const input = host.querySelector('input')!;
+    expect(host.querySelector('.number-field')!.className).toContain('number-field--drag');
+    const down = pointer('mousedown');
+    act(() => void input.dispatchEvent(down));
+    expect(down.defaultPrevented).toBe(true);
+    act(() => void input.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 0 })));
+    act(() => void window.dispatchEvent(pointer('pointermove', { clientX: 1 })));
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => void window.dispatchEvent(pointer('pointermove', { clientX: 8 })));
+    expect(onChange).toHaveBeenLastCalledWith(14, true);
+    act(() => void window.dispatchEvent(pointer('pointerup')));
+    expect(onChange).toHaveBeenLastCalledWith(14, false);
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it('un clic sin mover en ese input lo enfoca para escribir', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField value={10} decimals={0} onChange={onChange} />);
+    const input = host.querySelector('input')!;
+    act(() => void input.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 5 })));
+    act(() => void window.dispatchEvent(pointer('pointerup')));
+    expect(document.activeElement).toBe(input);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('con el foco puesto arrastrar en el input no cambia el valor (selecciona texto)', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField value={10} decimals={0} onChange={onChange} />);
+    const input = host.querySelector('input')!;
+    act(() => input.focus());
+    const down = pointer('mousedown');
+    act(() => void input.dispatchEvent(down));
+    expect(down.defaultPrevented).toBe(false);
+    act(() => void input.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 0 })));
+    act(() => void window.dispatchEvent(pointer('pointermove', { clientX: 30 })));
+    act(() => void window.dispatchEvent(pointer('pointerup')));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('con prefijo el input no se arrastra (se arrastra el prefijo)', () => {
+    const onChange = vi.fn();
+    const host = render(<NumberField prefix="X" value={10} onChange={onChange} />);
+    expect(host.querySelector('.number-field')!.className).not.toContain('number-field--drag');
+    act(() => void host.querySelector('input')!.dispatchEvent(pointer('pointerdown', { button: 0, clientX: 0 })));
+    act(() => void window.dispatchEvent(pointer('pointermove', { clientX: 30 })));
+    act(() => void window.dispatchEvent(pointer('pointerup')));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('con prefijo la etiqueta de la fila no se arrastra', () => {
     const onChange = vi.fn();
     const host = render(

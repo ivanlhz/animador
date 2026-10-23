@@ -1037,6 +1037,10 @@ button {
   background: transparent;
 }
 
+.number-field--drag input:not(:focus) {
+  cursor: ew-resize;
+}
+
 .number-field--keyed {
   border-color: var(--keyed-border);
   background: var(--keyed-bg);
@@ -2543,6 +2547,15 @@ button {
 
 .vertex-section {
   border-left: 3px solid var(--accent);
+}
+
+/* Las asas llevan prefijo de dos letras (px) y la key al lado: la etiqueta cede ancho para que 1234.5 se lea entero. */
+.vertex-section .field-row {
+  grid-template-columns: 84px 1fr;
+}
+
+.vertex-section .field-pair:not(.field-pair--lock) .number-field span {
+  padding: 0 1px 0 4px;
 }
 
 .vertex-hint {

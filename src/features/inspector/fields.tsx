@@ -57,6 +57,9 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
   const enterPressed = useRef(false);
   const [roomy, setRoomy] = useState(false);
   const registerLabel = useContext(ScrubLabelContext);
+  // Sin prefijo no hay dónde agarrar el valor: el propio input se arrastra mientras no tiene el foco (con foco, arrastrar selecciona texto).
+  const dragFromInput = !prefix && !disabled;
+  const unfocused = (input: HTMLInputElement) => document.activeElement !== input;
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) setText(shown());
@@ -94,7 +97,7 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
   };
 
   return (
-    <label ref={fieldRef} className={`number-field ${keyed ? 'number-field--keyed' : ''}`} title={title}>
+    <label ref={fieldRef} className={`number-field ${keyed ? 'number-field--keyed' : ''} ${dragFromInput ? 'number-field--drag' : ''}`} title={title}>
       {prefix && (
         <span title={disabled ? undefined : SCRUB_HINT} onPointerDown={scrub.startScrub}>
           {prefix}
@@ -112,6 +115,9 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
         inputMode="decimal"
         placeholder={mixed ? 'Mixto' : undefined}
         value={text}
+        onPointerDown={(event) => dragFromInput && unfocused(event.currentTarget) && scrub.startScrub(event)}
+        // Sin esto el clic enfoca al bajar el botón y ya no se puede distinguir un clic de un arrastre: el foco lo da el clic sin mover.
+        onMouseDown={(event) => dragFromInput && unfocused(event.currentTarget) && event.preventDefault()}
         onFocus={(event) => event.target.select()}
         onBlur={() => {
           if (enterPressed.current) enterPressed.current = false;

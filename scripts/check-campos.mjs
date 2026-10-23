@@ -111,6 +111,35 @@ const centerOf = async (locator) => {
 };
 
 /**
+ * Inventario medido: todos los campos numéricos visibles de la página, con el modo de cambiarlos con el ratón
+ * (prefijo con ew-resize, etiqueta de fila arrastrable, o el propio input sin foco), su ancho y si tienen steppers.
+ * Falla si alguno solo se puede cambiar escribiendo, con la rueda o con las flechas.
+ */
+const inventory = [];
+async function auditFields(target, where) {
+  await target.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  const rows = await target.evaluate(() =>
+    [...document.querySelectorAll('.number-field')]
+      .filter((field) => field.offsetParent !== null)
+      .map((field) => {
+        const input = field.querySelector('input');
+        const prefix = field.querySelector(':scope > span');
+        const rowLabel = field.closest('.field-row')?.querySelector('.field-row__label');
+        const via = [];
+        if (prefix && getComputedStyle(prefix).cursor === 'ew-resize') via.push('prefijo');
+        if (!prefix && rowLabel?.classList.contains('field-row__label--scrub')) via.push('etiqueta');
+        if (getComputedStyle(input).cursor === 'ew-resize') via.push('input');
+        const context = field.closest('.timeline__control, .sm-amount, .sm-condition, .sm-input, .data-property, .field-row, .cp__fields');
+        const name = input.getAttribute('aria-label') || prefix?.textContent || (context?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || '?';
+        return { name, prefix: prefix?.textContent ?? '', width: Math.round(input.getBoundingClientRect().width), steppers: Boolean(field.querySelector('.number-field__steppers')), via };
+      }),
+  );
+  for (const row of rows) inventory.push({ where, ...row });
+  const orphans = rows.filter((row) => row.via.length === 0);
+  check(`Inventario (${where}): los ${rows.length} campos numéricos se pueden cambiar con el ratón`, rows.length > 0 && orphans.length === 0, orphans.map((row) => row.name).join(', '));
+}
+
+/**
  * Grosor del trazo en píxeles del Stage: se cuentan los píxeles oscuros (el trazo #121726 sobre el artboard blanco y el relleno azul)
  * de una fila a un 40 % de la altura del rectángulo, lejos de las esquinas y de los tiradores del gizmo.
  */
@@ -154,6 +183,12 @@ const startWidth = await widthOf();
 const startPixels = await until(strokePixels, (px) => px > 0 && near(px, 4 * zoomNow, 2.5));
 pixelOffset = startPixels - 4 * zoomNow;
 check('Punto de partida: Thickness 4 y su trazo medido en el Stage', startWidth === 4 && startPixels > 0, `${startWidth} u, ${startPixels.toFixed(1)} px a zoom ${zoomNow}, desfase del borde de selección ${pixelOffset.toFixed(1)} px`);
+await auditFields(page, 'Design: rectángulo con trazo');
+await page.locator('.tree__row--artboard').first().click();
+await page.locator('.inspector h3', { hasText: /^Artboard$/ }).waitFor();
+await auditFields(page, 'Design: artboard');
+await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+await thickness.waitFor();
 
 // 1. Rol y datos de accesibilidad del campo real.
 const aria = await thickness.evaluate((el) => ({ role: el.getAttribute('role'), now: el.getAttribute('aria-valuenow'), min: el.getAttribute('aria-valuemin'), max: el.getAttribute('aria-valuemax') }));
@@ -420,6 +455,36 @@ const animationDoc = await until(readSaved, (doc) => Boolean(doc) && (doc.artboa
 const track = animationDoc?.artboards[0].animations?.[0]?.tracks?.[0];
 check('Animate: el documento guarda la key en el frame 20', track?.keyframes?.some((k) => k.frame === 20), JSON.stringify(track?.keyframes?.map((k) => k.frame)));
 
+// 10b. Los campos del Timeline no tienen prefijo ni fila: se arrastran desde el propio input mientras no tiene el foco.
+await auditFields(page, 'Animate: Timeline y Transform');
+const durationInput = page.locator('.timeline__control', { hasText: 'Duration' }).locator('input');
+const durationStart = Number(await durationInput.inputValue());
+await dragBy(await centerOf(durationInput), 20);
+const durationAfter = await until(async () => Number(await durationInput.inputValue()), (v) => v === durationStart + 10);
+check('Timeline: arrastrar el input de Duration 20 px suma 10 frames', durationAfter === durationStart + 10, `${durationStart} -> ${durationAfter}`);
+check('Y arrastrar no le dio el foco al campo', await page.evaluate(() => document.activeElement?.getAttribute('role') !== 'spinbutton'));
+const durationSaved = await until(readSaved, (doc) => doc?.artboards[0].animations?.[0]?.durationFrames === durationStart + 10, 6000);
+check('Y el documento guarda la duración nueva', durationSaved?.artboards[0].animations?.[0]?.durationFrames === durationStart + 10);
+await page.keyboard.press('Control+KeyZ');
+check('Un solo Ctrl+Z devuelve la duración', (await until(async () => Number(await durationInput.inputValue()), (v) => v === durationStart)) === durationStart);
+await durationInput.click();
+const focusedRole = await until(() => page.evaluate(() => document.activeElement?.getAttribute('role')), (role) => role === 'spinbutton', 1500);
+check('Un clic sin mover en el input de Duration lo enfoca para escribir', focusedRole === 'spinbutton', String(focusedRole));
+const selectedText = await page.evaluate(() => {
+  const el = document.activeElement;
+  return el.value.slice(el.selectionStart, el.selectionEnd);
+});
+check('Y con el texto seleccionado', selectedText === String(durationStart), selectedText);
+const textBox = await centerOf(durationInput);
+await page.mouse.move(textBox.x, textBox.y);
+await page.mouse.down();
+await page.mouse.move(textBox.x + 20, textBox.y, { steps: 5 });
+await page.mouse.up();
+await page.waitForTimeout(200);
+check('Con el foco puesto, arrastrar dentro del input no cambia el valor (selecciona texto)', Number(await durationInput.inputValue()) === durationStart);
+await page.evaluate(() => document.activeElement.blur());
+
+
 // 11. Enter siempre confirma (crea la key aunque no cambie nada); salir solo confirma si el número difiere.
 const setFrame = async (n) => {
   await frame.fill(String(n));
@@ -484,6 +549,73 @@ await page.evaluate(() => document.activeElement?.blur());
 await page.keyboard.press('Control+KeyZ');
 const speedUndone = await until(async () => Number(await speedInput.inputValue()), (v) => near(v, speedStart, 0.001));
 check('Y un solo Ctrl+Z devuelve el valor de partida (el arrastre no confirmó cada paso)', near(speedUndone, speedStart, 0.001), `${speedAfter} -> ${speedUndone}`);
+
+// 14. State Machine, Inputs y Data: campos sin prefijo ni fila, se arrastran desde el input; Inputs ignora los transient.
+await auditFields(page, 'State Machine: estados seleccionados');
+await page.getByRole('tab', { name: 'Inputs (legacy)' }).click();
+await page.getByRole('button', { name: '+ Input' }).click();
+await page.getByRole('menuitem', { name: /^Number/ }).click();
+const smNumber = page.locator('.sm-input .number-field input').first();
+await smNumber.waitFor();
+await auditFields(page, 'State Machine: Inputs');
+const smStart = Number(await smNumber.inputValue());
+await dragBy(await centerOf(smNumber), 20);
+const smAfter = await until(async () => Number(await smNumber.inputValue()), (v) => v === smStart + 10);
+check('State Machine: arrastrar el valor de un Input Number 20 px suma 10', smAfter === smStart + 10, `${smStart} -> ${smAfter}`);
+await page.keyboard.press('Control+KeyZ');
+check('Y un solo Ctrl+Z lo devuelve (el campo ignora los transient y confirma al soltar)', (await until(async () => Number(await smNumber.inputValue()), (v) => v === smStart)) === smStart);
+await page.getByRole('tab', { name: 'Data', exact: true }).click();
+await page.getByRole('button', { name: 'Add View Model Property a ViewModel1' }).click();
+await page.getByRole('menuitem', { name: /^Number/ }).click();
+await page.locator('.data-property .number-field input').first().waitFor();
+await auditFields(page, 'Data: propiedad Number');
+const dataNumber = page.locator('.data-property .number-field input').first();
+const dataStart = Number(await dataNumber.inputValue());
+await dragBy(await centerOf(dataNumber), 20);
+const dataAfter = await until(async () => Number(await dataNumber.inputValue()), (v) => v === dataStart + 10);
+check('Data: arrastrar el valor de una propiedad Number 20 px suma 10', dataAfter === dataStart + 10, `${dataStart} -> ${dataAfter}`);
+
+// 15. Vértices (F76) en un documento aparte: los campos de distancia de las asas con 1234,5 se leen enteros.
+const vertexContext = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: SCALE });
+const vp = await vertexContext.newPage();
+vp.on('pageerror', (e) => errors.push(e.message));
+await vp.goto(APP_URL);
+await vp.waitForSelector('.stage canvas');
+const vbox = await vp.locator('.stage canvas').boundingBox();
+const vc = { x: Math.round(vbox.x + vbox.width / 2), y: Math.round(vbox.y + vbox.height / 2) };
+await vp.keyboard.press('p');
+await vp.mouse.click(vc.x - 120, vc.y + 60);
+await vp.mouse.move(vc.x, vc.y - 40);
+await vp.mouse.down();
+await vp.mouse.move(vc.x + 30, vc.y - 40, { steps: 4 });
+await vp.mouse.move(vc.x + 60, vc.y - 40, { steps: 4 });
+await vp.mouse.up();
+await vp.mouse.click(vc.x + 120, vc.y + 60);
+await vp.keyboard.press('Enter');
+await vp.locator('.tree__row--selected:not(.tree__row--artboard)').first().waitFor();
+await vp.keyboard.press('Enter');
+await vp.locator('[data-testid="vertex-section"]').waitFor();
+await vp.mouse.click(vc.x, vc.y - 40);
+const inDistance = vp.getByLabel('in distance', { exact: true });
+await inDistance.waitFor();
+await auditFields(vp, 'Vértices: asas');
+await inDistance.fill('1234.5');
+await inDistance.press('Enter');
+await until(() => inDistance.inputValue(), (v) => v === '1234.5');
+await vp.mouse.move(...Object.values(await centerOf(inDistance)));
+const dFit = await textFit(inDistance);
+check('Vértices: in distance con 1234,5 se lee entero y sin steppers encima', !dFit.steppers && !dFit.clipped && dFit.text <= dFit.room, JSON.stringify({ ...dFit, text: Math.round(dFit.text), room: Math.round(dFit.room) }));
+const outDistance = vp.getByLabel('out distance', { exact: true });
+await outDistance.fill('1234.5');
+await outDistance.press('Enter');
+await until(() => outDistance.inputValue(), (v) => v === '1234.5');
+const oFit = await textFit(outDistance);
+check('Vértices: out distance con 1234,5 también', !oFit.steppers && !oFit.clipped && oFit.text <= oFit.room, JSON.stringify({ ...oFit, text: Math.round(oFit.text), room: Math.round(oFit.room) }));
+await vp.screenshot({ path: path.join(OUT, 'campos-7-vertices-1234-5.png'), clip: { x: 1280, y: Math.max(0, (await inDistance.boundingBox()).y - 100), width: 320, height: 230 } });
+await vertexContext.close();
+
+console.log('\nInventario de campos numéricos medidos (estado | campo | prefijo | ancho del input | steppers | vía con el ratón):');
+for (const row of inventory) console.log(`  ${row.where} | ${row.name} | ${row.prefix || '-'} | ${row.width} px | ${row.steppers ? 'sí' : 'no'} | ${row.via.join('+')}`);
 
 check('Sin errores de página', errors.length === 0, errors.join(' | '));
 await browser.close();
