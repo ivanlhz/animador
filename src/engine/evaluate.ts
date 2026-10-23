@@ -1,5 +1,6 @@
 import { readProperty, writeProperty } from '../model/properties';
 import { isContainer } from '../model/tree';
+import { applyVertexValues, parseVertexProperty, supportsVertexProperty, type VertexValue } from '../model/vertexTracks';
 import type { Animation, Artboard, ContainerNode, KeyframeValue, Rgba, SceneNode, Track } from '../model/types';
 import { easeProgress } from './easing';
 
@@ -104,10 +105,17 @@ function resolveNodes(nodes: SceneNode[], overrides: NodeOverrides, frame: numbe
     let resolved: SceneNode = node;
     if (tracks) {
       resolved = cloneNode(node);
+      const vertexValues: VertexValue[] = [];
       for (const track of tracks) {
         const value = evaluateTrack(track, frame);
-        if (value !== undefined) writeProperty(resolved, track.property, value);
+        if (value === undefined) continue;
+        const vertex = parseVertexProperty(track.property);
+        // Los canales de un vértice se aplican juntos (ver applyVertexValues): una asa sin longitud no tiene rotación.
+        if (vertex) {
+          if (typeof value === 'number' && supportsVertexProperty(resolved, track.property)) vertexValues.push({ ...vertex, value });
+        } else writeProperty(resolved, track.property, value);
       }
+      if (vertexValues.length > 0 && resolved.type === 'shape' && resolved.geometry.kind === 'path') resolved.geometry = applyVertexValues(resolved.geometry, vertexValues);
     }
     if (isContainer(resolved)) resolved = withChildren(resolved, resolveNodes(resolved.children, overrides, frame));
     return resolved;

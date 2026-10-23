@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { isContainer, walkNodes } from '../../model/tree';
+import { propertyOrder } from '../../model/vertexTracks';
 import { ANIMATABLE_PROPERTIES, type Animation, type Artboard, type Keyframe, type SceneNode, type Track } from '../../model/types';
 
 export interface TimelineNodeRow {
@@ -42,7 +43,7 @@ export function useTimelineRows(artboard: Artboard, animation: Animation | null,
         return tracksByNode.has(node.id) || selected.has(node.id);
       })
       .map(({ node, depth }) => {
-        const tracks = (tracksByNode.get(node.id) ?? []).sort((a, b) => ANIMATABLE_PROPERTIES.indexOf(a.property) - ANIMATABLE_PROPERTIES.indexOf(b.property));
+        const tracks = (tracksByNode.get(node.id) ?? []).sort((a, b) => propertyOrder(a.property, ANIMATABLE_PROPERTIES) - propertyOrder(b.property, ANIMATABLE_PROPERTIES));
         const keysByFrame = new Map<number, Keyframe[]>();
         for (const track of tracks) for (const key of track.keyframes) keysByFrame.set(key.frame, [...(keysByFrame.get(key.frame) ?? []), key]);
         return { node, depth, tracks, summaryFrames: [...keysByFrame.keys()].sort((a, b) => a - b), keysByFrame };

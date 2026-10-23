@@ -1,4 +1,5 @@
 import type { AnimatableProperty, KeyframeValue, Rgba, SceneNode } from './types';
+import { parseVertexProperty, readVertexChannel, supportsVertexProperty, writeVertexProperty } from './vertexTracks';
 
 export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
   'fillColor',
@@ -12,12 +13,18 @@ const TRIM_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['trimStart', '
 
 /** Grupos, imágenes y huesos solo animan transform y opacidad (y los huesos, además, su longitud); el texto, además, los colores (Trim Path no, como en Rive). */
 export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
+  if (parseVertexProperty(property)) return supportsVertexProperty(node, property);
   if (property === 'length') return node.type === 'bone';
   if (node.type !== 'shape') return !SHAPE_ONLY_PROPERTIES.has(property);
   return node.geometry.kind !== 'text' || !TRIM_PROPERTIES.has(property);
 }
 
 export function readProperty(node: SceneNode, property: AnimatableProperty): KeyframeValue {
+  const vertex = parseVertexProperty(property);
+  if (vertex) {
+    const path = node.type === 'shape' && node.geometry.kind === 'path' ? node.geometry.paths[vertex.path] : undefined;
+    return path && vertex.index < path.vertices.length ? readVertexChannel(path, vertex.index, vertex.channel) : 0;
+  }
   const t = node.transform;
   switch (property) {
     case 'x':
@@ -48,11 +55,16 @@ export function readProperty(node: SceneNode, property: AnimatableProperty): Key
     case 'trimOffset':
       return node.trim.offset;
   }
+  return 0;
 }
 
 /** Escribe el valor en el nodo (muta). Los colores solo se aplican a pinturas sólidas. */
 export function writeProperty(node: SceneNode, property: AnimatableProperty, value: KeyframeValue): void {
   if (!supportsProperty(node, property)) return;
+  if (parseVertexProperty(property)) {
+    if (node.type === 'shape' && typeof value === 'number') writeVertexProperty(node, property, value);
+    return;
+  }
   const t = node.transform;
   if (typeof value === 'number') {
     switch (property) {
