@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { findNode } from '../../model/tree';
 import { useImageDrop } from '../toolbar/imageImport';
 import { useDisplayedArtboard, useEditor } from '../../store/useEditor';
 import type { ToolId } from '../../store/editorStore';
@@ -44,6 +45,7 @@ export function Stage() {
   const tool = useEditor((s) => s.tool);
   const smPlaying = useEditor((s) => s.smPlayback !== null);
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
+  const groupSelected = selection.length === 1 && findNode(artboard, selection[0])?.type === 'group';
   const interaction = useStageInteraction(artboard, viewport);
   const textEdit = useEditor((s) => s.textEdit);
   const originMode = useEditor((s) => s.originMode);
@@ -77,7 +79,9 @@ export function Stage() {
         : (TOOL_HINTS[tool] ??
         (interaction.pathPreviews.length > 0
           ? 'Trazado seleccionado: Enter o doble clic para editar los vértices. Arrastra para moverlo. Ctrl+clic: Deep Select'
-          : graphOpen
+          : groupSelected
+            ? 'Grupo seleccionado: doble clic sobre una forma para seleccionarla dentro (Ctrl+clic: Deep Select)'
+            : graphOpen
           ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
           : mode === 'animate'
             ? 'Animate: mover, girar o escalar crea keys en el playhead'

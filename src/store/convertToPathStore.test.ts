@@ -93,7 +93,14 @@ describe('Enter con una forma procedural', () => {
     expect(store.enterVertexEdit()).toBe(true);
   });
 
-  it('un texto o un grupo siguen con el aviso de siempre', () => {
+  it('con un grupo seleccionado explica que hay que bajar con doble clic al trazado', () => {
+    const { store } = setup({ kind: 'ellipse', width: 40, height: 40 });
+    store.groupSelection();
+    expect(store.enterVertexEdit()).toBe(false);
+    expect(store.getState().notice?.text).toMatch(/doble clic sobre el trazado/);
+  });
+
+  it('un texto sigue con el aviso de siempre', () => {
     const store = new EditorStore();
     store.addText([0, 0], null);
     store.enterVertexEdit();

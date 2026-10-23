@@ -984,6 +984,10 @@ export class EditorStore {
       this.notify('Esta forma no tiene vértices que editar: pulsa «Convertir en trazado» en el Inspector y luego Enter', 'info');
       return false;
     }
+    if (node?.type === 'group') {
+      this.notify('Hay un grupo seleccionado: haz doble clic sobre el trazado para entrar en el grupo y seleccionarlo, y después Enter o doble clic otra vez para editar sus vértices', 'info');
+      return false;
+    }
     if (!id || node?.type !== 'shape' || node.geometry.kind !== 'path') {
       this.notify('Enter edita los vértices de un trazado de la pluma: selecciona uno', 'info');
       return false;

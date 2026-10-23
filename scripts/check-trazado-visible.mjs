@@ -271,9 +271,12 @@ try {
   await click(strokePoint);
   await until((g) => window.__editor.getState().selection[0] === g, group);
   check('1a. El primer clic sobre la boca selecciona su grupo (F68)', (await selection())[0] === group);
+  check('1a2. Con el grupo seleccionado la ayuda del Stage dice cómo bajar a una forma', /grupo seleccionado: doble clic sobre una forma/i.test(await hint()), await hint());
   await page.keyboard.press('Enter');
-  await painted();
-  check('1b. Enter con el grupo seleccionado no entra en Edit Vertices', !(await editing()));
+  await until(() => window.__editor.getState().notice !== null);
+  const groupNotice = await state(() => window.__editor.getState().notice.text);
+  check('1b. Enter con el grupo seleccionado no entra, y el aviso explica el doble clic sobre el trazado y después Enter o doble clic', !(await editing()) && /doble clic sobre el trazado/.test(groupNotice) && /Enter o doble clic otra vez/.test(groupNotice), groupNotice);
+  await state(() => window.__editor.dismissNotice());
   await doubleClick(strokePoint);
   await until((m) => window.__editor.getState().selection[0] === m, mouth);
   check('1c. El primer doble clic baja al trazado del grupo y lo selecciona, sin entrar todavía en el modo', (await selection())[0] === mouth && !(await editing()));
@@ -317,11 +320,36 @@ try {
   await page.keyboard.press('Escape');
   await until(() => window.__editor.getState().vertexEdit === null);
 
-  // Doble clic sobre un vértice del trazado seleccionado: entra aunque haya otra cosa encima.
+  // Doble clic sobre un vértice del trazado seleccionado: entra aunque otra forma lo tape (círculo rojo encima del primer vértice).
   const { markers } = await lineSamples(mouth);
+  const circle = await state(({ at }) => {
+    const e = window.__editor;
+    const id = e.addShape({ kind: 'ellipse', width: 70, height: 70 }, { x: at[0], y: at[1] });
+    e.updateNode(id, (n) => {
+      n.name = 'Circulo rojo';
+      n.fill.paint = { kind: 'solid', color: [0.9, 0.1, 0.1, 1] };
+      n.stroke.enabled = false;
+    });
+    return id;
+  }, { at: markers[0].point });
+  await state((id) => window.__editor.select([id]), mouth);
+  await painted();
+  const topHit = await state(async ({ at }) => {
+    const { hitTestShape } = await import('/src/features/stage/stageGeometry.ts');
+    const e = window.__editor;
+    return hitTestShape(e.artboard, at, e.getState().viewport.zoom);
+  }, { at: markers[0].point });
+  check('3e0. El círculo rojo tapa el primer vértice: es lo que hay bajo el puntero', topHit === circle);
+  await stageCrop('4-vertice-tapado', markers[0].point, 2.4);
+  await resetView();
   await doubleClick(markers[0].point);
+  await until(() => window.__editor.getState().vertexEdit !== null).catch(() => {});
+  check('3e. El doble clic sobre un vértice tapado por otra forma entra en Edit Vertices del trazado, no del círculo', (await editing()) && (await state(() => window.__editor.getState().vertexEdit.nodeId)) === mouth && (await selection())[0] === mouth);
+  await state(() => window.__editor.exitVertexEdit());
+  await state((id) => { window.__editor.select([id]); window.__editor.deleteSelection(); }, circle);
+  await state((id) => window.__editor.select([id]), mouth);
+  await page.keyboard.press('Enter');
   await until(() => window.__editor.getState().vertexEdit !== null);
-  check('3e. El doble clic sobre un vértice del trazado seleccionado entra en Edit Vertices', await editing());
 
   // ---------- 4. Dentro del modo ----------
   await resetView();

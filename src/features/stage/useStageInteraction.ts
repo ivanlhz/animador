@@ -266,6 +266,15 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
       return;
     }
+    // Un vértice del trazado seleccionado se pulsa aunque otra forma lo tape: el trazado sigue seleccionado (y el doble clic entra en él).
+    const onVertex = tool === 'select' || tool === 'translate' ? hitAnyVertex(pathPreviews, point, viewport.zoom) : null;
+    if (onVertex && !event.shiftKey) {
+      const ids = selection.includes(onVertex.nodeId) ? selection : [onVertex.nodeId];
+      if (ids !== selection) editorStore.select(ids);
+      editorStore.beginTransaction();
+      startMove(point, ids.filter((id) => !locked.has(id) && hasOwnPosition(id)));
+      return;
+    }
     // Los huesos se pintan encima de las formas: si hay uno bajo el puntero, manda él.
     const boneId = hitBone(displayed, point, viewport.zoom);
     const shapeId = boneId ?? hitTestShape(displayed, point, viewport.zoom);
