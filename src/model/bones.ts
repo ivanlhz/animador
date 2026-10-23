@@ -14,20 +14,24 @@ export function boneOutline(length: number): Vec2[] {
 
 /**
  * Deja cada hueso hijo de otro hueso en la punta de su padre: x = longitud del padre, y = 0 y sin origen
- * (Bone::x() y Bone::y() de rive-runtime). Solo el hueso raíz conserva su posición. Muta los nodos que recibe.
+ * (Bone::x() y Bone::y() de rive-runtime). Solo el hueso raíz conserva su posición. Muta los nodos que recibe y
+ * devuelve el nombre de los huesos hijos que estaban fuera de su sitio (los que de verdad se movieron).
  */
-export function syncBoneChains(nodes: SceneNode[], parent: BoneNode | null = null): void {
+export function syncBoneChains(nodes: SceneNode[], parent: BoneNode | null = null): string[] {
+  const moved: string[] = [];
   for (const node of nodes) {
     if (node.type === 'bone') {
       if (parent) {
+        if (Math.abs(node.transform.x - parent.length) > 1e-9 || node.transform.y !== 0) moved.push(node.name);
         node.transform.x = parent.length;
         node.transform.y = 0;
       }
       node.transform.originX = 0;
       node.transform.originY = 0;
     }
-    if (isContainer(node)) syncBoneChains(node.children, node.type === 'bone' ? node : null);
+    if (isContainer(node)) moved.push(...syncBoneChains(node.children, node.type === 'bone' ? node : null));
   }
+  return moved;
 }
 
 /** ¿Hay algún hueso en el artboard? */
@@ -62,4 +66,19 @@ export function normalizeBones(artboard: Artboard): void {
 export function isRootBone(artboard: Artboard, boneId: string): boolean {
   const location = locateNode(artboard, boneId);
   return location !== null && location.node.type === 'bone' && location.parent?.type !== 'bone';
+}
+
+/**
+ * Un hueso hijo no tiene posición propia (es la punta de su padre) y el motor ignora sus pistas x e y. Al colgar un
+ * hueso raíz de otro se quitan esas pistas de todas las animaciones para que no queden en el archivo ni salgan en un
+ * Lottie como transformación del grupo. Devuelve cuántas pistas quitó.
+ */
+export function removeBonePositionTracks(artboard: Artboard, boneId: string): number {
+  let removed = 0;
+  for (const animation of artboard.animations) {
+    const kept = animation.tracks.filter((track) => !(track.nodeId === boneId && (track.property === 'x' || track.property === 'y')));
+    removed += animation.tracks.length - kept.length;
+    animation.tracks = kept;
+  }
+  return removed;
 }

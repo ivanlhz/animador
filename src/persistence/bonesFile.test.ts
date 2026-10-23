@@ -4,7 +4,7 @@ import { BONE_RIG, boneRigExample } from '../examples/boneRigExample';
 import { createBone, createDocument, createGroup, createShape } from '../model/factory';
 import { walkNodes } from '../model/tree';
 import type { AnimDocument, BoneNode, ShapeNode } from '../model/types';
-import { parseProject, serializeProject } from './projectFile';
+import { parseProject, parseProjectWithNotes, serializeProject } from './projectFile';
 
 const mutate = (document: AnimDocument, change: (document: AnimDocument) => void) => {
   const copy = JSON.parse(serializeProject(document));
@@ -67,5 +67,31 @@ describe('archivo con huesos y Bind', () => {
     });
     const root = parseProject(copy).artboards[0].children[1] as BoneNode;
     expect((root.children[0] as BoneNode).transform.x).toBe(BONE_RIG.length);
+  });
+
+  it('una matriz de tendón singular (toda a ceros) no se abre en silencio: se quita el Bind de esa forma y se avisa', () => {
+    const opened = parseProjectWithNotes(mutate(boneRigExample(), (d) => (ribbon(d).skin!.tendons[1].bind = [0, 0, 0, 0, 0, 0])));
+    expect(ribbon(opened.document).skin).toBeUndefined();
+    expect(opened.notes).toHaveLength(1);
+    expect(opened.notes[0]).toContain(BONE_RIG.shape);
+    expect(opened.notes[0]).toContain('Bind');
+  });
+
+  it('lo mismo con la matriz de la propia forma, y una matriz válida no avisa', () => {
+    const opened = parseProjectWithNotes(mutate(boneRigExample(), (d) => (ribbon(d).skin!.bind = [1, 2, 2, 4, 0, 0])));
+    expect(ribbon(opened.document).skin).toBeUndefined();
+    expect(opened.notes).toHaveLength(1);
+    expect(parseProjectWithNotes(serializeProject(boneRigExample())).notes).toEqual([]);
+  });
+
+  it('un hueso hijo con la x mal escrita se recoloca y se avisa con su nombre', () => {
+    const opened = parseProjectWithNotes(mutate(boneRigExample(), (d) => ((((d.artboards[0].children[1] as BoneNode).children[0]) as BoneNode).transform.x = 5)));
+    expect(opened.notes).toHaveLength(1);
+    expect(opened.notes[0]).toContain(BONE_RIG.bones[1]);
+    expect(opened.notes[0]).toContain('punta');
+  });
+
+  it('un hueso hijo con la posición correcta no avisa', () => {
+    expect(parseProjectWithNotes(serializeProject(boneRigExample())).notes).toEqual([]);
   });
 });

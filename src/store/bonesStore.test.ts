@@ -176,6 +176,43 @@ describe('parenting rígido', () => {
     expect(node(store, other).transform.x).toBe(100);
     expect(node(store, other).transform.y).toBe(0);
   });
+
+  describe('un hueso raíz con pistas x e y que pasa a colgar de otro', () => {
+    function keyedRoot() {
+      const store = new EditorStore();
+      const a = store.addBone(null, [0, 0], [100, 0])!;
+      const other = store.addBone(null, [0, 200], [50, 200])!;
+      store.addAnimation();
+      store.setMode('animate');
+      store.setProperties(other, { x: 10, y: 220, rotation: 15 });
+      expect(store.animation!.tracks.map((track) => track.property).sort()).toEqual(['rotation', 'x', 'y']);
+      return { store, a, other };
+    }
+
+    it('pierde sus pistas x e y, conserva las demás y lo avisa con su nombre', () => {
+      const { store, a, other } = keyedRoot();
+      store.moveNode(other, a, 0);
+      expect(store.animation!.tracks.map((track) => track.property)).toEqual(['rotation']);
+      expect(store.getState().notice?.text).toContain(node(store, other).name);
+      expect(store.getState().notice?.text).toContain('x e y');
+    });
+
+    it('un solo Ctrl+Z devuelve el hueso a la raíz con sus pistas', () => {
+      const { store, a, other } = keyedRoot();
+      store.moveNode(other, a, 0);
+      store.undo();
+      expect(store.animation!.tracks.map((track) => track.property).sort()).toEqual(['rotation', 'x', 'y']);
+      expect(store.artboard.children.some((child) => child.id === other)).toBe(true);
+    });
+
+    it('si no tenía pistas x ni y, no avisa', () => {
+      const store = new EditorStore();
+      const a = store.addBone(null, [0, 0], [100, 0])!;
+      const other = store.addBone(null, [0, 200], [50, 200])!;
+      store.moveNode(other, a, 0);
+      expect(store.getState().notice).toBeNull();
+    });
+  });
 });
 
 describe('Bind y pesos', () => {

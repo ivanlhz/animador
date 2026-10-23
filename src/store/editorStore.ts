@@ -21,7 +21,7 @@ import {
   removeState,
 } from '../model/stateMachine';
 import { createAnimation, createArtboard, createBone, createDocument, createId, createImage, createShape, createText, createViewModel } from '../model/factory';
-import { isRootBone, normalizeBones } from '../model/bones';
+import { isRootBone, normalizeBones, removeBonePositionTracks } from '../model/bones';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { copyKeyframes, findTrack, lastKeyFrame, moveKeyframes, pasteKeyframes, removeKeyframes, upsertKeyframe, type KeyClip } from '../model/keyframes';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
@@ -842,6 +842,7 @@ export class EditorStore {
   }
 
   moveNode(nodeId: string, parentId: string | null, index: number): void {
+    let orphaned: string | null = null;
     this.updateArtboard((artboard) => {
       const location = locateNode(artboard, nodeId);
       if (!location) return false;
@@ -849,8 +850,13 @@ export class EditorStore {
       // Colgar algo de un hueso (o soltarlo de él) no lo mueve en pantalla. Un hueso que pasa a otro hueso nace en su punta.
       const throughBone = location.parent?.type === 'bone' || target?.type === 'bone';
       const boneIntoBone = location.node.type === 'bone' && target?.type === 'bone';
-      return throughBone && !boneIntoBone ? moveNodeKeepingWorld(artboard, nodeId, parentId, index) : moveNodeTo(artboard, nodeId, parentId, index);
+      const wasRootBone = boneIntoBone && location.parent?.type !== 'bone';
+      const result = throughBone && !boneIntoBone ? moveNodeKeepingWorld(artboard, nodeId, parentId, index) : moveNodeTo(artboard, nodeId, parentId, index);
+      // Las pistas x e y de un hueso que deja de ser raíz ya no significan nada: se quitan en este mismo paso de deshacer.
+      if (result !== false && wasRootBone && locateNode(artboard, nodeId)?.parent?.type === 'bone' && removeBonePositionTracks(artboard, nodeId) > 0) orphaned = location.node.name;
+      return result;
     });
+    if (orphaned !== null) this.notify(`${orphaned} ya cuelga de otro hueso y no tiene posición propia: se quitaron sus pistas x e y (Ctrl+Z lo devuelve todo)`);
   }
 
   // ---- huesos y Bind (F61) ----

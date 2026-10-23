@@ -8,6 +8,7 @@ import { AlignSection } from './AlignSection';
 import { ColorField } from './ColorField';
 import { commonValue } from './commonValue';
 import { FieldRow, NumberField } from './fields';
+import { useBindCandidates } from './useSkinBinding';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -27,10 +28,8 @@ type TransformField = 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'opacity';
 
 /** Bind: con un trazado y uno o varios huesos en la selección, enlaza el trazado a los huesos. */
 function BindSection({ nodes }: { nodes: SceneNode[] }) {
-  const bones = nodes.filter((n) => n.type === 'bone');
-  const shapes = nodes.filter((n): n is ShapeNode => n.type === 'shape');
-  if (bones.length === 0 || shapes.length === 0) return null;
-  const paths = shapes.filter((shape) => shape.geometry.kind === 'path');
+  const { bones, shapes, paths, canBind } = useBindCandidates(nodes);
+  if (!canBind) return null;
   return (
     <Section title={LABELS.skinSection.text} hint={LABELS.skinSection.hint}>
       <p className="empty">
