@@ -1,30 +1,13 @@
 import { useState } from 'react';
-import type { ColorGroup, ColorUse } from '../../model/artboardColors';
+import type { ColorGroup } from '../../model/artboardColors';
 import { formatHex } from '../../ui/color';
 import { Icon } from '../common/icons';
 import './artboardColors.css';
 import { ColorPicker } from './ColorPicker';
+import { alphaText, describeUses, usesText } from './artboardColorsText';
 import { useArtboardColors } from './useArtboardColors';
-
 const TITLE_HINT = 'Todos los colores sólidos del artboard. Cambiar uno lo reemplaza en todas sus apariciones, también en las keys de las animaciones, en un solo paso de deshacer. En Animate cambia los valores que ya existen (diseño y keys) y no crea keys nuevas';
 
-const USE_NAMES: Record<ColorUse['kind'], [string, string]> = {
-  fill: ['Fill', 'Fills'],
-  stroke: ['Stroke', 'Strokes'],
-  stop: ['parada de degradado', 'paradas de degradado'],
-  background: ['fondo', 'fondo'],
-  key: ['key', 'keys'],
-};
-
-/** "2 Fills, 1 Stroke y 1 key": de qué se compone el recuento de un color. */
-export function describeUses(uses: ColorUse[]): string {
-  const counts = new Map<ColorUse['kind'], number>();
-  for (const use of uses) counts.set(use.kind, (counts.get(use.kind) ?? 0) + 1);
-  const parts = [...counts].map(([kind, n]) => `${n} ${USE_NAMES[kind][n === 1 ? 0 : 1]}`);
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}` : parts[0];
-}
-
-const alphaText = (alpha: number) => `${Math.round(alpha * 100)} %`;
 
 interface RowProps {
   group: ColorGroup;
@@ -55,9 +38,9 @@ function ColorRow({ group, open, pickerColor, onToggle, onChange, onClose, onSel
         <span style={{ backgroundColor: `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a})` }} />
       </button>
       <span className="artboard-colors__hex">{hex}</span>
-      <span className="artboard-colors__alpha">{a < 1 ? alphaText(a) : ''}</span>
+      <span className="artboard-colors__alpha">{alphaText(a)}</span>
       <span className="artboard-colors__count" title={describeUses(group.uses)}>
-        {uses === 1 ? '1 uso' : `${uses} usos`}
+        {usesText(uses)}
       </span>
       <button className="icon-btn icon-btn--small" aria-label={`Seleccionar lo que usa ${hex}`} title="Seleccionar en el Stage y en Hierarchy lo que usa este color" onClick={onSelect}>
         <Icon name="select" size={14} />

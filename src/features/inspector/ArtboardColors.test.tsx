@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDocument, createShape, createStroke } from '../../model/factory';
 import type { Rgba } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
-import { ArtboardColors, describeUses } from './ArtboardColors';
+import { ArtboardColors } from './ArtboardColors';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -61,11 +61,6 @@ describe('ArtboardColors', () => {
 
   it('el aviso de que no crea keys está en el título de la sección', () => {
     expect(host.querySelector('.section-title')!.getAttribute('title')).toContain('no crea keys nuevas');
-  });
-
-  it('describe de qué se compone un recuento', () => {
-    expect(describeUses([{ kind: 'fill', nodeId: 'a' }, { kind: 'fill', nodeId: 'b' }, { kind: 'key', nodeId: 'a', animationId: 'x', keyId: 'k' }])).toBe('2 Fills y 1 key');
-    expect(describeUses([{ kind: 'background' }])).toBe('1 fondo');
   });
 
   it('muestra la fila con el color de verdad (sin mezclar el alfa en el HEX)', () => {

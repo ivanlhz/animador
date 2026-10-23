@@ -192,11 +192,11 @@ const layout = await page.evaluate(() => {
   const rows = [...document.querySelectorAll('.artboard-colors__row')];
   return {
     swatches: rows.map((r) => Math.min(r.querySelector('.swatch').getBoundingClientRect().width, r.querySelector('.swatch').getBoundingClientRect().height)),
-    font: getComputedStyle(rows[0]).fontSize,
+    fonts: ['.artboard-colors__hex', '.artboard-colors__alpha', '.artboard-colors__count'].map((s) => getComputedStyle(rows[0].querySelector(s)).fontSize),
     overflow: rows.some((r) => r.scrollWidth > r.clientWidth || r.getBoundingClientRect().right > document.querySelector('.inspector').getBoundingClientRect().right),
   };
 });
-check('Muestras de 24 px como mínimo, letra de 15 px y sin desbordar', layout.swatches.every((s) => s >= 24) && layout.font === '15px' && !layout.overflow, JSON.stringify(layout));
+check('Muestras de 24 px como mínimo, letra de 15 px y sin desbordar', layout.swatches.every((s) => s >= 24) && layout.fonts.every((f) => f === '15px') && !layout.overflow, JSON.stringify(layout));
 check('El título avisa de que no crea keys nuevas', ((await colorsSection().locator('h3').getAttribute('title')) ?? '').includes('no crea keys nuevas'));
 await page.mouse.move(5, 5);
 await page.screenshot({ path: path.join(OUT, 'colores-1-seccion.png') });
@@ -264,7 +264,7 @@ await rowByHex(RED, '50 %').locator('.swatch').click();
 await page.locator('.cp__hex').fill(VIOLET);
 await page.locator('.cp__hex').press('Enter');
 await tick();
-check('Cambiar solo el RGB de un color al 50 % conserva el 50 % (lista y píxeles)', (await listIs([`${RED}||2 usos`, `${VIOLET}|50 %|2 usos`, `${WHITE}||1 uso`, `${GREEN}||1 uso`])).ok && (await pixelIs('bFill', overWhite(VIOLET, 0.5))).ok);
+check('El selector escribe su RGBA: el RGB nuevo con el mismo alfa del selector (50 %) se ve en lista y píxeles', (await listIs([`${RED}||2 usos`, `${VIOLET}|50 %|2 usos`, `${WHITE}||1 uso`, `${GREEN}||1 uso`])).ok && (await pixelIs('bFill', overWhite(VIOLET, 0.5))).ok);
 check('Cambia también el Stroke de A, que era del mismo color', (await pixelIs('aStrokeOuter', overWhite(VIOLET, 0.5))).ok);
 const alphaInput = page.locator('.cp__fields .number-field input').last();
 await alphaInput.fill('25');

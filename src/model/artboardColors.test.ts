@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectColors, colorKey, replaceColor, selectionOf } from './artboardColors';
-import { createAnimation, createArtboard, createGroup, createShape, createStroke } from './factory';
+import { createAnimation, createArtboard, createBone, createGroup, createShape, createStroke, createText } from './factory';
 import type { Artboard, Rgba, ShapeNode } from './types';
 
 const RED: Rgba = [1, 0, 0, 1];
@@ -96,7 +96,7 @@ describe('replaceColor', () => {
     const artboard = board(a, b);
     addKey(artboard, a, 'fillColor', 0, RED);
     addKey(artboard, a, 'fillColor', 20, BLUE);
-    expect(replaceColor(artboard, RED, GREEN, true)).toBe(3);
+    expect(replaceColor(artboard, RED, GREEN)).toBe(3);
     expect(a.fill.paint).toEqual({ kind: 'solid', color: GREEN });
     expect(b.stroke.paint).toEqual({ kind: 'solid', color: GREEN });
     expect(artboard.animations[0].tracks[0].keyframes.map((k) => k.value)).toEqual([GREEN, BLUE]);
@@ -104,13 +104,37 @@ describe('replaceColor', () => {
     expect(collectColors(artboard).some((g) => g.key === colorKey(RED))).toBe(false);
   });
 
-  it('con keepAlpha cada aparición conserva el suyo; sin él se aplica el nuevo a todas', () => {
+  it('escribe el RGBA entero, alfa incluido, y el mismo RGB con otro alfa no se toca', () => {
+    const a = shape('a', RED);
+    const b = shape('b', [1, 0, 0, 0.5]);
+    const artboard = board(a, b);
+    expect(replaceColor(artboard, RED, [0, 1, 0, 0.2])).toBe(1);
+    expect(a.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.2] });
+    expect(b.fill.paint).toEqual({ kind: 'solid', color: [1, 0, 0, 0.5] });
+  });
+
+  it('cambiar solo el RGB que trae el selector (con su mismo alfa) deja el alfa como estaba', () => {
     const a = shape('a', [1, 0, 0, 0.5]);
     const artboard = board(a);
-    replaceColor(artboard, [1, 0, 0, 0.5], GREEN, true);
+    replaceColor(artboard, [1, 0, 0, 0.5], [0, 1, 0, 0.5]);
     expect(a.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.5] });
-    replaceColor(artboard, [0, 1, 0, 0.5], [0, 1, 0, 0.2], false);
-    expect(a.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 0.2] });
+  });
+
+  it('recoge y reemplaza el Fill de un texto y de las formas colgadas de un hueso', () => {
+    const label = createText('Hola');
+    label.fill.paint = { kind: 'solid', color: [...RED] as Rgba };
+    const child = shape('hijo', RED, RED);
+    const bone = createBone(50);
+    bone.children = [child];
+    const artboard = board();
+    artboard.children = [label, bone];
+    artboard.backgroundEnabled = false;
+    const [group] = collectColors(artboard);
+    expect(group.uses).toHaveLength(3);
+    expect(group.nodeIds).toEqual([label.id, child.id]);
+    expect(replaceColor(artboard, RED, GREEN)).toBe(3);
+    expect(label.fill.paint).toEqual({ kind: 'solid', color: GREEN });
+    expect(child.stroke.paint).toEqual({ kind: 'solid', color: GREEN });
   });
 
   it('reemplaza paradas y fondo, y no toca otros colores', () => {
@@ -118,7 +142,7 @@ describe('replaceColor', () => {
     a.fill.paint = { kind: 'radial', center: [0, 0], radius: 5, stops: [{ offset: 0, color: [...RED] as Rgba }, { offset: 1, color: [...BLUE] as Rgba }] };
     const artboard = board(a);
     artboard.background = [...RED] as Rgba;
-    expect(replaceColor(artboard, RED, GREEN, true)).toBe(2);
+    expect(replaceColor(artboard, RED, GREEN)).toBe(2);
     expect(artboard.background).toEqual(GREEN);
     expect((a.fill.paint as { stops: { color: Rgba }[] }).stops.map((s) => s.color)).toEqual([GREEN, BLUE]);
   });
@@ -127,15 +151,15 @@ describe('replaceColor', () => {
     const a = shape('a', RED);
     const b = shape('b', RED);
     const artboard = board(a, b);
-    replaceColor(artboard, RED, GREEN, true);
+    replaceColor(artboard, RED, GREEN);
     (a.fill.paint as { color: Rgba }).color[0] = 0.5;
     expect((b.fill.paint as { color: Rgba }).color).toEqual(GREEN);
   });
 
   it('devuelve 0 si el color no está o es el mismo', () => {
     const artboard = board(shape('a', RED));
-    expect(replaceColor(artboard, BLUE, GREEN, true)).toBe(0);
-    expect(replaceColor(artboard, RED, RED, true)).toBe(0);
+    expect(replaceColor(artboard, BLUE, GREEN)).toBe(0);
+    expect(replaceColor(artboard, RED, RED)).toBe(0);
   });
 });
 

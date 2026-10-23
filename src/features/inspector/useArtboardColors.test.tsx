@@ -108,15 +108,18 @@ describe('useArtboardColors', () => {
     expect(fillOf(shapes[0].id)).toEqual({ kind: 'solid', color: RED });
   });
 
-  it('sin tocar el alfa conserva el de cada aparición; tocándolo se aplica a todas', () => {
+  it('se escribe el RGBA del selector: el alfa solo cambia si se toca, y el mismo RGB con otro alfa no se toca', () => {
     const shapes = load();
+    const translucent = rect('translucente', [0, 0, 1, 0.5]);
+    editorStore.updateActiveArtboard((board) => board.children.push(translucent));
     const hook = render(() => useArtboardColors());
-    const blue = hook.current.groups.find((g) => g.color[0] === 0 && g.color[2] === 1)!;
+    const blue = hook.current.groups.find((g) => g.color[0] === 0 && g.color[2] === 1 && g.color[3] === 1)!;
     act(() => hook.current.beginEdit(blue));
     act(() => hook.current.change([0, 0.5, 1, 1], false));
     expect(fillOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 1] });
     act(() => hook.current.change([0, 0.5, 1, 0.4], false));
     expect(fillOf(shapes[1].id)).toEqual({ kind: 'solid', color: [0, 0.5, 1, 0.4] });
+    expect(fillOf(translucent.id)).toEqual({ kind: 'solid', color: [0, 0, 1, 0.5] });
   });
 
   it('en Animate reemplaza diseño y keys sin crear keys nuevas', () => {

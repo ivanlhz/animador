@@ -88,17 +88,16 @@ export function collectColors(artboard: Artboard): ColorGroup[] {
 }
 
 /**
- * Cambia `from` por `to` en todas sus apariciones (muta el artboard) y devuelve cuántas. Con keepAlpha cada aparición
- * conserva su alfa y solo cambia el RGB; sin él se aplica el alfa de `to` a todas. No crea keys.
+ * Cambia `from` por `to` (el RGBA entero) en todas sus apariciones (muta el artboard) y devuelve cuántas. El alfa solo
+ * cambia si `to` lleva otro: el mismo RGB con otro alfa es otro color y no se toca. No crea keys.
  */
-export function replaceColor(artboard: Artboard, from: Rgba, to: Rgba, keepAlpha: boolean): number {
+export function replaceColor(artboard: Artboard, from: Rgba, to: Rgba): number {
   const fromKey = colorKey(from);
+  if (colorKey(to) === fromKey) return 0;
   let count = 0;
   for (const slot of colorSlots(artboard)) {
     if (colorKey(slot.color) !== fromKey) continue;
-    const next: Rgba = [to[0], to[1], to[2], keepAlpha ? slot.color[3] : to[3]];
-    if (colorKey(next) === fromKey) continue;
-    slot.write(next);
+    slot.write([...to] as Rgba);
     count++;
   }
   return count;

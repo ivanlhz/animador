@@ -48,8 +48,7 @@ export function useArtboardColors(): ArtboardColors {
     (color: Rgba, transient: boolean) => {
       const state = editingRef.current;
       if (!state) return;
-      const keepAlpha = Math.abs(color[3] - state.current[3]) < 1e-6;
-      editorStore.updateActiveArtboard((board) => (replaceColor(board, state.current, color, keepAlpha) > 0 ? undefined : false) as void, { transient });
+      editorStore.updateActiveArtboard((board) => replaceColor(board, state.current, color) > 0, { transient });
       setBoth({ base: state.base, current: color });
     },
     [setBoth],

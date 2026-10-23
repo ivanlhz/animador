@@ -29,19 +29,19 @@
 
 .artboard-colors__hex {
   font-family: ui-monospace, 'Cascadia Code', monospace;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink);
 }
 
 .artboard-colors__alpha {
   min-width: 3.2em;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-faint);
 }
 
 .artboard-colors__count {
   margin-left: auto;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-soft);
   white-space: nowrap;
 }
