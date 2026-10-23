@@ -3,7 +3,8 @@
 import { applyToPoint, decompose, IDENTITY, multiply, rotationDeg, scaling, translation, type Matrix } from '../geometry/matrix';
 import { pathsBounds, transformPath } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
-import { createFill, createGroup, createShape, createStroke } from '../model/factory';
+import { createGroup, createShape } from '../model/factory';
+import { createFillPaint, createStrokePaint } from '../model/paints';
 import type { BezierPath, Geometry, GradientStop, GroupNode, Paint, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, Transform } from '../model/types';
 import { parsePathData } from './svgPath';
 
@@ -249,10 +250,10 @@ class SvgConverter {
     const localPaths = geometryToPaths(shape.geometry);
     const fillPaint = this.resolvePaint(style.fill, style.fillOpacity, localPaths, userToLocal);
     const strokePaint = this.resolvePaint(style.stroke, style.strokeOpacity, localPaths, userToLocal);
-    shape.fill = fillPaint ? { enabled: true, paint: fillPaint } : createFill(undefined, false);
-    shape.stroke = strokePaint
-      ? { enabled: true, paint: strokePaint, width: style.strokeWidth, cap: style.cap, join: style.join }
-      : createStroke(undefined, style.strokeWidth, false);
+    // Solo las pinturas que el SVG declara (un `none` no deja una pintura apagada), el relleno detrás del trazo.
+    shape.paints = [];
+    if (fillPaint) shape.paints.push({ ...createFillPaint(), paint: fillPaint });
+    if (strokePaint) shape.paints.push({ ...createStrokePaint(undefined, style.strokeWidth), paint: strokePaint, cap: style.cap, join: style.join });
     return shape;
   }
 

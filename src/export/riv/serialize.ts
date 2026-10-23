@@ -1,8 +1,9 @@
 // Documento de animador -> lista de objetos .riv.
 //
 // Lo que todavía no se exporta no rompe el fichero: se omite y queda en warnings.
-import type { AnimatableProperty, AnimDocument, Artboard, SceneNode, StateMachine, TextGeometry } from '../../model/types';
+import type { AnimDocument, Artboard, SceneNode, StateMachine, TextGeometry } from '../../model/types';
 import { visibleBackground } from '../../model/background';
+import { parsePaintProperty } from '../../model/paints';
 import { rgbaToArgb } from './binary';
 import { exportAnimation } from './animation';
 import { exportViewModels, resolveProperty } from './data';
@@ -42,8 +43,6 @@ function usesViewModel(artboard: Artboard): boolean {
 
 const DEG_TO_RAD = Math.PI / 180;
 
-const TRIM_PROPERTIES: readonly AnimatableProperty[] = ['trimStart', 'trimEnd', 'trimOffset'];
-
 function buildArtboard(document: AnimDocument, source: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, imageIndex: (assetId: string) => number | undefined, warn: (message: string) => void): RivObject[] {
   const artboard = withInvertHelpers(source);
   const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId), fontIndex, imageIndex);
@@ -54,9 +53,13 @@ function buildArtboard(document: AnimDocument, source: Artboard, viewModelIds: M
     ctx.add(rivObject('SolidColor', { parentId: background, colorValue: rgbaToArgb(backgroundColor) }));
   }
 
-  const trimAnimated = new Set<string>();
+  /** Efectos Trim que alguna animación mueve, por forma: «pintura:efecto». */
+  const trimAnimated = new Map<string, Set<string>>();
   for (const animation of artboard.animations) {
-    for (const track of animation.tracks) if (track.keyframes.length && TRIM_PROPERTIES.includes(track.property)) trimAnimated.add(track.nodeId);
+    for (const track of animation.tracks) {
+      const parsed = track.keyframes.length ? parsePaintProperty(track.property) : null;
+      if (parsed?.effectId && parsed.channel.startsWith('trim')) trimAnimated.set(track.nodeId, (trimAnimated.get(track.nodeId) ?? new Set()).add(`${parsed.paintId}:${parsed.effectId}`));
+    }
   }
 
   /** Rive pinta encima lo primero de la lista; animador, lo último. Por eso se recorren al revés. */
@@ -70,7 +73,7 @@ function buildArtboard(document: AnimDocument, source: Artboard, viewModelIds: M
 
     if (node.type === 'group') {
       const index = ctx.add(rivObject('Node', transform));
-      ctx.slots.set(node.id, { transform: index, trims: [] });
+      ctx.slots.set(node.id, { transform: index });
       // Rive no tiene origen en el Node: un Node interior desplaza a los hijos.
       const childParent = originX || originY ? ctx.add(rivObject('Node', { name: `${node.name} origin`, parentId: index, x: -originX, y: -originY })) : index;
       addNodes(node.children, childParent, hidden);
@@ -86,10 +89,10 @@ function buildArtboard(document: AnimDocument, source: Artboard, viewModelIds: M
       return;
     }
     if (node.geometry.kind === 'text') {
-      addText(ctx, { ...node, geometry: node.geometry }, transform, { hidden, trimAnimated: false });
+      addText(ctx, { ...node, geometry: node.geometry }, transform, { hidden, trimAnimated: new Set() });
       return;
     }
-    addShape(ctx, node, transform, { hidden, trimAnimated: trimAnimated.has(node.id) });
+    addShape(ctx, node, transform, { hidden, trimAnimated: trimAnimated.get(node.id) ?? new Set() });
   };
   addNodes(artboard.children, 0, false);
   addConstraints(ctx);

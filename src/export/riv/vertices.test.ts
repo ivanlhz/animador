@@ -20,7 +20,7 @@ function build(keys: { property: AnimatableProperty; frame: number; value: numbe
   const animation = createAnimation('Anim', { durationFrames: 60 });
   artboard.animations.push(animation);
   for (const key of keys) upsertKeyframe(animation, shape.id, key.property, { id: createId('key'), frame: key.frame, value: key.value, interpolation: key.interpolation ?? { type: 'linear' } });
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects = decodeRiv(bytes).objects.map((o) => ({ type: typeName.get(o.typeKey)!, o }));
   const get = (entry: (typeof objects)[number], cls: RivClassName, property: string) => entry.o.properties.get(findProperty(cls, property).key);

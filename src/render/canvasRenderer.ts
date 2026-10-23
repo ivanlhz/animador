@@ -171,22 +171,24 @@ function drawRenderItem(ctx: CanvasRenderingContext2D, item: RenderItem, view: M
   const m = item.matrix;
   ctx.setTransform(...toCanvas(view, m));
   ctx.globalAlpha = item.opacity;
-  // Texto: primero todos los rellenos y luego todos los trazos, como en un único trazado.
+  // Las pinturas en orden: la primera queda detrás. Un texto pinta cada pintura glifo a glifo.
   if (!glyphs) {
     ctx.beginPath();
     tracePaths(ctx, item.paths);
   }
-  if (shape.fill.enabled) {
-    ctx.fillStyle = paintStyle(ctx, shape.fill.paint);
-    if (glyphs) glyphs.forEach((glyph) => ctx.fill(glyph, 'nonzero'));
-    else ctx.fill('nonzero');
-  }
-  if (shape.stroke.enabled && shape.stroke.width > 0) {
-    ctx.strokeStyle = paintStyle(ctx, shape.stroke.paint);
-    ctx.lineWidth = shape.stroke.width;
-    ctx.lineCap = shape.stroke.cap;
-    ctx.lineJoin = shape.stroke.join;
-    if (glyphs) glyphs.forEach((glyph) => ctx.stroke(glyph));
-    else ctx.stroke();
+  for (const paint of shape.paints) {
+    if (!paint.enabled) continue;
+    if (paint.kind === 'fill') {
+      ctx.fillStyle = paintStyle(ctx, paint.paint);
+      if (glyphs) glyphs.forEach((glyph) => ctx.fill(glyph, 'nonzero'));
+      else ctx.fill('nonzero');
+    } else if (paint.width > 0) {
+      ctx.strokeStyle = paintStyle(ctx, paint.paint);
+      ctx.lineWidth = paint.width;
+      ctx.lineCap = paint.cap;
+      ctx.lineJoin = paint.join;
+      if (glyphs) glyphs.forEach((glyph) => ctx.stroke(glyph));
+      else ctx.stroke();
+    }
   }
 }

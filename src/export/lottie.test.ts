@@ -3,6 +3,7 @@ import { createAnimation, createArtboard, createShape } from '../model/factory';
 import type { LottieShapeItem, LottieShapeLayer } from './lottieTypes';
 import { exportLottie, exportWarnings } from './lottie';
 
+import { fillOf, setTrim, strokeOf } from '../model/testing/paintsTestkit';
 function items(json: ReturnType<typeof exportLottie>): LottieShapeItem[] {
   const flat: LottieShapeItem[] = [];
   const visit = (list: LottieShapeItem[]) => {
@@ -60,9 +61,9 @@ describe('exportLottie: estructura', () => {
   it('degradados lineal y radial, stroke y trim path', () => {
     const artboard = createArtboard();
     const shape = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 });
-    shape.fill.paint = { kind: 'linear', start: [-5, 0], end: [5, 0], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 1, color: [0, 0, 1, 0.5] }] };
-    shape.stroke = { enabled: true, width: 3, cap: 'butt', join: 'bevel', paint: { kind: 'radial', center: [0, 0], radius: 5, stops: [{ offset: 0, color: [1, 1, 1, 1] }, { offset: 1, color: [0, 0, 0, 1] }] } };
-    shape.trim = { start: 0.1, end: 0.9, offset: 0.5, mode: 'sequential' };
+    fillOf(shape).paint = { kind: 'linear', start: [-5, 0], end: [5, 0], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 1, color: [0, 0, 1, 0.5] }] };
+    Object.assign(strokeOf(shape), { enabled: true, width: 3, cap: 'butt', join: 'bevel', paint: { kind: 'radial', center: [0, 0], radius: 5, stops: [{ offset: 0, color: [1, 1, 1, 1] }, { offset: 1, color: [0, 0, 0, 1] }] } });
+    setTrim(shape, { start: 0.1, end: 0.9, offset: 0.5, mode: 'sequential' });
     artboard.children.push(shape);
     const all = items(exportLottie(artboard, null));
     const gf = all.find((item) => item.ty === 'gf') as Extract<LottieShapeItem, { ty: 'gf' }>;

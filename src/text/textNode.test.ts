@@ -15,6 +15,7 @@ import { EditorStore } from '../store/editorStore';
 import { bytesToBase64 } from './fonts';
 import { layoutText, textPaths } from './layout';
 
+import { colorProp, fillOf, strokeOf, trimProp } from '../model/testing/paintsTestkit';
 const geometryOf = (node: ShapeNode) => node.geometry as TextGeometry;
 
 describe('capa de texto', () => {
@@ -23,8 +24,8 @@ describe('capa de texto', () => {
     expect(node.type).toBe('shape');
     expect(node.name).toBe('Text');
     expect(node.geometry).toMatchObject({ kind: 'text', text: 'button', fontFamily: 'Inter', fontWeight: 400, width: null, lineHeight: null });
-    expect(node.fill).toMatchObject({ enabled: true, paint: { kind: 'solid' } });
-    expect(node.stroke.enabled).toBe(false);
+    expect(fillOf(node)).toMatchObject({ enabled: true, paint: { kind: 'solid' } });
+    expect(strokeOf(node).enabled).toBe(false);
     expect(node.transform).toMatchObject({ x: 10, y: 20, originX: 0, originY: 0 });
   });
 
@@ -32,18 +33,18 @@ describe('capa de texto', () => {
     const node = createText('Hola\nmundo');
     const layout = layoutText(geometryOf(node));
     expect(localBounds(node)).toEqual({ minX: 0, minY: 0, maxX: layout.width, maxY: layout.height });
-    node.stroke.enabled = true;
-    node.stroke.width = 4;
+    strokeOf(node).enabled = true;
+    strokeOf(node).width = 4;
     expect(localBounds(node).minX).toBe(-2);
     expect(geometryToPaths(node.geometry)).toBe(textPaths(geometryOf(node)));
   });
 
   it('anima transform, opacidad y colores de fill y stroke, no Trim Path', () => {
     const node = createText('a');
-    for (const property of ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'opacity', 'fillColor', 'strokeColor'] as const) {
+    for (const property of ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'opacity', colorProp(node, 'fill'), colorProp(node, 'stroke')] as const) {
       expect(supportsProperty(node, property), property).toBe(true);
     }
-    for (const property of ['trimStart', 'trimEnd', 'trimOffset'] as const) expect(supportsProperty(node, property)).toBe(false);
+    for (const channel of ['trimStart', 'trimEnd', 'trimOffset'] as const) expect(supportsProperty(node, trimProp(node, channel)), channel).toBe(false);
   });
 
   it('hit-test de listener: toda la caja cuenta (también entre letras), dentro de un grupo girado', () => {
@@ -119,7 +120,7 @@ describe('exportación', () => {
   it('Lottie: un grupo con un sh por contorno, su fill, su stroke y su transform', () => {
     const artboard = createArtboard('Texto', 300, 200);
     const node = createText('Ho', { x: 20, y: 30, originX: 10, originY: 5 });
-    node.stroke.enabled = true;
+    strokeOf(node).enabled = true;
     artboard.children.push(node);
     const json = exportLottie(artboard, null);
     const group = (json.layers[0] as LottieShapeLayer).shapes[0] as Extract<LottieShapeItem, { ty: 'gr' }>;

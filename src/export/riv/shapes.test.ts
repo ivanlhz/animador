@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createArtboard, createGroup, createId, createShape } from '../../model/factory';
 import { upsertKeyframe } from '../../model/keyframes';
-import type { AnimDocument, BezierPath, Geometry, Interpolation, KeyframeValue, ShapeNode, SceneNode } from '../../model/types';
+import type { AnimDocument, BezierPath, Geometry, Interpolation, KeyframeValue, SceneNode, TrimPath } from '../../model/types';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv } from './file';
 import { exportRiv } from './serialize';
 
+import { createDashEffect, paintProperty, trimProperties } from '../../model/paints';
+import { colorProp, fillOf, setTrim, strokeOf } from '../../model/testing/paintsTestkit';
 const typeName = new Map<number, string>();
 for (const name of Object.keys(RIV_CLASSES) as RivClassName[]) typeName.set(classDef(name).typeKey, name);
 
@@ -19,7 +21,7 @@ function exportNodes(children: SceneNode[], tweak?: (artboard: ReturnType<typeof
   const artboard = createArtboard('A', 400, 300);
   artboard.children.push(...children);
   tweak?.(artboard);
-  const document: AnimDocument = { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  const document: AnimDocument = { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
   const { bytes, warnings } = exportRiv(document);
   const objects: Decoded[] = decodeRiv(bytes).objects.map((o) => ({
     type: typeName.get(o.typeKey)!,
@@ -97,11 +99,12 @@ describe('trazados de la pluma', () => {
 describe('relleno, trazo y degradados', () => {
   it('trazo con grosor, cap y join; sin grosor o desactivado no se ve', () => {
     const round = shapeOf({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'A');
-    round.stroke = { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 6, cap: 'square', join: 'bevel' };
+    Object.assign(strokeOf(round), { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 6, cap: 'square', join: 'bevel' });
     const hairline = shapeOf({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'B');
-    hairline.stroke = { ...round.stroke, width: 0 };
+    Object.assign(strokeOf(hairline), { width: 0 });
     const off = shapeOf({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'C');
-    off.fill.enabled = false;
+    fillOf(off).enabled = false;
+    strokeOf(off);
     const { objects } = exportNodes([round, hairline, off]);
     // Rive pinta lo primero encima: salen en orden inverso (C, B, A).
     const strokes = ofType(objects, 'Stroke');
@@ -113,9 +116,9 @@ describe('relleno, trazo y degradados', () => {
 
   it('degradado lineal y radial con sus stops, desplazados por el origen de la forma', () => {
     const linear = shapeOf({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, { originX: 5, originY: 1 }, 'L');
-    linear.fill.paint = { kind: 'linear', start: [-10, 0], end: [10, 4], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 1.4, color: [0, 0, 1, 0.5] }] };
+    fillOf(linear).paint = { kind: 'linear', start: [-10, 0], end: [10, 4], stops: [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 1.4, color: [0, 0, 1, 0.5] }] };
     const radial = shapeOf({ kind: 'ellipse', width: 10, height: 10 }, {}, 'R');
-    radial.stroke = { enabled: true, paint: { kind: 'radial', center: [2, 3], radius: 7, stops: [{ offset: 0.5, color: [1, 1, 1, 1] }] }, width: 2, cap: 'butt', join: 'miter' };
+    Object.assign(strokeOf(radial), { enabled: true, paint: { kind: 'radial', center: [2, 3], radius: 7, stops: [{ offset: 0.5, color: [1, 1, 1, 1] }] }, width: 2, cap: 'butt', join: 'miter' });
     const { objects } = exportNodes([radial, linear]);
     const [line] = ofType(objects, 'LinearGradient');
     expect([line.get('LinearGradient', 'startX'), line.get('LinearGradient', 'startY'), line.get('LinearGradient', 'endX'), line.get('LinearGradient', 'endY')]).toEqual([-15, -1, 5, 3]);
@@ -128,10 +131,10 @@ describe('relleno, trazo y degradados', () => {
 });
 
 describe('Trim Path', () => {
-  const ring = (trim: Partial<ShapeNode['trim']>) => {
+  const ring = (trim: Partial<TrimPath>) => {
     const node = shapeOf({ kind: 'ellipse', width: 50, height: 50 });
-    node.stroke = { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 4, cap: 'round', join: 'round' };
-    node.trim = { start: 0, end: 1, offset: 0, mode: 'synced', ...trim };
+    Object.assign(strokeOf(node), { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 4, cap: 'round', join: 'round' });
+    setTrim(node, { start: 0, end: 1, offset: 0, mode: 'synced', ...trim });
     return node;
   };
 
@@ -149,14 +152,16 @@ describe('Trim Path', () => {
     const { objects, warnings } = exportNodes([node], (artboard) => {
       const animation = createAnimation('Dibujar');
       const linear: Interpolation = { type: 'linear' };
-      for (const [frame, value] of [[0, -0.5], [60, 1]] as [number, KeyframeValue][]) upsertKeyframe(animation, node.id, 'trimEnd', { id: createId('key'), frame, value, interpolation: linear });
+      for (const property of trimProperties(node, 'trimEnd')) {
+        for (const [frame, value] of [[0, -0.5], [60, 1]] as [number, KeyframeValue][]) upsertKeyframe(animation, node.id, property, { id: createId('key'), frame, value, interpolation: linear });
+      }
       artboard.animations.push(animation);
     });
     expect(ofType(objects, 'TrimPath')).toHaveLength(2);
     expect(ofType(objects, 'KeyedObject')).toHaveLength(2);
     expect(ofType(objects, 'KeyedProperty')[0].get('KeyedProperty', 'propertyKey')).toBe(findProperty('TrimPath', 'end').key);
     expect(ofType(objects, 'KeyFrameDouble')[0].get('KeyFrameDouble', 'value')).toBe(0);
-    expect(warnings).toEqual(['A: Dibujar: trimEnd fuera de 0..1 en el frame 0; se recorta a 0']);
+    expect(warnings).toEqual(['A: Dibujar: Fill · Trim End fuera de 0..1 en el frame 0; se recorta a 0', 'A: Dibujar: Stroke · Trim End fuera de 0..1 en el frame 0; se recorta a 0']);
   });
 });
 
@@ -175,16 +180,16 @@ describe('visibilidad y pistas de color', () => {
 
   it('strokeColor se anima en el SolidColor del trazo y el color de un degradado se avisa', () => {
     const solid = shapeOf({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Solida');
-    solid.stroke = { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 2, cap: 'butt', join: 'miter' };
+    Object.assign(strokeOf(solid), { enabled: true, paint: { kind: 'solid', color: [0, 0, 0, 1] }, width: 2, cap: 'butt', join: 'miter' });
     const gradient = shapeOf({ kind: 'ellipse', width: 10, height: 10 }, {}, 'Degradado');
-    gradient.fill.paint = { kind: 'linear', start: [0, 0], end: [1, 0], stops: [{ offset: 0, color: [1, 0, 0, 1] }] };
+    fillOf(gradient).paint = { kind: 'linear', start: [0, 0], end: [1, 0], stops: [{ offset: 0, color: [1, 0, 0, 1] }] };
     const { objects, warnings } = exportNodes([solid, gradient], (artboard) => {
       const animation = createAnimation('Color');
-      upsertKeyframe(animation, solid.id, 'strokeColor', { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
-      upsertKeyframe(animation, gradient.id, 'fillColor', { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
+      upsertKeyframe(animation, solid.id, colorProp(solid, 'stroke'), { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
+      upsertKeyframe(animation, gradient.id, colorProp(gradient, 'fill'), { id: createId('key'), frame: 0, value: [1, 0, 0, 1], interpolation: { type: 'linear' } });
       artboard.animations.push(animation);
     });
-    expect(warnings).toEqual(['A: Color: la pista fillColor no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla']);
+    expect(warnings).toEqual(['A: Color: la pista Fill · Color no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla']);
     expect(ofType(objects, 'KeyedObject')).toHaveLength(1);
     expect(ofType(objects, 'KeyedProperty')[0].get('KeyedProperty', 'propertyKey')).toBe(findProperty('SolidColor', 'colorValue').key);
     expect(ofType(objects, 'KeyFrameColor')[0].get('KeyFrameColor', 'value')).toBe(0xffff0000);
@@ -216,5 +221,21 @@ describe('esquinas redondeadas', () => {
     // Abierto: extremos 0 (sin radio), el vértice 1 recto con 4, el 2 curvo es un CubicDetachedVertex. Cerrado: 5, 4, 7.
     expect(straight).toEqual([undefined, 4, undefined, 5, 4, 7]);
     expect(objects.filter((o) => o.type === 'CubicDetachedVertex')).toHaveLength(2);
+  });
+});
+
+describe('Dash', () => {
+  it('una pista de dashOffset se omite con un aviso que dice que el Dash todavía no se exporta', () => {
+    const node = shapeOf({ kind: 'ellipse', width: 10, height: 10 }, {}, 'D');
+    const stroke = strokeOf(node);
+    const dash = createDashEffect();
+    stroke.effects.push(dash);
+    const { objects, warnings } = exportNodes([node], (artboard) => {
+      const animation = createAnimation('Rayas');
+      upsertKeyframe(animation, node.id, paintProperty(stroke.id, 'dashOffset', dash.id), { id: createId('key'), frame: 0, value: 4, interpolation: { type: 'linear' } });
+      artboard.animations.push(animation);
+    });
+    expect(warnings).toEqual(['A: D: Stroke lleva más efectos de los que se exportan todavía (solo el primer Trim Path); el resto se omite', 'A: Rayas: la pista Stroke · Dash Offset no se exporta: el Dash todavía no se exporta al .riv']);
+    expect(ofType(objects, 'KeyedObject')).toHaveLength(0);
   });
 });

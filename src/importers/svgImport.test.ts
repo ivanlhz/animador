@@ -8,6 +8,8 @@ import { createArtboard } from '../model/factory';
 import { importSvg, parseColor, parseTransform } from './svgImport';
 import { parsePathData } from './svgPath';
 
+import { firstFill } from '../model/paints';
+import { fillOf, strokeOf } from '../model/testing/paintsTestkit';
 describe('parsePathData', () => {
   it('líneas absolutas y relativas, H, V y cierre', () => {
     const [path] = parsePathData('M10 10 h 20 v 20 H 10 Z');
@@ -87,10 +89,11 @@ describe('importSvg', () => {
   it('rect con rx pasa a rectángulo con radio y degradado en coordenadas locales', () => {
     const rect = importSvg(svg).group.children[0] as ShapeNode;
     expect(rect.geometry).toEqual({ kind: 'rectangle', width: 40, height: 20, cornerRadius: 4 });
-    expect(rect.fill.paint.kind).toBe('linear');
-    if (rect.fill.paint.kind === 'linear') {
-      expect(rect.fill.paint.start).toEqual([-20, -10]);
-      expect(rect.fill.paint.end).toEqual([20, -10]);
+    const { paint } = fillOf(rect);
+    expect(paint.kind).toBe('linear');
+    if (paint.kind === 'linear') {
+      expect(paint.start).toEqual([-20, -10]);
+      expect(paint.end).toEqual([20, -10]);
     }
   });
 
@@ -100,9 +103,9 @@ describe('importSvg', () => {
     const circle = inner.children[0] as ShapeNode;
     const line = inner.children[1] as ShapeNode;
     const ellipse = group.children[2] as ShapeNode;
-    expect(circle.fill.paint).toEqual({ kind: 'solid', color: [0, 1, 0, 1] });
-    expect(line.fill.enabled).toBe(false);
-    expect(line.stroke).toMatchObject({ enabled: true, width: 3 });
+    expect(fillOf(circle).paint).toEqual({ kind: 'solid', color: [0, 1, 0, 1] });
+    expect(firstFill(line)).toBeUndefined();
+    expect(strokeOf(line)).toMatchObject({ enabled: true, width: 3 });
     expect(ellipse.transform.opacity).toBe(0.5);
   });
 

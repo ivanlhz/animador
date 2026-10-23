@@ -207,10 +207,5 @@ export const PROPERTY_LABELS: Record<string, string> = {
   scaleY: 'Scale Y',
   rotation: 'Rotation',
   opacity: 'Opacity',
-  fillColor: 'Fill Color',
-  strokeColor: 'Stroke Color',
-  trimStart: 'Trim Start',
-  trimEnd: 'Trim End',
-  trimOffset: 'Trim Offset',
   length: 'Length',
 };

@@ -7,6 +7,7 @@ import { textBox } from '../text/layout';
 import { inheritGroupClips, remapClips } from './clips';
 import { createGroup, createId } from './factory';
 import { boneOutline } from './bones';
+import { maxStrokeWidth } from './paints';
 import { isContainer, locateNode, walkNodes } from './tree';
 import type { Artboard, SceneNode, Transform, Vec2 } from './types';
 
@@ -15,7 +16,7 @@ export function localBounds(node: SceneNode): Bounds {
   if (node.type === 'shape') {
     // Un texto ocupa su caja (con el interlineado), no solo la tinta de los glifos.
     const bounds = node.geometry.kind === 'text' ? textBox(node.geometry) : pathsBounds(geometryToPaths(node.geometry));
-    const pad = node.stroke.enabled ? node.stroke.width / 2 : 0;
+    const pad = maxStrokeWidth(node) / 2;
     return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
   }
   // Un hueso ocupa su contorno, de su origen a su punta; sus hijos tienen sus propias cajas.

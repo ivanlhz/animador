@@ -2,11 +2,13 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDocument, createGroup, createShape, createStroke } from '../../model/factory';
+import { createDocument, createGroup, createShape } from '../../model/factory';
+import { createStrokePaint } from '../../model/paints';
 import type { Rgba, ShapeNode } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
 import { ArtboardColors, SelectedColors } from './ArtboardColors';
 
+import { fillOf } from '../../model/testing/paintsTestkit';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
@@ -20,9 +22,9 @@ beforeEach(() => {
   artboard.background = [1, 1, 1, 1];
   const a = createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'a');
   const b = createShape({ kind: 'ellipse', width: 10, height: 10 }, {}, 'b');
-  a.fill.paint = { kind: 'solid', color: [1, 0, 0, 1] };
-  b.fill.paint = { kind: 'solid', color: [1, 0, 0, 1] };
-  b.stroke = createStroke([1, 0, 0, 0.5], 2, true);
+  fillOf(a).paint = { kind: 'solid', color: [1, 0, 0, 1] };
+  fillOf(b).paint = { kind: 'solid', color: [1, 0, 0, 1] };
+  b.paints.push(createStrokePaint([1, 0, 0, 0.5], 2, true));
   artboard.children.push(a, b);
   editorStore.loadDocument(doc);
   root = createRoot(host);
@@ -76,7 +78,7 @@ describe('SelectedColors (F84)', () => {
   }
   const inGroup = () => {
     const group = createGroup([createShape({ kind: 'rectangle', width: 10, height: 10, cornerRadius: 0 }, {}, 'dentro')]);
-    (group.children[0] as ShapeNode).fill.paint = { kind: 'solid', color: [0, 0, 1, 1] };
+    fillOf((group.children[0] as ShapeNode)).paint = { kind: 'solid', color: [0, 0, 1, 1] };
     editorStore.updateActiveArtboard((board) => board.children.push(group));
     return group;
   };

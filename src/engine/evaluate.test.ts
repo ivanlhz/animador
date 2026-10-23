@@ -3,6 +3,7 @@ import { createAnimation, createArtboard, createShape } from '../model/factory';
 import type { Keyframe, Track } from '../model/types';
 import { evaluateTrack, frameAtTime, resolveArtboard } from './evaluate';
 
+import { colorProp, fillOf } from '../model/testing/paintsTestkit';
 const key = (frame: number, value: Keyframe['value'], interpolation: Keyframe['interpolation'] = { type: 'linear' }): Keyframe => ({
   id: `k${frame}`,
   frame,
@@ -37,7 +38,7 @@ describe('evaluateTrack', () => {
   });
 
   it('interpola colores componente a componente', () => {
-    const t: Track = { nodeId: 'n', property: 'fillColor', keyframes: [key(0, [0, 0, 0, 1]), key(10, [1, 0.5, 0, 0])] };
+    const t: Track = { nodeId: 'n', property: 'paint:p:color', keyframes: [key(0, [0, 0, 0, 1]), key(10, [1, 0.5, 0, 0])] };
     const value = evaluateTrack(t, 5) as number[];
     expect(value[0]).toBeCloseTo(0.5);
     expect(value[1]).toBeCloseTo(0.25);
@@ -76,12 +77,12 @@ describe('resolveArtboard', () => {
     artboard.children.push(shape);
     const animation = createAnimation();
     animation.tracks.push({ nodeId: shape.id, property: 'x', keyframes: [key(0, 0), key(10, 100)] });
-    animation.tracks.push({ nodeId: shape.id, property: 'fillColor', keyframes: [key(0, [1, 0, 0, 1])] });
+    animation.tracks.push({ nodeId: shape.id, property: colorProp(shape, 'fill'), keyframes: [key(0, [1, 0, 0, 1])] });
 
     const resolved = resolveArtboard(artboard, animation, 5);
     const resolvedShape = resolved.children[0];
     expect(resolvedShape.transform.x).toBeCloseTo(50);
-    expect(resolvedShape.type === 'shape' && resolvedShape.fill.paint.kind === 'solid' && resolvedShape.fill.paint.color).toEqual([1, 0, 0, 1]);
+    expect(resolvedShape.type === 'shape' && fillOf(resolvedShape).paint).toEqual({ kind: 'solid', color: [1, 0, 0, 1] });
     expect(shape.transform.x).toBe(5);
   });
 });

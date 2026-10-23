@@ -3,23 +3,19 @@ import type {
   Animation,
   Artboard,
   BoneNode,
-  Fill,
   Geometry,
   GroupNode,
   ImageAsset,
   ImageNode,
-  Rgba,
   ShapeNode,
-  Stroke,
   Transform,
   ViewModel,
 } from './types';
 import { createTextGeometry } from '../text/layout';
+import { createId } from './ids';
+import { createFillPaint, DEFAULT_STROKE_COLOR } from './paints';
 
-export function createId(prefix: string): string {
-  const random = Math.random().toString(36).slice(2, 10);
-  return `${prefix}_${random}`;
-}
+export { createId };
 
 export const ARTBOARD_PRESETS = [
   { id: 'iphone', label: 'iPhone', width: 390, height: 844 },
@@ -27,8 +23,7 @@ export const ARTBOARD_PRESETS = [
   { id: 'icon', label: 'Icon', width: 512, height: 512 },
 ] as const;
 
-export const DEFAULT_FILL_COLOR: Rgba = [0.18, 0.47, 0.98, 1];
-export const DEFAULT_STROKE_COLOR: Rgba = [0.07, 0.09, 0.15, 1];
+export { DEFAULT_FILL_COLOR, DEFAULT_STROKE_COLOR } from './paints';
 
 export function createTransform(overrides: Partial<Transform> = {}): Transform {
   return {
@@ -42,14 +37,6 @@ export function createTransform(overrides: Partial<Transform> = {}): Transform {
     opacity: 1,
     ...overrides,
   };
-}
-
-export function createFill(color: Rgba = DEFAULT_FILL_COLOR, enabled = true): Fill {
-  return { enabled, paint: { kind: 'solid', color } };
-}
-
-export function createStroke(color: Rgba = DEFAULT_STROKE_COLOR, width = 4, enabled = false): Stroke {
-  return { enabled, paint: { kind: 'solid', color }, width, cap: 'round', join: 'round' };
 }
 
 const GEOMETRY_NAMES: Record<Geometry['kind'], string> = {
@@ -69,16 +56,14 @@ export function createShape(geometry: Geometry, transform: Partial<Transform> = 
     visible: true,
     transform: createTransform(transform),
     geometry,
-    fill: createFill(),
-    stroke: createStroke(),
-    trim: { start: 0, end: 1, offset: 0, mode: 'synced' },
+    paints: [createFillPaint()],
   };
 }
 
 /** Texto con el estilo por defecto: Inter 400 de 32 px en tinta oscura, sin trazo. width null = Auto. */
 export function createText(text: string, transform: Partial<Transform> = {}, width: number | null = null): ShapeNode {
   const node = createShape(createTextGeometry(text, width), transform);
-  node.fill = createFill(DEFAULT_STROKE_COLOR);
+  node.paints = [createFillPaint(DEFAULT_STROKE_COLOR)];
   return node;
 }
 
@@ -138,7 +123,7 @@ export function createDocument(): AnimDocument {
   const viewModel = createViewModel('ViewModel1');
   artboard.viewModelId = viewModel.id;
   artboard.viewModelInstanceId = viewModel.instances[0].id;
-  return { version: 1, viewModels: [viewModel], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [viewModel], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }
 
 /** Imagen que apunta a un asset del documento. Su origen nace en el centro del bitmap, como el de Rive (0,5, 0,5). */

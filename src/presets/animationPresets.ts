@@ -2,6 +2,7 @@
 // después se editan en el timeline como cualquier otra animación.
 import { EASING_PRESETS } from '../engine/easing';
 import { createAnimation, createId } from '../model/factory';
+import { addPaint, createStrokePaint, ensureTrimEffects, firstFill, firstStroke, paintColorOf, paintProperty, trimProperties } from '../model/paints';
 import { readProperty, supportsProperty } from '../model/properties';
 import { findNode } from '../model/tree';
 import type { AnimatableProperty, AnimDocument, Animation, Interpolation, KeyframeValue, LoopMode, Rgba, SceneNode } from '../model/types';
@@ -28,6 +29,10 @@ export interface AnimationPreset {
   durationFrames: number;
   loop: LoopMode;
   shapeOnly?: boolean;
+  /** Usa efectos de pintura (Trim Path): un texto no los tiene. */
+  usesEffects?: boolean;
+  /** Deja la capa lista para las pistas que el preset anima (muta): por ejemplo, un Stroke y un Trim Path donde no los había. */
+  prepare?(node: SceneNode): void;
   /** Construye las keys a partir de los valores de diseño de la capa. */
   build(node: SceneNode): PresetTracks;
 }
@@ -159,9 +164,10 @@ export const PRESETS: AnimationPreset[] = [
         [31, 1.08, ease('easeInOut')],
         [40, 1],
       ]);
-      if (node.type === 'shape' && node.fill.paint.kind === 'solid') {
-        tracks.fillColor = [
-          { frame: 0, value: readProperty(node, 'fillColor'), interpolation: ease('easeOut') },
+      const fill = node.type === 'shape' ? firstFill(node) : undefined;
+      if (fill?.paint.kind === 'solid') {
+        tracks[paintProperty(fill.id, 'color')] = [
+          { frame: 0, value: paintColorOf(fill), interpolation: ease('easeOut') },
           { frame: 10, value: LIKE_RED },
         ];
       }
@@ -386,17 +392,35 @@ export const PRESETS: AnimationPreset[] = [
     durationFrames: 80,
     loop: 'oneShot',
     shapeOnly: true,
+    usesEffects: true,
+    prepare: (node) => {
+      if (node.type !== 'shape' || node.geometry.kind === 'text') return;
+      const fill = firstFill(node);
+      const stroke = firstStroke(node);
+      const color = fill?.paint.kind === 'solid' ? fill.paint.color : undefined;
+      if (!stroke) addPaint(node, createStrokePaint(color));
+      else if (!stroke.enabled) {
+        stroke.enabled = true;
+        if (color) stroke.paint = { kind: 'solid', color: [...color] as Rgba };
+      }
+      ensureTrimEffects(node);
+    },
     build: (node) => {
-      const tracks: PresetTracks = {
-        trimEnd: [
-          { frame: 0, value: 0, interpolation: ease('easeInOut') },
-          { frame: 60, value: 1 },
-        ],
-      };
-      if (node.type === 'shape' && node.fill.enabled && node.fill.paint.kind === 'solid') {
-        const color = readProperty(node, 'fillColor') as Rgba;
+      const tracks: PresetTracks = {};
+      // Un solo Trim para toda la forma: la misma animación en el de cada pintura.
+      if (node.type === 'shape') {
+        for (const property of trimProperties(node, 'trimEnd')) {
+          tracks[property] = [
+            { frame: 0, value: 0, interpolation: ease('easeInOut') },
+            { frame: 60, value: 1 },
+          ];
+        }
+      }
+      const fill = node.type === 'shape' ? firstFill(node) : undefined;
+      if (fill?.enabled && fill.paint.kind === 'solid') {
+        const color = paintColorOf(fill);
         const transparent: Rgba = [color[0], color[1], color[2], 0];
-        tracks.fillColor = [
+        tracks[paintProperty(fill.id, 'color')] = [
           { frame: 0, value: transparent, interpolation: { type: 'hold' } },
           { frame: 56, value: transparent, interpolation: ease('easeOut') },
           { frame: 80, value: color },
@@ -417,10 +441,13 @@ export interface ApplyPresetOptions {
   playheadFrame: number;
 }
 
-/** Solo si la capa admite todas las propiedades que anima (Draw Stroke usa Trim Path, que un texto no tiene). */
+/** Solo si la capa admite todas las propiedades que anima (Draw Stroke usa Trim Path, que un texto no tiene), una vez preparada. */
 export function presetAppliesTo(preset: AnimationPreset, node: SceneNode): boolean {
   if (preset.shapeOnly && node.type !== 'shape') return false;
-  return (Object.keys(preset.build(node)) as AnimatableProperty[]).every((property) => supportsProperty(node, property));
+  if (preset.usesEffects && node.type === 'shape' && node.geometry.kind === 'text') return false;
+  const probe = preset.prepare ? structuredClone(node) : node;
+  preset.prepare?.(probe);
+  return (Object.keys(preset.build(probe)) as AnimatableProperty[]).every((property) => supportsProperty(probe, property));
 }
 
 /** Aplica el preset sobre el borrador del documento (muta). Devuelve la animación usada. */
@@ -446,10 +473,7 @@ export function applyPreset(document: AnimDocument, options: ApplyPresetOptions)
     start = 0;
   }
 
-  if (preset.id === 'drawStroke' && node.type === 'shape' && !node.stroke.enabled) {
-    node.stroke.enabled = true;
-    if (node.fill.paint.kind === 'solid') node.stroke.paint = { kind: 'solid', color: [...node.fill.paint.color] as Rgba };
-  }
+  preset.prepare?.(node);
 
   const end = start + preset.durationFrames;
   extendDuration(animation, end);

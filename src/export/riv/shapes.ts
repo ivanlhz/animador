@@ -2,7 +2,8 @@
 // degradados y Trim Path. Lo que dibuja cada clase está en rive-runtime
 // (src/shapes/*.cpp); aquí solo se deshacen las diferencias con el modelo de animador.
 import { packWeights } from '../../geometry/skinning';
-import type { Artboard, BezierPath, BoneWeight, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
+import { trimEffectOf } from '../../model/paints';
+import type { Artboard, BezierPath, BoneWeight, Paint, Rgba, ShapeNode, TrimPath, Vec2 } from '../../model/types';
 import { isTangentChannel, parseVertexProperty } from '../../model/vertexTracks';
 import { rgbaToArgb } from './binary';
 import type { NodeSlots, RivContext } from './context';
@@ -33,38 +34,45 @@ export interface TransformFields {
 export interface ShapeOptions {
   /** El nodo o un antepasado está oculto. */
   hidden: boolean;
-  /** Alguna animación mueve start, end u offset del Trim Path de esta forma. */
-  trimAnimated: boolean;
+  /** Efectos Trim de la forma que alguna animación mueve («pintura:efecto»): se exportan aunque no recorten en diseño. */
+  trimAnimated: ReadonlySet<string>;
 }
 
-const isIdentityTrim = (trim: ShapeNode['trim']) => trim.start === 0 && trim.end === 1 && trim.offset === 0;
+const isIdentityTrim = (trim: TrimPath) => trim.start === 0 && trim.end === 1 && trim.offset === 0;
 
 export function addShape(ctx: RivContext, node: ShapeNode, transform: TransformFields, options: ShapeOptions): void {
   const { originX, originY } = node.transform;
   const shape = ctx.add(rivObject('Shape', { ...transform, drawableFlags: options.hidden ? DRAWABLE_HIDDEN : undefined }));
-  const slots: NodeSlots = { transform: shape, trims: [] };
+  const slots: NodeSlots = { transform: shape };
   ctx.slots.set(node.id, slots);
   addGeometry(ctx, node, shape);
 
   // El origen de la forma no existe en Rive: los trazados se desplazan y los degradados con ellos.
   const shift = (point: Vec2): Vec2 => [point[0] - originX, point[1] - originY];
-  const trimmed = options.trimAnimated || !isIdentityTrim(node.trim);
-  addFillAndStroke(ctx, node, shape, slots, shift, trimmed);
-  if (options.trimAnimated && slots.trims.length === 0) ctx.warn(`${node.name}: el Trim Path se anima, pero la forma no tiene relleno ni trazo activos; no se exporta`);
+  addPaints(ctx, node, shape, slots, shift, options.trimAnimated);
+  if (options.trimAnimated.size > 0 && (slots.effects?.size ?? 0) === 0) ctx.warn(`${node.name}: el Trim Path se anima, pero la forma no tiene relleno ni trazo activos; no se exporta`);
 }
 
-/** Relleno y trazo de una forma, o de un estilo de texto: siempre los dos (isVisible dice si están activos), con su Trim Path si lo lleva. */
-export function addFillAndStroke(ctx: RivContext, node: ShapeNode, parentId: number, slots: NodeSlots, shift: (point: Vec2) => Vec2, trimmed: boolean): void {
-  const fill = ctx.add(rivObject('Fill', { parentId, isVisible: node.fill.enabled }));
-  slots.fillColor = addPaint(ctx, fill, node.fill.paint, shift);
-  if (trimmed && node.fill.enabled) slots.trims.push(addTrim(ctx, fill, node.trim));
-
-  const strokeVisible = node.stroke.enabled && node.stroke.width > 0;
-  const stroke = ctx.add(
-    rivObject('Stroke', { parentId, isVisible: strokeVisible, thickness: node.stroke.width, cap: STROKE_CAP[node.stroke.cap], join: STROKE_JOIN[node.stroke.join] }),
-  );
-  slots.strokeColor = addPaint(ctx, stroke, node.stroke.paint, shift);
-  if (trimmed && strokeVisible) slots.trims.push(addTrim(ctx, stroke, node.trim));
+/**
+ * Un Fill o Stroke por pintura, en el orden del modelo (Rive pinta encima lo último del archivo, como animador), con
+ * isVisible = activa. Cada pintura activa lleva su Trim Path si lo tiene no identidad o animado. Lo hace también el estilo
+ * de un texto. Solo se exporta el primer efecto Trim de cada pintura; Dash y los demás efectos llegan con la fase E.
+ */
+export function addPaints(ctx: RivContext, node: ShapeNode, parentId: number, slots: NodeSlots, shift: (point: Vec2) => Vec2, trimAnimated: ReadonlySet<string>): void {
+  const paints = (slots.paints ??= new Map());
+  const effects = (slots.effects ??= new Map());
+  for (const paint of node.paints) {
+    const visible = paint.enabled && (paint.kind === 'fill' || paint.width > 0);
+    const object =
+      paint.kind === 'fill'
+        ? ctx.add(rivObject('Fill', { parentId, isVisible: paint.enabled }))
+        : ctx.add(rivObject('Stroke', { parentId, isVisible: visible, thickness: paint.width, cap: STROKE_CAP[paint.cap], join: STROKE_JOIN[paint.join] }));
+    paints.set(paint.id, { object, color: addPaint(ctx, object, paint.paint, shift), visible });
+    const trim = trimEffectOf(paint);
+    const key = trim ? `${paint.id}:${trim.id}` : '';
+    if (trim && visible && (trimAnimated.has(key) || !isIdentityTrim(trim))) effects.set(key, addTrim(ctx, object, trim));
+    if (paint.effects.some((effect) => effect !== trim)) ctx.warn(`${node.name}: ${paint.name} lleva más efectos de los que se exportan todavía (solo el primer Trim Path); el resto se omite`);
+  }
 }
 
 function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
@@ -194,7 +202,7 @@ function addPaint(ctx: RivContext, parentId: number, paint: Paint, shift: (point
   return undefined;
 }
 
-function addTrim(ctx: RivContext, parentId: number, trim: ShapeNode['trim']): number {
+function addTrim(ctx: RivContext, parentId: number, trim: TrimPath): number {
   // El motor recorta start y end a 0..1; Rive no, así que se recortan aquí.
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
   return ctx.add(rivObject('TrimPath', { parentId, start: clamp(trim.start), end: clamp(trim.end), offset: trim.offset, modeValue: TRIM_MODE[trim.mode] }));

@@ -11,7 +11,7 @@ import type { TransformFields } from './shapes';
 export function addBone(ctx: RivContext, node: BoneNode, transform: TransformFields, root: boolean): number {
   const { x, y, ...rest } = transform;
   const index = ctx.add(root ? rivObject('RootBone', { ...rest, x, y, length: node.length }) : rivObject('Bone', { ...rest, length: node.length }));
-  ctx.slots.set(node.id, { transform: index, trims: [], bone: root ? 'root' : 'child' });
+  ctx.slots.set(node.id, { transform: index, bone: root ? 'root' : 'child' });
   return index;
 }
 

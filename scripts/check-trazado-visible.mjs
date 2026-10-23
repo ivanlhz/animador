@@ -117,7 +117,7 @@ try {
   const editing = () => state(() => window.__editor.getState().vertexEdit !== null);
   const selectedVertices = () => state(() => window.__editor.getState().vertexEdit?.selected ?? null);
   const setStroke = async (id, color) => {
-    await state(({ id, color }) => window.__editor.updateNode(id, (n) => (n.stroke.paint = { kind: 'solid', color })), { id, color });
+    await state(({ id, color }) => window.__editor.updateNode(id, (n) => (n.paints.find((p) => p.kind === 'stroke').paint = { kind: 'solid', color })), { id, color });
     await painted();
   };
   /** Un píxel del canvas en coordenadas de pantalla de la página. */
@@ -227,8 +227,7 @@ try {
     const e = window.__editor;
     e.updateNode(e.getState().selection[0], (n) => {
       n.name = 'Cara';
-      n.fill.paint = { kind: 'solid', color: [1, 0.75, 0.65, 1] };
-      n.stroke.enabled = false;
+      n.paints[0].paint = { kind: 'solid', color: [1, 0.75, 0.65, 1] };
     });
   });
   await page.keyboard.press('p');
@@ -243,19 +242,20 @@ try {
     const node = e.artboard.children.find((n) => n.type === 'shape' && n.geometry.kind === 'path');
     e.updateNode(node.id, (n) => {
       n.name = 'Boca';
-      n.fill.enabled = false;
-      n.stroke.enabled = true;
-      n.stroke.width = 30;
-      n.stroke.cap = 'round';
-      n.stroke.join = 'round';
-      n.stroke.paint = { kind: 'solid', color: [1, 1, 1, 1] };
+      // La pluma deja un trazado abierto solo con Stroke: sin Fill que apagar.
+      const stroke = n.paints.find((p) => p.kind === 'stroke');
+      stroke.width = 30;
+      stroke.cap = 'round';
+      stroke.join = 'round';
+      stroke.paint = { kind: 'solid', color: [1, 1, 1, 1] };
     });
     return node.id;
   });
   await refreshGeometry();
   check('0a. La pluma dejó un trazado abierto de 3 vértices con stroke blanco de 30 px, extremos redondos y sin fill', await state((id) => {
     const n = window.__editor.artboard.children.find((c) => c.id === id);
-    return n.geometry.paths[0].vertices.length === 3 && !n.geometry.paths[0].closed && n.stroke.width === 30 && n.stroke.cap === 'round' && !n.fill.enabled;
+    const stroke = n.paints.find((p) => p.kind === 'stroke');
+    return n.geometry.paths[0].vertices.length === 3 && !n.geometry.paths[0].closed && stroke.enabled && stroke.width === 30 && stroke.cap === 'round' && !n.paints.some((p) => p.kind === 'fill' && p.enabled);
   }, mouth));
   await state((id) => window.__editor.select([id]), mouth);
   await page.keyboard.press('Control+g');
@@ -327,8 +327,7 @@ try {
     const id = e.addShape({ kind: 'ellipse', width: 70, height: 70 }, { x: at[0], y: at[1] });
     e.updateNode(id, (n) => {
       n.name = 'Circulo rojo';
-      n.fill.paint = { kind: 'solid', color: [0.9, 0.1, 0.1, 1] };
-      n.stroke.enabled = false;
+      n.paints[0].paint = { kind: 'solid', color: [0.9, 0.1, 0.1, 1] };
     });
     return id;
   }, { at: markers[0].point });
@@ -420,10 +419,8 @@ try {
   await until(() => window.__editor.getState().selection.length === 1);
   const ellipse = await state(() => window.__editor.getState().selection[0]);
   await state((id) => window.__editor.updateNode(id, (n) => {
-    n.fill.paint = { kind: 'solid', color: [0.2, 0.6, 0.4, 1] };
-    n.stroke.enabled = true;
-    n.stroke.width = 8;
-    n.stroke.paint = { kind: 'solid', color: [0.1, 0.1, 0.5, 1] };
+    n.paints[0].paint = { kind: 'solid', color: [0.2, 0.6, 0.4, 1] };
+    n.paints.push({ id: 'trazo', kind: 'stroke', name: 'Stroke', enabled: true, paint: { kind: 'solid', color: [0.1, 0.1, 0.5, 1] }, width: 8, cap: 'round', join: 'round', transformAffectsStroke: true, effects: [] });
     n.transform.rotation = 25;
   }), ellipse);
   await page.keyboard.press('Enter');

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Animation, LoopMode } from '../../model/types';
 import { editorStore, useActiveAnimation, useActiveArtboard, useEditor } from '../../store/useEditor';
+import { paintPropertyLabel } from '../../model/paints';
 import { vertexPropertyLabel } from '../../model/vertexTracks';
 import { LABELS, PROPERTY_LABELS } from '../../ui/labels';
 import { LAYOUT } from '../../ui/layout';
@@ -205,7 +206,7 @@ function TimelineTracks({ animation, onSelectingChange }: { animation: Animation
                 row.tracks.map((track) => (
                   <div key={track.property} className="timeline__row" style={{ height: LAYOUT.timelineRowHeight }}>
                     <div className="timeline__row-label timeline__row-label--property" style={{ width: labelWidth, paddingLeft: 28 + row.depth * 12 }}>
-                      {PROPERTY_LABELS[track.property] ?? vertexPropertyLabel(track.property)}
+                      {PROPERTY_LABELS[track.property] ?? paintPropertyLabel(row.node, track.property) ?? vertexPropertyLabel(track.property)}
                     </div>
                     <div className="timeline__row-track" style={{ width: trackWidth }}>
                       {background}

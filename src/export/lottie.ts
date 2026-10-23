@@ -13,6 +13,7 @@ import { cyclicConstraintIds, hasConstraints } from '../geometry/constraints';
 import { LISTENER_EVENT_LABELS } from '../ui/labels';
 import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
 import { visibleBackground } from '../model/background';
+import { firstFill, paintProperty, parsePaintProperty, shapeTrimProperty, shapeTrimSource, type TrimChannel } from '../model/paints';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
 import { geometryToPaths, roundCorners } from '../geometry/shapes';
@@ -259,7 +260,7 @@ class PropertyBuilder {
   }
 
   /** Color (rgb) y opacidad (alfa × 100) a partir de una pista de color. */
-  color(property: 'fillColor' | 'strokeColor'): { c: LottieProperty; o: LottieProperty } {
+  color(property: AnimatableProperty): { c: LottieProperty; o: LottieProperty } {
     return {
       c: this.single(property, (value) => [...(value as Rgba).slice(0, 3), 1], false),
       o: this.single(property, (value) => [(value as Rgba)[3] * 100], true),
@@ -421,32 +422,42 @@ function paintIsGradient(paint: Paint): paint is GradientPaint {
 
 function shapeContent(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem[] {
   const items: LottieShapeItem[] = geometryItems(shape, props);
-  const trim = shape.trim;
-  const trimmed = props.has('trimStart') || props.has('trimEnd') || props.has('trimOffset') || trim.start !== 0 || trim.end !== 1 || trim.offset !== 0;
-  if (trimmed) {
-    items.push({
-      ty: 'tm',
-      nm: 'Trim Path',
-      s: props.single('trimStart', number(100), true),
-      e: props.single('trimEnd', number(100), true),
-      o: props.single('trimOffset', number(360), true),
-      m: trim.mode === 'synced' ? 1 : 2,
-    });
-  }
-  const { stroke, fill } = shape;
-  if (stroke.enabled && stroke.width > 0) {
-    const common = { w: staticProperty([stroke.width], true), lc: CAPS[stroke.cap], lj: JOINS[stroke.join], ml: 4, bm: 0 as const };
-    if (paintIsGradient(stroke.paint)) {
-      items.push({ ty: 'gs', nm: 'Stroke', ln: `${shape.id}-stroke`, o: staticProperty([100], true), ...common, ...gradientData(stroke.paint) });
-    } else {
-      items.push({ ty: 'st', nm: 'Stroke', ln: `${shape.id}-stroke`, ...props.color('strokeColor'), ...common });
+  // Un solo Trim Path para toda la forma (el de la primera pintura que lo tiene) hasta la fase F.
+  const trimSource = shapeTrimSource(shape);
+  if (trimSource) {
+    const { trim } = trimSource;
+    const channel = (name: TrimChannel) => shapeTrimProperty(shape, name)!;
+    const trimmed = props.has(channel('trimStart')) || props.has(channel('trimEnd')) || props.has(channel('trimOffset')) || trim.start !== 0 || trim.end !== 1 || trim.offset !== 0;
+    if (trimmed) {
+      items.push({
+        ty: 'tm',
+        nm: 'Trim Path',
+        s: props.single(channel('trimStart'), number(100), true),
+        e: props.single(channel('trimEnd'), number(100), true),
+        o: props.single(channel('trimOffset'), number(360), true),
+        m: trim.mode === 'synced' ? 1 : 2,
+      });
     }
   }
-  if (fill.enabled) {
-    if (paintIsGradient(fill.paint)) {
-      items.push({ ty: 'gf', nm: 'Fill', ln: `${shape.id}-fill`, o: staticProperty([100], true), r: 1, bm: 0, ...gradientData(fill.paint) });
+  // En Lottie el primer elemento queda delante; en el modelo la última pintura queda delante.
+  const seen = { fill: 0, stroke: 0 };
+  for (const paint of shape.paints) seen[paint.kind]++;
+  for (const paint of [...shape.paints].reverse()) {
+    const ordinal = seen[paint.kind]--;
+    const ln = `${shape.id}-${paint.kind}${ordinal > 1 ? `-${ordinal}` : ''}`;
+    if (!paint.enabled) continue;
+    if (paint.kind === 'stroke') {
+      if (paint.width <= 0) continue;
+      const common = { w: staticProperty([paint.width], true), lc: CAPS[paint.cap], lj: JOINS[paint.join], ml: 4, bm: 0 as const };
+      if (paintIsGradient(paint.paint)) {
+        items.push({ ty: 'gs', nm: 'Stroke', ln, o: staticProperty([100], true), ...common, ...gradientData(paint.paint) });
+      } else {
+        items.push({ ty: 'st', nm: 'Stroke', ln, ...props.color(paintProperty(paint.id, 'color')), ...common });
+      }
+    } else if (paintIsGradient(paint.paint)) {
+      items.push({ ty: 'gf', nm: 'Fill', ln, o: staticProperty([100], true), r: 1, bm: 0, ...gradientData(paint.paint) });
     } else {
-      items.push({ ty: 'fl', nm: 'Fill', ln: `${shape.id}-fill`, ...props.color('fillColor'), r: 1, bm: 0 });
+      items.push({ ty: 'fl', nm: 'Fill', ln, ...props.color(paintProperty(paint.id, 'color')), r: 1, bm: 0 });
     }
   }
   return items;
@@ -830,13 +841,15 @@ const MATTE_FILL: LottieShapeItem = { ty: 'fl', nm: 'Matte', c: staticProperty([
 function matteLayer(artboard: Artboard, animation: Animation | null, timeline: ExportTimeline, clip: Clip, op: number): LottieShapeLayer {
   const source = findNode(artboard, clip.sourceId!) as ShapeNode;
   const opaque = <T extends SceneNode>(node: T): T => ({ ...node, transform: { ...node.transform, opacity: 1 } });
-  const trims = source.fill.enabled;
-  const dropped = (property: AnimatableProperty) => property === 'opacity' || (!trims && (property === 'trimStart' || property === 'trimEnd' || property === 'trimOffset'));
+  const fill = firstFill(source);
+  const trims = fill?.enabled === true;
+  const dropped = (property: AnimatableProperty) => property === 'opacity' || (!trims && parsePaintProperty(property)?.channel.startsWith('trim') === true);
   const flat = animation && { ...animation, tracks: animation.tracks.filter((track) => !dropped(track.property)) };
-  const solid = { ...opaque(source), trim: trims ? source.trim : { start: 0, end: 1, offset: 0, mode: 'synced' as const } };
+  // Solo el Fill activo aporta su Trim Path al recorte; las pinturas van apagadas porque el matte no pinta con ellas.
+  const solid = { ...opaque(source), paints: fill && trims ? [{ ...fill, enabled: false }] : [] };
   const props = new PropertyBuilder(solid, flat, timeline);
   // shapeContent sin relleno ni trazo da el trazado y su Trim Path, que es lo que recorta.
-  const geometry = shapeContent({ ...solid, fill: { ...solid.fill, enabled: false }, stroke: { ...solid.stroke, enabled: false } }, props);
+  const geometry = shapeContent(solid, props);
   const group = wrapWithTransform(solid, props, [...geometry, MATTE_FILL], false);
   const ancestors = locateNode(artboard, source.id)!.ancestors.map(opaque);
   return { ddd: 0, ind: 0, ty: 4, nm: `${source.name} (recorte)`, sr: 1, ks: staticLayerTransform(), ao: 0, shapes: wrapInAncestors([group], ancestors, flat, timeline), ip: 0, op, st: 0, bm: 0, td: 1 };

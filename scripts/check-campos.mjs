@@ -79,6 +79,8 @@ const readSaved = () =>
   );
 const flatten = (nodes) => nodes.flatMap((n) => [n, ...(n.children ? flatten(n.children) : [])]);
 const rectOf = (doc) => (doc ? flatten(doc.artboards[0].children).find((n) => n.geometry?.kind === 'rectangle') : undefined);
+/** Grosor del Stroke de una forma guardada (undefined si no tiene). */
+const strokeWidth = (shape) => shape?.paints.find((paint) => paint.kind === 'stroke')?.width;
 /** Espera a que el autoguardado refleje `ok(rect)` y devuelve el rectángulo guardado. */
 const savedRect = async (ok) => rectOf(await until(readSaved, (doc) => Boolean(rectOf(doc)) && ok(rectOf(doc)), 6000));
 
@@ -262,8 +264,8 @@ check('Un prefijo (el % de Opacity) también es ew-resize', prefixCursor === 'ew
 const label = await centerOf(thicknessLabel);
 await dragBy(label, 40);
 check('Arrastre de la etiqueta: el campo pasa de 4 a 24', (await waitWidth(24)) === 24, String(await widthOf()));
-const afterDrag = await savedRect((r) => r.stroke.width === 24);
-check('Arrastre de la etiqueta: el documento guarda stroke.width 24', afterDrag?.stroke.width === 24, String(afterDrag?.stroke.width));
+const afterDrag = await savedRect((r) => strokeWidth(r) === 24);
+check('Arrastre de la etiqueta: el documento guarda stroke.width 24', strokeWidth(afterDrag) === 24, String(strokeWidth(afterDrag)));
 const dragPixels = await waitStrokePixels(24);
 check('Arrastre de la etiqueta: el trazo del Stage mide 24 unidades en píxeles', pixelsMatch(dragPixels, 24), `${dragPixels.toFixed(1)} px, esperado ${(24 * zoomNow + pixelOffset).toFixed(1)}`);
 await page.screenshot({ path: path.join(OUT, 'campos-1-arrastre.png') });
@@ -271,8 +273,8 @@ await page.screenshot({ path: path.join(OUT, 'campos-1-arrastre.png') });
 // 3. Un solo Ctrl+Z deshace el arrastre entero (un solo paso), y rehacer lo devuelve.
 await page.keyboard.press('Control+KeyZ');
 check('Ctrl+Z deshace el arrastre entero de una vez (24 -> 4)', (await waitWidth(4)) === 4, String(await widthOf()));
-const undone = await savedRect((r) => r.stroke.width === 4);
-check('Y el documento vuelve a 4', undone?.stroke.width === 4);
+const undone = await savedRect((r) => strokeWidth(r) === 4);
+check('Y el documento vuelve a 4', strokeWidth(undone) === 4);
 check('Y el Stage también (trazo de 4)', pixelsMatch(await waitStrokePixels(4), 4));
 await page.keyboard.press('Control+Shift+KeyZ');
 check('Ctrl+Shift+Z lo rehace de una vez (4 -> 24)', (await waitWidth(24)) === 24);
@@ -357,8 +359,8 @@ await page.mouse.up();
 const released = await widthOf();
 check('Mantener pulsado ▲ repite y acelera (llegó a 14 o más)', held >= 14, `${held}, a los 400 ms más ${heldSamples[1]}`);
 check('Soltar deja el valor final y no sigue subiendo', released >= held && (await until(widthOf, (v) => v !== released, 600)) === released, `${released}`);
-const heldSaved = await savedRect((r) => r.stroke.width === released);
-check('El documento guarda el valor al soltar', heldSaved?.stroke.width === released, String(heldSaved?.stroke.width));
+const heldSaved = await savedRect((r) => strokeWidth(r) === released);
+check('El documento guarda el valor al soltar', strokeWidth(heldSaved) === released, String(strokeWidth(heldSaved)));
 await page.keyboard.press('Control+KeyZ');
 check('Toda la pulsación larga es un solo Ctrl+Z (vuelve a 4)', (await waitWidth(4)) === 4, String(await widthOf()));
 await page.keyboard.press('Control+Shift+KeyZ');
@@ -400,8 +402,8 @@ await page.mouse.wheel(0, 100);
 await waitWidth(6);
 const scrollWithFocus = await scrollTop();
 check('Rueda con foco: no desplaza el panel', scrollWithFocus === scrollBefore, `${scrollBefore} -> ${scrollWithFocus}`);
-const wheelSaved = await savedRect((r) => r.stroke.width === 6);
-check('Rueda con foco: el documento guarda 6', wheelSaved?.stroke.width === 6);
+const wheelSaved = await savedRect((r) => strokeWidth(r) === 6);
+check('Rueda con foco: el documento guarda 6', strokeWidth(wheelSaved) === 6);
 await page.evaluate(() => document.activeElement.blur());
 await page.keyboard.press('Control+KeyZ');
 check('El gesto de rueda es un solo Ctrl+Z (vuelve a 4)', (await waitWidth(4)) === 4, String(await widthOf()));

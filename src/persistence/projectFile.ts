@@ -3,6 +3,8 @@ import { isSingular, type Matrix } from '../geometry/matrix';
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { syncBoneChains } from '../model/bones';
 import { assertClips } from './clipsValidation';
+import { migrateArtboardV1 } from './paintsMigration';
+import { assertPaints, sanitizePaintTracks } from './paintsValidation';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode, walkNodes } from '../model/tree';
 import { supportsVertexProperty } from '../model/vertexTracks';
@@ -38,13 +40,13 @@ export const AUTOSAVE_KEY = 'animador:autosave';
 
 interface ProjectFile {
   format: typeof PROJECT_FORMAT;
-  version: 1;
+  version: 2;
   savedAt: string;
   document: AnimDocument;
 }
 
 export function serializeProject(document: AnimDocument, savedAt = new Date().toISOString()): string {
-  const file: ProjectFile = { format: PROJECT_FORMAT, version: 1, savedAt, document };
+  const file: ProjectFile = { format: PROJECT_FORMAT, version: 2, savedAt, document };
   return JSON.stringify(file, null, 2);
 }
 
@@ -97,7 +99,19 @@ function assertImageAsset(asset: unknown, path: string): void {
   if (!valid) throw new Error(`Imagen no válida en ${path}`);
 }
 
-function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string, unknown>): asserts node is SceneNode {
+function assertShapeGeometry(geometry: Record<string, unknown>, path: string): void {
+  if (geometry.kind === 'text') {
+    assertTextGeometry(geometry, path);
+  } else if (geometry.kind === 'polygon' || geometry.kind === 'star') {
+    if (geometry.cornerRadius !== undefined && !(isNumber(geometry.cornerRadius) && geometry.cornerRadius >= 0)) throw new Error(`Radio de esquina no válido en ${path}`);
+  } else if (geometry.kind === 'path' && Array.isArray(geometry.paths)) {
+    for (const bezier of geometry.paths as Record<string, unknown>[]) {
+      if (isObject(bezier) && bezier.radii !== undefined && !(Array.isArray(bezier.radii) && bezier.radii.every((r) => isNumber(r) && r >= 0))) throw new Error(`Radios de esquina no válidos en ${path}`);
+    }
+  }
+}
+
+function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string, unknown>, notes: string[]): asserts node is SceneNode {
   if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group' && node.type !== 'image' && node.type !== 'bone')) {
     throw new Error(`Capa no válida en ${path}`);
   }
@@ -112,20 +126,15 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
   if (node.type === 'group' || node.type === 'bone') {
     if (!Array.isArray(node.children)) throw new Error(`${node.type === 'bone' ? 'Hueso' : 'Grupo'} sin children en ${path}`);
     if (node.type === 'bone' && !(isNumber(node.length) && node.length >= 0)) throw new Error(`Longitud de hueso no válida en ${path}`);
-    node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`, imageAssets));
+    node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`, imageAssets, notes));
   } else if (node.type === 'image') {
     // Una imagen apunta a un asset del documento; sin él no hay bitmap que pintar ni que exportar.
     if (typeof node.assetId !== 'string' || !imageAssets.has(node.assetId) || !isPositive(node.width) || !isPositive(node.height)) throw new Error(`Imagen sin su asset en ${path}`);
-  } else if (!isObject(node.geometry) || !isObject(node.fill) || !isObject(node.stroke) || !isObject(node.trim)) {
+  } else if (!isObject(node.geometry) || !Array.isArray(node.paints)) {
     throw new Error(`Forma incompleta en ${path}`);
-  } else if (node.geometry.kind === 'text') {
-    assertTextGeometry(node.geometry, path);
-  } else if (node.geometry.kind === 'polygon' || node.geometry.kind === 'star') {
-    if (node.geometry.cornerRadius !== undefined && !(isNumber(node.geometry.cornerRadius) && node.geometry.cornerRadius >= 0)) throw new Error(`Radio de esquina no válido en ${path}`);
-  } else if (node.geometry.kind === 'path' && Array.isArray(node.geometry.paths)) {
-    for (const bezier of node.geometry.paths as Record<string, unknown>[]) {
-      if (isObject(bezier) && bezier.radii !== undefined && !(Array.isArray(bezier.radii) && bezier.radii.every((r) => isNumber(r) && r >= 0))) throw new Error(`Radios de esquina no válidos en ${path}`);
-    }
+  } else {
+    assertPaints(node, path, notes);
+    assertShapeGeometry(node.geometry, path);
   }
 }
 
@@ -407,12 +416,13 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   if (artboard.backgroundEnabled !== undefined && typeof artboard.backgroundEnabled !== 'boolean') throw new Error(`Fondo no válido en ${path}`);
   if (artboard.lockAspect !== undefined && typeof artboard.lockAspect !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
   if (!Array.isArray(artboard.children) || !Array.isArray(artboard.animations)) throw new Error(`Artboard incompleto en ${path}`);
-  artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
+  artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets, notes));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   assertConstraints(artboard as unknown as Artboard, path);
   assertClips(artboard as unknown as Artboard, path);
   assertSkins(artboard as unknown as Artboard, path, notes);
   sanitizeVertexData(artboard as unknown as Artboard, notes);
+  sanitizePaintTracks(artboard as unknown as Artboard, notes);
   // Un hueso hijo de otro nace en su punta: se recoloca por si el archivo se editó a mano.
   for (const name of syncBoneChains(artboard.children as SceneNode[])) {
     notes.push(`${name} (${artboard.name}): su posición no coincidía con la punta de su hueso padre y se ha recolocado allí`);
@@ -463,7 +473,7 @@ export function parseProjectWithNotes(text: string): ParsedProject {
     throw new Error('El archivo no es JSON válido');
   }
   if (!isObject(data) || data.format !== PROJECT_FORMAT) throw new Error('No es un proyecto de animador (.anim.json)');
-  if (data.version !== 1) throw new Error(`Versión de proyecto no soportada: ${String(data.version)}`);
+  if (data.version !== 1 && data.version !== 2) throw new Error(`Versión de proyecto no soportada: ${String(data.version)}`);
   const document = data.document;
   if (!isObject(document) || !Array.isArray(document.artboards) || document.artboards.length === 0) {
     throw new Error('El proyecto no tiene artboards');
@@ -485,9 +495,11 @@ export function parseProjectWithNotes(text: string): ParsedProject {
   document.viewModels.forEach((viewModel, i) => assertViewModel(viewModel, `viewModels[${i}]`));
   const viewModels = document.viewModels as ViewModel[];
   const repairs: string[] = [];
+  // v1: fill, stroke y trim sueltos; v2: la lista de pinturas con sus efectos.
+  if (data.version === 1) for (const artboard of document.artboards) if (isObject(artboard)) migrateArtboardV1(artboard, repairs);
   document.artboards.forEach((artboard, i) => assertArtboard(artboard, viewModels, imageAssets, `artboards[${i}]`, repairs));
   const parsed = document as unknown as AnimDocument;
-  const result: AnimDocument = { ...parsed, version: 1, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
+  const result: AnimDocument = { ...parsed, version: 2, defaultInterpolation: parsed.defaultInterpolation ?? { type: 'linear' } };
   return { document: result, notes: [...migrateHoldTransitions(result), ...damagedImageNotes(result), ...repairs] };
 }
 

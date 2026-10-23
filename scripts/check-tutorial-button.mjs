@@ -575,7 +575,7 @@ try {
   const savedLabel = clickGroup.children.find((n) => n.geometry?.kind === 'text');
   check(
     'El archivo guarda el texto "Aceptar" en blanco, dentro del grupo click y encima del rectángulo',
-    savedLabel?.geometry.text === 'Aceptar' && savedLabel.fill.paint.color.slice(0, 3).every((c) => c === 1) && clickGroup.children[clickGroup.children.length - 1] === savedLabel,
+    savedLabel?.geometry.text === 'Aceptar' && savedLabel.paints.find((p) => p.kind === 'fill').paint.color.slice(0, 3).every((c) => c === 1) && clickGroup.children[clickGroup.children.length - 1] === savedLabel,
     savedLabel ? JSON.stringify(savedLabel.geometry) : 'sin texto',
   );
   check(

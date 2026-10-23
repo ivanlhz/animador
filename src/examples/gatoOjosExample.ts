@@ -6,6 +6,7 @@
 // Sin Translation Constraint (todavía no existe en animador) y sin un nodo "ratón" intermedio.
 import { createAnimation, createArtboard, createGroup, createId, createShape } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
+import { createStrokePaint, firstFill } from '../model/paints';
 import { createStateMachine } from '../model/stateMachine';
 import type { AnimDocument, GroupNode, Rgba, ShapeNode, Transform } from '../model/types';
 
@@ -28,13 +29,13 @@ const PINK: Rgba = [0.98, 0.7, 0.74, 1];
 
 function shape(name: string, geometry: Parameters<typeof createShape>[0], transform: Partial<Transform>, color: Rgba): ShapeNode {
   const node = createShape(geometry, transform, name);
-  node.fill.paint = { kind: 'solid', color };
+  firstFill(node)!.paint = { kind: 'solid', color };
   return node;
 }
 
 function eye(spec: (typeof GATO_OJOS.eyes)[number]): { group: GroupNode; pupil: ShapeNode; center: GroupNode } {
   const white = shape('Esclerótica', { kind: 'ellipse', width: 64, height: 72 }, {}, [1, 1, 1, 1]);
-  white.stroke = { enabled: true, paint: { kind: 'solid', color: INK }, width: 3, cap: 'round', join: 'round' };
+  white.paints.push(createStrokePaint(INK, 3));
   const center = createGroup([], {}, spec.center);
   const pupil = shape(spec.pupil, { kind: 'ellipse', width: 30, height: 36 }, {}, INK);
   const group = createGroup([white, center, pupil], { x: spec.at[0], y: spec.at[1] }, spec.eye);
@@ -80,5 +81,5 @@ export function gatoOjosExample(): AnimDocument {
     actions: [left.pupil, right.pupil].map((pupil) => ({ id: createId('action'), type: 'alignTarget' as const, targetId: pupil.id, preserveOffset: false })),
   });
   artboard.stateMachines.push(machine);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }

@@ -38,11 +38,13 @@ import { createAnimation, createArtboard, createBone, createDocument, createId, 
 import { isRootBone, normalizeBones, removeBonePositionTracks } from '../model/bones';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { copyKeyframes, findTrack, lastKeyFrame, moveKeyframes, pasteKeyframes, removeKeyframes, upsertKeyframe, type KeyClip } from '../model/keyframes';
+import { ensureTrimEffects, isPaintProperty, remapPaintProperty, trimProperties, type TrimChannel } from '../model/paints';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, walkNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
+  TrimMode,
   ConditionOperator,
   Animation,
   Artboard,
@@ -602,24 +604,60 @@ export class EditorStore {
   }
 
   setProperties(nodeId: string, values: Partial<Record<AnimatableProperty, KeyframeValue>>, options: { transient?: boolean } = {}): void {
-    const keying = this.keying;
-    const animationId = this.state.activeAnimationId;
-    const frame = Math.round(this.state.playheadFrame);
     this.updateArtboard((artboard, draft) => {
       const node = findNode(artboard, nodeId);
-      if (!node) return;
-      for (const [property, value] of Object.entries(values) as [AnimatableProperty, KeyframeValue][]) {
-        if (!supportsProperty(node, property)) continue;
-        // Solo el hueso raíz tiene posición propia: la de un hijo es la punta de su padre.
-        if (node.type === 'bone' && (property === 'x' || property === 'y') && !isRootBone(artboard, nodeId)) continue;
-        if (keying) {
-          const animation = artboard.animations.find((a) => a.id === animationId)!;
-          upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
-        } else {
-          writeProperty(node, property, value);
-        }
-      }
+      if (node) this.applyValues(artboard, draft, node, values);
     }, options);
+  }
+
+  /** Escribe los valores en el borrador: una key en el playhead en Animate con timeline, o el valor de diseño. */
+  private applyValues(artboard: Artboard, draft: AnimDocument, node: SceneNode, values: Partial<Record<AnimatableProperty, KeyframeValue>>): void {
+    const frame = Math.round(this.state.playheadFrame);
+    for (const [property, value] of Object.entries(values) as [AnimatableProperty, KeyframeValue][]) {
+      if (!supportsProperty(node, property)) continue;
+      // Solo el hueso raíz tiene posición propia: la de un hijo es la punta de su padre.
+      if (node.type === 'bone' && (property === 'x' || property === 'y') && !isRootBone(artboard, node.id)) continue;
+      if (this.keying) {
+        const animation = artboard.animations.find((a) => a.id === this.state.activeAnimationId)!;
+        upsertKeyframe(animation, node.id, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+      } else {
+        writeProperty(node, property, value);
+      }
+    }
+  }
+
+  /**
+   * Un canal del Trim Path del Inspector. Hasta que cada pintura tenga el suyo (fase D) el Trim es uno para toda la
+   * forma: se escribe (o se keya en Animate) en el de todas las pinturas, y las que no lo tienen lo reciben. Un solo
+   * paso de deshacer.
+   */
+  setTrim(nodeId: string, channel: TrimChannel, value: number, options: { transient?: boolean } = {}): void {
+    this.updateArtboard((artboard, draft) => {
+      const node = findNode(artboard, nodeId);
+      if (node?.type !== 'shape' || node.geometry.kind === 'text') return;
+      ensureTrimEffects(node);
+      this.applyValues(artboard, draft, node, Object.fromEntries(trimProperties(node, channel).map((property) => [property, value])));
+    }, options);
+  }
+
+  /** Botón de key de un canal del Trim: lo pone o quita en el Trim de todas las pinturas (que antes recibe si no lo tenían). */
+  toggleTrimKey(nodeId: string, channel: TrimChannel): void {
+    const shape = findNode(this.artboard, nodeId);
+    if (shape?.type !== 'shape' || shape.geometry.kind === 'text') return;
+    const owner = this.transactionBase === null;
+    if (owner) this.beginTransaction();
+    if (trimProperties(shape, channel).length < shape.paints.length) this.updateNode(nodeId, (node) => node.type === 'shape' && ensureTrimEffects(node));
+    const updated = findNode(this.artboard, nodeId);
+    if (updated?.type === 'shape') this.toggleKeys(nodeId, trimProperties(updated, channel));
+    if (owner) this.endTransaction();
+  }
+
+  /** Mode del Trim Path de la forma, en todas sus pinturas (diseño, no se anima). */
+  setTrimMode(nodeId: string, mode: TrimMode): void {
+    this.updateNode(nodeId, (node) => {
+      if (node.type !== 'shape' || node.geometry.kind === 'text') return;
+      for (const { trim } of ensureTrimEffects(node)) trim.mode = mode;
+    });
   }
 
   /**
@@ -635,6 +673,14 @@ export class EditorStore {
 
   /** Botón de key del Inspector: añade key con el valor actual o la quita si ya hay una en el playhead. */
   toggleKey(nodeId: string, property: AnimatableProperty): void {
+    this.toggleKeys(nodeId, [property]);
+  }
+
+  /**
+   * Como toggleKey para varias propiedades a la vez (el Trim de la forma vive en todas sus pinturas): si la primera
+   * ya tiene key en el playhead se quitan todas, y si no, se pone una en cada una. Un solo paso de deshacer.
+   */
+  toggleKeys(nodeId: string, properties: readonly AnimatableProperty[]): void {
     let animation = this.animation;
     if (!animation) {
       this.addAnimation();
@@ -644,13 +690,19 @@ export class EditorStore {
     const frame = Math.round(this.state.playheadFrame);
     const node = findNode(this.artboard, nodeId);
     if (!node || !animation) return;
-    const existing = findTrack(animation, nodeId, property)?.keyframes.find((k) => k.frame === frame);
-    const value = evaluateProperty(node, animation, property, this.state.playheadFrame);
+    const removing = properties.length > 0 && findTrack(animation, nodeId, properties[0])?.keyframes.some((k) => k.frame === frame);
+    const values = properties.map((property) => evaluateProperty(node, animation, property, this.state.playheadFrame));
     const animationId = animation.id;
     this.updateArtboard((artboard, draft) => {
       const target = artboard.animations.find((a) => a.id === animationId)!;
-      if (existing) removeKeyframes(target, new Set([existing.id]));
-      else upsertKeyframe(target, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+      properties.forEach((property, i) => {
+        const existing = findTrack(target, nodeId, property)?.keyframes.find((k) => k.frame === frame);
+        if (removing) {
+          if (existing) removeKeyframes(target, new Set([existing.id]));
+        } else {
+          upsertKeyframe(target, nodeId, property, { id: createId('key'), frame, value: values[i], interpolation: draft.defaultInterpolation });
+        }
+      });
     });
   }
 
@@ -1605,7 +1657,13 @@ export class EditorStore {
     this.updateArtboard((artboard) => {
       const animation = artboard.animations.find((a) => a.id === animationId);
       if (!animation) return false;
-      result = pasteKeyframes(animation, clip, atFrame, (entry) => {
+      // Los ids de las pinturas son de cada forma: al pegar en otra capa se busca la pintura equivalente.
+      const target = redirect ? findNode(artboard, redirect) : null;
+      const entries = clip.entries.map((entry) => {
+        const source = target && isPaintProperty(entry.property) ? findNode(artboard, entry.nodeId) : null;
+        return target && source ? { ...entry, property: remapPaintProperty(source, target, entry.property) ?? entry.property } : entry;
+      });
+      result = pasteKeyframes(animation, { entries }, atFrame, (entry) => {
         const node = findNode(artboard, redirect ?? entry.nodeId);
         return node && supportsProperty(node, entry.property) ? node.id : null;
       });

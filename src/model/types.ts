@@ -37,21 +37,8 @@ export interface RadialGradientPaint {
 export type GradientPaint = LinearGradientPaint | RadialGradientPaint;
 export type Paint = SolidPaint | GradientPaint;
 
-export interface Fill {
-  enabled: boolean;
-  paint: Paint;
-}
-
 export type StrokeCap = 'butt' | 'round' | 'square';
 export type StrokeJoin = 'miter' | 'round' | 'bevel';
-
-export interface Stroke {
-  enabled: boolean;
-  paint: Paint;
-  width: number;
-  cap: StrokeCap;
-  join: StrokeJoin;
-}
 
 /**
  * Trim Path: start y end en 0..1, offset en 0..1 (fracción de vuelta).
@@ -65,6 +52,52 @@ export interface TrimPath {
   offset: number;
   mode: TrimMode;
 }
+
+/** Trim Path de una pintura (TrimPath de Rive): lo mismo que TrimPath, con id para animarlo. */
+export interface TrimEffect extends TrimPath {
+  id: string;
+  kind: 'trim';
+}
+
+/**
+ * Dash de una pintura (DashPath de Rive). Cada tramo es un `Dash` (trazo y hueco alternan); en porcentaje, la
+ * longitud y el offset son una fracción 0..1 de la longitud total del trazado (runtime 2.45.0, docs/rive-flujo.md §5.14).
+ */
+export interface DashEffect {
+  id: string;
+  kind: 'dash';
+  dashes: { length: number; isPercentage: boolean }[];
+  offset: number;
+  offsetIsPercentage: boolean;
+}
+
+/** Efecto de trazado de una pintura. Se aplican en el orden de la lista (el orden cambia el resultado). */
+export type PaintEffect = TrimEffect | DashEffect;
+
+interface PaintBase {
+  /** Único dentro de la forma; las pistas `paint:<id>:...` lo usan. */
+  id: string;
+  name: string;
+  enabled: boolean;
+  paint: Paint;
+  effects: PaintEffect[];
+}
+
+export interface FillPaint extends PaintBase {
+  kind: 'fill';
+}
+
+export interface StrokePaint extends PaintBase {
+  kind: 'stroke';
+  width: number;
+  cap: StrokeCap;
+  join: StrokeJoin;
+  /** Stroke.transformAffectsStroke de Rive: false deja el grosor sin escalar con la forma. */
+  transformAffectsStroke: boolean;
+}
+
+/** Las pinturas de una forma: el índice 0 se pinta primero (queda detrás). */
+export type ShapePaint = FillPaint | StrokePaint;
 
 /**
  * Transformación local. El punto (originX, originY) en coordenadas locales
@@ -228,9 +261,8 @@ export interface ShapeSkin {
 export interface ShapeNode extends NodeBase {
   type: 'shape';
   geometry: Geometry;
-  fill: Fill;
-  stroke: Stroke;
-  trim: TrimPath;
+  /** Fills y Strokes en orden de pintado: el primero queda detrás. Ver model/paints.ts. */
+  paints: ShapePaint[];
   /** Huesos a los que sigue el trazado; ausente = sin Bind. Solo en formas de trazados (BezierPath). */
   skin?: ShapeSkin;
 }
@@ -288,11 +320,6 @@ export const ANIMATABLE_PROPERTIES = [
   'scaleY',
   'rotation',
   'opacity',
-  'fillColor',
-  'strokeColor',
-  'trimStart',
-  'trimEnd',
-  'trimOffset',
   'length',
 ] as const;
 
@@ -302,9 +329,16 @@ export type VertexChannel = 'x' | 'y' | 'inRotation' | 'inDistance' | 'outRotati
 /** Propiedad de un vértice de un trazado: `vertex:<trazado>:<vértice>:<canal>`. Ver model/vertexTracks.ts. */
 export type VertexProperty = `vertex:${number}:${number}:${VertexChannel}`;
 
+/** Lo que de una pintura se anima: su color o el grosor (Stroke), y lo de sus efectos. */
+export type PaintChannel = 'color' | 'width';
+export type EffectChannel = 'trimStart' | 'trimEnd' | 'trimOffset' | 'dashOffset';
+
+/** Propiedad de una pintura (`paint:<pintura>:<canal>`) o de uno de sus efectos (`paint:<pintura>:<efecto>:<canal>`). Ver model/paints.ts. */
+export type PaintProperty = `paint:${string}:${PaintChannel}` | `paint:${string}:${string}:${EffectChannel}`;
+
 export type BaseAnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
-export type AnimatableProperty = BaseAnimatableProperty | VertexProperty;
-export type ColorProperty = 'fillColor' | 'strokeColor';
+export type AnimatableProperty = BaseAnimatableProperty | VertexProperty | PaintProperty;
+export type ColorProperty = `paint:${string}:color`;
 export type NumericProperty = Exclude<AnimatableProperty, ColorProperty>;
 
 export type KeyframeValue = number | Rgba;
@@ -539,7 +573,7 @@ export interface ImageAsset {
 }
 
 export interface AnimDocument {
-  version: 1;
+  version: 2;
   /** Imágenes embebidas; ausente en los archivos sin imágenes. Los nodos Image las referencian por id. */
   images?: ImageAsset[];
   /** Fuentes embebidas; ausente en los archivos sin fuentes propias. */

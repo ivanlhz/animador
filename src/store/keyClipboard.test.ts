@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ELASTIC } from '../engine/easing';
-import type { KeyframeValue } from '../model/types';
+import { findNode } from '../model/tree';
+import type { KeyframeValue, ShapeNode } from '../model/types';
 import { duplicateCurrentSelection, keysAreTheContext } from '../ui/shortcuts';
 import { EditorStore } from './editorStore';
+import { colorProp } from '../model/testing/paintsTestkit';
 
 function setup() {
   const store = new EditorStore();
@@ -13,7 +15,7 @@ function setup() {
   store.setMode('animate');
   const keyAt = (node: string, property: 'x' | 'opacity' | 'fillColor', frame: number, value: KeyframeValue) => {
     store.setPlayhead(frame);
-    store.setProperty(node, property, value);
+    store.setProperty(node, property === 'fillColor' ? fillColorProperty(store, node) : property, value);
   };
   keyAt(a, 'x', 10, 100);
   keyAt(a, 'x', 20, 200);
@@ -22,6 +24,8 @@ function setup() {
   return { store, a, b, keyAt };
 }
 
+/** La pista de color del Fill de una forma. */
+const fillColorProperty = (store: EditorStore, node: string) => colorProp(findNode(store.artboard, node) as ShapeNode, 'fill');
 const track = (store: EditorStore, node: string, property: string) => store.animation!.tracks.find((t) => t.nodeId === node && t.property === property);
 const frames = (store: EditorStore, node: string, property: string) => track(store, node, property)?.keyframes.map((k) => k.frame);
 const ids = (store: EditorStore, node: string, property: string) => track(store, node, property)!.keyframes.map((k) => k.id);
@@ -84,13 +88,13 @@ describe('copiar y pegar keys', () => {
     store.select([b]);
     store.groupSelection();
     const group = store.artboard.children.find((n) => n.type === 'group')!.id;
-    store.selectKeys([...ids(store, a, 'x'), ...ids(store, a, 'fillColor')]);
+    store.selectKeys([...ids(store, a, 'x'), ...ids(store, a, fillColorProperty(store, a))]);
     store.copySelectedKeys();
     store.select([group]);
     store.setPlayhead(0);
     store.pasteKeys();
     expect(frames(store, group, 'x')).toEqual([0, 10]);
-    expect(track(store, group, 'fillColor')).toBeUndefined();
+    expect(track(store, group, fillColorProperty(store, a))).toBeUndefined();
     expect(store.getState().notice?.text).toContain('1 key omitida');
   });
 

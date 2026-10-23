@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { pathsBounds } from '../../geometry/pathOps';
 import type { BezierPath, Vec2 } from '../../model/types';
 import { createShape } from '../../model/factory';
+import { createStrokePaint } from '../../model/paints';
 import { editorStore } from '../../store/useEditor';
 
 export interface PenDraft {
@@ -38,8 +39,7 @@ export function usePenTool(active: boolean, zoom: number) {
         const center: Vec2 = [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
         const local: BezierPath = { ...path, vertices: path.vertices.map(([x, y]) => [x - center[0], y - center[1]]) };
         const shape = createShape({ kind: 'path', paths: [local] }, { x: center[0], y: center[1] });
-        shape.fill.enabled = closed;
-        shape.stroke.enabled = true;
+        shape.paints = closed ? [...shape.paints, createStrokePaint()] : [createStrokePaint()];
         editorStore.insertNode(shape);
         editorStore.setTool('select');
       }

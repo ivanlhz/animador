@@ -3,6 +3,7 @@
 import { EASING_PRESETS } from '../engine/easing';
 import { createAnimation, createArtboard, createId, createShape } from '../model/factory';
 import { upsertKeyframe } from '../model/keyframes';
+import { firstFill } from '../model/paints';
 import { addTransition, createAnimationState, createInput, createStateMachine, fixedState } from '../model/stateMachine';
 import type { AnimDocument } from '../model/types';
 
@@ -19,7 +20,7 @@ export function rivSpikeExample(): AnimDocument {
   const artboard = createArtboard(RIV_SPIKE.artboard, 400, 300);
   artboard.background = [0.9, 0.9, 0.9, 1];
   const rect = createShape({ kind: 'rectangle', width: 120, height: 80, cornerRadius: 0 }, { x: 100, y: 150 }, RIV_SPIKE.shape);
-  rect.fill.paint = { kind: 'solid', color: [0, 0.2, 1, 1] };
+  firstFill(rect)!.paint = { kind: 'solid', color: [0, 0.2, 1, 1] };
   artboard.children.push(rect);
 
   const idle = createAnimation(RIV_SPIKE.idle, { durationFrames: 30, loop: 'oneShot' });
@@ -49,5 +50,5 @@ export function rivSpikeExample(): AnimDocument {
     { id: createId('listener'), name: 'Exit', targetId: rect.id, event: 'pointerExit', actions: [{ id: createId('action'), inputId: input.id, type: 'setBoolean', value: false }] },
   );
   artboard.stateMachines.push(machine);
-  return { version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
+  return { version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } };
 }

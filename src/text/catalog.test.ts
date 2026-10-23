@@ -79,6 +79,6 @@ describe('carga perezosa', () => {
     if (a.geometry.kind === 'text') a.geometry.fontFamily = 'Fredoka';
     if (b.geometry.kind === 'text') b.geometry.fontFamily = 'Lobster';
     artboard.children.push(a, createGroup([b], {}));
-    expect(documentFamilies({ version: 1, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } }).sort()).toEqual(['Fredoka', 'Lobster']);
+    expect(documentFamilies({ version: 2, viewModels: [], artboards: [artboard], defaultInterpolation: { type: 'linear' } }).sort()).toEqual(['Fredoka', 'Lobster']);
   });
 });

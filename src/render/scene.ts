@@ -4,8 +4,9 @@ import { IDENTITY, invert, multiply, transformToMatrix, type Matrix } from '../g
 import { transformPath, trimPaths } from '../geometry/pathOps';
 import { deformPaths } from '../geometry/skinning';
 import { canBeClipSource } from '../model/clips';
+import { firstFill, IDENTITY_TRIM, shapeTrim, trimEffectOf } from '../model/paints';
 import { findNode, isContainer, locateNode } from '../model/tree';
-import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, TrimPath } from '../model/types';
+import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
 import { clipRegionsOf, type ClipRegion } from './clipping';
 
 export interface ShapeRenderItem {
@@ -60,7 +61,7 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
           opacity,
           clips,
           get paths() {
-            return (paths ??= trimPaths(shapePaths(artboard, node, matrix), node.trim));
+            return (paths ??= trimPaths(shapePaths(artboard, node, matrix), shapeTrim(node) ?? IDENTITY_TRIM));
           },
         });
       }
@@ -83,12 +84,16 @@ export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPat
   if (!cache.has(sourceId)) {
     const source = findNode(artboard, sourceId);
     const world = source && canBeClipSource(source) ? artboardWorlds(artboard).get(sourceId) : undefined;
-    cache.set(sourceId, source && world && canBeClipSource(source) ? trimPaths(shapePaths(artboard, source, world), source.fill.enabled ? source.trim : IDENTITY_TRIM).map((path) => transformPath(path, world)) : null);
+    cache.set(sourceId, source && world && canBeClipSource(source) ? trimPaths(shapePaths(artboard, source, world), clipTrim(source)).map((path) => transformPath(path, world)) : null);
   }
   return cache.get(sourceId)!;
 }
 
-const IDENTITY_TRIM: TrimPath = { start: 0, end: 1, offset: 0, mode: 'synced' };
+/** El recorte que cuenta para el ClippingShape: el del primer Fill si está activo (hasta la unión de Fills, fase C). */
+function clipTrim(source: ShapeNode) {
+  const fill = firstFill(source);
+  return (fill?.enabled && trimEffectOf(fill)) || IDENTITY_TRIM;
+}
 
 const clipPathsCache = new WeakMap<Artboard, Map<string, BezierPath[] | null>>();
 

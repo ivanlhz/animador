@@ -9,6 +9,7 @@ import type { Artboard, BezierPath, BoneNode, ShapeNode, Vec2 } from '../model/t
 import { bindShape } from './bind';
 import { buildRenderList, type ShapeRenderItem } from './scene';
 
+import { fillOf, strokeOf } from '../model/testing/paintsTestkit';
 const straight = (vertices: Vec2[]): BezierPath => ({ vertices, inTangents: vertices.map(() => [0, 0]), outTangents: vertices.map(() => [0, 0]), closed: false });
 
 /** Cadena b1 -> b2 -> b3 de 100 px desde (50, 100) y un trazado de 7 vértices a lo largo de ella. */
@@ -20,8 +21,8 @@ function rig() {
   b2.children.push(b3);
   b1.children.push(b2);
   const shape = createShape({ kind: 'path', paths: [straight([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0], [300, 0]])] }, { x: 50, y: 100 }, 'cinta');
-  shape.fill.enabled = false;
-  shape.stroke.enabled = true;
+  fillOf(shape).enabled = false;
+  strokeOf(shape).enabled = true;
   artboard.children.push(shape, b1);
   expect(bindShape(artboard, shape.id, [b1.id, b2.id, b3.id])).toBeNull();
   return { artboard, shape, b1, b2, b3 };

@@ -1,4 +1,6 @@
 // Animaciones del documento -> LinearAnimation con sus KeyedObject, KeyedProperty y keys.
+import { paintPropertyLabel, parsePaintProperty } from '../../model/paints';
+import { findNode } from '../../model/tree';
 import type { Animation, AnimatableProperty, BaseAnimatableProperty, Rgba, Track } from '../../model/types';
 import { isTangentChannel, parseVertexProperty } from '../../model/vertexTracks';
 import { rgbaToArgb } from './binary';
@@ -15,7 +17,7 @@ const LOOP_VALUE = { oneShot: 0, loop: 1, pingPong: 2 } as const;
 
 /** Dónde vive cada propiedad animable en el .riv y cómo se convierte su valor. */
 interface Target {
-  /** Componentes que la llevan (el trim, uno por relleno o trazo con Trim Path). */
+  /** Componentes que la llevan. */
   objects: (slots: NodeSlots) => (number | undefined)[];
   owner: RivClassName;
   property: string;
@@ -25,8 +27,6 @@ interface Target {
 }
 
 const NODE = (property: string, scale = 1): Target => ({ objects: (slots) => [slots.transform], owner: 'Node', property, scale });
-const TRIM = (property: string): Target => ({ objects: (slots) => slots.trims, owner: 'TrimPath', property, scale: 1, clamp: property !== 'offset' });
-
 const TARGETS: Record<BaseAnimatableProperty, Target> = {
   x: NODE('x'),
   y: NODE('y'),
@@ -34,11 +34,6 @@ const TARGETS: Record<BaseAnimatableProperty, Target> = {
   scaleY: NODE('scaleY'),
   rotation: NODE('rotation', DEG_TO_RAD),
   opacity: NODE('opacity'),
-  fillColor: { objects: (slots) => [slots.fillColor], owner: 'SolidColor', property: 'colorValue', scale: 1 },
-  strokeColor: { objects: (slots) => [slots.strokeColor], owner: 'SolidColor', property: 'colorValue', scale: 1 },
-  trimStart: TRIM('start'),
-  trimEnd: TRIM('end'),
-  trimOffset: TRIM('offset'),
   length: { objects: (slots) => [slots.transform], owner: 'Bone', property: 'length', scale: 1 },
 };
 
@@ -62,10 +57,41 @@ function vertexTarget(property: AnimatableProperty): Target | null {
   };
 }
 
-const targetOf = (property: AnimatableProperty): Target => vertexTarget(property) ?? TARGETS[property as BaseAnimatableProperty];
+/**
+ * Una pintura se anima en su Fill/Stroke (grosor), en su SolidColor (color) o en el TrimPath de su efecto. Los canales
+ * de Dash no se exportan todavía y la pista se omite con aviso.
+ */
+function paintTarget(property: AnimatableProperty): Target | null {
+  const parsed = parsePaintProperty(property);
+  if (!parsed) return null;
+  const { paintId, effectId, channel } = parsed;
+  if (effectId === null) {
+    return channel === 'color'
+      ? { objects: (slots) => [slots.paints?.get(paintId)?.color], owner: 'SolidColor', property: 'colorValue', scale: 1 }
+      : { objects: (slots) => [slots.paints?.get(paintId)?.object], owner: 'Stroke', property: 'thickness', scale: 1 };
+  }
+  const trimProperty = channel === 'trimStart' ? 'start' : channel === 'trimEnd' ? 'end' : channel === 'trimOffset' ? 'offset' : null;
+  if (!trimProperty) return { objects: () => [], owner: 'TrimPath', property: 'start', scale: 1 };
+  return { objects: (slots) => [slots.effects?.get(`${paintId}:${effectId}`)], owner: 'TrimPath', property: trimProperty, scale: 1, clamp: trimProperty !== 'offset' };
+}
+
+const targetOf = (property: AnimatableProperty): Target => vertexTarget(property) ?? paintTarget(property) ?? TARGETS[property as BaseAnimatableProperty];
 
 /** x e y del hueso raíz son propiedades de RootBone, no de Node: llevan otra clave en el fichero. */
 const ownerOf = (target: Target, slots: NodeSlots, property: string): RivClassName => (slots.bone === 'root' && (property === 'x' || property === 'y') ? 'RootBone' : target.owner);
+
+/** Un Trim de una pintura apagada no se escribe en el .riv (no se ve): su pista se omite sin avisar. */
+function hiddenPaintTrim(slots: NodeSlots, property: string): boolean {
+  const parsed = parsePaintProperty(property);
+  const paint = parsed ? slots.paints?.get(parsed.paintId) : undefined;
+  return paint !== undefined && !paint.visible && parsed!.effectId !== null && parsed!.channel.startsWith('trim');
+}
+
+/** Nombre de la pista en un aviso: las de pintura llevan el nombre de la pintura, no sus ids. */
+const trackLabel = (ctx: RivContext, track: Track): string => {
+  const node = findNode(ctx.artboard, track.nodeId);
+  return (node && paintPropertyLabel(node, track.property)) ?? track.property;
+};
 
 export function exportAnimation(ctx: RivContext, animation: Animation): RivObject[] {
   const objects: RivObject[] = [
@@ -94,7 +120,8 @@ export function exportAnimation(ctx: RivContext, animation: Animation): RivObjec
       const ids = target.objects(slots).filter((id): id is number => id !== undefined);
       if (ids.length === 0) {
         // Una pista de vértice sin vértice (el trazado cambió) es un resto, no algo que el usuario deba arreglar: se omite sin avisar.
-        if (!parseVertexProperty(track.property)) ctx.warn(`${animation.name}: la pista ${track.property} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
+        if (parsePaintProperty(track.property)?.channel === 'dashOffset') ctx.warn(`${animation.name}: la pista ${trackLabel(ctx, track)} no se exporta: el Dash todavía no se exporta al .riv`);
+        else if (!parseVertexProperty(track.property) && !hiddenPaintTrim(slots, track.property)) ctx.warn(`${animation.name}: la pista ${trackLabel(ctx, track)} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
         continue;
       }
       const propertyKey = findProperty(ownerOf(target, slots, target.property), target.property).key;
@@ -118,7 +145,7 @@ function keyframes(ctx: RivContext, animation: Animation, track: Track, target: 
     const interpolation = { interpolationType: INTERPOLATION_TYPE[key.interpolation.type === 'elastic' ? 'cubic' : key.interpolation.type], interpolatorId: ctx.interpolatorFor(key.interpolation) };
     if (typeof key.value !== 'number') return rivObject('KeyFrameColor', { frame, value: rgbaToArgb(key.value as Rgba), ...interpolation });
     const value = target.clamp ? Math.min(1, Math.max(0, key.value)) : key.value;
-    if (value !== key.value) ctx.warn(`${animation.name}: ${track.property} fuera de 0..1 en el frame ${key.frame}; se recorta a ${value}`);
+    if (value !== key.value) ctx.warn(`${animation.name}: ${trackLabel(ctx, track)} fuera de 0..1 en el frame ${key.frame}; se recorta a ${value}`);
     return rivObject('KeyFrameDouble', { frame, value: value * target.scale, ...interpolation });
   });
 }

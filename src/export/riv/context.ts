@@ -14,12 +14,10 @@ export const ELASTIC_EASING: Record<ElasticMode, number> = { easeIn: 0, easeOut:
 export interface NodeSlots {
   /** Shape o Node que lleva la transformación. */
   transform: number;
-  /** SolidColor del relleno, si el relleno es de color sólido. */
-  fillColor?: number;
-  /** SolidColor del trazo, si el trazo es de color sólido. */
-  strokeColor?: number;
-  /** TrimPath del relleno y del trazo (los que existan). */
-  trims: number[];
+  /** Fill o Stroke de cada pintura de la forma (por id de pintura) y su SolidColor si el color es sólido. */
+  paints?: Map<string, { object: number; color?: number; visible: boolean }>;
+  /** TrimPath de cada efecto Trim que se exporta, por «pintura:efecto». */
+  effects?: Map<string, number>;
   /** Es un hueso: el raíz (RootBone, con x e y propias) o uno hijo de otro hueso (Bone). */
   bone?: 'root' | 'child';
   /** Vértices de los trazados de la forma, por «trazado:vértice»: el objeto y si es cúbico (CubicDetachedVertex) o recto (StraightVertex). */
