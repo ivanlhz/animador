@@ -5,7 +5,7 @@
 // nodo, en el orden en que se añadieron, sobre esa matriz de mundo. Los hijos se componen
 // con el mundo ya restringido. El target se resuelve antes que el nodo que restringe
 // (TargetedConstraint::buildDependencies), así que su propia restricción ya cuenta.
-import { walkNodes } from '../model/tree';
+import { isContainer, walkNodes } from '../model/tree';
 import type { Artboard, DistanceConstraint, SceneNode, Vec2 } from '../model/types';
 import { applyToPoint, IDENTITY, multiply, transformToMatrix, translation, type Matrix } from './matrix';
 
@@ -59,7 +59,7 @@ export function constrainedWorlds(artboard: Artboard, ignored?: Set<string>): Ma
   const index = (nodes: SceneNode[], parentId: string | null) => {
     for (const node of nodes) {
       entries.set(node.id, { node, parentId });
-      if (node.type === 'group') index(node.children, node.id);
+      if (isContainer(node)) index(node.children, node.id);
     }
   };
   index(artboard.children, null);
@@ -116,7 +116,7 @@ export function wouldCloseCycle(artboard: Artboard, nodeId: string, targetId: st
     for (const node of children) {
       parents.set(node.id, parentId);
       nodes.set(node.id, node);
-      if (node.type === 'group') index(node.children, node.id);
+      if (isContainer(node)) index(node.children, node.id);
     }
   };
   index(artboard.children, null);

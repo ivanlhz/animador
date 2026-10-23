@@ -1,7 +1,8 @@
 // Formas del documento -> componentes del .riv: Shape con sus trazados, Fill, Stroke,
 // degradados y Trim Path. Lo que dibuja cada clase está en rive-runtime
 // (src/shapes/*.cpp); aquí solo se deshacen las diferencias con el modelo de animador.
-import type { BezierPath, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
+import { packWeights } from '../../geometry/skinning';
+import type { BezierPath, BoneWeight, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
 import { rgbaToArgb } from './binary';
 import type { NodeSlots, RivContext } from './context';
 import { rivObject } from './file';
@@ -104,7 +105,7 @@ function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
       return;
     }
     case 'path':
-      for (const path of geometry.paths) addPointsPath(ctx, path, at);
+      geometry.paths.forEach((path, pathIndex) => addPointsPath(ctx, path, at, node, pathIndex));
       return;
     case 'text':
       throw new Error('El texto no es una forma de trazados');
@@ -112,8 +113,17 @@ function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
 }
 
 /** Trazado de la pluma. Un vértice sin tangentes es recto; con ellas, cúbico con rotación y distancia por lado. */
-function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number; x: number; y: number }): void {
+function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number; x: number; y: number }, node: ShapeNode, pathIndex: number): void {
   const pathId = ctx.add(rivObject('PointsPath', { ...at, isClosed: path.closed }));
+  const { skin } = node;
+  if (skin) {
+    // Skin::onAddedDirty lee la matriz de mundo del trazado al hacer el Bind; los Tendon (uno por hueso) se añaden al final.
+    const [xx, xy, yx, yy, tx, ty] = skin.bind;
+    const skinId = ctx.add(rivObject('Skin', { parentId: pathId, xx, xy, yx, yy, tx, ty }));
+    ctx.skins.push({ skin: skinId, tendons: skin.tendons });
+  }
+  /** Cada vértice enlazado lleva un Weight (recto) o un CubicWeight (cúbico) con los mismos pesos para el vértice y sus dos puntos de control. */
+  const weightsOf = (i: number): BoneWeight[] | undefined => (skin ? skin.weights[pathIndex]?.[i] : undefined);
   path.vertices.forEach(([x, y], i) => {
     const [inX, inY] = path.inTangents[i];
     const [outX, outY] = path.outTangents[i];
@@ -121,10 +131,12 @@ function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number
       // El radio de esquina es nativo de Rive (StraightVertex.radius); un extremo de un trazado abierto no se redondea.
       const interior = path.closed || (i > 0 && i < path.vertices.length - 1);
       const radius = interior && path.vertices.length >= 3 ? Math.max(0, path.radii?.[i] ?? 0) : 0;
-      ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y, radius: radius > 0 ? radius : undefined }));
+      const vertex = ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y, radius: radius > 0 ? radius : undefined }));
+      const weights = weightsOf(i);
+      if (weights) ctx.add(rivObject('Weight', { parentId: vertex, ...packWeights(weights) }));
       return;
     }
-    ctx.add(
+    const vertex = ctx.add(
       rivObject('CubicDetachedVertex', {
         parentId: pathId,
         x,
@@ -135,6 +147,11 @@ function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number
         outDistance: Math.hypot(outX, outY),
       }),
     );
+    const weights = weightsOf(i);
+    if (weights) {
+      const packed = packWeights(weights);
+      ctx.add(rivObject('CubicWeight', { parentId: vertex, ...packed, inValues: packed.values, inIndices: packed.indices, outValues: packed.values, outIndices: packed.indices }));
+    }
   });
 }
 

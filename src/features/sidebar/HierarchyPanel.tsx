@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { HierarchyContextMenu, type ContextMenuState } from './HierarchyContextMenu';
-import { lockedNodeIds } from '../../model/tree';
+import { isContainer, lockedNodeIds } from '../../model/tree';
 import type { SceneNode } from '../../model/types';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { Icon } from '../common/icons';
@@ -11,6 +11,7 @@ const GEOMETRY_ICONS = { rectangle: 'rectangle', ellipse: 'ellipse', polygon: 'p
 
 function nodeIcon(node: SceneNode) {
   if (node.type === 'image') return 'image';
+  if (node.type === 'bone') return 'bone';
   return node.type === 'group' ? 'group' : GEOMETRY_ICONS[node.geometry.kind];
 }
 
@@ -79,7 +80,7 @@ export function HierarchyPanel() {
   const renderNodes = (nodes: SceneNode[], depth: number) =>
     // Arriba lo que se pinta encima, como en Rive.
     [...nodes].reverse().map((node) => {
-      const isGroup = node.type === 'group';
+      const isGroup = isContainer(node);
       const locked = lockedIds.has(node.id);
       const inherited = locked && !node.locked;
       const expanded = isGroup && !collapsed.has(node.id) && node.children.length > 0;
@@ -92,7 +93,7 @@ export function HierarchyPanel() {
             onClick={(event) => onSelect(event, node.id)}
             onDoubleClick={() => setRenaming(node.id)}
             onContextMenu={(event) => onContextMenu(event, node.id)}
-            title="Doble clic para renombrar. Arrastra para reordenar o meter en un grupo"
+            title="Doble clic para renombrar. Arrastra para reordenar o meter en un grupo o colgar de un hueso"
             {...drag.rowProps(node.id, isGroup, expanded)}
           >
             <Guides depth={depth} />

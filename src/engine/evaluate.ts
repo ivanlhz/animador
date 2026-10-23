@@ -1,5 +1,6 @@
 import { readProperty, writeProperty } from '../model/properties';
-import type { Animation, Artboard, KeyframeValue, Rgba, SceneNode, Track } from '../model/types';
+import { isContainer } from '../model/tree';
+import type { Animation, Artboard, ContainerNode, KeyframeValue, Rgba, SceneNode, Track } from '../model/types';
 import { easeProgress } from './easing';
 
 export function interpolateValue(from: KeyframeValue, to: KeyframeValue, progress: number): KeyframeValue {
@@ -108,12 +109,22 @@ function resolveNodes(nodes: SceneNode[], overrides: NodeOverrides, frame: numbe
         if (value !== undefined) writeProperty(resolved, track.property, value);
       }
     }
-    if (resolved.type === 'group') {
-      const children = resolveNodes(resolved.children, overrides, frame);
-      if (children !== resolved.children) resolved = { ...resolved, children };
-    }
+    if (isContainer(resolved)) resolved = withChildren(resolved, resolveNodes(resolved.children, overrides, frame));
     return resolved;
   });
+}
+
+/**
+ * El contenedor con sus hijos ya resueltos. Un hueso mueve a sus huesos hijos con su longitud (Bone::x() de Rive),
+ * así que una longitud animada los recoloca en la punta.
+ */
+export function withChildren<T extends ContainerNode>(container: T, children: SceneNode[]): T {
+  if (container.type !== 'bone') return { ...container, children };
+  const length = container.length;
+  return {
+    ...container,
+    children: children.map((child) => (child.type === 'bone' && child.transform.x !== length ? { ...child, transform: { ...child.transform, x: length, y: 0 } } : child)),
+  };
 }
 
 /**

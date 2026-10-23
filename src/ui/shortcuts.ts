@@ -80,6 +80,7 @@ export const SHORTCUTS: Shortcut[] = [
   tool('T', 'text', 'Text'),
   tool('A', 'artboard', 'Artboard'),
   tool('G', 'group', 'Group'),
+  tool('B', 'bone', 'Bone'),
   { combo: 'Tab', description: 'Cambiar entre Design y Animate', match: (e) => e.code === 'Tab' && plain(e), run: (s) => s.toggleMode() },
   {
     combo: 'Space',

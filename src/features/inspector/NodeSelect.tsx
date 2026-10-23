@@ -1,9 +1,10 @@
+import { isContainer } from '../../model/tree';
 import type { SceneNode } from '../../model/types';
 import { useActiveArtboard } from '../../store/useEditor';
 
 /** Capas en el orden de Hierarchy con su profundidad, para las listas de target. */
 export function flattenWithDepth(nodes: SceneNode[], depth = 0): { node: SceneNode; depth: number }[] {
-  return nodes.flatMap((node) => [{ node, depth }, ...(node.type === 'group' ? flattenWithDepth(node.children, depth + 1) : [])]);
+  return nodes.flatMap((node) => [{ node, depth }, ...(isContainer(node) ? flattenWithDepth(node.children, depth + 1) : [])]);
 }
 
 interface NodeSelectProps {

@@ -7,7 +7,7 @@ import { applyToPoint, decompose, multiply, rotationDeg, scaling, translation } 
 import { assertImagesExportable } from './imageCheck';
 import { IMAGE_MIME } from '../importers/imageFile';
 import { worldMatrixOf } from '../render/scene';
-import { locateNode, walkNodes } from '../model/tree';
+import { isContainer, locateNode, walkNodes } from '../model/tree';
 import { cyclicConstraintIds, hasConstraints } from '../geometry/constraints';
 import { LISTENER_EVENT_LABELS } from '../ui/labels';
 import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
@@ -21,7 +21,7 @@ import type {
   Artboard,
   BezierPath,
   GradientPaint,
-  GroupNode,
+  ContainerNode,
   ImageAsset,
   ImageNode,
   Interpolation,
@@ -454,7 +454,7 @@ function nodeToGroup(node: SceneNode, animation: Animation | null, timeline: Exp
   if (!node.visible || node.type === 'image') return null;
   const props = new PropertyBuilder(node, animation, timeline);
   const content =
-    node.type === 'group'
+    isContainer(node)
       ? // En Lottie el primer elemento se pinta encima: se invierte el orden de pintado.
         [...node.children].reverse().flatMap((child) => nodeToGroup(child, animation, timeline) ?? [])
       : shapeContent(node, props);
@@ -468,9 +468,9 @@ function nodeToGroup(node: SceneNode, animation: Animation | null, timeline: Exp
 // cada tramo de formas lleva su propia copia de la transformación del grupo, y la imagen, que no puede
 // colgar de un grupo de formas, lleva la transformación de mundo ya compuesta.
 
-type Segment = { kind: 'shapes'; items: LottieShapeItem[] } | { kind: 'image'; node: ImageNode; ancestors: GroupNode[] };
+type Segment = { kind: 'shapes'; items: LottieShapeItem[] } | { kind: 'image'; node: ImageNode; ancestors: ContainerNode[] };
 
-const containsImage = (node: SceneNode): boolean => node.type === 'image' || (node.type === 'group' && node.children.some(containsImage));
+const containsImage = (node: SceneNode): boolean => node.type === 'image' || (isContainer(node) && node.children.some(containsImage));
 
 function mergeShapeSegments(segments: Segment[]): Segment[] {
   const merged: Segment[] = [];
@@ -483,10 +483,10 @@ function mergeShapeSegments(segments: Segment[]): Segment[] {
 }
 
 /** Tramos de un nodo, de arriba abajo. Sin imágenes dentro es el mismo grupo de formas de siempre. */
-function nodeToSegments(node: SceneNode, ancestors: GroupNode[], animation: Animation | null, timeline: ExportTimeline): Segment[] {
+function nodeToSegments(node: SceneNode, ancestors: ContainerNode[], animation: Animation | null, timeline: ExportTimeline): Segment[] {
   if (!node.visible) return [];
   if (node.type === 'image') return [{ kind: 'image', node, ancestors }];
-  if (node.type === 'group' && containsImage(node)) {
+  if (isContainer(node) && containsImage(node)) {
     const props = new PropertyBuilder(node, animation, timeline);
     const inner = mergeShapeSegments([...node.children].reverse().flatMap((child) => nodeToSegments(child, [...ancestors, node], animation, timeline)));
     let first = true;
@@ -516,13 +516,13 @@ interface WorldSample {
 }
 
 /** La imagen y sus ancestros se mueven con la animación: no basta una transformación fija. */
-function isAnimated(animation: Animation | null, node: ImageNode, ancestors: GroupNode[]): boolean {
+function isAnimated(animation: Animation | null, node: ImageNode, ancestors: ContainerNode[]): boolean {
   const ids = new Set([node.id, ...ancestors.map((a) => a.id)]);
   return animation?.tracks.some((track) => ids.has(track.nodeId) && track.keyframes.length > 0) ?? false;
 }
 
 /** Transformación de mundo de la imagen cada `step` fotogramas, descompuesta en p, r y s alrededor de su origen. */
-function sampleWorld(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: GroupNode[], timeline: ExportTimeline, lastFrame: number, step = 1): WorldSample[] {
+function sampleWorld(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: ContainerNode[], timeline: ExportTimeline, lastFrame: number, step = 1): WorldSample[] {
   const count = isAnimated(animation, node, ancestors) ? Math.ceil(lastFrame / step) : 0;
   let previousRotation = 0;
   return Array.from({ length: count + 1 }, (_, i) => {
@@ -564,7 +564,7 @@ function interpolationError(node: ImageNode, samples: WorldSample[], half: World
 const BAKE_PIXEL_TOLERANCE = 0.02;
 
 /** Muestras con el paso más grande (1, 1/2, 1/4, 1/8 de fotograma) cuya interpolación lineal se queda por debajo de la tolerancia. */
-function bakeSamples(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: GroupNode[], timeline: ExportTimeline, lastFrame: number): WorldSample[] {
+function bakeSamples(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: ContainerNode[], timeline: ExportTimeline, lastFrame: number): WorldSample[] {
   let step = 1;
   for (;;) {
     const samples = sampleWorld(artboard, animation, node, ancestors, timeline, lastFrame, step);
@@ -590,7 +590,7 @@ function bakedProperty(samples: WorldSample[], pick: (sample: WorldSample) => nu
  * (x/y y scaleX/scaleY emparejables) va directa, con las mismas keys y curvas que el resto; si no, se hornea
  * fotograma a fotograma con la matriz de mundo.
  */
-function imageLayerKs(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: GroupNode[], timeline: ExportTimeline, lastFrame: number): LottieShapeLayer['ks'] {
+function imageLayerKs(artboard: Artboard, animation: Animation | null, node: ImageNode, ancestors: ContainerNode[], timeline: ExportTimeline, lastFrame: number): LottieShapeLayer['ks'] {
   const anchor = staticProperty([node.transform.originX, node.transform.originY], false);
   const props = new PropertyBuilder(node, animation, timeline);
   if (ancestors.length === 0 && props.canPair('x', 'y') && props.canPair('scaleX', 'scaleY')) {
@@ -616,10 +616,10 @@ function imageLayerKs(artboard: Artboard, animation: Animation | null, node: Ima
 function skewedImages(artboard: Artboard, animation: Animation | null): string[] {
   const names: string[] = [];
   const timeline: ExportTimeline = { duration: Math.max(1, animation?.durationFrames ?? 1), pingPong: false };
-  const visit = (nodes: SceneNode[], ancestors: GroupNode[]) => {
+  const visit = (nodes: SceneNode[], ancestors: ContainerNode[]) => {
     for (const node of nodes) {
       if (!node.visible) continue;
-      if (node.type === 'group') visit(node.children, [...ancestors, node]);
+      if (isContainer(node)) visit(node.children, [...ancestors, node]);
       else if (node.type === 'image' && ancestors.length > 0 && sampleWorld(artboard, animation, node, ancestors, timeline, timeline.duration).some((sample) => sample.skew)) names.push(node.name);
     }
   };
@@ -674,7 +674,7 @@ function withoutConstraints(artboard: Artboard): Artboard {
   const strip = (nodes: SceneNode[]): SceneNode[] =>
     nodes.map((node) => {
       const { constraints: _constraints, ...rest } = node;
-      return node.type === 'group' ? ({ ...rest, children: strip(node.children) } as SceneNode) : (rest as SceneNode);
+      return isContainer(node) ? ({ ...rest, children: strip(node.children) } as SceneNode) : (rest as SceneNode);
     });
   return { ...artboard, children: strip(artboard.children) };
 }
@@ -704,9 +704,30 @@ function interactivityWarnings(artboard: Artboard): string[] {
   return warnings;
 }
 
+/**
+ * Huesos: colgar algo de un hueso es solo una transformación (un grupo) y no se avisa. Lo que Lottie no puede llevar
+ * es deformar vértices, que es lo que hace un trazado enlazado, ni alargar un hueso con una animación.
+ */
+function boneWarnings(artboard: Artboard, animation: Animation | null): string[] {
+  const warnings: string[] = [];
+  const skinned: string[] = [];
+  const stretched: string[] = [];
+  walkNodes(artboard.children, (node) => {
+    if (node.type === 'shape' && node.skin) skinned.push(node.name);
+    if (node.type === 'bone' && animation?.tracks.some((track) => track.nodeId === node.id && track.property === 'length' && track.keyframes.length > 0)) stretched.push(node.name);
+  });
+  if (skinned.length > 0) {
+    warnings.push(`Trazado${skinned.length === 1 ? '' : 's'} enlazado${skinned.length === 1 ? '' : 's'} a huesos (${skinned.join(', ')}): Lottie no puede mover vértices con huesos, así que se exporta${skinned.length === 1 ? '' : 'n'} sin deformar, tal como se dibujó${skinned.length === 1 ? '' : 'on'}. El .riv sí los deforma.`);
+  }
+  if (stretched.length > 0) {
+    warnings.push(`Longitud animada de ${stretched.join(', ')}: Lottie no la lleva, así que los huesos hijos y lo que cuelga de ellos no se desplazan al alargarse el hueso. El .riv sí lo hace.`);
+  }
+  return warnings;
+}
+
 /** Avisos para el usuario sobre lo que el Lottie no puede guardar tal cual. */
 export function exportWarnings(animation: Animation | null, artboard?: Artboard): string[] {
-  const warnings: string[] = artboard ? interactivityWarnings(artboard) : [];
+  const warnings: string[] = artboard ? [...interactivityWarnings(artboard), ...boneWarnings(artboard, animation)] : [];
   const skewed = artboard ? skewedImages(artboard, animation) : [];
   if (skewed.length > 0) {
     warnings.push(`Imagen${skewed.length === 1 ? '' : 'es'} ${skewed.join(', ')}: dentro de un grupo con escala no uniforme y giro la matriz se inclina y la capa de imagen de Lottie no puede llevar esa inclinación; se exporta sin ella. El .riv sí la lleva.`);

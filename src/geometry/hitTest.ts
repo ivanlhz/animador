@@ -1,8 +1,8 @@
 // Hit-testing sin canvas (lo usa el motor de la State Machine, que corre fuera del DOM).
-import { findNode } from '../model/tree';
+import { findNode, isContainer } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, Vec2 } from '../model/types';
 import { textBoxPath } from '../text/layout';
-import { parentMatrixOf, worldsWithConstraints } from '../render/scene';
+import { parentMatrixOf, skinnedWorldPaths, worldsWithConstraints } from '../render/scene';
 import { applyToPoint, IDENTITY, invert, multiply, transformToMatrix, type Matrix } from './matrix';
 import { pathSegments, pointOnSegment } from './pathOps';
 import { geometryToPaths } from './shapes';
@@ -78,8 +78,13 @@ function hitTargets(artboard: Artboard, node: SceneNode): { paths: BezierPath[];
   const worlds = worldsWithConstraints(artboard);
   const visit = (current: SceneNode, parent: Matrix) => {
     const matrix = worlds?.get(current.id) ?? multiply(parent, transformToMatrix(current.transform));
-    if (current.type === 'group') current.children.forEach((child) => visit(child, matrix));
-    else found.push({ paths: current.type === 'image' ? [imageBoxPath(current)] : hitArea(current).paths, matrix });
+    if (isContainer(current)) current.children.forEach((child) => visit(child, matrix));
+    else if (current.type === 'image') found.push({ paths: [imageBoxPath(current)], matrix });
+    else {
+      // Un trazado enlazado a huesos se pulsa donde está deformado, que ya es el espacio del artboard.
+      const skinned = skinnedWorldPaths(artboard, current);
+      found.push(skinned ? { paths: skinned, matrix: IDENTITY } : { paths: hitArea(current).paths, matrix });
+    }
   };
   visit(node, parentMatrixOf(artboard, node.id) ?? IDENTITY);
   return found;

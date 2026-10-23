@@ -16,7 +16,7 @@
 import { hitTestNode } from '../geometry/hitTest';
 import { applyToPoint, invert } from '../geometry/matrix';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
-import { walkNodes } from '../model/tree';
+import { isContainer, walkNodes } from '../model/tree';
 import { parentMatrixOf } from '../render/scene';
 import { coerceValue, propertyValue } from '../model/viewModel';
 import type {
@@ -43,7 +43,7 @@ import type {
   ViewModelPropertyType,
 } from '../model/types';
 import { easeProgress } from './easing';
-import { cloneNode, evaluateTrack, frameAtTime, interpolateValue, playbackRange } from './evaluate';
+import { cloneNode, evaluateTrack, frameAtTime, interpolateValue, playbackRange, withChildren } from './evaluate';
 
 const MAX_ITERATIONS = 100;
 
@@ -407,7 +407,7 @@ export class StateMachineInstance {
           resolved = cloneNode(node);
           for (const [property, value] of values) writeProperty(resolved, property, value);
         }
-        if (resolved.type === 'group') resolved = { ...resolved, children: resolve(resolved.children) };
+        if (isContainer(resolved)) resolved = withChildren(resolved, resolve(resolved.children));
         return resolved;
       });
     this.cachedPose = { ...this.artboard, children: resolve(this.artboard.children) };

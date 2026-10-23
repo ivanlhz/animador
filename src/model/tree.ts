@@ -1,26 +1,29 @@
 // Operaciones puras de consulta y edición del árbol de nodos.
 // Las funciones de edición mutan el borrador que reciben: el store clona el
 // documento antes de llamarlas (EditorStore.updateDocument).
-import type { Artboard, GroupNode, SceneNode } from './types';
+import type { Artboard, ContainerNode, SceneNode } from './types';
+
+/** ¿Contiene otros nodos? Un grupo o un hueso. */
+export const isContainer = (node: SceneNode): node is ContainerNode => node.type === 'group' || node.type === 'bone';
 
 export interface NodeLocation {
   node: SceneNode;
   /** Array que contiene al nodo (children del artboard o del grupo). */
   siblings: SceneNode[];
   index: number;
-  parent: GroupNode | null;
-  /** Cadena de grupos desde la raíz hasta el padre, ambos incluidos. */
-  ancestors: GroupNode[];
+  parent: ContainerNode | null;
+  /** Cadena de contenedores (grupos y huesos) desde la raíz hasta el padre, ambos incluidos. */
+  ancestors: ContainerNode[];
 }
 
 export function locateNode(artboard: Artboard, nodeId: string): NodeLocation | null {
-  const visit = (siblings: SceneNode[], ancestors: GroupNode[]): NodeLocation | null => {
+  const visit = (siblings: SceneNode[], ancestors: ContainerNode[]): NodeLocation | null => {
     for (let index = 0; index < siblings.length; index++) {
       const node = siblings[index];
       if (node.id === nodeId) {
         return { node, siblings, index, parent: ancestors[ancestors.length - 1] ?? null, ancestors };
       }
-      if (node.type === 'group') {
+      if (isContainer(node)) {
         const found = visit(node.children, [...ancestors, node]);
         if (found) return found;
       }
@@ -37,7 +40,7 @@ export function findNode(artboard: Artboard, nodeId: string): SceneNode | null {
 export function walkNodes(nodes: SceneNode[], visit: (node: SceneNode) => void): void {
   for (const node of nodes) {
     visit(node);
-    if (node.type === 'group') walkNodes(node.children, visit);
+    if (isContainer(node)) walkNodes(node.children, visit);
   }
 }
 
@@ -57,7 +60,7 @@ export function visibleNodeIds(artboard: Artboard, collapsed: ReadonlySet<string
     for (let i = nodes.length - 1; i >= 0; i--) {
       const node = nodes[i];
       ids.push(node.id);
-      if (node.type === 'group' && !collapsed.has(node.id)) visit(node.children);
+      if (isContainer(node) && !collapsed.has(node.id)) visit(node.children);
     }
   };
   visit(artboard.children);
@@ -79,7 +82,7 @@ export function lockedNodeIds(artboard: Artboard): Set<string> {
     for (const node of nodes) {
       const locked = inherited || node.locked === true;
       if (locked) ids.add(node.id);
-      if (node.type === 'group') visit(node.children, locked);
+      if (isContainer(node)) visit(node.children, locked);
     }
   };
   visit(artboard.children, false);
@@ -94,6 +97,7 @@ export function removeNode(artboard: Artboard, nodeId: string): SceneNode | null
   for (const animation of artboard.animations) {
     animation.tracks = animation.tracks.filter((track) => !removedIds.has(track.nodeId));
   }
+  pruneSkins(artboard, removedIds);
   return location.node;
 }
 
@@ -154,7 +158,7 @@ export function moveNodeTo(artboard: Artboard, nodeId: string, parentId: string 
     targetList = artboard.children;
   } else {
     const parent = findNode(artboard, parentId);
-    if (!parent || parent.type !== 'group') return false;
+    if (!parent || !isContainer(parent)) return false;
     if (collectNodeIds([location.node]).has(parentId)) return false;
     targetList = parent.children;
   }
@@ -162,4 +166,35 @@ export function moveNodeTo(artboard: Artboard, nodeId: string, parentId: string 
   const adjusted = targetList === location.siblings && index > location.index ? index - 1 : index;
   targetList.splice(Math.max(0, Math.min(targetList.length, adjusted)), 0, location.node);
   return true;
+}
+
+/**
+ * Quita de los enlaces de las formas los huesos que ya no existen. Un vértice que pierde un peso reparte el
+ * resto entre los que le quedan (y si no le queda ninguno, queda al 100 % del primer hueso que sobrevive); una
+ * forma sin huesos pierde el Bind y vuelve a su trazado de diseño.
+ */
+export function pruneSkins(artboard: Artboard, removedIds: ReadonlySet<string>): void {
+  walkNodes(artboard.children, (node) => {
+    if (node.type !== 'shape' || !node.skin || !node.skin.tendons.some((tendon) => removedIds.has(tendon.boneId))) return;
+    const skin = node.skin;
+    const remap = new Map<number, number>();
+    const tendons = skin.tendons.filter((tendon, index) => {
+      if (removedIds.has(tendon.boneId)) return false;
+      remap.set(index, remap.size);
+      return true;
+    });
+    if (tendons.length === 0) {
+      node.skin = undefined;
+      return;
+    }
+    skin.tendons = tendons;
+    skin.weights = skin.weights.map((path) =>
+      path.map((vertex) => {
+        const kept = vertex.filter((w) => remap.has(w.tendon)).map((w) => ({ tendon: remap.get(w.tendon)!, weight: w.weight }));
+        const total = kept.reduce((sum, w) => sum + w.weight, 0);
+        if (kept.length === 0 || total <= 0) return [{ tendon: 0, weight: 1 }];
+        return kept.map((w) => ({ tendon: w.tendon, weight: w.weight / total }));
+      }),
+    );
+  });
 }

@@ -25,6 +25,7 @@ const USED = [
   'Text', 'TextStylePaint', 'TextValueRun', 'FontAsset', 'FileAssetContents',
   'Image', 'ImageAsset',
   'ListenerAlignTarget', 'DistanceConstraint',
+  'Bone', 'RootBone', 'Skin', 'Tendon', 'Weight', 'CubicWeight',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).

@@ -2,6 +2,7 @@ import type {
   AnimDocument,
   Animation,
   Artboard,
+  BoneNode,
   Fill,
   Geometry,
   GroupNode,
@@ -90,6 +91,11 @@ export function createGroup(children: GroupNode['children'] = [], transform: Par
     transform: createTransform(transform),
     children,
   };
+}
+
+/** Hueso sin hijos. Si cuelga de otro hueso, quien lo inserta pone su x a la longitud del padre (syncBoneChain). */
+export function createBone(length: number, transform: Partial<Transform> = {}, name = 'Bone'): BoneNode {
+  return { id: createId('bone'), type: 'bone', name, visible: true, transform: createTransform(transform), length, children: [] };
 }
 
 export function createAnimation(name = 'Timeline 1', overrides: Partial<Animation> = {}): Animation {

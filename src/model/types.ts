@@ -2,6 +2,8 @@
 // Vocabulario alineado con Rive (Artboard, Shape, Group, Fill, Stroke, Trim Path,
 // LinearAnimation, KeyFrame) para facilitar la exportación .riv de la fase 2.
 
+import type { Matrix } from '../geometry/matrix';
+
 export type Vec2 = [number, number];
 /** Color RGBA con componentes en 0..1. */
 export type Rgba = [number, number, number, number];
@@ -171,12 +173,41 @@ export interface DistanceConstraint {
 
 export type Constraint = DistanceConstraint;
 
+/**
+ * Parte de un vértice que sigue a un hueso (un Tendon de Rive). tendon es la posición en ShapeSkin.tendons y
+ * weight va de 0 a 1; los pesos de un vértice suman 1 y son como mucho 4 (lo que cabe en un Weight de Rive).
+ */
+export interface BoneWeight {
+  tendon: number;
+  weight: number;
+}
+
+/** Hueso al que está enlazado un trazado y la matriz de mundo que tenía al hacer el Bind (su inversa es la del Tendon). */
+export interface SkinTendon {
+  boneId: string;
+  bind: Matrix;
+}
+
+/**
+ * Enlace de una forma de trazados a huesos (Skin de Rive). Los vértices deformados salen de
+ * mundo-del-hueso × inversa-del-bind-del-hueso × mundo-de-la-forma-al-bind × vértice, mezclado con los pesos.
+ */
+export interface ShapeSkin {
+  /** Matriz local → artboard de la forma al hacer el Bind (xx, yx, xy, yy, tx y ty del Skin). */
+  bind: Matrix;
+  tendons: SkinTendon[];
+  /** Pesos de cada vértice de cada trazado de la forma: weights[trazado][vértice]. */
+  weights: BoneWeight[][][];
+}
+
 export interface ShapeNode extends NodeBase {
   type: 'shape';
   geometry: Geometry;
   fill: Fill;
   stroke: Stroke;
   trim: TrimPath;
+  /** Huesos a los que sigue el trazado; ausente = sin Bind. Solo en formas de trazados (BezierPath). */
+  skin?: ShapeSkin;
 }
 
 export interface GroupNode extends NodeBase {
@@ -198,7 +229,22 @@ export interface ImageNode extends NodeBase {
   height: number;
 }
 
-export type SceneNode = ShapeNode | GroupNode | ImageNode;
+/**
+ * Hueso (Bone de Rive). Mide `length` px a lo largo de su eje X local y gira alrededor de su origen. Un hueso hijo de
+ * otro hueso nace en la punta de su padre: su x vale la longitud del padre y su y es 0 (lo mantiene el modelo); solo el
+ * hueso raíz (el que no cuelga de otro hueso) tiene posición propia. Cualquier otro nodo puede ser hijo de un hueso y
+ * lo sigue sin deformarse (parenting rígido).
+ */
+export interface BoneNode extends NodeBase {
+  type: 'bone';
+  length: number;
+  children: SceneNode[];
+}
+
+export type SceneNode = ShapeNode | GroupNode | ImageNode | BoneNode;
+
+/** Nodos que contienen otros: un grupo o un hueso. */
+export type ContainerNode = GroupNode | BoneNode;
 
 export type Interpolation =
   | { type: 'linear' }
@@ -222,6 +268,7 @@ export const ANIMATABLE_PROPERTIES = [
   'trimStart',
   'trimEnd',
   'trimOffset',
+  'length',
 ] as const;
 
 export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];

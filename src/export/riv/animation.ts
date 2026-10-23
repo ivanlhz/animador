@@ -38,7 +38,11 @@ const TARGETS: Record<AnimatableProperty, Target> = {
   trimStart: TRIM('start'),
   trimEnd: TRIM('end'),
   trimOffset: TRIM('offset'),
+  length: { objects: (slots) => [slots.transform], owner: 'Bone', property: 'length', scale: 1 },
 };
+
+/** x e y del hueso raíz son propiedades de RootBone, no de Node: llevan otra clave en el fichero. */
+const ownerOf = (target: Target, slots: NodeSlots, property: string): RivClassName => (slots.bone === 'root' && (property === 'x' || property === 'y') ? 'RootBone' : target.owner);
 
 export function exportAnimation(ctx: RivContext, animation: Animation): RivObject[] {
   const objects: RivObject[] = [
@@ -69,7 +73,7 @@ export function exportAnimation(ctx: RivContext, animation: Animation): RivObjec
         ctx.warn(`${animation.name}: la pista ${track.property} no se exporta: el nodo no tiene un color sólido ni un Trim Path al que aplicarla`);
         continue;
       }
-      const propertyKey = findProperty(target.owner, target.property).key;
+      const propertyKey = findProperty(ownerOf(target, slots, target.property), target.property).key;
       const frames = keyframes(ctx, animation, track, target);
       for (const id of ids) {
         const list = keyed.get(id) ?? [];

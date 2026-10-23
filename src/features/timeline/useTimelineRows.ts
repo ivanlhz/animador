@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { walkNodes } from '../../model/tree';
+import { isContainer, walkNodes } from '../../model/tree';
 import { ANIMATABLE_PROPERTIES, type Animation, type Artboard, type Keyframe, type SceneNode, type Track } from '../../model/types';
 
 export interface TimelineNodeRow {
@@ -15,7 +15,7 @@ function displayOrder(nodes: SceneNode[], depth: number, out: { node: SceneNode;
   // Igual que Hierarchy: arriba lo que se pinta encima.
   for (const node of [...nodes].reverse()) {
     out.push({ node, depth });
-    if (node.type === 'group') displayOrder(node.children, depth + 1, out);
+    if (isContainer(node)) displayOrder(node.children, depth + 1, out);
   }
 }
 
@@ -33,7 +33,7 @@ export function useTimelineRows(artboard: Artboard, animation: Animation | null,
     // Selección extendida a descendientes para Show Only Selected sobre grupos.
     const selectedTree = new Set<string>();
     walkNodes(artboard.children, (node) => {
-      if (selected.has(node.id) && node.type === 'group') walkNodes(node.children, (child) => selectedTree.add(child.id));
+      if (selected.has(node.id) && isContainer(node)) walkNodes(node.children, (child) => selectedTree.add(child.id));
     });
     return ordered
       .filter(({ node }) => {

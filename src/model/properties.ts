@@ -10,8 +10,9 @@ export const SHAPE_ONLY_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set([
 
 const TRIM_PROPERTIES: ReadonlySet<AnimatableProperty> = new Set(['trimStart', 'trimEnd', 'trimOffset']);
 
-/** Grupos e imágenes solo animan transform y opacidad; el texto, además, los colores (Trim Path no, como en Rive). */
+/** Grupos, imágenes y huesos solo animan transform y opacidad (y los huesos, además, su longitud); el texto, además, los colores (Trim Path no, como en Rive). */
 export function supportsProperty(node: SceneNode, property: AnimatableProperty): boolean {
+  if (property === 'length') return node.type === 'bone';
   if (node.type !== 'shape') return !SHAPE_ONLY_PROPERTIES.has(property);
   return node.geometry.kind !== 'text' || !TRIM_PROPERTIES.has(property);
 }
@@ -31,6 +32,8 @@ export function readProperty(node: SceneNode, property: AnimatableProperty): Key
       return t.rotation;
     case 'opacity':
       return t.opacity;
+    case 'length':
+      return node.type === 'bone' ? node.length : 0;
   }
   if (node.type !== 'shape') return 0;
   switch (property) {
@@ -70,6 +73,9 @@ export function writeProperty(node: SceneNode, property: AnimatableProperty, val
         return;
       case 'opacity':
         t.opacity = value;
+        return;
+      case 'length':
+        if (node.type === 'bone') node.length = Math.max(0, value);
         return;
     }
     if (node.type !== 'shape') return;

@@ -19,6 +19,7 @@ const TOOLS: { id: ToolId; icon: IconName; label: LabelId }[] = [
   { id: 'text', icon: 'text', label: 'textTool' },
   { id: 'artboard', icon: 'artboard', label: 'artboardTool' },
   { id: 'group', icon: 'group', label: 'groupTool' },
+  { id: 'bone', icon: 'bone', label: 'boneTool' },
 ];
 
 export function Toolbar() {

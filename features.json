@@ -782,7 +782,12 @@
         "Herramienta Bone: clic para colocar huesos encadenados (cada uno con padre, longitud y rotación animables); los huesos son nodos del documento con su rama en Hierarchy",
         "Bind: asociar un trazado vectorial a uno o varios huesos; cada vértice del trazado recibe pesos por hueso (rígido: 1 hueso; suave: hasta 4)",
         "Animar la rotación de un hueso deforma el trazado en el Stage (skinning lineal, mismo cálculo que el runtime)",
-        "Se exporta solo al .riv (Bone, RootBone, Skin y Tendon con su peso y bind); Lottie no puede deformar imágenes con mesh ni mover vértices con bones, así que esta fase solo exporta a .riv y al exportar a Lottie el exportador avisa de lo que omite o aplana"
+        "Se exporta solo al .riv (Bone, RootBone, Skin y Tendon con su peso y bind); Lottie no puede deformar imágenes con mesh ni mover vértices con bones, así que esta fase solo exporta a .riv y al exportar a Lottie el exportador avisa de lo que omite o aplana",
+        "Atajo B para la herramienta Bone, como Rive; en Animate los huesos se seleccionan en el Stage y en Hierarchy, se rotan con el anillo de giro y su rotación (y la posición del hueso raíz) se anima con keys como cualquier propiedad",
+        "Parenting rígido: una forma, grupo, texto o imagen puede ser hija de un hueso (arrastrándola en Hierarchy) y lo sigue sin deformarse; se exporta al .riv como hija del Bone y a Lottie como transformación (sin aviso, porque no hay deformación)",
+        "Al hacer Bind, cada vértice recibe por defecto el 100 % del hueso más cercano a su segmento; el Inspector de un vértice enlazado muestra sus pesos por hueso, editables a mano y siempre normalizados a 100 % (el pincel y Auto Weight son F64)",
+        "Solo se enlazan trazados (BezierPath); las formas procedurales hay que convertirlas antes a trazado, como en Rive, y el Inspector lo dice",
+        "Se guarda en el .anim.json con validación (los documentos antiguos abren igual), todo es deshacible, y un check por la interfaz real en Chrome crea una cadena de 3 huesos, enlaza un trazado, anima los huesos y mide en píxeles la deformación en Play"
       ],
       "status": "pending",
       "notes": "Los trazados de la pluma ya son BezierPath; faltan los huesos y el skinning. Formato: Bone, RootBone, Skin, Tendon, Weight y CubicWeight de rive-runtime. Prueba contra el runtime oficial: escena en scripts/riv/ con una cadena de 3 huesos y un trazado enlazado: se mueve cada hueso con animaciones, se leen los vértices deformados del runtime y se comparan con nuestro skinning, además de píxeles."

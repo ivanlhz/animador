@@ -5,7 +5,8 @@ import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } fr
 import { geometryToPaths } from '../geometry/shapes';
 import { textBox } from '../text/layout';
 import { createGroup, createId } from './factory';
-import { locateNode, walkNodes } from './tree';
+import { boneOutline } from './bones';
+import { isContainer, locateNode, walkNodes } from './tree';
 import type { Artboard, SceneNode, Transform, Vec2 } from './types';
 
 /** Límites del contenido de un nodo en sus coordenadas locales. */
@@ -15,6 +16,11 @@ export function localBounds(node: SceneNode): Bounds {
     const bounds = node.geometry.kind === 'text' ? textBox(node.geometry) : pathsBounds(geometryToPaths(node.geometry));
     const pad = node.stroke.enabled ? node.stroke.width / 2 : 0;
     return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
+  }
+  // Un hueso ocupa su contorno, de su origen a su punta; sus hijos tienen sus propias cajas.
+  if (node.type === 'bone') {
+    const outline = boneOutline(node.length);
+    return pathsBounds([{ vertices: outline, inTangents: outline.map(() => [0, 0]), outTangents: outline.map(() => [0, 0]), closed: true }]);
   }
   // Una imagen ocupa su bitmap, de (0, 0) a su tamaño.
   if (node.type === 'image') return { minX: 0, minY: 0, maxX: node.width, maxY: node.height };
@@ -98,9 +104,13 @@ function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode
     const fresh = createId(n.type);
     idMap.set(n.id, fresh);
     n.id = fresh;
-    if (n.type === 'group') n.children.forEach(reassign);
+    if (isContainer(n)) n.children.forEach(reassign);
   };
   reassign(copy);
+  // Una forma enlazada a huesos copiados sigue a los de la copia; a los de fuera, a los mismos.
+  walkNodes([copy], (n) => {
+    if (n.type === 'shape' && n.skin) for (const tendon of n.skin.tendons) tendon.boneId = idMap.get(tendon.boneId) ?? tendon.boneId;
+  });
   // Una restricción con target dentro de lo copiado sigue a la copia de su target; fuera de él, al mismo nodo.
   walkNodes([copy], (n) => {
     for (const constraint of n.constraints ?? []) {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AnimatableProperty, Geometry, ImageNode, Rgba, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
+import type { AnimatableProperty, Geometry, ImageNode, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, TrimMode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
 import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
@@ -94,6 +94,13 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
   }
 }
 
+function nodeTitle(node: SceneNode): string {
+  if (node.type === 'group') return 'Group';
+  if (node.type === 'image') return 'Image';
+  if (node.type === 'bone') return 'Bone';
+  return node.geometry.kind === 'text' ? 'Text' : 'Shape';
+}
+
 export function Inspector() {
   const { node, keyState, setProperty, updateDesign, mode, keying } = useInspector();
   const multiple = useEditor((s) => s.selection.length > 1);
@@ -109,7 +116,7 @@ export function Inspector() {
 
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
-      <Section title={node.type === 'group' ? 'Group' : node.type === 'image' ? 'Image' : node.geometry.kind === 'text' ? 'Text' : 'Shape'} hint={node.name}>
+      <Section title={nodeTitle(node)} hint={node.name}>
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
         {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>

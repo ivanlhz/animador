@@ -1,6 +1,7 @@
 // Licencia de una fuente leída de su tabla `name`: nameID 13 (descripción de la licencia) y 14 (URL).
 // Una fuente es "OFL" si declara la SIL Open Font License; una que no la declara no se bloquea en ningún
 // sitio, pero se avisa de que puede que su licencia no permita distribuirla (en un Lottie o un .riv).
+import { isContainer } from '../model/tree';
 import type { AnimDocument, Artboard, FontAsset, SceneNode } from '../model/types';
 import { readTable } from './kerning';
 import { resolveFont } from './fonts';
@@ -97,7 +98,7 @@ export function licenseWarnings(document: AnimDocument, artboards: readonly Artb
   const used = new Map<string, FontAsset>();
   const visit = (nodes: SceneNode[]) => {
     for (const node of nodes) {
-      if (node.type === 'group') visit(node.children);
+      if (isContainer(node)) visit(node.children);
       else if (node.type === 'shape' && node.geometry.kind === 'text') {
         const asset = assets.get(resolveFont(node.geometry.fontFamily, node.geometry.fontWeight).key);
         if (asset) used.set(asset.id, asset);

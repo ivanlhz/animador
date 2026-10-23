@@ -1,5 +1,6 @@
 // Formato de proyecto (.animador, antes .anim.json) y autoguardado en localStorage.
 import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
+import { syncBoneChains } from '../model/bones';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode, walkNodes } from '../model/tree';
 import {
@@ -93,7 +94,7 @@ function assertImageAsset(asset: unknown, path: string): void {
 }
 
 function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string, unknown>): asserts node is SceneNode {
-  if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group' && node.type !== 'image')) {
+  if (!isObject(node) || typeof node.id !== 'string' || (node.type !== 'shape' && node.type !== 'group' && node.type !== 'image' && node.type !== 'bone')) {
     throw new Error(`Capa no válida en ${path}`);
   }
   const transform = node.transform;
@@ -104,8 +105,9 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
   for (const key of ['lockAspect', 'lockScale'] as const) {
     if (node[key] !== undefined && typeof node[key] !== 'boolean') throw new Error(`Proporción no válida en ${path}`);
   }
-  if (node.type === 'group') {
-    if (!Array.isArray(node.children)) throw new Error(`Grupo sin children en ${path}`);
+  if (node.type === 'group' || node.type === 'bone') {
+    if (!Array.isArray(node.children)) throw new Error(`${node.type === 'bone' ? 'Hueso' : 'Grupo'} sin children en ${path}`);
+    if (node.type === 'bone' && !(isNumber(node.length) && node.length >= 0)) throw new Error(`Longitud de hueso no válida en ${path}`);
     node.children.forEach((child, i) => assertNode(child, `${path}.children[${i}]`, imageAssets));
   } else if (node.type === 'image') {
     // Una imagen apunta a un asset del documento; sin él no hay bitmap que pintar ni que exportar.
@@ -121,6 +123,39 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
       if (isObject(bezier) && bezier.radii !== undefined && !(Array.isArray(bezier.radii) && bezier.radii.every((r) => isNumber(r) && r >= 0))) throw new Error(`Radios de esquina no válidos en ${path}`);
     }
   }
+}
+
+const isMatrix = (value: unknown): boolean => Array.isArray(value) && value.length === 6 && value.every(isNumber);
+
+/** Bind de las formas: hueso que existe, matrices válidas y, por vértice, de 1 a 4 pesos positivos que suman 1. */
+function assertSkins(artboard: Artboard, path: string): void {
+  walkNodes(artboard.children, (node) => {
+    if (node.type !== 'shape' || node.skin === undefined) return;
+    const skin: unknown = node.skin;
+    const fail = (): never => {
+      throw new Error(`Bind no válido en ${path} (${node.name})`);
+    };
+    if (node.geometry.kind !== 'path' || !isObject(skin) || !isMatrix(skin.bind) || !Array.isArray(skin.tendons) || skin.tendons.length === 0 || !Array.isArray(skin.weights)) return fail();
+    const tendons = skin.tendons as unknown[];
+    for (const tendon of tendons) {
+      if (!isObject(tendon) || typeof tendon.boneId !== 'string' || findNode(artboard, tendon.boneId)?.type !== 'bone' || !isMatrix(tendon.bind)) return fail();
+    }
+    const paths = node.geometry.paths;
+    const weights = skin.weights as unknown[];
+    if (weights.length !== paths.length) return fail();
+    weights.forEach((vertices, p) => {
+      if (!Array.isArray(vertices) || vertices.length !== paths[p].vertices.length) return fail();
+      for (const vertex of vertices as unknown[]) {
+        if (!Array.isArray(vertex) || vertex.length < 1 || vertex.length > 4) return fail();
+        let total = 0;
+        for (const entry of vertex as unknown[]) {
+          if (!isObject(entry) || !Number.isInteger(entry.tendon) || (entry.tendon as number) < 0 || (entry.tendon as number) >= tendons.length || !isNumber(entry.weight) || entry.weight <= 0) return fail();
+          total += entry.weight;
+        }
+        if (Math.abs(total - 1) > 1e-6) return fail();
+      }
+    });
+  });
 }
 
 /** Restricciones de los nodos: la forma, y un target que exista en el artboard (o ninguno). */
@@ -332,6 +367,9 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   artboard.children.forEach((node, i) => assertNode(node, `${path}.children[${i}]`, imageAssets));
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   assertConstraints(artboard as unknown as Artboard, path);
+  assertSkins(artboard as unknown as Artboard, path);
+  // Un hueso hijo de otro nace en su punta: se recoloca por si el archivo se editó a mano.
+  syncBoneChains(artboard.children as SceneNode[]);
   // Archivos anteriores a la fase 2c no tienen View Model asignado.
   artboard.viewModelId ??= null;
   artboard.viewModelInstanceId ??= null;

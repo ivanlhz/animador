@@ -78,6 +78,7 @@ export const LABELS = {
   textTool: label('Text', 'Texto (T): clic crea un texto de ancho Auto, arrastrar uno de ancho fijo. Doble clic en un texto para editarlo'),
   artboardTool: label('Artboard', 'Crear un artboard arrastrando en el Stage (A)'),
   groupTool: label('Group', 'Clic en el Stage para crear un grupo vacío (G). Ctrl+G agrupa la selección'),
+  boneTool: label('Bone', 'Huesos (B): clic para colocar el origen del primer hueso y un clic más por cada hueso encadenado. Enter o Esc terminan la cadena'),
 
   // Archivo
   file: label('File', 'Nuevo, abrir, guardar, importar y exportar'),
@@ -140,6 +141,13 @@ export const LABELS = {
   trimStart: label('Start', 'Inicio del recorte (%)'),
   trimEnd: label('End', 'Fin del recorte (%)'),
   trimOffset: label('Offset', 'Desplaza el tramo visible (%)'),
+  boneSection: label('Bone', 'Hueso: gira alrededor de su origen y mide Length a lo largo de su eje X. Un hueso hijo nace en la punta de su padre'),
+  boneLength: label('Length', 'Longitud del hueso en px; se anima. Mueve la punta y, con ella, a los huesos hijos'),
+  skinSection: label('Skin', 'Enlace del trazado a huesos: cada vértice sigue a sus huesos según sus pesos'),
+  bind: label('Bind', 'Enlaza el trazado a los huesos seleccionados con la pose actual como reposo. Cada vértice recibe el 100 % del hueso más cercano'),
+  unbind: label('Unbind', 'Quita el enlace y devuelve el trazado a su forma de diseño'),
+  bindOnlyPaths: label('Bind', 'Solo se enlazan trazados (Pen): convierte antes las formas procedurales a trazado'),
+  vertexWeights: label('Weights', 'Peso de cada hueso sobre el vértice elegido (máximo 4). Siempre suman 100 %'),
   trimMode: label('Mode', 'Sequential recorre todos los trazados seguidos; Synced recorta cada uno por separado'),
   solid: label('Solid', 'Color sólido'),
   linearGradient: label('Linear Gradient', 'Degradado lineal'),
@@ -195,4 +203,5 @@ export const PROPERTY_LABELS: Record<string, string> = {
   trimStart: 'Trim Start',
   trimEnd: 'Trim End',
   trimOffset: 'Trim Offset',
+  length: 'Length',
 };

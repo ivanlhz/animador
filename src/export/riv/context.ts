@@ -3,7 +3,7 @@
 // Los ids del .riv son índices: los componentes por su posición en la lista del
 // artboard (el artboard es el 0) y los interpoladores justo detrás de ellos. Por
 // eso los interpoladores se reservan solo cuando ya no se añaden componentes.
-import type { Artboard, ElasticMode, Interpolation, TextGeometry } from '../../model/types';
+import type { Artboard, ElasticMode, Interpolation, SkinTendon, TextGeometry } from '../../model/types';
 import type { PropertyRef } from './data';
 import { rivObject, type RivObject } from './file';
 
@@ -20,11 +20,22 @@ export interface NodeSlots {
   strokeColor?: number;
   /** TrimPath del relleno y del trazo (los que existan). */
   trims: number[];
+  /** Es un hueso: el raíz (RootBone, con x e y propias) o uno hijo de otro hueso (Bone). */
+  bone?: 'root' | 'child';
+}
+
+/** Skin ya escrito cuyos Tendon faltan: se añaden cuando todos los huesos tienen índice. */
+export interface PendingSkin {
+  /** Índice del Skin. */
+  skin: number;
+  /** Un Tendon por hueso, en el orden en que los pesos los numeran: el hueso del documento y su matriz de mundo al hacer el Bind. */
+  tendons: SkinTendon[];
 }
 
 export class RivContext {
   readonly components: RivObject[] = [];
   readonly slots = new Map<string, NodeSlots>();
+  readonly skins: PendingSkin[] = [];
   private readonly interpolators = new Map<string, number>();
   private readonly interpolatorObjects: RivObject[] = [];
 

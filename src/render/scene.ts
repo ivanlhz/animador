@@ -1,8 +1,9 @@
 import { constrainedWorlds, hasConstraints } from '../geometry/constraints';
-import { geometryToPaths } from '../geometry/shapes';
-import { IDENTITY, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
-import { trimPaths } from '../geometry/pathOps';
-import { locateNode } from '../model/tree';
+import { geometryToPaths, roundCorners } from '../geometry/shapes';
+import { IDENTITY, invert, multiply, transformToMatrix, type Matrix } from '../geometry/matrix';
+import { transformPath, trimPaths } from '../geometry/pathOps';
+import { deformPaths } from '../geometry/skinning';
+import { isContainer, locateNode } from '../model/tree';
 import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
 
 export interface ShapeRenderItem {
@@ -38,7 +39,7 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
       if (!node.visible) continue;
       const matrix = worlds?.get(node.id) ?? multiply(parentMatrix, transformToMatrix(node.transform));
       const opacity = parentOpacity * node.transform.opacity;
-      if (node.type === 'group') {
+      if (isContainer(node)) {
         visit(node.children, matrix, opacity);
       } else if (node.type === 'image') {
         items.push({ kind: 'image', image: node, matrix, opacity });
@@ -51,7 +52,7 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
           matrix,
           opacity,
           get paths() {
-            return (paths ??= trimPaths(geometryToPaths(node.geometry), node.trim));
+            return (paths ??= trimPaths(shapePaths(artboard, node, matrix), node.trim));
           },
         });
       }
@@ -78,7 +79,7 @@ export function worldMatrixOf(artboard: Artboard, nodeId: string): Matrix | null
     for (const node of nodes) {
       const matrix = multiply(parent, transformToMatrix(node.transform));
       if (node.id === nodeId) return matrix;
-      if (node.type === 'group') {
+      if (isContainer(node)) {
         const found = visit(node.children, matrix);
         if (found) return found;
       }
@@ -98,7 +99,7 @@ export function parentMatrixOf(artboard: Artboard, nodeId: string): Matrix | nul
   const visit = (nodes: SceneNode[], parent: Matrix): Matrix | null => {
     for (const node of nodes) {
       if (node.id === nodeId) return parent;
-      if (node.type === 'group') {
+      if (isContainer(node)) {
         const found = visit(node.children, multiply(parent, transformToMatrix(node.transform)));
         if (found) return found;
       }
@@ -106,4 +107,49 @@ export function parentMatrixOf(artboard: Artboard, nodeId: string): Matrix | nul
     return null;
   };
   return visit(artboard.children, IDENTITY);
+}
+
+/** Matriz local → artboard de todos los nodos, con las restricciones aplicadas si las hay. Sin caché: para artboards que se están editando. */
+export function computeWorlds(artboard: Artboard): Map<string, Matrix> {
+  if (hasConstraints(artboard)) return constrainedWorlds(artboard);
+  const found = new Map<string, Matrix>();
+  const visit = (nodes: SceneNode[], parent: Matrix) => {
+    for (const node of nodes) {
+      const matrix = multiply(parent, transformToMatrix(node.transform));
+      found.set(node.id, matrix);
+      if (isContainer(node)) visit(node.children, matrix);
+    }
+  };
+  visit(artboard.children, IDENTITY);
+  return found;
+}
+
+/** Lo mismo, calculado una vez por artboard (un artboard no cambia entre commits del store ni dentro de una pose). */
+export function artboardWorlds(artboard: Artboard): Map<string, Matrix> {
+  const constrained = worldsWithConstraints(artboard);
+  if (constrained) return constrained;
+  let worlds = plainWorldsCache.get(artboard);
+  if (!worlds) plainWorldsCache.set(artboard, (worlds = computeWorlds(artboard)));
+  return worlds;
+}
+
+const plainWorldsCache = new WeakMap<Artboard, Map<string, Matrix>>();
+
+/** Trazados de una forma enlazada a huesos, ya deformados y en coordenadas del artboard (con los radios de esquina aplicados). */
+export function skinnedWorldPaths(artboard: Artboard, shape: ShapeNode): BezierPath[] | null {
+  if (!shape.skin || shape.geometry.kind !== 'path') return null;
+  const worlds = artboardWorlds(artboard);
+  return deformPaths(shape.geometry.paths, shape.skin, (boneId) => worlds.get(boneId)).map(roundCorners);
+}
+
+/**
+ * Trazados de una forma en sus coordenadas locales. Una forma con Bind los recibe deformados: Rive los calcula
+ * en el espacio del artboard (PointsPath::pathTransform es la identidad con Skin) y los devuelve al local de la
+ * forma con la inversa de su matriz de mundo, así que moverla después del Bind solo desplaza sus degradados.
+ */
+export function shapePaths(artboard: Artboard, shape: ShapeNode, world: Matrix): BezierPath[] {
+  const deformed = skinnedWorldPaths(artboard, shape);
+  if (!deformed) return geometryToPaths(shape.geometry);
+  const inverse = invert(world);
+  return deformed.map((path) => transformPath(path, inverse));
 }

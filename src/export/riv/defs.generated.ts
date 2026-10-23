@@ -17,6 +17,7 @@ export const RIV_CLASSES = {
   BindablePropertyNumber: { typeKey: 473, parent: 'BindableProperty', properties: { propertyValue: { key: 636, field: 'float' } } },
   BindablePropertyString: { typeKey: 471, parent: 'BindableProperty', properties: { propertyValue: { key: 635, field: 'string' } } },
   BindablePropertyTrigger: { typeKey: 503, parent: 'BindablePropertyInteger', properties: {  } },
+  Bone: { typeKey: 40, parent: 'SkeletalComponent', properties: { length: { key: 89, field: 'float' } } },
   Component: { typeKey: 10, parent: null, properties: { name: { key: 4, field: 'string' }, parentId: { key: 5, field: 'uint' } } },
   Constraint: { typeKey: 79, parent: 'Component', properties: { strength: { key: 172, field: 'float' } } },
   ContainerComponent: { typeKey: 11, parent: 'Component', properties: {  } },
@@ -24,6 +25,7 @@ export const RIV_CLASSES = {
   CubicEaseInterpolator: { typeKey: 28, parent: 'CubicInterpolator', properties: {  } },
   CubicInterpolator: { typeKey: 139, parent: 'KeyFrameInterpolator', properties: { x1: { key: 63, field: 'float' }, y1: { key: 64, field: 'float' }, x2: { key: 65, field: 'float' }, y2: { key: 66, field: 'float' } } },
   CubicVertex: { typeKey: 36, parent: 'PathVertex', properties: {  } },
+  CubicWeight: { typeKey: 46, parent: 'Weight', properties: { inValues: { key: 110, field: 'uint' }, inIndices: { key: 111, field: 'uint' }, outValues: { key: 112, field: 'uint' }, outIndices: { key: 113, field: 'uint' } } },
   DataBind: { typeKey: 446, parent: null, properties: { propertyKey: { key: 586, field: 'uint' }, flags: { key: 587, field: 'uint' }, converterId: { key: 660, field: 'uint' } } },
   DataBindContext: { typeKey: 447, parent: 'DataBind', properties: { sourcePathIds: { key: 588, field: 'bytes' } } },
   DataConverter: { typeKey: 488, parent: null, properties: { name: { key: 662, field: 'string' } } },
@@ -73,9 +75,12 @@ export const RIV_CLASSES = {
   Polygon: { typeKey: 51, parent: 'ParametricPath', properties: { points: { key: 125, field: 'uint' }, cornerRadius: { key: 126, field: 'float' } } },
   RadialGradient: { typeKey: 17, parent: 'LinearGradient', properties: {  } },
   Rectangle: { typeKey: 7, parent: 'ParametricPath', properties: { linkCornerRadius: { key: 164, field: 'bool' }, cornerRadiusTL: { key: 31, field: 'float' }, cornerRadiusTR: { key: 161, field: 'float' }, cornerRadiusBL: { key: 162, field: 'float' }, cornerRadiusBR: { key: 163, field: 'float' } } },
+  RootBone: { typeKey: 41, parent: 'Bone', properties: { x: { key: 90, field: 'float' }, y: { key: 91, field: 'float' } } },
   // No se serializan (calculadas o callbacks): length (781)
   Shape: { typeKey: 3, parent: 'Drawable', properties: {  } },
   ShapePaint: { typeKey: 21, parent: 'ContainerComponent', properties: { isVisible: { key: 41, field: 'bool' }, blendModeValue: { key: 747, field: 'uint' }, additiveAmount: { key: 452, field: 'uint' } } },
+  SkeletalComponent: { typeKey: 39, parent: 'TransformComponent', properties: {  } },
+  Skin: { typeKey: 43, parent: 'ContainerComponent', properties: { xx: { key: 104, field: 'float' }, yx: { key: 105, field: 'float' }, xy: { key: 106, field: 'float' }, yy: { key: 107, field: 'float' }, tx: { key: 108, field: 'float' }, ty: { key: 109, field: 'float' } } },
   SolidColor: { typeKey: 18, parent: 'Component', properties: { colorValue: { key: 37, field: 'color' } } },
   Star: { typeKey: 52, parent: 'Polygon', properties: { innerRadius: { key: 127, field: 'float' } } },
   StateMachine: { typeKey: 53, parent: 'Animation', properties: {  } },
@@ -92,6 +97,7 @@ export const RIV_CLASSES = {
   StraightVertex: { typeKey: 5, parent: 'PathVertex', properties: { radius: { key: 26, field: 'float' } } },
   Stroke: { typeKey: 24, parent: 'ShapePaint', properties: { thickness: { key: 47, field: 'float' }, cap: { key: 48, field: 'uint' }, join: { key: 49, field: 'uint' }, transformAffectsStroke: { key: 50, field: 'bool' }, position: { key: 470, field: 'uint' } } },
   TargetedConstraint: { typeKey: 80, parent: 'Constraint', properties: { targetId: { key: 173, field: 'uint' } } },
+  Tendon: { typeKey: 44, parent: 'Component', properties: { boneId: { key: 95, field: 'uint' }, xx: { key: 96, field: 'float' }, yx: { key: 97, field: 'float' }, xy: { key: 98, field: 'float' }, yy: { key: 99, field: 'float' }, tx: { key: 100, field: 'float' }, ty: { key: 101, field: 'float' } } },
   // No se serializan (calculadas o callbacks): verticalTrimTopValue (1027), verticalTrimBottomValue (1028)
   Text: { typeKey: 134, parent: 'Drawable', properties: { alignValue: { key: 281, field: 'uint' }, sizingValue: { key: 284, field: 'uint' }, overflowValue: { key: 287, field: 'uint' }, width: { key: 285, field: 'float' }, height: { key: 286, field: 'float' }, originX: { key: 366, field: 'float' }, originY: { key: 367, field: 'float' }, paragraphSpacing: { key: 371, field: 'float' }, originValue: { key: 377, field: 'uint' }, wrapValue: { key: 683, field: 'uint' }, wordBreakValue: { key: 446, field: 'uint' }, verticalAlignValue: { key: 685, field: 'uint' }, fitFromBaseline: { key: 703, field: 'bool' }, fitFontSizeResizesBox: { key: 315, field: 'bool' }, textRunListSource: { key: 932, field: 'uint' }, verticalTrimValue: { key: 1026, field: 'uint' } } },
   TextStyle: { typeKey: 573, parent: 'ContainerComponent', properties: { fontSize: { key: 274, field: 'float' }, lineHeight: { key: 370, field: 'float' }, letterSpacing: { key: 390, field: 'float' }, fontAssetId: { key: 279, field: 'uint' } } },
@@ -134,5 +140,6 @@ export const RIV_CLASSES = {
   ViewModelPropertyNumber: { typeKey: 431, parent: 'ViewModelProperty', properties: {  } },
   ViewModelPropertyString: { typeKey: 443, parent: 'ViewModelProperty', properties: {  } },
   ViewModelPropertyTrigger: { typeKey: 502, parent: 'ViewModelProperty', properties: {  } },
+  Weight: { typeKey: 45, parent: 'Component', properties: { values: { key: 102, field: 'uint' }, indices: { key: 103, field: 'uint' } } },
   WorldTransformComponent: { typeKey: 91, parent: 'ContainerComponent', properties: { opacity: { key: 18, field: 'float' } } },
 } as const satisfies Record<string, RivClassDef>;

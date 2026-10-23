@@ -6,6 +6,7 @@ import { visibleBackground } from '../../model/background';
 import { rgbaToArgb } from './binary';
 import { exportAnimation } from './animation';
 import { exportViewModels, resolveProperty } from './data';
+import { addBone, addSkins } from './bones';
 import { addConstraints } from './constraints';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
@@ -57,11 +58,11 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
   }
 
   /** Rive pinta encima lo primero de la lista; animador, lo último. Por eso se recorren al revés. */
-  const addNodes = (nodes: SceneNode[], parentId: number, hidden: boolean): void => {
-    for (const node of [...nodes].reverse()) addNode(node, parentId, hidden || !node.visible);
+  const addNodes = (nodes: SceneNode[], parentId: number, hidden: boolean, parentBone = false): void => {
+    for (const node of [...nodes].reverse()) addNode(node, parentId, hidden || !node.visible, parentBone);
   };
 
-  const addNode = (node: SceneNode, parentId: number, hidden: boolean): void => {
+  const addNode = (node: SceneNode, parentId: number, hidden: boolean, parentBone = false): void => {
     const { x, y, scaleX, scaleY, rotation, opacity, originX, originY } = node.transform;
     const transform: TransformFields = { name: node.name, parentId, x, y, scaleX, scaleY, rotation: rotation * DEG_TO_RAD, opacity };
 
@@ -71,6 +72,11 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
       // Rive no tiene origen en el Node: un Node interior desplaza a los hijos.
       const childParent = originX || originY ? ctx.add(rivObject('Node', { name: `${node.name} origin`, parentId: index, x: -originX, y: -originY })) : index;
       addNodes(node.children, childParent, hidden);
+      return;
+    }
+    if (node.type === 'bone') {
+      const index = addBone(ctx, node, transform, parentBone !== true);
+      addNodes(node.children, index, hidden, true);
       return;
     }
     if (node.type === 'image') {
@@ -85,6 +91,7 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
   };
   addNodes(artboard.children, 0, false);
   addConstraints(ctx);
+  addSkins(ctx);
 
   const machines: StateMachine[] = artboard.stateMachines;
   // Los interpoladores ocupan índices del artboard detrás de los componentes: se reservan antes de escribir animaciones y máquinas.
