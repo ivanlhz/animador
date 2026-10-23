@@ -15,6 +15,7 @@ const TOOL_HINTS: Partial<Record<ToolId, string>> = {
   text: 'Clic: texto de ancho Auto. Arrastra: texto de ancho fijo. Clic en un texto: editarlo',
   artboard: 'Arrastra para crear un artboard nuevo',
   group: 'Clic para crear un grupo vacío',
+  bone: 'Clic: origen del primer hueso. Clic: su punta y, después, un hueso hijo por clic. Clic en la punta de un hueso: seguir desde él. Enter o Esc: terminar la cadena',
   rotate: 'Arrastra para girar la selección alrededor de su origen. Shift: pasos de 15°',
   scale: 'Arrastra un manejador para escalar desde el origen. Shift: proporcional',
   translate: 'Arrastra para mover la selección',
@@ -29,6 +30,7 @@ const CURSORS: Partial<Record<ToolId, string>> = {
   text: 'text',
   artboard: 'crosshair',
   group: 'copy',
+  bone: 'crosshair',
   translate: 'move',
 };
 
@@ -47,7 +49,7 @@ export function Stage() {
   const originMode = useEditor((s) => s.originMode);
   const artboardSelected = useEditor((s) => s.artboardSelected);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, boneDraft: interaction.boneDraft, showBones: !smPlaying, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
 
   const imageDrop = useImageDrop(canvasRef, viewport);
 

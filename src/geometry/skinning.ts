@@ -159,3 +159,20 @@ export function bindSkin(paths: BezierPath[], shapeWorld: Matrix, bones: BindBon
     weights: paths.map((path) => path.vertices.map((vertex) => [{ tendon: nearestBone(applyToPoint(shapeWorld, vertex), bones), weight: 1 }])),
   };
 }
+
+/**
+ * Edición a mano del peso de un hueso en un vértice: el hueso queda con el peso pedido y los demás se reparten el
+ * resto en la proporción que tenían, de modo que la suma es siempre 1. Si no había otros, el resto va al hueso
+ * siguiente (con un solo hueso en el Bind no hay a dónde repartir y se queda al 100 %). Como mucho 4 huesos: si se
+ * pasa, se pierden los de menos peso.
+ */
+export function editVertexWeight(weights: BoneWeight[], tendon: number, weight: number, tendonCount: number): BoneWeight[] {
+  const wanted = Math.min(1, Math.max(0, weight));
+  if (wanted >= 1 || tendonCount <= 1) return [{ tendon, weight: 1 }];
+  let others = weights.filter((w) => w.tendon !== tendon && w.weight > 0);
+  if (others.length === 0) others = [{ tendon: (tendon + 1) % tendonCount, weight: 1 }];
+  const kept = [...others].sort((a, b) => b.weight - a.weight).slice(0, wanted > 0 ? MAX_WEIGHTS_PER_VERTEX - 1 : MAX_WEIGHTS_PER_VERTEX);
+  const total = kept.reduce((sum, w) => sum + w.weight, 0);
+  const rest = kept.map((w) => ({ tendon: w.tendon, weight: (w.weight / total) * (1 - wanted) }));
+  return [...(wanted > 0 ? [{ tendon, weight: wanted }] : []), ...rest].sort((a, b) => a.tendon - b.tendon);
+}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { BezierPath, Geometry } from '../../model/types';
+import type { BezierPath, Geometry, ShapeNode } from '../../model/types';
 import { LABELS } from '../../ui/labels';
 import { FieldRow, NumberField } from './fields';
+import { VertexWeights } from './VertexWeights';
 
 type PathGeometry = Extract<Geometry, { kind: 'path' }>;
 
@@ -25,8 +26,11 @@ export function withRadius(geometry: PathGeometry, pathIndex: number, vertexInde
   };
 }
 
-/** Radio de esquina por vértice de un trazado de la pluma (StraightVertex.radius de Rive). */
-export function PathCorners({ geometry, update }: { geometry: PathGeometry; update: (geometry: Geometry, transient: boolean) => void }) {
+/**
+ * Radio de esquina por vértice de un trazado de la pluma (StraightVertex.radius de Rive) y, si el trazado está
+ * enlazado a huesos, los pesos del mismo vértice por hueso.
+ */
+export function PathCorners({ geometry, update, shape }: { geometry: PathGeometry; update: (geometry: Geometry, transient: boolean) => void; shape?: ShapeNode }) {
   const vertices = geometry.paths.flatMap((path, pathIndex) => path.vertices.map((_, vertexIndex) => ({ pathIndex, vertexIndex })));
   const [selected, setSelected] = useState(0);
   const current = vertices[Math.min(selected, vertices.length - 1)];
@@ -62,6 +66,7 @@ export function PathCorners({ geometry, update }: { geometry: PathGeometry; upda
         </div>
       </FieldRow>
       {!round && <p className="empty">{LABELS.cornerUnavailable.hint}</p>}
+      {shape?.skin && <VertexWeights shape={shape} pathIndex={current.pathIndex} vertexIndex={current.vertexIndex} />}
     </>
   );
 }

@@ -25,6 +25,25 @@ const solidColor = (paint: { enabled: boolean; paint: ShapeNode['fill']['paint']
 
 type TransformField = 'x' | 'y' | 'rotation' | 'scaleX' | 'scaleY' | 'opacity';
 
+/** Bind: con un trazado y uno o varios huesos en la selección, enlaza el trazado a los huesos. */
+function BindSection({ nodes }: { nodes: SceneNode[] }) {
+  const bones = nodes.filter((n) => n.type === 'bone');
+  const shapes = nodes.filter((n): n is ShapeNode => n.type === 'shape');
+  if (bones.length === 0 || shapes.length === 0) return null;
+  const paths = shapes.filter((shape) => shape.geometry.kind === 'path');
+  return (
+    <Section title={LABELS.skinSection.text} hint={LABELS.skinSection.hint}>
+      <p className="empty">
+        {paths.length} trazado{paths.length === 1 ? '' : 's'} y {bones.length} hueso{bones.length === 1 ? '' : 's'} en la selección.
+        {paths.length < shapes.length && ` ${LABELS.bindOnlyPaths.hint}.`}
+      </p>
+      <button type="button" className="btn" title={LABELS.bind.hint} disabled={paths.length === 0} onClick={() => editorStore.bindSelection()}>
+        {LABELS.bind.text}
+      </button>
+    </Section>
+  );
+}
+
 /**
  * Inspector con varios elementos: solo lo común. Transform y opacidad valen para todo; si todos
  * son formas se suman el color del relleno y del trazo (cuando todos son sólidos) y el grosor.
@@ -69,6 +88,8 @@ export function MultiInspector() {
           {keying ? 'Animate: cambiar un valor crea una key en cada uno' : allShapes ? 'Todo formas: transform, opacidad y pintura' : 'Grupos y formas: transform y opacidad'}
         </p>
       </Section>
+
+      <BindSection nodes={nodes} />
 
       <AlignSection />
 

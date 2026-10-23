@@ -2,6 +2,7 @@
 import { hitArea, hitImagePixels } from '../../geometry/hitTest';
 import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matrix';
 import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
+import { boneOutline } from '../../model/bones';
 import { localBounds } from '../../model/editing';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Vec2 } from '../../model/types';
@@ -48,6 +49,8 @@ export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewp
   if (!node || !world) return null;
   const matrix = multiply(viewMatrix(viewport), world);
   const origin = applyToPoint(matrix, [node.transform.originX, node.transform.originY]);
+  // Un hueso se marca con su rombo; no tiene manejadores de escala ni origen que mover.
+  if (node.type === 'bone') return { nodeId, matrix, bounds: null, outline: boneOutline(node.length).map((point) => applyToPoint(matrix, point)), handles: [], origin };
   const raw = localBounds(node);
   if (isEmptyBounds(raw)) {
     return { nodeId, matrix, bounds: null, outline: [], handles: [{ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] }], origin };

@@ -66,14 +66,17 @@ function distanceToSegment([px, py]: Vec2, [x0, y0]: Vec2, [x1, y1]: Vec2): numb
 /**
  * Parte del gizmo bajo el puntero (pantalla). Prioridades: el cuadrado gana a las flechas porque queda
  * entre ambas; las flechas ganan al anillo donde se solapan (su punta llega casi a él); el anillo solo
- * responde en su franja. `withRing`: solo con un objeto y fuera del modo origen.
+ * responde en su franja. `withRing`: solo con un objeto y fuera del modo origen. `withArrows` es falso con un hueso
+ * que no es raíz: su posición es la punta de su padre y solo se puede girar.
  */
-export function hitTranslateGizmo(anchor: Vec2, screen: Vec2, withRing = false): GizmoPart | null {
+export function hitTranslateGizmo(anchor: Vec2, screen: Vec2, withRing = false, withArrows = true): GizmoPart | null {
   const geometry = gizmoGeometry(anchor);
   const half = GIZMO.square / 2 + 2;
-  if (Math.abs(screen[0] - geometry.square[0]) <= half && Math.abs(screen[1] - geometry.square[1]) <= half) return 'xy';
-  if (distanceToSegment(screen, geometry.x.from, [geometry.x.to[0] + GIZMO.head, geometry.x.to[1]]) <= GIZMO.grab) return 'x';
-  if (distanceToSegment(screen, geometry.y.from, [geometry.y.to[0], geometry.y.to[1] - GIZMO.head]) <= GIZMO.grab) return 'y';
+  if (withArrows) {
+    if (Math.abs(screen[0] - geometry.square[0]) <= half && Math.abs(screen[1] - geometry.square[1]) <= half) return 'xy';
+    if (distanceToSegment(screen, geometry.x.from, [geometry.x.to[0] + GIZMO.head, geometry.x.to[1]]) <= GIZMO.grab) return 'x';
+    if (distanceToSegment(screen, geometry.y.from, [geometry.y.to[0], geometry.y.to[1] - GIZMO.head]) <= GIZMO.grab) return 'y';
+  }
   if (withRing && Math.abs(Math.hypot(screen[0] - anchor[0], screen[1] - anchor[1]) - GIZMO.ringRadius) <= GIZMO.ringGrab) return 'rotate';
   return null;
 }

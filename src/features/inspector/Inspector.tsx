@@ -5,7 +5,8 @@ import { percentToScale, scaleToPercent } from '../../ui/units';
 import { AlignSection } from './AlignSection';
 import { ArtboardInspector } from './ArtboardInspector';
 import { ConstraintsSection } from './ConstraintsSection';
-import { editorStore, useEditor } from '../../store/useEditor';
+import { findNode } from '../../model/tree';
+import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { StateMachineInspector } from '../stateMachine/StateMachineInspector';
 import { AspectLock, FieldRow, NumberField, Segmented } from './fields';
 import { KeyButton } from './KeyButton';
@@ -88,10 +89,38 @@ function GeometryFields({ shape, update }: { shape: ShapeNode; update: (geometry
         </>
       );
     case 'path':
-      return <PathCorners geometry={g} update={update} />;
+      return <PathCorners geometry={g} update={update} shape={shape} />;
     case 'text':
       return <TextFields nodeId={shape.id} geometry={g} />;
   }
+}
+
+/** Enlace del trazado a huesos: estado, Unbind y por qué una forma no se puede enlazar. Los pesos por vértice están en Path. */
+function SkinSection({ shape }: { shape: ShapeNode }) {
+  const artboard = useActiveArtboard();
+  const names = shape.skin?.tendons.map((tendon) => findNode(artboard, tendon.boneId)?.name ?? 'Hueso') ?? [];
+  if (shape.geometry.kind === 'text') return null;
+  if (shape.geometry.kind !== 'path') {
+    return (
+      <Section title={LABELS.skinSection.text} hint={LABELS.skinSection.hint}>
+        <p className="empty">{LABELS.bindOnlyPaths.hint}. Esta forma es {shape.geometry.kind}.</p>
+      </Section>
+    );
+  }
+  return (
+    <Section title={LABELS.skinSection.text} hint={LABELS.skinSection.hint}>
+      {shape.skin ? (
+        <>
+          <p className="empty">Enlazado a {names.join(', ')}.</p>
+          <button type="button" className="btn" title={LABELS.unbind.hint} onClick={() => editorStore.unbindShape(shape.id)}>
+            {LABELS.unbind.text}
+          </button>
+        </>
+      ) : (
+        <p className="empty">Sin enlazar. Selecciona este trazado y uno o varios huesos (Shift o Ctrl+clic en Hierarchy) y pulsa Bind en el Inspector. Si cambias el número de vértices, el enlace se quita.</p>
+      )}
+    </Section>
+  );
 }
 
 function nodeTitle(node: SceneNode): string {
@@ -102,7 +131,7 @@ function nodeTitle(node: SceneNode): string {
 }
 
 export function Inspector() {
-  const { node, keyState, setProperty, updateDesign, mode, keying } = useInspector();
+  const { node, rootBone, keyState, setProperty, updateDesign, mode, keying } = useInspector();
   const multiple = useEditor((s) => s.selection.length > 1);
   const graphSelection = useEditor((s) => (s.activeStateMachineId ? s.graphSelection : null));
   if (graphSelection) return <StateMachineInspector />;
@@ -113,6 +142,7 @@ export function Inspector() {
   const key = (property: AnimatableProperty) => <KeyButton nodeId={node.id} property={property} state={keyState(property)} />;
   const keyed = (property: AnimatableProperty) => keyState(property) !== 'none';
   const num = (property: AnimatableProperty, scale = 1) => (value: number, transient: boolean) => setProperty(property, value / scale, transient);
+  const isBone = node.type === 'bone';
 
   return (
     <aside className="inspector" aria-label={LABELS.inspector.text}>
@@ -121,49 +151,60 @@ export function Inspector() {
         {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
 
-      <AlignSection />
+      {!isBone && <AlignSection />}
 
       <Section title={LABELS.transform.text} hint={LABELS.transform.hint}>
-        <FieldRow label={LABELS.position}>
-          <div className="field-pair">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {key('x')}
-              <NumberField prefix="X" value={t.x} keyed={keyed('x')} onChange={num('x')} />
+        {(!isBone || rootBone) && (
+          <FieldRow label={LABELS.position}>
+            <div className="field-pair">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                {key('x')}
+                <NumberField prefix="X" value={t.x} keyed={keyed('x')} onChange={num('x')} />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                {key('y')}
+                <NumberField prefix="Y" value={t.y} keyed={keyed('y')} onChange={num('y')} />
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {key('y')}
-              <NumberField prefix="Y" value={t.y} keyed={keyed('y')} onChange={num('y')} />
-            </div>
-          </div>
-        </FieldRow>
+          </FieldRow>
+        )}
         <FieldRow label={LABELS.rotation} keyButton={key('rotation')}>
           <NumberField prefix="°" value={t.rotation} keyed={keyed('rotation')} onChange={num('rotation')} />
         </FieldRow>
-        <FieldRow label={LABELS.scaleProp}>
-          <div className="field-pair field-pair--lock">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {key('scaleX')}
-              <NumberField prefix="X" suffix="%" value={scaleToPercent(t.scaleX)} decimals={2} keyed={keyed('scaleX')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleX', percentToScale(v), { transient: tr })} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {key('scaleY')}
-              <NumberField prefix="Y" suffix="%" value={scaleToPercent(t.scaleY)} decimals={2} keyed={keyed('scaleY')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleY', percentToScale(v), { transient: tr })} />
-            </div>
-            <AspectLock locked={node.lockScale === true} onToggle={() => editorStore.setLockAspect(node.id, node.lockScale !== true, 'lockScale')} />
-          </div>
-        </FieldRow>
-        <FieldRow label={LABELS.opacity} keyButton={key('opacity')}>
-          <NumberField prefix="%" value={t.opacity * 100} decimals={0} min={0} max={100} keyed={keyed('opacity')} onChange={num('opacity', 100)} />
-        </FieldRow>
-        <FieldRow label={LABELS.origin}>
-          <div className="field-pair" title={mode === 'animate' ? 'El origen se edita en Design' : LABELS.origin.hint}>
-            <NumberField prefix="X" value={t.originX} onChange={(originX, transient) => editorStore.setOrigin(node.id, [originX, t.originY], { transient })} />
-            <NumberField prefix="Y" value={t.originY} onChange={(originY, transient) => editorStore.setOrigin(node.id, [t.originX, originY], { transient })} />
-          </div>
-        </FieldRow>
+        {node.type === 'bone' && (
+          <FieldRow label={LABELS.boneLength} keyButton={key('length')}>
+            <NumberField prefix="px" value={node.length} min={0} keyed={keyed('length')} onChange={num('length')} />
+          </FieldRow>
+        )}
+        {!isBone && (
+          <>
+            <FieldRow label={LABELS.scaleProp}>
+              <div className="field-pair field-pair--lock">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {key('scaleX')}
+                  <NumberField prefix="X" suffix="%" value={scaleToPercent(t.scaleX)} decimals={2} keyed={keyed('scaleX')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleX', percentToScale(v), { transient: tr })} />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {key('scaleY')}
+                  <NumberField prefix="Y" suffix="%" value={scaleToPercent(t.scaleY)} decimals={2} keyed={keyed('scaleY')} onChange={(v, tr) => editorStore.setScaleAxis(node.id, 'scaleY', percentToScale(v), { transient: tr })} />
+                </div>
+                <AspectLock locked={node.lockScale === true} onToggle={() => editorStore.setLockAspect(node.id, node.lockScale !== true, 'lockScale')} />
+              </div>
+            </FieldRow>
+            <FieldRow label={LABELS.opacity} keyButton={key('opacity')}>
+              <NumberField prefix="%" value={t.opacity * 100} decimals={0} min={0} max={100} keyed={keyed('opacity')} onChange={num('opacity', 100)} />
+            </FieldRow>
+            <FieldRow label={LABELS.origin}>
+              <div className="field-pair" title={mode === 'animate' ? 'El origen se edita en Design' : LABELS.origin.hint}>
+                <NumberField prefix="X" value={t.originX} onChange={(originX, transient) => editorStore.setOrigin(node.id, [originX, t.originY], { transient })} />
+                <NumberField prefix="Y" value={t.originY} onChange={(originY, transient) => editorStore.setOrigin(node.id, [t.originX, originY], { transient })} />
+              </div>
+            </FieldRow>
+          </>
+        )}
       </Section>
 
-      <ConstraintsSection node={node} />
+      {!isBone && <ConstraintsSection node={node} />}
 
       {node.type === 'image' && <ImageSection node={node} />}
       {node.type === 'shape' && <ShapeSections shape={node} keyed={keyed} keyButton={key} setProperty={setProperty} updateDesign={updateDesign} />}
@@ -212,6 +253,7 @@ function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: S
   const trim = shape.trim;
   return (
     <>
+      <SkinSection shape={shape} />
       <Section
         title={shape.geometry.kind === 'path' ? 'Path' : shape.geometry.kind[0].toUpperCase() + shape.geometry.kind.slice(1)}
         hint={shape.geometry.kind === 'text' ? LABELS.text.hint : undefined}
@@ -243,39 +285,39 @@ function ShapeSections({ shape, keyed, keyButton, setProperty, updateDesign }: S
         </label>
         {shape.stroke.enabled && (
           <>
-            <PaintEditor
-              shape={shape}
-              paint={shape.stroke.paint}
-              keyButton={keyButton('strokeColor')}
-              keyed={keyed('strokeColor')}
-              onSolidColor={(color: Rgba, transient) => setProperty('strokeColor', color, transient)}
-              onPaint={(paint, transient) => updateShape((s) => (s.stroke.paint = paint), transient)}
-            />
-            <FieldRow label={LABELS.thickness}>
-              <NumberField value={shape.stroke.width} min={0} onChange={(width, transient) => updateShape((s) => (s.stroke.width = width), transient)} />
-            </FieldRow>
-            <FieldRow label={LABELS.cap}>
-              <Segmented<StrokeCap>
-                value={shape.stroke.cap}
-                options={[
-                  { id: 'butt', label: 'Butt' },
-                  { id: 'round', label: 'Round' },
-                  { id: 'square', label: 'Square' },
-                ]}
-                onChange={(cap) => updateShape((s) => (s.stroke.cap = cap), false)}
+              <PaintEditor
+                shape={shape}
+                paint={shape.stroke.paint}
+                keyButton={keyButton('strokeColor')}
+                keyed={keyed('strokeColor')}
+                onSolidColor={(color: Rgba, transient) => setProperty('strokeColor', color, transient)}
+                onPaint={(paint, transient) => updateShape((s) => (s.stroke.paint = paint), transient)}
               />
-            </FieldRow>
-            <FieldRow label={LABELS.join}>
-              <Segmented<StrokeJoin>
-                value={shape.stroke.join}
-                options={[
-                  { id: 'round', label: 'Round' },
-                  { id: 'bevel', label: 'Bevel' },
-                  { id: 'miter', label: 'Miter' },
-                ]}
-                onChange={(join) => updateShape((s) => (s.stroke.join = join), false)}
-              />
-            </FieldRow>
+              <FieldRow label={LABELS.thickness}>
+                <NumberField value={shape.stroke.width} min={0} onChange={(width, transient) => updateShape((s) => (s.stroke.width = width), transient)} />
+              </FieldRow>
+              <FieldRow label={LABELS.cap}>
+                <Segmented<StrokeCap>
+                  value={shape.stroke.cap}
+                  options={[
+                    { id: 'butt', label: 'Butt' },
+                    { id: 'round', label: 'Round' },
+                    { id: 'square', label: 'Square' },
+                  ]}
+                  onChange={(cap) => updateShape((s) => (s.stroke.cap = cap), false)}
+                />
+              </FieldRow>
+              <FieldRow label={LABELS.join}>
+                <Segmented<StrokeJoin>
+                  value={shape.stroke.join}
+                  options={[
+                    { id: 'round', label: 'Round' },
+                    { id: 'bevel', label: 'Bevel' },
+                    { id: 'miter', label: 'Miter' },
+                  ]}
+                  onChange={(join) => updateShape((s) => (s.stroke.join = join), false)}
+                />
+              </FieldRow>
           </>
         )}
       </Section>

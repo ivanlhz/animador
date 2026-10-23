@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { applyToPoint, applyToVector, invert, multiply, rotationDeg, translation, type Matrix } from '../../geometry/matrix';
-import { findNode, lockedNodeIds } from '../../model/tree';
+import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Geometry, Vec2 } from '../../model/types';
 import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
 import type { Viewport } from '../../store/editorStore';
@@ -9,6 +9,8 @@ import { wordRange } from '../../text/layout';
 import { computeGizmo, descendTarget, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
 import { artboardHandleCursor, hitArtboardHandle, hitArtboardLabel, resizeBox, type ArtboardHandle, type Box } from './artboardResize';
 import { constrainToAxis, hitTranslateGizmo, translateAnchor, worldOrigin, type GizmoPart, type TranslateAnchor } from './translateGizmo';
+import { hitBone } from './boneStage';
+import { useBoneTool } from './useBoneTool';
 import { usePenTool } from './usePenTool';
 
 type Drag =
@@ -72,6 +74,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   /** Rectángulo de selección en curso (herramienta Select, desde un hueco vacío). */
   const [marquee, setMarquee] = useState<{ start: Vec2; current: Vec2 } | null>(null);
   const pen = usePenTool(tool === 'pen', viewport.zoom);
+  const bone = useBoneTool(tool === 'bone', viewport.zoom, displayed);
   /** Borde o esquina del artboard bajo el puntero (o el que se arrastra): da el cursor y muestra las asas. */
   const [artboardHandle, setArtboardHandle] = useState<ArtboardHandle | null>(null);
   /** Flecha del gizmo de traslación bajo el puntero (se resalta). */
@@ -86,6 +89,12 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
    */
   const originMode = originOn && mode === 'design' && selection.length === 1;
   const movable = selection.filter((id) => !lockedNodeIds(displayed).has(id));
+  /** La posición de un hueso hijo es la punta de su padre: solo se mueve la de los demás nodos y la del hueso raíz. */
+  const hasOwnPosition = (id: string) => {
+    const location = locateNode(displayed, id);
+    return !(location?.node.type === 'bone' && location.parent?.type === 'bone');
+  };
+  const arrows = movable.some(hasOwnPosition);
   const gizmoAnchor: TranslateAnchor | null =
     (tool === 'select' || tool === 'translate') && !smPlaying && !textEditing && movable.length > 0 && (!originMode || movable.length === 1) ? translateAnchor(displayed, movable, viewport) : null;
 
@@ -172,6 +181,10 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       pen.pointerDown(point);
       return;
     }
+    if (tool === 'bone') {
+      bone.pointerDown(point);
+      return;
+    }
     if (tool === 'text') {
       // Con T, un clic en un texto existente lo edita con el caret ahí, como en Rive.
       const hit = hitTestShape(displayed, point, viewport.zoom);
@@ -212,7 +225,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       }
     }
     // Los manejadores de escala y origen tienen prioridad sobre el gizmo; dentro de él, cuadrado > flechas > anillo de giro (F45).
-    const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen, withRing);
+    const part = gizmoAnchor && hitTranslateGizmo(gizmoAnchor.point, screen, withRing, arrows);
     if (part) {
       if (part === 'rotate') {
         // El anillo gira el objeto alrededor de su origen: mismo giro que la herramienta W (Shift: pasos de 15°).
@@ -227,11 +240,13 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
         }
       } else {
         editorStore.beginTransaction();
-        startMove(point, movable, part);
+        startMove(point, movable.filter(hasOwnPosition), part);
       }
       return;
     }
-    const shapeId = hitTestShape(displayed, point, viewport.zoom);
+    // Los huesos se pintan encima de las formas: si hay uno bajo el puntero, manda él.
+    const boneId = hitBone(displayed, point, viewport.zoom);
+    const shapeId = boneId ?? hitTestShape(displayed, point, viewport.zoom);
     if (tool === 'select') {
       // El nombre del artboard encima del Stage lo selecciona, como en Rive.
       if (hitArtboardLabel(displayed, viewport, screen)) {
@@ -261,7 +276,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       else if (!event.shiftKey) editorStore.select([]);
       return;
     }
-    const target = selectableNode(displayed, shapeId, selection, event.ctrlKey || event.metaKey);
+    const target = boneId ?? selectableNode(displayed, shapeId, selection, event.ctrlKey || event.metaKey);
     let ids: string[];
     if (event.shiftKey) {
       editorStore.toggleSelection(target);
@@ -272,7 +287,7 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     }
     if (tool === 'select' || tool === 'translate') {
       editorStore.beginTransaction();
-      startMove(point, ids.filter((id) => !locked.has(id)));
+      startMove(point, ids.filter((id) => !locked.has(id) && hasOwnPosition(id)));
     }
   };
 
@@ -287,11 +302,15 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       pen.pointerMove(point);
       return;
     }
+    if (tool === 'bone') {
+      bone.pointerMove(point);
+      return;
+    }
     const current = drag.current;
     if (!current) {
       const primaryGizmo = primary && !lockedNodeIds(displayed).has(primary) ? computeGizmo(displayed, primary, viewport) : null;
       const onHandle = primaryGizmo !== null && hitHandle(primaryGizmo, screen, allowedHandle) !== null;
-      const over = gizmoAnchor && !onHandle ? hitTranslateGizmo(gizmoAnchor.point, screen, withRing) : null;
+      const over = gizmoAnchor && !onHandle ? hitTranslateGizmo(gizmoAnchor.point, screen, withRing, arrows) : null;
       if (over !== axisHover) setAxisHover(over);
       if (over) {
         if (artboardHandle) setArtboardHandle(null);
@@ -492,10 +511,11 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
 
   return {
     pen: pen.draft,
+    boneDraft: bone.draft,
     draftRect,
     marquee,
     artboardHandle,
-    translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode, ring: withRing },
+    translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode, ring: withRing, arrows },
     cursor: axisHover === 'rotate' ? ROTATE_CURSOR : axisHover ? 'pointer' : artboardHandle ? artboardHandleCursor(artboardHandle) : null,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },

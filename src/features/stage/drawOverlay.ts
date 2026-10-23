@@ -12,6 +12,8 @@ import { computeGizmo, viewMatrix } from './stageGeometry';
 import { gizmoGeometry, GIZMO, type GizmoPart } from './translateGizmo';
 import { canvasPalette } from '../../ui/theme';
 import type { PenDraft } from './usePenTool';
+import { boneOutlinePoints, bones, type StageBone } from './boneStage';
+import type { BoneDraft } from './useBoneTool';
 
 
 export interface OverlayInput {
@@ -29,7 +31,11 @@ export interface OverlayInput {
   /** Artboard seleccionado o con el puntero en su borde: se dibujan sus 8 asas. */
   artboardHandles: boolean;
   /** Flechas de traslación: dónde nacen (pantalla), la que tiene el puntero y si se está en modo origen. */
-  translateGizmo: { anchor: Vec2; hover: GizmoPart | null; originMode: boolean; ring: boolean } | null;
+  translateGizmo: { anchor: Vec2; hover: GizmoPart | null; originMode: boolean; ring: boolean; arrows: boolean } | null;
+  /** Cadena de huesos en curso con la herramienta Bone. */
+  boneDraft: BoneDraft;
+  /** Pintar los huesos (se ocultan mientras corre la State Machine, que no edita). */
+  showBones: boolean;
 }
 
 function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string): void {
@@ -38,6 +44,49 @@ function handleSquare(ctx: CanvasRenderingContext2D, [x, y]: Vec2, color: string
   ctx.lineWidth = 1.5;
   ctx.fillRect(x - 4, y - 4, 8, 8);
   ctx.strokeRect(x - 4, y - 4, 8, 8);
+}
+
+/** Rombo del hueso con su junta en el origen, como los de Rive: relleno translúcido, borde fino y más fuerte si está seleccionado. */
+function drawBone(ctx: CanvasRenderingContext2D, bone: StageBone, view: Matrix, color: string, selected: boolean): void {
+  const outline = boneOutlinePoints(bone).map((point) => applyToPoint(view, point));
+  ctx.beginPath();
+  outline.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+  ctx.globalAlpha = selected ? 0.55 : 0.28;
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = bone.locked ? '#9ca3af' : color;
+  ctx.lineWidth = selected ? 2 : 1.25;
+  ctx.stroke();
+  const [ox, oy] = outline[0];
+  ctx.beginPath();
+  ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+}
+
+/** Hueso que saldría con el próximo clic: del punto de partida al puntero, sin que haya hueso todavía. */
+function drawBoneDraft(ctx: CanvasRenderingContext2D, draft: BoneDraft, view: Matrix, color: string): void {
+  if (!draft.from) return;
+  const from = applyToPoint(view, draft.from);
+  ctx.beginPath();
+  ctx.arc(from[0], from[1], 4, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  if (!draft.cursor) return;
+  const to = applyToPoint(view, draft.cursor);
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(from[0], from[1]);
+  ctx.lineTo(to[0], to[1]);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawPen(ctx: CanvasRenderingContext2D, pen: PenDraft, view: Matrix, accent: string): void {
@@ -129,9 +178,29 @@ function drawTextEdit(ctx: CanvasRenderingContext2D, artboard: Artboard, edit: T
 /** Rotación: naranja continuo. Modo origen: violeta discontinuo (así no se confunde con el anillo de rotación). */
 const AXIS_COLORS = { x: '#ef4444', y: '#22c55e', origin: '#8b5cf6', rotate: '#f59e0b' } as const;
 
+/** Anillo de rotación (naranja) alrededor del origen. */
+function drawGizmoRing(ctx: CanvasRenderingContext2D, gizmo: NonNullable<OverlayInput['translateGizmo']>): void {
+  if (!gizmo.ring) return;
+  const hovered = gizmo.hover === 'rotate';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = hovered ? 6.5 : 4.5;
+  ctx.beginPath();
+  ctx.arc(gizmo.anchor[0], gizmo.anchor[1], GIZMO.ringRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = AXIS_COLORS.rotate;
+  ctx.lineWidth = hovered ? 4 : 2.2;
+  ctx.beginPath();
+  ctx.arc(gizmo.anchor[0], gizmo.anchor[1], GIZMO.ringRadius, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
 /** Flechas X (roja, a la derecha) e Y (verde, hacia arriba), cuadrado libre y anillo de rotación (naranja). En modo origen, todo violeta y discontinuo, sin anillo. */
 function drawTranslateGizmo(ctx: CanvasRenderingContext2D, gizmo: NonNullable<OverlayInput['translateGizmo']>): void {
   const geometry = gizmoGeometry(gizmo.anchor);
+  if (!gizmo.arrows) {
+    drawGizmoRing(ctx, gizmo);
+    return;
+  }
   const arrow = (part: 'x' | 'y') => {
     const { from, to } = geometry[part];
     const hovered = gizmo.hover === part;
@@ -174,19 +243,7 @@ function drawTranslateGizmo(ctx: CanvasRenderingContext2D, gizmo: NonNullable<Ov
   ctx.lineWidth = gizmo.hover === 'xy' ? 2.5 : 1.5;
   ctx.fillRect(sx - half, sy - half, GIZMO.square, GIZMO.square);
   ctx.strokeRect(sx - half, sy - half, GIZMO.square, GIZMO.square);
-  if (gizmo.ring) {
-    const hovered = gizmo.hover === 'rotate';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = hovered ? 6.5 : 4.5;
-    ctx.beginPath();
-    ctx.arc(gizmo.anchor[0], gizmo.anchor[1], GIZMO.ringRadius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = AXIS_COLORS.rotate;
-    ctx.lineWidth = hovered ? 4 : 2.2;
-    ctx.beginPath();
-    ctx.arc(gizmo.anchor[0], gizmo.anchor[1], GIZMO.ringRadius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  drawGizmoRing(ctx, gizmo);
   if (gizmo.originMode) {
     // Anillo discontinuo violeta alrededor del pivote: se nota de un vistazo que se está moviendo el origen.
     ctx.strokeStyle = AXIS_COLORS.origin;
@@ -217,14 +274,17 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     for (const { point } of artboardHandlePoints(artboard, viewport)) handleSquare(ctx, point, color);
   }
 
+  // Los huesos van debajo de la selección y del gizmo, encima de las formas.
+  if (input.showBones) for (const bone of bones(artboard)) drawBone(ctx, bone, view, color, selection.includes(bone.id));
   const locked = lockedNodeIds(artboard);
   selection.forEach((id, index) => {
     const gizmo = computeGizmo(artboard, id, viewport);
     if (!gizmo) return;
+    const isBone = findNode(artboard, id)?.type === 'bone';
     const isPrimary = index === selection.length - 1;
     const isLocked = locked.has(id);
     const editing = input.textEdit?.nodeId === id;
-    if (gizmo.outline.length && !editing) {
+    if (gizmo.outline.length && !editing && !isBone) {
       ctx.strokeStyle = isLocked ? palette.inkFaint : color;
       ctx.setLineDash(isLocked ? [5, 4] : []);
       ctx.lineWidth = 1.5;
@@ -235,7 +295,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
       ctx.setLineDash([]);
     }
     // Bloqueada: solo el contorno. Texto en edición: su marco (drawTextEdit). Ninguno lleva manejadores ni origen.
-    if (isLocked || !isPrimary || input.tool === 'pen' || editing) return;
+    if (isLocked || !isPrimary || input.tool === 'pen' || input.tool === 'bone' || editing || isBone) return;
     const showScale = input.tool !== 'translate' && input.tool !== 'rotate';
     for (const handle of gizmo.handles) {
       if (handle.id === 'origin') continue;
@@ -261,6 +321,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   if (input.textEdit) drawTextEdit(ctx, artboard, input.textEdit, view, palette.accent);
 
   drawPen(ctx, input.pen, view, palette.accent);
+  drawBoneDraft(ctx, input.boneDraft, view, color);
 
   if (input.marquee) {
     const a = applyToPoint(view, input.marquee.start);

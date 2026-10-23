@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { findNode } from '../../model/tree';
+import { findNode, locateNode } from '../../model/tree';
 import type { AnimatableProperty, KeyframeValue, SceneNode } from '../../model/types';
 import { editorStore, useActiveAnimation, useDisplayedArtboard, useEditor } from '../../store/useEditor';
 import type { KeyState } from './KeyButton';
@@ -17,6 +17,8 @@ export function useInspector() {
   const graphOpen = useEditor((s) => s.activeStateMachineId !== null);
   const nodeId = selection[selection.length - 1] ?? null;
   const node: SceneNode | null = nodeId ? findNode(displayed, nodeId) : null;
+  /** Un hueso raíz es el único con posición propia; la de un hijo es la punta de su padre. */
+  const rootBone = node?.type === 'bone' && nodeId !== null && locateNode(displayed, nodeId)?.parent?.type !== 'bone';
 
   const keyStates = useMemo(() => {
     const states = new Map<AnimatableProperty, KeyState>();
@@ -30,6 +32,7 @@ export function useInspector() {
 
   return {
     node,
+    rootBone,
     mode,
     /** Tocar una propiedad crea key: Animate con un timeline (no con el Graph abierto). */
     keying: mode === 'animate' && animation !== null && !graphOpen,
