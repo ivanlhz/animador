@@ -5,7 +5,9 @@ import { createPortal } from 'react-dom';
 import type { Rgba } from '../../model/types';
 import { editorStore } from '../../store/useEditor';
 import { formatHex, hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbaEqual, rgbToHsv, toByte, type Hsv } from '../../ui/color';
+import { Icon } from '../common/icons';
 import { NumberField, Segmented } from './fields';
+import { useEyeDropper } from './useEyeDropper';
 
 type Mode = 'rgb' | 'hsl';
 
@@ -137,6 +139,8 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
 
   const emitRgb = (next: [number, number, number], nextAlpha = alpha) => emit(rgbToHsv(next, hsv.h), nextAlpha);
 
+  const eyeDropper = useEyeDropper([...rgb, alpha], (color) => emitRgb([color[0], color[1], color[2]], color[3]));
+
   const pickSv = (event: PointerEvent<HTMLDivElement>) => {
     const rect = svRef.current!.getBoundingClientRect();
     emit({ h: hsv.h, s: clamp01((event.clientX - rect.left) / rect.width), v: 1 - clamp01((event.clientY - rect.top) / rect.height) }, alpha);
@@ -236,6 +240,16 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
             <span style={{ backgroundColor: css(rgb, alpha) }} />
           </div>
         </div>
+        <button
+          className="cp__eyedropper"
+          aria-label="Eyedropper"
+          aria-pressed={eyeDropper.picking}
+          disabled={!eyeDropper.supported}
+          title={eyeDropper.supported ? 'Cuentagotas: coge el color de cualquier punto de la pantalla (Esc cancela)' : 'Este navegador no ofrece cuentagotas. Usa Chrome, Edge o la app de escritorio'}
+          onClick={() => void eyeDropper.pick()}
+        >
+          <Icon name="eyedropper" size={16} />
+        </button>
         <HexField rgb={rgb} onCommit={commitHex} />
       </div>
 

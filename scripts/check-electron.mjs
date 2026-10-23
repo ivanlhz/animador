@@ -172,6 +172,23 @@ const startups = [];
       return { centre, corner, size: [canvas.width, canvas.height] };
     });
     check('el Stage pinta (el artboard se distingue del fondo)', painted.centre !== painted.corner && painted.size[0] > 100, JSON.stringify(painted));
+    // Cuentagotas (F75): EyeDropper existe y abre con la configuración actual (permisos negados, sandbox). La llamada
+    // va con gesto de usuario (executeJavaScript con userGesture) y se aborta por señal: debe acabar en AbortError,
+    // no en NotAllowedError ni SecurityError.
+    const eyedropper = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+        `(async () => {
+          if (typeof window.EyeDropper !== 'function') return 'sin EyeDropper';
+          const controller = new AbortController();
+          const opening = new window.EyeDropper().open({ signal: controller.signal });
+          setTimeout(() => controller.abort(), 300);
+          try { await opening; return 'abrió y devolvió un color'; } catch (error) { return error.name; }
+        })()`,
+        true,
+      ),
+    );
+    check('EyeDropper está disponible en Electron y abre (se aborta por señal)', eyedropper === 'AbortError', eyedropper);
+
     check('título inicial "Sin título - animador"', (await page.title()) === 'Sin título - animador' && (await windowTitle(app)) === 'Sin título - animador', await page.title());
 
     // Menú nativo

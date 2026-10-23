@@ -1615,6 +1615,29 @@ button {
   height: 100%;
 }
 
+.cp__eyedropper {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.cp__eyedropper:hover:not(:disabled),
+.cp__eyedropper[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.cp__eyedropper:disabled {
+  opacity: 0.4;
+}
+
 .cp__hex {
   flex: 1;
   min-width: 0;
