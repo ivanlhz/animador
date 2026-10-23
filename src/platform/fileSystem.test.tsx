@@ -27,6 +27,7 @@ const desktopApi = (overrides: Partial<DesktopApi> = {}): DesktopApi => ({
   setDocumentState: vi.fn(),
   closeWindow: vi.fn(),
   openNotices: vi.fn(async () => undefined),
+  captureWindow: vi.fn(async () => null),
   onCommand: vi.fn(() => () => undefined),
   onOpenFile: vi.fn(() => () => undefined),
   ready: vi.fn(),

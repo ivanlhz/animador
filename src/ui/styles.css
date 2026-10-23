@@ -1638,6 +1638,58 @@ button {
   opacity: 0.4;
 }
 
+/* Lupa del cuentagotas: una capa a pantalla completa que recoge el ratón y, encima, el círculo con los píxeles ampliados. */
+.loupe-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  cursor: none;
+}
+
+.loupe {
+  position: fixed;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-style: solid;
+  border-color: #fff;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#bbb 0% 25%, #eee 0% 50%) 0 0 / 10px 10px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.loupe__pixels {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.loupe__reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.loupe__hex {
+  position: fixed;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .cp__hex {
   flex: 1;
   min-width: 0;

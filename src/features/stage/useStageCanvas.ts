@@ -7,6 +7,7 @@ import { drawArtboard } from '../../render/canvasRenderer';
 import { worldMatrixOf } from '../../render/scene';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { canvasPalette, useResolvedTheme } from '../../ui/theme';
+import { registerStageSampler, renderCleanStage } from './cleanStage';
 import { drawOverlay, type OverlayInput } from './drawOverlay';
 import { fitViewport, viewMatrix } from './stageGeometry';
 
@@ -72,6 +73,18 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
     if (isEmptyBounds(bounds)) bounds = { minX: 0, minY: 0, maxX: artboard.width, maxY: artboard.height };
     editorStore.setViewport(fitViewport(bounds, size.width, size.height, 90));
   }, [frameRequest, size]);
+
+  // El cuentagotas pide un render limpio con lo que el Stage muestra ahora mismo (fotograma y encuadre actuales).
+  const shown = useRef({ artboard: overlay.artboard, viewport });
+  shown.current = { artboard: overlay.artboard, viewport };
+  useEffect(
+    () =>
+      registerStageSampler(() => {
+        const canvas = canvasRef.current;
+        return canvas ? renderCleanStage(canvas, shown.current.artboard, shown.current.viewport) : null;
+      }),
+    [],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
