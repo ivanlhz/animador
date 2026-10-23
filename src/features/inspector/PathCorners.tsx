@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BezierPath, Geometry, ShapeNode } from '../../model/types';
+import { editorStore, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { FieldRow, NumberField } from './fields';
 import { VertexWeights } from './VertexWeights';
@@ -32,7 +33,16 @@ export function withRadius(geometry: PathGeometry, pathIndex: number, vertexInde
  */
 export function PathCorners({ geometry, update, shape }: { geometry: PathGeometry; update: (geometry: Geometry, transient: boolean) => void; shape?: ShapeNode }) {
   const vertices = geometry.paths.flatMap((path, pathIndex) => path.vertices.map((_, vertexIndex) => ({ pathIndex, vertexIndex })));
-  const [selected, setSelected] = useState(0);
+  const [localSelected, setSelected] = useState(0);
+  // En Edit Vertices el selector va con el vértice elegido en el Stage, y elegir aquí lo selecciona allí.
+  const stageSelection = useEditor((s) => (shape && s.vertexEdit?.nodeId === shape.id ? s.vertexEdit.selected : null));
+  const stagePrimary = stageSelection?.[stageSelection.length - 1];
+  const stageIndex = stagePrimary ? vertices.findIndex((v) => v.pathIndex === stagePrimary.path && v.vertexIndex === stagePrimary.index) : -1;
+  const selected = stageIndex >= 0 ? stageIndex : localSelected;
+  const choose = (index: number) => {
+    setSelected(index);
+    if (stageSelection && vertices[index]) editorStore.selectVertices([{ path: vertices[index].pathIndex, index: vertices[index].vertexIndex }]);
+  };
   const current = vertices[Math.min(selected, vertices.length - 1)];
   if (!current) return null;
   const path = geometry.paths[current.pathIndex];
@@ -42,7 +52,7 @@ export function PathCorners({ geometry, update, shape }: { geometry: PathGeometr
     <>
       <p className="empty">Trazado con {vertices.length} vértices.</p>
       <FieldRow label={LABELS.vertex}>
-        <select className="select" aria-label="Vertex" value={Math.min(selected, vertices.length - 1)} onChange={(event) => setSelected(Number(event.target.value))}>
+        <select className="select" aria-label="Vertex" value={Math.min(selected, vertices.length - 1)} onChange={(event) => choose(Number(event.target.value))}>
           {vertices.map((vertex, i) => (
             <option key={i} value={i}>
               {label(vertex)}

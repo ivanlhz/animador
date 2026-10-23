@@ -90,9 +90,8 @@ export interface HandlePair {
  * y longitud; Asymmetric gira la otra asa con esta y le deja su longitud (si esta queda en cero no hay rotación que
  * copiar y la otra no se toca); Detached mueve solo la arrastrada. Un vértice Straight no tiene asas.
  */
-export function dragHandle(path: BezierPath, index: number, side: 'in' | 'out', tangent: Vec2): HandlePair {
+export function dragHandle(path: BezierPath, index: number, side: 'in' | 'out', tangent: Vec2, type: VertexType = vertexType(path, index)): HandlePair {
   const current: HandlePair = { in: path.inTangents[index], out: path.outTangents[index] };
-  const type = vertexType(path, index);
   if (type === 'straight') return current;
   const other = side === 'in' ? current.out : current.in;
   let paired: Vec2 = other;

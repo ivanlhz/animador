@@ -2394,3 +2394,26 @@ button {
   margin-bottom: 6px;
   font-size: 13px;
 }
+
+/* Edit Vertices (F76): insignia del Stage, fila de Hierarchy y sección del Inspector. */
+.stage__badge--vertices {
+  background: var(--accent);
+}
+
+.tree__row--vertices .tree__name {
+  font-weight: 600;
+}
+
+.tree__chip {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.vertex-section {
+  border-left: 3px solid var(--accent);
+}

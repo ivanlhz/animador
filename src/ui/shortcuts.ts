@@ -53,7 +53,9 @@ const SIDEBAR_KEYS: Record<string, SidebarTab> = { Digit1: 'hierarchy', Digit2: 
 /** Borra lo que toque según el contexto: Graph, keys seleccionadas o capas. Lo comparten la tecla y Edit > Delete del menú nativo. */
 export function deleteCurrentSelection(s: EditorStore): void {
   const state = s.getState();
-  if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
+  // En Edit Vertices, Supr borra vértices; nunca el trazado (para eso se sale del modo).
+  if (state.vertexEdit) s.deleteSelectedVertices();
+  else if (state.activeStateMachineId && state.graphSelection) s.deleteGraphSelection();
   else if (state.selectedKeyIds.length) s.deleteSelectedKeys();
   else s.deleteSelection();
 }
@@ -154,7 +156,15 @@ export const SHORTCUTS: Shortcut[] = [
   },
   { combo: 'Y', description: 'Modo origen (Freeze): las flechas mueven el pivote y el dibujo se queda quieto', match: (e) => e.code === 'KeyY' && plain(e) && !e.shiftKey, run: (s) => s.toggleOriginMode() },
   { combo: 'F', description: 'Encuadrar la selección', match: (e) => e.code === 'KeyF' && plain(e) && !e.shiftKey, run: (s) => s.requestFrameSelection() },
-  { combo: 'Esc', description: 'Seleccionar el padre', match: (e) => e.code === 'Escape' && plain(e), run: (s) => s.selectParent() },
+  { combo: 'Esc', description: 'Salir de Edit Vertices; fuera de él, seleccionar el padre', match: (e) => e.code === 'Escape' && plain(e), run: (s) => (s.getState().vertexEdit ? s.exitVertexEdit() : s.selectParent()) },
+  {
+    combo: 'Enter',
+    description: 'Edit Vertices: entra en la edición de vértices del trazado seleccionado y, dentro, sale',
+    // Con el foco en un botón o enlace, Enter es suyo (activarlo).
+    match: (e) => (e.code === 'Enter' || e.code === 'NumpadEnter') && plain(e) && !e.shiftKey && !(e.target instanceof HTMLElement && e.target.closest('button, a, summary, [role="button"]')),
+    run: (s) => s.toggleVertexEdit(),
+  },
+  { combo: 'Shift + K', description: 'Key a todos los vértices del trazado seleccionado', match: (e) => e.code === 'KeyK' && e.shiftKey && plain(e), run: (s) => s.keyAllVertices() },
   {
     combo: '1 … 0',
     description: 'Opacidad en pasos del 10 % (0 = 100 %)',
@@ -189,6 +199,5 @@ export const MISSING_SHORTCUTS = [
   'Ctrl+, / . para saltar de key en key y U para revelar keys',
   'Shift+F3 Graph Editor y F9 Cubic Value',
   'Origin (Alt+W/S/A/D/H/V) y Distribute, que en Rive no tiene atajo documentado',
-  'Enter para editar vértices de una forma existente',
   'Ctrl+M para desactivar una layer de State Machine',
 ];

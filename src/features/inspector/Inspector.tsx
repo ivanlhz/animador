@@ -14,6 +14,7 @@ import { PaintEditor } from './PaintEditor';
 import { PathCorners } from './PathCorners';
 import { TextFields } from './TextFields';
 import { useInspector } from './useInspector';
+import { VertexSection } from './VertexSection';
 import { useBoundBoneNames } from './useSkinBinding';
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -149,6 +150,8 @@ export function Inspector() {
         <p style={{ margin: 0, fontSize: 15 }}>{node.name}</p>
         {keying && <p className="eyebrow" style={{ marginTop: 8 }}>Animate: cambiar un valor crea una key</p>}
       </Section>
+
+      {node.type === 'shape' && node.geometry.kind === 'path' && <VertexSection shape={node} />}
 
       {!isBone && <AlignSection />}
 
