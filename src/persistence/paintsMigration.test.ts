@@ -5,6 +5,11 @@
 // bcd3edb, anterior a F85. Para regenerarla, solo con ese código: scripts/gen-render-baseline.ts documenta el
 // procedimiento (worktree detached en bcd3edb, junction de node_modules, vite-node y quitar la junction con
 // `cmd /c rmdir` antes de `git worktree remove`). Si se cambia un ejemplo o el fixture, hay que regenerarla así.
+//
+// Una excepción deliberada de la fase C: la fuente de recorte `ClipSrcNoFill` (Fill apagado con Trim) recortaba con el
+// trazado entero porque el .riv no escribía el TrimPath de un Fill apagado; el runtime sí lo usa (docs/rive-flujo.md 5.14
+// punto 4), así que ahora recorta con el Trim. Los registros del archivo sintético están en renderBaselinePhaseC.json y el
+// último test prueba que esa es la ÚNICA diferencia: con ese Trim en identidad se repite el registro de bcd3edb.
 import { describe, expect, it } from 'vitest';
 import { createAnimation, createArtboard, createDocument, createGroup, createShape, createText } from '../model/factory';
 import { firstFill, firstStroke, paintProperty } from '../model/paints';
@@ -12,6 +17,7 @@ import { walkNodes } from '../model/tree';
 import type { AnimDocument, Artboard, ShapeNode, TrimEffect } from '../model/types';
 import { renderLog, sampleFrames } from '../render/testing/recordingContext';
 import baseline from './renderBaselineV1.json';
+import phaseC from './renderBaselinePhaseC.json';
 import synthetic from './fixtures/sintetico-v1.animador?raw';
 import { parseProject, parseProjectWithNotes, serializeProject } from './projectFile';
 
@@ -33,7 +39,7 @@ const shapesOf = (artboard: Artboard): ShapeNode[] => {
 
 describe('archivos v1 reales: abren y se pintan igual que con master', () => {
   it.each(FILES)('%s', async (file) => {
-    const expected = (baseline as Record<string, Record<string, { hash: string; calls: number }>>)[file];
+    const expected = ((file === SYNTHETIC ? phaseC : baseline) as Record<string, Record<string, { hash: string; calls: number }>>)[file];
     const { document } = parseProjectWithNotes(read(file));
     expect(document.version).toBe(2);
     const seen: string[] = [];
@@ -255,5 +261,23 @@ describe('formato v2', () => {
     const document: AnimDocument = createDocument();
     expect(document.version).toBe(2);
     expect(createArtboard().children).toEqual([]);
+  });
+
+  it('con el Trim de la fuente Fill-apagado en identidad, el sintético se pinta como con bcd3edb', async () => {
+    const { document } = parseProjectWithNotes(read(SYNTHETIC));
+    const expected = (baseline as Record<string, Record<string, { hash: string; calls: number }>>)[SYNTHETIC];
+    let compared = 0;
+    for (const artboard of document.artboards) {
+      for (const shape of shapesOf(artboard)) {
+        if (shape.name !== 'ClipSrcNoFill') continue;
+        for (const paint of shape.paints) paint.effects = paint.effects.filter((effect) => effect.kind !== 'trim');
+      }
+      for (const { animationIndex, frame } of sampleFrames(artboard)) {
+        const key = `${artboard.name}|${animationIndex}|${frame}`;
+        expect({ key, hash: await hashOf(renderLog(artboard, animationIndex, frame)) }).toEqual({ key, hash: expected[key].hash });
+        compared++;
+      }
+    }
+    expect(compared).toBe(Object.keys(expected).length);
   });
 });

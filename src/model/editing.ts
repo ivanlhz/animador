@@ -1,23 +1,45 @@
 // Operaciones de edición que necesitan geometría (agrupar, desagrupar, duplicar,
 // mover el origen). Mutan el borrador del artboard que reciben.
-import { applyToPoint, applyToVector, decompose, multiply, rotationDeg, scaling, transformToMatrix, translation, type Matrix } from '../geometry/matrix';
+import { applyToPoint, applyToVector, decompose, IDENTITY, multiply, rotationDeg, scaling, transformToMatrix, translation, type Matrix } from '../geometry/matrix';
 import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
 import { textBox } from '../text/layout';
 import { inheritGroupClips, remapClips } from './clips';
 import { createGroup, createId } from './factory';
 import { boneOutline } from './bones';
-import { maxStrokeWidth } from './paints';
+import { strokesOf } from './paints';
 import { isContainer, locateNode, walkNodes } from './tree';
-import type { Artboard, SceneNode, Transform, Vec2 } from './types';
+import type { Artboard, SceneNode, ShapeNode, Transform, Vec2 } from './types';
 
-/** Límites del contenido de un nodo en sus coordenadas locales. */
-export function localBounds(node: SceneNode): Bounds {
+/**
+ * Margen que el trazo añade a la caja local de una forma, en x y en y locales. Un Stroke normal escala con la forma:
+ * mide width / 2 en local. Uno sin Apply transform mide width / 2 en el artboard, así que en local son las extensiones
+ * de ese círculo bajo la inversa de la matriz de mundo (con escala no uniforme o giro cada eje recibe la suya).
+ */
+function strokePadding(node: ShapeNode, world: Matrix): Vec2 {
+  const det = world[0] * world[3] - world[1] * world[2];
+  const invertible = Math.abs(det) > 1e-12;
+  const padding: Vec2 = [0, 0];
+  for (const stroke of strokesOf(node)) {
+    if (!stroke.enabled) continue;
+    const radius = stroke.width / 2;
+    const fixed = !stroke.transformAffectsStroke && invertible;
+    padding[0] = Math.max(padding[0], fixed ? (radius * Math.hypot(world[3], world[2])) / Math.abs(det) : radius);
+    padding[1] = Math.max(padding[1], fixed ? (radius * Math.hypot(world[1], world[0])) / Math.abs(det) : radius);
+  }
+  return padding;
+}
+
+/**
+ * Límites del contenido de un nodo en sus coordenadas locales. `world` es su matriz local a artboard (con la cadena de
+ * padres): hace falta para el margen de un Stroke sin Apply transform; sin ella se toma la del propio nodo.
+ */
+export function localBounds(node: SceneNode, world: Matrix = transformToMatrix(node.transform)): Bounds {
   if (node.type === 'shape') {
     // Un texto ocupa su caja (con el interlineado), no solo la tinta de los glifos.
     const bounds = node.geometry.kind === 'text' ? textBox(node.geometry) : pathsBounds(geometryToPaths(node.geometry));
-    const pad = maxStrokeWidth(node) / 2;
-    return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
+    const [padX, padY] = strokePadding(node, world);
+    return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - padX, minY: bounds.minY - padY, maxX: bounds.maxX + padX, maxY: bounds.maxY + padY };
   }
   // Un hueso ocupa su contorno, de su origen a su punta; sus hijos tienen sus propias cajas.
   if (node.type === 'bone') {
@@ -26,14 +48,14 @@ export function localBounds(node: SceneNode): Bounds {
   }
   // Una imagen ocupa su bitmap, de (0, 0) a su tamaño.
   if (node.type === 'image') return { minX: 0, minY: 0, maxX: node.width, maxY: node.height };
-  return node.children.reduce((acc, child) => unionBounds(acc, boundsInParent(child)), { ...EMPTY_BOUNDS });
+  return node.children.reduce((acc, child) => unionBounds(acc, boundsInParent(child, world)), { ...EMPTY_BOUNDS });
 }
 
-/** Límites de un nodo expresados en el espacio de su padre. */
-export function boundsInParent(node: SceneNode): Bounds {
-  const local = localBounds(node);
-  if (isEmptyBounds(local)) return local;
+/** Límites de un nodo expresados en el espacio de su padre (`parentWorld`: matriz de mundo del padre, identidad por defecto). */
+export function boundsInParent(node: SceneNode, parentWorld: Matrix = IDENTITY): Bounds {
   const m = transformToMatrix(node.transform);
+  const local = localBounds(node, multiply(parentWorld, m));
+  if (isEmptyBounds(local)) return local;
   const corners: Vec2[] = [
     [local.minX, local.minY],
     [local.maxX, local.minY],
@@ -70,7 +92,9 @@ export function groupNodes(artboard: Artboard, nodeIds: string[]): string | null
   if (locations.length === 0) return null;
   const siblings = locations[0].siblings;
   const sameParent = locations.filter((l) => l.siblings === siblings).sort((a, b) => a.index - b.index);
-  const bounds = sameParent.reduce((acc, l) => unionBounds(acc, boundsInParent(l.node)), { ...EMPTY_BOUNDS });
+  // Matriz de mundo del padre común: el margen de un Stroke sin Apply transform depende de la escala de la cadena.
+  const parentWorld = sameParent[0].ancestors.reduce((world, ancestor) => multiply(world, transformToMatrix(ancestor.transform)), IDENTITY);
+  const bounds = sameParent.reduce((acc, l) => unionBounds(acc, boundsInParent(l.node, parentWorld)), { ...EMPTY_BOUNDS });
   const center: Vec2 = isEmptyBounds(bounds) ? [0, 0] : [(bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2];
   const insertAt = sameParent[sameParent.length - 1].index - (sameParent.length - 1);
   for (const location of [...sameParent].reverse()) siblings.splice(location.index, 1);

@@ -62,7 +62,7 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
       const node = findNode(artboard, id);
       const world = worldMatrixOf(artboard, id);
       if (!node || !world) continue;
-      const local = localBounds(node);
+      const local = localBounds(node, world);
       if (isEmptyBounds(local)) continue;
       const corners = pathsBounds(
         [{ vertices: [[local.minX, local.minY], [local.maxX, local.minY], [local.maxX, local.maxY], [local.minX, local.maxY]], inTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], outTangents: [[0, 0], [0, 0], [0, 0], [0, 0]], closed: true }],

@@ -1,12 +1,12 @@
 // Geometría del Stage: vista (zoom/pan), gizmo de selección y hit testing.
 import { hitArea, hitImagePixels, pointInClips } from '../../geometry/hitTest';
 import { applyToPoint, invert, multiply, type Matrix } from '../../geometry/matrix';
-import { isEmptyBounds, tracePaths, type Bounds } from '../../geometry/pathOps';
+import { isEmptyBounds, tracePaths, transformPath, type Bounds } from '../../geometry/pathOps';
 import { boneOutline } from '../../model/bones';
 import { localBounds } from '../../model/editing';
-import { firstStroke, hasEnabledFill, maxStrokeWidth } from '../../model/paints';
+import { firstStroke, maxStrokeWidth } from '../../model/paints';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
-import type { Artboard, Vec2 } from '../../model/types';
+import type { Artboard, BezierPath, Vec2 } from '../../model/types';
 import { indexAtPoint, layoutText } from '../../text/layout';
 import { getDecodedImage } from '../../render/imageStore';
 import { buildRenderList, renderItemNode, worldMatrixOf, type RenderItem } from '../../render/scene';
@@ -52,7 +52,7 @@ export function computeGizmo(artboard: Artboard, nodeId: string, viewport: Viewp
   const origin = applyToPoint(matrix, [node.transform.originX, node.transform.originY]);
   // Un hueso se marca con su rombo; no tiene manejadores de escala ni origen que mover.
   if (node.type === 'bone') return { nodeId, matrix, bounds: null, outline: boneOutline(node.length).map((point) => applyToPoint(matrix, point)), handles: [], origin };
-  const raw = localBounds(node);
+  const raw = localBounds(node, world);
   if (isEmptyBounds(raw)) {
     return { nodeId, matrix, bounds: null, outline: [], handles: [{ id: 'origin', point: origin, local: [node.transform.originX, node.transform.originY] }], origin };
   }
@@ -112,23 +112,57 @@ export function hitTestShape(artboard: Artboard, point: Vec2, zoom: number): str
       if (hitImagePixels(item.image, getDecodedImage(item.image.assetId), item.matrix, point, zoom)) return item.image.id;
       continue;
     }
-    // Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
-    const area = item.shape.geometry.kind === 'text' ? hitArea(item.shape) : { paths: item.paths, solid: hasEnabledFill(item.shape) };
-    if (area.paths.length === 0) continue;
-    const local = applyToPoint(invert(item.matrix), point);
-    const path = new Path2D();
-    tracePaths(path, area.paths);
-    const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
-    const stroke = firstStroke(item.shape);
-    ctx.lineWidth = Math.max(maxStrokeWidth(item.shape), 8 / (zoom * scale));
-    // Mismos remates que al pintar: con butt, el extremo de un trazado abierto no se podría pulsar.
-    ctx.lineCap = stroke?.cap ?? 'round';
-    ctx.lineJoin = stroke?.join ?? 'round';
-    if ((area.solid && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1])) {
-      return item.shape.id;
-    }
+    if (hitShapeItem(ctx, item, point, zoom)) return item.shape.id;
   }
   return null;
+}
+
+/** Margen de puntería (px de pantalla): un trazo más fino que esto se pulsa como si midiera esto. */
+const PICK_SLOP = 8;
+
+/**
+ * ¿Cae el punto (coordenadas de artboard) en lo que pinta la forma? Cada pintura activa cuenta con su propio trazado
+ * (efectos Trim y Dash incluidos): el interior de un Fill y la banda de un Stroke con su grosor (sin Apply transform,
+ * medido en el artboard). Siempre queda el margen de puntería sobre
+ * el contorno, como antes. Un texto se pulsa por su caja (hitArea), sin calcular los contornos de sus glifos.
+ */
+function hitShapeItem(ctx: CanvasRenderingContext2D, item: Extract<RenderItem, { kind: 'shape' }>, point: Vec2, zoom: number): boolean {
+  const { shape } = item;
+  const local = applyToPoint(invert(item.matrix), point);
+  const scale = Math.hypot(item.matrix[0], item.matrix[1]) || 1;
+  const slop = PICK_SLOP / (zoom * scale);
+  const outline = (paths: BezierPath[]) => {
+    const path = new Path2D();
+    tracePaths(path, paths);
+    return path;
+  };
+  if (shape.geometry.kind === 'text') {
+    const area = hitArea(shape);
+    const stroke = firstStroke(shape);
+    ctx.lineWidth = Math.max(maxStrokeWidth(shape), slop);
+    ctx.lineCap = stroke?.cap ?? 'round';
+    ctx.lineJoin = stroke?.join ?? 'round';
+    const path = outline(area.paths);
+    return (area.solid && ctx.isPointInPath(path, local[0], local[1])) || ctx.isPointInStroke(path, local[0], local[1]);
+  }
+  const active = shape.paints.filter((paint) => paint.enabled && (paint.kind === 'fill' || paint.width > 0));
+  if (active.length === 0) return strokeHit(ctx, outline(item.paths), local, slop, 'round', 'round');
+  return active.some((paint) => {
+    const paths = item.paintPaths(paint);
+    if (paths.length === 0) return false;
+    if (paint.kind === 'fill') return ctx.isPointInPath(outline(paths), local[0], local[1]) || strokeHit(ctx, outline(paths), local, slop, 'round', 'round');
+    // Mismos remates que al pintar: con butt, el extremo de un trazado abierto no se podría pulsar.
+    if (paint.transformAffectsStroke) return strokeHit(ctx, outline(paths), local, Math.max(paint.width, slop), paint.cap, paint.join);
+    const inArtboard = outline(paths.map((path) => transformPath(path, item.matrix)));
+    return strokeHit(ctx, inArtboard, point, Math.max(paint.width, PICK_SLOP / zoom), paint.cap, paint.join);
+  });
+}
+
+function strokeHit(ctx: CanvasRenderingContext2D, path: Path2D, point: Vec2, width: number, cap: CanvasLineCap, join: CanvasLineJoin): boolean {
+  ctx.lineWidth = width;
+  ctx.lineCap = cap;
+  ctx.lineJoin = join;
+  return ctx.isPointInStroke(path, point[0], point[1]);
 }
 
 /** Margen (px de pantalla) alrededor de la caja de un texto en edición que aún cuenta como dentro. */
@@ -195,7 +229,7 @@ export function worldBounds(artboard: Artboard, nodeId: string): Bounds | null {
   const node = findNode(artboard, nodeId);
   const world = worldMatrixOf(artboard, nodeId);
   if (!node || !world) return null;
-  const local = localBounds(node);
+  const local = localBounds(node, world);
   if (isEmptyBounds(local)) return null;
   const corners: Vec2[] = [[local.minX, local.minY], [local.maxX, local.minY], [local.maxX, local.maxY], [local.minX, local.maxY]];
   const points = corners.map((corner) => applyToPoint(world, corner));
