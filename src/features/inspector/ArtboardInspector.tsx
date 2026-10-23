@@ -3,6 +3,7 @@ import { ARTBOARD_PRESETS } from '../../model/factory';
 import { editorStore, useActiveArtboard, useEditor } from '../../store/useEditor';
 import { LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
+import { ArtboardColors } from './ArtboardColors';
 import { ColorField } from './ColorField';
 import { AspectLock, FieldRow, NumberField } from './fields';
 
@@ -118,6 +119,8 @@ export function ArtboardInspector() {
           </button>
         )}
       </section>
+
+      <ArtboardColors />
 
       <section className="inspector__section">
         <h3 className="section-title" title={LABELS.file_props.hint}>

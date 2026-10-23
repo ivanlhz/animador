@@ -1405,7 +1405,7 @@ export class EditorStore {
     this.set({ tool: 'select' });
   }
 
-  updateActiveArtboard(recipe: (artboard: Artboard) => void, options?: { transient?: boolean }): void {
+  updateActiveArtboard(recipe: (artboard: Artboard) => unknown, options?: { transient?: boolean }): void {
     this.updateArtboard(recipe, options);
   }
 

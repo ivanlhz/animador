@@ -465,3 +465,8 @@ Fuentes: https://rive.app/docs/llms.txt (índice), https://rive.app/docs/editor/
 ### Campos numéricos con arrastre (F78)
 
 - Rive no documenta en rive.app/docs (Inspector, Fill and Stroke ni la lista de atajos) cómo se cambian los campos numéricos sin teclear, así que no se copia ningún atajo de Rive. Es comportamiento propio de animador: arrastrar el prefijo o la etiqueta (Shift x10, Ctrl x0,1), steppers al pasar el ratón, rueda con el campo enfocado y flechas arriba y abajo. Cada gesto es un solo paso de deshacer.
+
+### Colores del artboard (F83)
+
+- No verificado contra la documentación pública de Rive: en esta sesión no hubo acceso a rive.app/docs, así que no se anota ningún equivalente de Rive y no se inventa ninguno. La sección Colors del Inspector del artboard (todos los colores sólidos del artboard agrupados por RGBA exacto, cambio masivo con un solo paso de deshacer y "seleccionar lo que usa este color") es comportamiento propio de animador; la idea viene del "select matching" de Figma.
+- En Animate reemplaza los valores de diseño y los de las keys que ya existen y no crea keys nuevas; el aviso está en el tooltip de la sección.
