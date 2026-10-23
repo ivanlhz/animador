@@ -9,7 +9,8 @@ import { StateMachineInstance } from '../../src/engine/stateMachine';
 import { documentFamilies } from '../../src/text/fonts';
 import { exportRiv } from '../../src/export/riv/serialize';
 import { multiply, translation, type Matrix } from '../../src/geometry/matrix';
-import { worldMatrixOf } from '../../src/render/scene';
+import { pathSegments } from '../../src/geometry/pathOps';
+import { skinnedWorldPaths, worldMatrixOf } from '../../src/render/scene';
 import { walkNodes } from '../../src/model/tree';
 import { artboardDataContext } from '../../src/model/viewModel';
 import type { AnimDocument, Artboard } from '../../src/model/types';
@@ -19,6 +20,7 @@ import { scenesR2Extra } from './scenes-r2-extra';
 import { scenesR3 } from './scenes-r3';
 import { scenesR3Extra } from './scenes-r3-extra';
 import { scenesElastic } from './scenes-elastic';
+import { scenesBones } from './scenes-bones';
 import { scenesFondo } from './scenes-fondo';
 import { scenesFuentes } from './scenes-fuentes';
 import { scenesImagenes } from './scenes-imagenes';
@@ -29,6 +31,8 @@ import type { ProbeDef, Scene, Step } from './scene';
 /** Lo que se espera de un instante: la pose (para pintarla) y la matriz de mundo de cada nodo, sin su origen (Rive no lo tiene). */
 function expectedAt(artboard: Artboard, pose: Artboard) {
   const matrices: Record<string, Matrix> = {};
+  /** Segmentos cúbicos [p0, p1, p2, p3] en coordenadas de artboard de cada trazado enlazado a huesos, por forma. */
+  const skinned: Record<string, number[][][][]> = {};
   const names = new Set<string>();
   walkNodes(artboard.children, (node) => {
     if (names.has(node.name)) throw new Error(`Nombre de nodo repetido en la escena: ${node.name}`);
@@ -36,7 +40,11 @@ function expectedAt(artboard: Artboard, pose: Artboard) {
     const world = worldMatrixOf(pose, node.id)!;
     matrices[node.name] = multiply(world, translation(node.transform.originX, node.transform.originY));
   });
-  return { pose, matrices };
+  walkNodes(pose.children, (node) => {
+    const paths = node.type === 'shape' ? skinnedWorldPaths(pose, node) : null;
+    if (paths) skinned[node.name] = paths.map((path) => pathSegments(path));
+  });
+  return { pose, matrices, skinned };
 }
 
 function animationProbe(artboard: Artboard, probe: Extract<ProbeDef, { kind: 'animation' }>) {
@@ -106,7 +114,8 @@ const [outDir] = process.argv.slice(2);
 if (!outDir) throw new Error('Uso: vite-node scripts/riv/build-scenes.ts <carpeta de salida>');
 mkdirSync(outDir, { recursive: true });
 
-const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets(), ...scenesFuentes(), ...scenesImagenes()];
+const only = process.env.RIV_SCENES ? new RegExp(process.env.RIV_SCENES) : null;
+const scenes: Scene[] = [...scenesR1(), ...scenesR2(), ...scenesR2Extra(), ...scenesR3(), ...scenesR3Extra(), ...scenesR4(), ...scenesFondo(), ...scenesElastic(), ...scenesPresets(), ...scenesFuentes(), ...scenesImagenes(), ...scenesBones()].filter((scene) => !only || only.test(scene.name));
 const manifest = scenes.map((scene) => {
   const artboard = scene.document.artboards[0];
   const { bytes, warnings } = exportRiv(scene.document);

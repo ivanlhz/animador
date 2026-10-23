@@ -4,7 +4,9 @@
 // - los píxeles del canvas: el runtime pinta su artboard y nuestro renderer la pose del
 //   motor en otro canvas del mismo Chrome; se cuentan los píxeles que difieren;
 // - en las trazas de State Machine, el último estado que informa el runtime y los
-//   valores de los inputs Boolean y Number.
+//   valores de los inputs Boolean y Number;
+// - en los trazados enlazados a huesos, los vértices deformados que el runtime entrega a su renderer
+//   (se anotan los comandos moveTo, lineTo, cubicTo y close de cada trazado que pinta).
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -15,6 +17,8 @@ const TRANSLATION_TOLERANCE = 0.02;
 const PIXEL_THRESHOLD = 40;
 /** Diferencia máxima por canal (de 255) al componer sobre un fondo de color: el alpha del runtime es de 8 bits. */
 const BACKDROP_TOLERANCE = 3;
+/** Máxima distancia (px) entre un punto del trazado deformado por el runtime y por nuestro skinning: el runtime calcula en float de 32 bits. */
+const VERTEX_TOLERANCE = 0.02;
 /** Fracción máxima de píxeles distintos: los bordes con antialiasing y las constantes de curva dan algunos. */
 const PIXEL_FRACTION = 0.0001;
 
@@ -27,6 +31,40 @@ async function inPage(scene) {
   if (!file) return { loaded: false };
   const [width, height] = scene.size;
   await window.animador.prepare(scene.fonts, scene.families, scene.images);
+
+  // Anota los comandos de cada trazado que el runtime construye y los que entrega al pintar. addPath copia los del
+  // trazado hijo con su matriz (Mat2D: x' = xx x + yx y + tx, y' = xy x + yy y + ty), que es como el Shape arma su trazado local.
+  const pathPrototype = Object.getPrototypeOf(rive.renderFactory.makeRenderPath());
+  if (!pathPrototype.__recording) {
+    pathPrototype.__recording = true;
+    const wrap = (name, record) => {
+      const original = pathPrototype[name];
+      pathPrototype[name] = function (...args) {
+        record((this.__commands ??= []), args);
+        return original.apply(this, args);
+      };
+    };
+    const place = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    wrap('rewind', (commands) => (commands.length = 0));
+    wrap('moveTo', (commands, a) => commands.push(['M', a[0], a[1]]));
+    wrap('lineTo', (commands, a) => commands.push(['L', a[0], a[1]]));
+    wrap('cubicTo', (commands, a) => commands.push(['C', a[0], a[1], a[2], a[3], a[4], a[5]]));
+    wrap('close', (commands) => commands.push(['Z']));
+    wrap('addPath', (commands, [other, xx, xy, yx, yy, tx, ty]) => {
+      const m = [xx, xy, yx, yy, tx, ty];
+      for (const [kind, ...numbers] of other?.__commands ?? []) {
+        const moved = [];
+        for (let i = 0; i < numbers.length; i += 2) moved.push(...place(m, numbers[i], numbers[i + 1]));
+        commands.push([kind, ...moved]);
+      }
+    });
+    const rendererPrototype = rive.CanvasRenderer.prototype;
+    const drawPath = rendererPrototype._drawPath;
+    rendererPrototype._drawPath = function (path, paint) {
+      window.__drawnPaths?.push((path.__commands ?? []).map((command) => [...command]));
+      return drawPath.call(this, path, paint);
+    };
+  }
 
   const runtimeCanvas = document.createElement('canvas');
   const ourCanvas = document.createElement('canvas');
@@ -49,9 +87,67 @@ async function inPage(scene) {
     rive.resolveAnimationFrame();
   };
 
+  /** Segmentos cúbicos [p0, p1, p2, p3] de una lista de comandos; un lineTo es un cúbico con los controles en sus extremos. */
+  const segmentsOf = (commands) => {
+    const segments = [];
+    let start = null;
+    let current = null;
+    for (const [kind, ...n] of commands) {
+      if (kind === 'M') start = current = [n[0], n[1]];
+      else if (kind === 'L') {
+        segments.push([current, current, [n[0], n[1]], [n[0], n[1]]]);
+        current = [n[0], n[1]];
+      } else if (kind === 'C') {
+        segments.push([current, [n[0], n[1]], [n[2], n[3]], [n[4], n[5]]]);
+        current = [n[4], n[5]];
+      } else if (kind === 'Z' && current && start && (current[0] !== start[0] || current[1] !== start[1])) {
+        segments.push([current, current, start, start]);
+        current = start;
+      }
+    }
+    return segments;
+  };
+
+  /**
+   * Vértices deformados: de cada trazado enlazado de la pose, el trazado que el runtime ha pintado (el que tiene los
+   * mismos segmentos), llevado de su espacio local al del artboard con la matriz de mundo de la forma.
+   */
+  const skinnedErrors = (artboard, drawn, skinned) => {
+    const errors = [];
+    for (const [name, expectedPaths] of Object.entries(skinned ?? {})) {
+      const m = artboard.transformComponent(name).worldTransform();
+      const world = [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty];
+      m.delete?.();
+      expectedPaths.forEach((expected, index) => {
+        const candidates = drawn.map((commands) => segmentsOf(commands)).filter((segments) => segments.length === expected.length);
+        if (candidates.length === 0) {
+          errors.push({ shape: name, path: index, missing: true, segments: expected.length, seen: drawn.map((commands) => segmentsOf(commands).length) });
+          return;
+        }
+        let worst = Infinity;
+        for (const segments of candidates) {
+          let error = 0;
+          segments.forEach((segment, i) =>
+            segment.forEach(([x, y], j) => {
+              const wx = world[0] * x + world[2] * y + world[4];
+              const wy = world[1] * x + world[3] * y + world[5];
+              error = Math.max(error, Math.hypot(wx - expected[i][j][0], wy - expected[i][j][1]));
+            }),
+          );
+          worst = Math.min(worst, error);
+        }
+        errors.push({ shape: name, path: index, error: worst, segments: expected.length });
+      });
+    }
+    return errors;
+  };
+
   /** Pinta los dos lados y los compara; devuelve la medida y, si se pide, las tres imágenes de la hoja de evidencia. */
   const comparePixels = (artboard, pose) => {
+    window.__drawnPaths = [];
     paintRuntime(artboard);
+    comparePixels.drawn = window.__drawnPaths;
+    window.__drawnPaths = null;
     window.animador.draw(ourCanvas, pose);
     const a = pixels(ourCanvas);
     const b = pixels(runtimeCanvas);
@@ -79,7 +175,8 @@ async function inPage(scene) {
     const result = {};
     for (const name of names) {
       try {
-        const m = artboard.node(name).worldTransform();
+        // transformComponent encuentra también los huesos, que no son Node.
+        const m = artboard.transformComponent(name).worldTransform();
         result[name] = [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty];
         m.delete?.();
       } catch {
@@ -92,6 +189,7 @@ async function inPage(scene) {
   const sheetRows = [];
   const record = (label, artboard, pose, extra) => {
     const compared = comparePixels(artboard, pose);
+    if (extra.skinned) extra.vertices = skinnedErrors(artboard, comparePixels.drawn, extra.skinned);
     sheetRows.push({ label, ours: new ImageData(new Uint8ClampedArray(pixels(ourCanvas)), width, height), runtime: new ImageData(new Uint8ClampedArray(pixels(runtimeCanvas)), width, height), diff: new ImageData(compared.diff, width, height) });
     return { label, bad: compared.bad, max: compared.max, inked: compared.inked, ...extra };
   };
@@ -118,7 +216,7 @@ async function inPage(scene) {
         instance.apply(1);
         artboard.advance(0);
         const names = Object.keys(sample.matrices);
-        results.push(record(`${probe.animation} t=${sample.seconds}s`, artboard, sample.pose, { matrices: matrices(artboard, names), expectedMatrices: sample.matrices }));
+        results.push(record(`${probe.animation} t=${sample.seconds}s`, artboard, sample.pose, { matrices: matrices(artboard, names), expectedMatrices: sample.matrices, skinned: sample.skinned }));
         instance.delete();
         artboard.delete();
       }
@@ -273,6 +371,11 @@ export async function runScenes({ page, manifest, check, evidenceDir }) {
         matricesOk,
         missing ? `nodo ${missing} no encontrado en el runtime` : `error máx. ${worst.linear.toExponential(1)} / ${worst.translation.toFixed(4)} px (${worst.node}${matricesOk ? '' : `: ${worst.detail}; cambios del runtime [${result.changed ?? ''}], estados del motor [${result.expectedLayers ?? ''}]`})`,
       );
+      for (const vertices of result.vertices ?? []) {
+        const what = `${label}: vértices deformados de ${vertices.shape} (trazado ${vertices.path + 1}, ${vertices.segments} segmentos)`;
+        if (vertices.missing) check(what, false, `el runtime no pintó un trazado de ${vertices.segments} segmentos; pintó trazados de ${vertices.seen.join(', ')}`);
+        else check(what, vertices.error <= VERTEX_TOLERANCE, `error máx. ${vertices.error.toExponential(1)} px, límite ${VERTEX_TOLERANCE}`);
+      }
       if (result.missingRuns) check(`${label}: runs de texto por nombre`, result.missingRuns.length === 0, result.missingRuns.length ? `run ${result.missingRuns.join(', ')} no encontrado en el runtime` : 'todos encontrados');
       const limit = scene.pixelFraction ?? PIXEL_FRACTION;
       if (scene.images.length > 0) check(`${label}: el runtime pinta la imagen`, result.inked > 500, `${result.inked} píxeles distintos del fondo`);

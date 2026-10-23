@@ -6,13 +6,13 @@ import { resolveArtboard } from '../engine/evaluate';
 import { pathLength, pathSegments, trimPaths } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
 import type { Matrix } from '../geometry/matrix';
-import { createAnimation, createArtboard, createGroup, createShape, createText } from '../model/factory';
+import { createAnimation, createArtboard, createBone, createGroup, createShape, createText } from '../model/factory';
 import { locateNode } from '../model/tree';
 import type { Animation, Artboard, Interpolation, Keyframe, KeyframeValue, ShapeNode, TextGeometry } from '../model/types';
 import { applyPreset, PRESETS } from '../presets/animationPresets';
 import { worldMatrixOf } from '../render/scene';
 import { textPaths } from '../text/layout';
-import { exportLottie } from './lottie';
+import { exportLottie, exportWarnings } from './lottie';
 import { compareFrames } from './lottieComparison';
 import { parseLottiePathData, probeLottie, type LottieProbe } from './testing/lottieWebHarness';
 
@@ -162,6 +162,25 @@ describe('Lottie exportado contra lottie-web', () => {
       { nodeId: child.id, property: 'opacity', keyframes: [key(0, 0.8), key(60, 0.4)] },
     );
     await compareTransforms(artboard, animation, [group.id, child.id]);
+  });
+
+  it('una forma colgada de una cadena de huesos sigue su transformación en lottie-web, sin deformarse ni avisar (parenting rígido)', async () => {
+    const artboard = createArtboard('Huesos', 400, 300);
+    const root = createBone(100, { x: 60, y: 150 });
+    const tip = createBone(80, { x: 100 });
+    const child = rectangle({ x: 40, y: 0, originX: 10, originY: 5 });
+    tip.children.push(child);
+    root.children.push(tip);
+    artboard.children.push(root);
+    const animation = createAnimation('Giro', { fps: 60, durationFrames: 60 });
+    animation.tracks.push(
+      { nodeId: root.id, property: 'rotation', keyframes: [key(0, 0), key(60, 90)] },
+      { nodeId: root.id, property: 'x', keyframes: [key(0, 60), key(60, 160)] },
+      { nodeId: tip.id, property: 'rotation', keyframes: [key(0, 0, easing('easeInOut')), key(30, -60), key(60, 0)] },
+    );
+    const comparisons = await compareTransforms(artboard, animation, [root.id, tip.id, child.id]);
+    expect(comparisons).toBeGreaterThan(60);
+    expect(exportWarnings(animation, artboard)).toEqual([]);
   });
 
   it('Ping-Pong se hornea con la vuelta invertida', async () => {

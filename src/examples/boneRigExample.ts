@@ -9,7 +9,7 @@ import { upsertKeyframe } from '../model/keyframes';
 import type { AnimDocument, BezierPath, Interpolation, Rgba, Vec2 } from '../model/types';
 
 export const BONE_RIG = {
-  artboard: 'Cinta',
+  artboard: 'Rig de cinta',
   bones: ['Hueso 1', 'Hueso 2', 'Hueso 3'],
   shape: 'Cinta',
   animation: 'ola',
