@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Icon } from '../common/icons';
-import { editorStore } from '../../store/useEditor';
 import type { Label } from '../../ui/labels';
+import { clampValue } from './numberScrub';
+import { useNumberScrub } from './useNumberScrub';
 
 const format = (value: number, decimals: number) => {
   const fixed = value.toFixed(decimals);
@@ -28,49 +29,69 @@ interface NumberFieldProps {
   disabled?: boolean;
 }
 
+type ScrubStart = (event: ReactPointerEvent<HTMLElement>) => void;
+
+/** Lo usa un campo sin prefijo para ofrecer el arrastre en la etiqueta de su fila; devuelve cómo retirarlo. */
+const ScrubLabelContext = createContext<((start: ScrubStart) => () => void) | null>(null);
+
+const SCRUB_HINT = 'Arrastra en horizontal para cambiar el valor (Shift x10, Ctrl x0,1)';
+
+function StepperArrow({ direction }: { direction: 'up' | 'down' }) {
+  return (
+    <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true">
+      <path d={direction === 'up' ? 'M0.5 5.5 4.5 0.5 8.5 5.5Z' : 'M0.5 0.5 4.5 5.5 8.5 0.5Z'} fill="currentColor" />
+    </svg>
+  );
+}
+
 /**
- * Campo numérico: se escribe y se confirma con Enter o al salir; arrastrar el
- * prefijo en horizontal cambia el valor (un solo paso de deshacer).
+ * Campo numérico: se escribe y se confirma con Enter o al salir. También se cambia sin teclear: arrastrando el
+ * prefijo (o la etiqueta de la fila), con los botones que salen al pasar el ratón, con las flechas y con la rueda
+ * mientras tiene el foco. La lógica está en useNumberScrub; aquí solo se pinta.
  */
 export function NumberField({ value, onChange, prefix, suffix, decimals = 1, step = 1, min, max, keyed, mixed, title, label, disabled }: NumberFieldProps) {
   const shown = () => (mixed ? '' : format(value, decimals));
   const [text, setText] = useState(shown());
   const inputRef = useRef<HTMLInputElement>(null);
+  const registerLabel = useContext(ScrubLabelContext);
   // Mientras se escribe no se pisa el texto; se mira el foco real del DOM.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) setText(shown());
   }, [value, decimals, mixed]);
 
-  const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+  const apply = (next: number, transient: boolean) => {
+    setText(format(next, decimals));
+    onChange(next, transient);
+  };
+  const scrub = useNumberScrub({ value, step, decimals, min, max, disabled, inputRef, onChange: apply });
+
+  useEffect(() => {
+    if (prefix || disabled || !registerLabel) return;
+    return registerLabel(scrub.startScrub);
+  }, [prefix, disabled, registerLabel, scrub.startScrub]);
 
   const commit = () => {
     const parsed = Number(text.replace(',', '.'));
     if (mixed && text.trim() === '') return;
-    if (Number.isFinite(parsed)) onChange(clamp(parsed), false);
+    if (Number.isFinite(parsed)) onChange(clampValue(decimals === 0 ? Math.round(parsed) : parsed, min, max), false);
     else setText(shown());
-  };
-
-  const startScrub = (event: React.PointerEvent<HTMLSpanElement>) => {
-    if (disabled) return;
-    const startX = event.clientX;
-    const startValue = value;
-    editorStore.beginTransaction();
-    const onMove = (move: PointerEvent) => onChange(clamp(startValue + Math.round((move.clientX - startX) / 2) * step), true);
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      editorStore.endTransaction();
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
   };
 
   return (
     <label className={`number-field ${keyed ? 'number-field--keyed' : ''}`} title={title}>
-      {prefix && <span onPointerDown={startScrub}>{prefix}</span>}
+      {prefix && (
+        <span title={disabled ? undefined : SCRUB_HINT} onPointerDown={scrub.startScrub}>
+          {prefix}
+        </span>
+      )}
       <input
         ref={inputRef}
+        role="spinbutton"
         aria-label={label}
+        aria-valuenow={mixed ? undefined : value}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuetext={mixed ? 'Mixto' : undefined}
         disabled={disabled}
         inputMode="decimal"
         placeholder={mixed ? 'Mixto' : undefined}
@@ -79,17 +100,21 @@ export function NumberField({ value, onChange, prefix, suffix, decimals = 1, ste
         onBlur={commit}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.preventDefault();
-            const delta = (event.key === 'ArrowUp' ? 1 : -1) * step * (event.shiftKey ? 10 : 1);
-            const next = clamp(value + delta);
-            setText(format(next, decimals));
-            onChange(next, false);
-          }
+          if (event.key === 'Enter') event.currentTarget.blur();
+          else scrub.onKeyDown(event);
         }}
       />
       {suffix && <em className="number-field__suffix">{suffix}</em>}
+      {!disabled && (
+        <div className="number-field__steppers" aria-hidden="true">
+          <button type="button" tabIndex={-1} className="number-field__step" aria-label="Aumentar" title="Aumentar (mantén pulsado para repetir; Shift x10, Ctrl x0,1)" onPointerDown={(event) => scrub.startHold(1, event)}>
+            <StepperArrow direction="up" />
+          </button>
+          <button type="button" tabIndex={-1} className="number-field__step" aria-label="Disminuir" title="Disminuir (mantén pulsado para repetir; Shift x10, Ctrl x0,1)" onPointerDown={(event) => scrub.startHold(-1, event)}>
+            <StepperArrow direction="down" />
+          </button>
+        </div>
+      )}
     </label>
   );
 }
@@ -134,13 +159,25 @@ export function AspectLock({ locked, onToggle }: { locked: boolean; onToggle: ()
 export function FieldRow({ label, children, keyButton }: { label: Label | string; children: ReactNode; keyButton?: ReactNode }) {
   const text = typeof label === 'string' ? label : label.text;
   const hint = typeof label === 'string' ? undefined : label.hint;
+  // Un campo sin prefijo (Thickness, Points...) cede su arrastre a la etiqueta de la fila.
+  const [scrub, setScrub] = useState<{ start: ScrubStart } | null>(null);
+  const registerLabel = useCallback((start: ScrubStart) => {
+    setScrub((current) => current ?? { start });
+    return () => setScrub((current) => (current?.start === start ? null : current));
+  }, []);
   return (
     <div className="field-row">
-      <div className="field-row__label" title={hint}>
+      <div
+        className={`field-row__label ${scrub ? 'field-row__label--scrub' : ''}`}
+        title={scrub ? [hint, SCRUB_HINT].filter(Boolean).join('. ') : hint}
+        onPointerDown={(event) => scrub && !(event.target as HTMLElement).closest('button') && scrub.start(event)}
+      >
         {keyButton}
         {text}
       </div>
-      <div>{children}</div>
+      <ScrubLabelContext.Provider value={registerLabel}>
+        <div>{children}</div>
+      </ScrubLabelContext.Provider>
     </div>
   );
 }
