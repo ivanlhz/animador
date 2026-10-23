@@ -9,6 +9,9 @@ export function VertexWeights({ shape, pathIndex, vertexIndex }: { shape: ShapeN
   if (!weights) return null;
   return (
     <div className="vertex-weights" aria-label="Pesos del vértice por hueso">
+      <p className="eyebrow" title={LABELS.vertexWeights.hint}>
+        {LABELS.vertexWeights.text}
+      </p>
       {weights.rows.map((row) => (
         <FieldRow key={row.tendon} label={{ text: row.boneName, hint: LABELS.vertexWeights.hint }}>
           <NumberField prefix="%" label={`Peso de ${row.boneName}`} value={Math.round(row.percent * 10) / 10} decimals={1} min={0} max={100} onChange={(percent, transient) => weights.setPercent(row.tendon, percent, transient)} />
