@@ -173,6 +173,7 @@ async function auditFit(target, where, scope = 'body') {
       const prefix = field?.querySelector(':scope > span');
       const context = input.closest('.timeline__control, .sm-amount, .sm-condition, .sm-input, .data-property, .field-row, .cp__fields, .cp__row');
       const name = input.getAttribute('aria-label') || prefix?.textContent || (context?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 24) || '?';
+      // Los 15 px solo se exigen en el Inspector y el selector de color: Timeline, State Machine y Data son compactos (12,5 px) a propósito; a esos solo se les exige que quepan.
       out.push({ number: Boolean(field && input.closest('.field-row, .cp__fields')), name, prefix: prefix?.textContent ?? '', font: style.fontSize, width: Math.round(input.getBoundingClientRect().width), useful: Math.round(useful), text: Math.round(text), clipped: input.scrollWidth > input.clientWidth, outside, steppers: Boolean(steppers) });
       write(input, original);
     }
