@@ -42,7 +42,7 @@ async function waitFor(what, fn, timeout = 15000) {
 /** Lanza la app (empaquetada o sin empaquetar) con un perfil propio, sin red de actualizaciones. */
 async function launch({ userData, appDir = ROOT, args = [] }) {
   const started = Date.now();
-  const env = { ...process.env, ANIMADOR_NO_UPDATE: '1', ELECTRON_RENDERER_URL: '' };
+  const env = { ...process.env, ANIMADOR_NO_UPDATE: '1', ANIMADOR_AUTOMATION: '1', ELECTRON_RENDERER_URL: '' };
   const app = await electron.launch(
     EXE ? { executablePath: EXE, args: [`--user-data-dir=${userData}`, ...args], env } : { args: [appDir, `--user-data-dir=${userData}`, ...args], cwd: appDir, env },
   );
@@ -356,7 +356,7 @@ const startups = [];
     await waitFor('proyecto del argumento', async () => (await windowTitle(app)) === 'prueba.animador - animador');
     check('arrancar con un .animador como argumento lo abre', (await rectangles(page)) === 3, `${await rectangles(page)} rectángulos`);
 
-    const second = spawn(EXE ?? createRequire(import.meta.url)('electron'), [...(EXE ? [] : [ROOT]), `--user-data-dir=${userData}`, legacyFile], { env: { ...process.env, ANIMADOR_NO_UPDATE: '1', ELECTRON_RENDERER_URL: '' }, stdio: 'ignore' });
+    const second = spawn(EXE ?? createRequire(import.meta.url)('electron'), [...(EXE ? [] : [ROOT]), `--user-data-dir=${userData}`, legacyFile], { env: { ...process.env, ANIMADOR_NO_UPDATE: '1', ANIMADOR_AUTOMATION: '1', ELECTRON_RENDERER_URL: '' }, stdio: 'ignore' });
     const exitCode = await new Promise((resolve) => {
       second.on('exit', resolve);
       setTimeout(() => resolve('sigue vivo'), 20000);
