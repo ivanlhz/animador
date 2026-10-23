@@ -4,12 +4,14 @@ import { imageDamageMessage, inspectImageAsset } from '../importers/imageFile';
 import { syncBoneChains } from '../model/bones';
 import { operatorsFor } from '../model/stateMachine';
 import { findNode, walkNodes } from '../model/tree';
+import { supportsVertexProperty } from '../model/vertexTracks';
 import {
   DISTANCE_MODES,
   FONT_FORMATS,
   IMAGE_FORMATS,
   LISTENER_EVENTS,
   TEXT_ALIGNS,
+  VERTEX_TYPES,
   VIEW_MODEL_PROPERTY_TYPES,
   type AnimDocument,
   type Animation,
@@ -123,6 +125,35 @@ function assertNode(node: unknown, path: string, imageAssets: ReadonlyMap<string
     for (const bezier of node.geometry.paths as Record<string, unknown>[]) {
       if (isObject(bezier) && bezier.radii !== undefined && !(Array.isArray(bezier.radii) && bezier.radii.every((r) => isNumber(r) && r >= 0))) throw new Error(`Radios de esquina no válidos en ${path}`);
     }
+  }
+}
+
+/**
+ * Datos de vértices (F76) de un archivo posiblemente escrito a mano: un `types` que no sea una lista de tipos conocidos
+ * del tamaño del trazado se descarta (los tipos salen entonces de las tangentes) y las pistas de un vértice que no
+ * existe, de un canal que su tipo no admite o con un nombre que no se entiende se quitan. Los archivos anteriores no
+ * tienen ni lo uno ni lo otro y pasan intactos.
+ */
+function sanitizeVertexData(artboard: Artboard, notes: string[]): void {
+  walkNodes(artboard.children, (node) => {
+    if (node.type !== 'shape' || node.geometry.kind !== 'path') return;
+    for (const path of node.geometry.paths) {
+      if (path.types === undefined) continue;
+      const valid = Array.isArray(path.types) && path.types.length === path.vertices.length && path.types.every((type) => (VERTEX_TYPES as readonly unknown[]).includes(type));
+      if (!valid) {
+        path.types = undefined;
+        notes.push(`${node.name} (${artboard.name}): los tipos de vértice no eran válidos y se han deducido de las tangentes`);
+      }
+    }
+  });
+  for (const animation of artboard.animations) {
+    const before = animation.tracks.length;
+    animation.tracks = animation.tracks.filter((track) => {
+      if (typeof track.property !== 'string' || !track.property.startsWith('vertex:')) return true;
+      const node = findNode(artboard, track.nodeId);
+      return node !== null && supportsVertexProperty(node, track.property);
+    });
+    if (animation.tracks.length < before) notes.push(`${animation.name} (${artboard.name}): se han quitado ${before - animation.tracks.length} pistas de vértices que no corresponden a ningún vértice del trazado`);
   }
 }
 
@@ -379,6 +410,7 @@ function assertArtboard(artboard: unknown, viewModels: ViewModel[], imageAssets:
   artboard.animations.forEach((animation, i) => assertAnimation(animation, `${path}.animations[${i}]`));
   assertConstraints(artboard as unknown as Artboard, path);
   assertSkins(artboard as unknown as Artboard, path, notes);
+  sanitizeVertexData(artboard as unknown as Artboard, notes);
   // Un hueso hijo de otro nace en su punta: se recoloca por si el archivo se editó a mano.
   for (const name of syncBoneChains(artboard.children as SceneNode[])) {
     notes.push(`${name} (${artboard.name}): su posición no coincidía con la punta de su hueso padre y se ha recolocado allí`);
