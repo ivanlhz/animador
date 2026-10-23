@@ -1033,8 +1033,8 @@
         "Los recortes (F79) cuya fuente es un rectángulo con trim coinciden con el runtime",
         "Lottie sigue coincidiendo con lottie-web"
       ],
-      "status": "pending",
-      "notes": "Hallazgo del reviewer de F79 (23/10/2026), anterior a F79: un rectángulo de 120x80 con trim 0,1-0,6 da 4,8-5,1 % de píxeles distintos con Fill y 1,74 % con Stroke frente al runtime 2.45.0, porque rectanglePath empieza a mitad del lado derecho y la Rectangle paramétrica de Rive empieza en otro punto. Con elipses coincide."
+      "status": "done",
+      "notes": "Hecho (23/10/2026). Hallazgo original del reviewer de F79: un rectángulo de 120x80 con trim 0,1-0,6 daba 4,8-5,1 % de píxeles distintos con Fill y 1,74 % con Stroke. Rectangle de rive-runtime tiene cuatro vértices rectos en el orden arriba izquierda, arriba derecha, abajo derecha, abajo izquierda con radio por vértice (Path::buildPath abre el trazado en la esquina redondeada del primer vértice): rectanglePath es ahora roundCorners(rawRectanglePath) y empieza ahí. Polygon y Star ya empezaban arriba en sentido horario como el runtime (las escenas lo confirman). Convertir en trazado conserva el radio por vértice del rectángulo (editable, F56). Lottie: el rectángulo se exporta como trazado sh porque el rc de lottie-web empieza en la esquina superior derecha; sr y el siguen igual. Evidencia: escenas nuevas de check:riv (scripts/riv/scenes-trim.ts: relleno, stroke, esquinas, animado y recorte F79 con fuente recortada). Antes del cambio: 10,36 % (relleno), 3,41 % (stroke), 13,17 % (esquinas), 1,65 a 11,25 % (animado) y 12,19 % (clip) de píxeles distintos; después todas bajo el límite (0,01 %, 0,04 % el clip). check:riv completo con 61 escenas: Todo OK. vitest 1560 tests verdes, tsc de los tres proyectos limpio, lottie.verify con rectángulo sin esquinas y trim contra lottie-web, check:trazado y check:vertices OK."
     },
     {
       "id": "F76",

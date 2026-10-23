@@ -280,6 +280,7 @@ describe('Lottie exportado contra lottie-web', () => {
     const shapes = [
       createShape({ kind: 'ellipse', width: 120, height: 80 }, { x: 150, y: 150 }),
       createShape({ kind: 'rectangle', width: 100, height: 60, cornerRadius: 12 }, { x: 100, y: 100 }),
+      createShape({ kind: 'rectangle', width: 120, height: 80, cornerRadius: 0 }, { x: 200, y: 80 }),
       createShape({ kind: 'star', points: 5, outerRadius: 60, innerRadius: 25 }, { x: 200, y: 200 }),
       createShape({ kind: 'polygon', points: 6, radius: 50 }, { x: 80, y: 220 }),
     ];

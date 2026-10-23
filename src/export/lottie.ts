@@ -347,7 +347,8 @@ function geometryItems(shape: ShapeNode, props: PropertyBuilder): LottieShapeIte
   const center = staticProperty([0, 0], false);
   switch (g.kind) {
     case 'rectangle':
-      return [{ ty: 'rc', nm: 'Rectangle', d: 1, p: center, s: staticProperty([g.width, g.height], false), r: staticProperty([g.cornerRadius], true) }];
+      // El 'rc' de lottie-web empieza en la esquina superior derecha y Rectangle de Rive en la superior izquierda: se hornea el trazado para que Trim Path recorte lo mismo.
+      return pathItems(geometryToPaths(g));
     case 'ellipse':
       return [{ ty: 'el', nm: 'Ellipse', d: 1, p: center, s: staticProperty([g.width, g.height], false) }];
     case 'polygon':

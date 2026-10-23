@@ -96,9 +96,9 @@ describe('lista de dibujo con recortes', () => {
     const inside = (artboardToTest: Artboard) => pointInClips(buildRenderList(artboardToTest)[0].clips, [120, 120]);
     expect(inside(artboard)).toBe(true);
     source.trim = { start: 0, end: 0.5, offset: 0, mode: 'synced' };
-    // Media vuelta del rectángulo (derecha y abajo) cerrada por la diagonal: el rincón de arriba a la izquierda queda fuera.
-    expect(inside(structuredClone(artboard))).toBe(false);
-    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 180])).toBe(true);
+    // Media vuelta del rectángulo (arriba y derecha, desde la esquina superior izquierda) cerrada por la diagonal: el rincón de abajo a la izquierda queda fuera.
+    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [120, 180])).toBe(false);
+    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 120])).toBe(true);
     source.fill.enabled = false;
     expect(inside(structuredClone(artboard))).toBe(true);
   });

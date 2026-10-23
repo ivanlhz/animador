@@ -6,10 +6,10 @@ import { ellipsePath, rectanglePath, starPath } from './shapes';
 const trim = (start: number, end: number, offset = 0) => ({ start, end, offset, mode: 'synced' as const });
 
 describe('primitivas', () => {
-  it('el rectángulo empieza en la esquina superior derecha como lottie-web', () => {
+  it('el rectángulo empieza en la esquina superior izquierda como Rectangle de rive-runtime', () => {
     const path = rectanglePath(100, 50, 0);
-    expect(path.vertices[0]).toEqual([50, -25]);
-    expect(path.vertices[1]).toEqual([50, 25]);
+    expect(path.vertices[0]).toEqual([-50, -25]);
+    expect(path.vertices[1]).toEqual([50, -25]);
     expect(pathLength(path)).toBeCloseTo(300, 3);
   });
 
@@ -41,7 +41,7 @@ describe('trimPaths', () => {
     const [half] = trimPaths([square], trim(0, 0.5));
     expect(half.closed).toBe(false);
     expect(pathLength(half)).toBeCloseTo(200, 1);
-    expect(half.vertices[0]).toEqual([50, -50]);
+    expect(half.vertices[0]).toEqual([-50, -50]);
   });
 
   it('el offset da la vuelta y une los tramos en trazados cerrados', () => {

@@ -24,9 +24,11 @@ describe('proceduralToPaths', () => {
     expect(proceduralToPaths({ kind: 'polygon', points: 5, radius: 40 })![0].radii).toBeUndefined();
   });
 
-  it('el rectángulo sin esquinas son 4 vértices rectos y con esquinas son 8 curvos', () => {
+  it('el rectángulo son 4 vértices rectos; con esquinas conserva el radio por vértice y sin ellas no escribe radios', () => {
     expect(proceduralToPaths(cases[0][1])![0].vertices).toHaveLength(4);
-    expect(proceduralToPaths(cases[1][1])![0].vertices).toHaveLength(8);
+    expect(proceduralToPaths(cases[0][1])![0].radii).toBeUndefined();
+    expect(proceduralToPaths(cases[1][1])![0].vertices).toHaveLength(4);
+    expect(proceduralToPaths(cases[1][1])![0].radii).toEqual([14, 14, 14, 14]);
   });
 
   it('un trazado no se convierte', () => {

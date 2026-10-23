@@ -50,7 +50,9 @@ describe('exportLottie: estructura', () => {
       createShape({ kind: 'path', paths: [{ vertices: [[0, 0], [10, 0]], inTangents: [[0, 0], [0, 0]], outTangents: [[0, 0], [0, 0]], closed: false }] }),
     );
     const types = items(exportLottie(artboard, null)).map((item) => item.ty);
-    expect(types).toEqual(expect.arrayContaining(['rc', 'el', 'sr', 'sh', 'fl', 'tr']));
+    expect(types).toEqual(expect.arrayContaining(['el', 'sr', 'sh', 'fl', 'tr']));
+    // El rectángulo va como trazado: el 'rc' de lottie-web empieza por otro vértice que Rectangle de Rive y Trim Path recortaría otra parte.
+    expect(types).not.toContain('rc');
     const stars = items(exportLottie(artboard, null)).filter((item) => item.ty === 'sr') as { sy: number }[];
     expect(stars.map((s) => s.sy).sort()).toEqual([1, 2]);
   });
