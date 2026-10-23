@@ -83,7 +83,9 @@ try {
   const engineWorlds = (frame, names) =>
     page.evaluate(
       async ({ frame, names }) => {
-        const { editorStore } = await import('/src/store/useEditor.ts');
+        // El store tal como lo cargó la página: tras un cambio de código Vite lo sirve con ?t=<hora> y un import sin esa marca sería otra instancia.
+        const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
+        const { editorStore } = await import(url);
         const { resolveArtboard } = await import('/src/engine/evaluate.ts');
         const { worldMatrixOf } = await import('/src/render/scene.ts');
         const { walkNodes } = await import('/src/model/tree.ts');
@@ -108,17 +110,27 @@ try {
    */
   const measureArtboard = () =>
     page.evaluate(async () => {
-      const { editorStore } = await import('/src/store/useEditor.ts');
+      // El store tal como lo cargó la página: tras un cambio de código Vite lo sirve con ?t=<hora> y un import sin esa marca sería otra instancia.
+      const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
+      const { editorStore } = await import(url);
       const { zoom, panX, panY } = editorStore.getState().viewport;
       return { left: panX, top: panY, scale: zoom };
     });
-  let geometry = await measureArtboard();
-  let canvasBox = await page.locator('.stage canvas').boundingBox();
+  let geometry = null;
+  let canvasBox = null;
+  /** Vuelve a leer la vista cuando se ha estabilizado: el Stage encuadra el artboard y recoloca el contenido al cambiar de tamaño. */
   const refreshGeometry = async () => {
-    await page.waitForTimeout(250);
-    geometry = await measureArtboard();
+    let previous = null;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await page.waitForTimeout(150);
+      const current = await measureArtboard();
+      if (previous && JSON.stringify(previous) === JSON.stringify(current)) break;
+      previous = current;
+    }
+    geometry = previous;
     canvasBox = await page.locator('.stage canvas').boundingBox();
   };
+  await refreshGeometry();
   /** Punto del artboard -> coordenadas de la página. */
   const screen = ([x, y]) => [canvasBox.x + geometry.left + x * geometry.scale, canvasBox.y + geometry.top + y * geometry.scale];
   const click = async (point, options = {}) => {

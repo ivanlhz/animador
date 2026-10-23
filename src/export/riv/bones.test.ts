@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { BONE_RIG, boneRigExample } from '../../examples/boneRigExample';
 import { packWeights } from '../../geometry/skinning';
-import { createArtboard, createBone, createDocument, createGroup, createShape } from '../../model/factory';
+import { makeTestPng } from '../../importers/testing/pngFixture';
+import { createArtboard, createBone, createDocument, createGroup, createImage, createShape } from '../../model/factory';
+import { bytesToBase64 } from '../../text/fonts';
 import type { AnimDocument, ShapeNode } from '../../model/types';
-import { exportWarnings } from '../lottie';
+import { exportLottie, exportWarnings } from '../lottie';
 import { classDef, findProperty, type RivClassName } from './defs';
 import { RIV_CLASSES } from './defs.generated';
 import { decodeRiv } from './file';
@@ -62,6 +64,21 @@ describe('huesos', () => {
     expect(shape.object.get('Component', 'parentId')).toBe(rootBone.index);
     expect(at('Node').some(({ object }) => object.get('Component', 'parentId') === rootBone.index)).toBe(true);
     expect(exportWarnings(null, artboard)).toEqual([]);
+  });
+
+  it('una imagen colgada de un hueso es su hija en el .riv y en Lottie es solo una transformación', () => {
+    const document = createDocument();
+    const asset = { id: 'img_ojo', name: 'ojo.png', format: 'png' as const, width: 24, height: 20, data: bytesToBase64(makeTestPng(24, 20).slice().buffer) };
+    document.images = [asset];
+    const artboard = document.artboards[0];
+    const bone = createBone(60, { x: 30, y: 40 });
+    bone.children.push(createImage(asset, { x: 30 }, 'Ojo'));
+    artboard.children.push(bone);
+    const { at, warnings } = decode(document);
+    expect(warnings).toEqual([]);
+    expect(at('Image')[0].object.get('Component', 'parentId')).toBe(at('RootBone')[0].index);
+    expect(exportWarnings(null, artboard)).toEqual([]);
+    expect(exportLottie(artboard, null, { images: [asset] }).layers.some((layer) => layer.ty === 2 && layer.nm === 'Ojo')).toBe(true);
   });
 
   it('las keys de x e y del hueso raíz usan las propiedades de RootBone, y la longitud y el giro las de Bone y TransformComponent', () => {
