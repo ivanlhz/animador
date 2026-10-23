@@ -226,9 +226,10 @@ const setField = async (row, prefix, value) => {
   await tick(80);
 };
 const readField = (row, prefix) => fieldInput(row, prefix).inputValue();
-const sectionOf = (title) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${title}$`) }) });
+/** Fila de la lista Fills and Strokes: la primera (la de más arriba) del tipo, «Fill» o «Stroke». */
+const paintRowOf = (kind) => page.locator(`.inspector .paint-row[data-paint-kind="${kind.toLowerCase()}"]`).first();
 const setColor = async (section, hex) => {
-  await click(sectionOf(section).locator('.swatch').first());
+  await click(paintRowOf(section).locator('.swatch'));
   await page.locator('.cp__hex').fill(hex);
   await page.locator('.cp__hex').press('Enter');
   await page.keyboard.press('Escape');

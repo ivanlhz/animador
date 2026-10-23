@@ -12,6 +12,7 @@ import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { addPaint, closeOptions, makeLinear, optionsPopover, setRowAlpha } from './lib/paint-ui.mjs';
 
 const APP_URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
@@ -41,12 +42,19 @@ async function openApp(deviceScaleFactor) {
 /** Utilidades atadas a una página. */
 function tools(page) {
   const tick = () => page.waitForTimeout(100);
-  const section = (name) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${name}$`) }) });
+  const headed = (name) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${name}$`) }) });
+  // Fill y Stroke son filas de la lista Fills and Strokes con una sola forma y secciones con varias.
+  const section = (name) => (name === 'Fill' || name === 'Stroke' ? page.locator(`.inspector .paint-row[data-paint-kind="${name.toLowerCase()}"]`).or(headed(name)) : headed(name));
   const hexOf = async (scope) => {
     await tick();
-    return scope.locator('.color-field__hex').first().textContent();
+    return scope.locator('.paint-row__hex, .color-field__hex').first().evaluate((el) => (el instanceof HTMLInputElement ? el.value : el.textContent));
   };
-  const alphaOf = (scope) => scope.locator('.number-field input').last().inputValue();
+  // El alfa de la muestra: lo que se ve, no lo que dice un campo.
+  const alphaOf = async (scope) => {
+    const color = await scope.locator('.swatch span').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    const alpha = /rgba\(.*,\s*([\d.]+)\)/.exec(color);
+    return String(Math.round((alpha ? Number(alpha[1]) : 1) * 100));
+  };
   const dropper = page.locator('.cp button[aria-label="Eyedropper"]');
   const loupe = page.locator('[data-testid="color-loupe"]');
   const loupeHex = page.locator('[data-testid="color-loupe-hex"]');
@@ -140,8 +148,7 @@ function tools(page) {
   await drawRect([c.x - 80, c.y - 60], [c.x + 60, c.y + 40]);
   const fill = section('Fill');
   const fillBefore = await hexOf(fill);
-  await fill.locator('.number-field input').last().fill('50');
-  await fill.locator('.number-field input').last().press('Enter');
+  await setRowAlpha(page, fill, 50);
   await fill.locator('.swatch').first().click();
   check('El popover tiene el botón de cuentagotas activo', (await dropper.count()) === 1 && (await dropper.isEnabled()));
   await page.screenshot({ path: path.join(OUT, 'cuentagotas-1-boton.png') });
@@ -210,18 +217,19 @@ function tools(page) {
   await page.keyboard.press('Escape');
 
   // 4. Stroke sólido.
-  await section('Stroke').locator('input[type="checkbox"]').check();
+  await addPaint(page, 'stroke');
   const strokeResult = await pickWith(section('Stroke').locator('.swatch').first(), S);
   check('Stroke: el cuentagotas aplica el color', (await hexOf(section('Stroke'))) === S_HEX && strokeResult.seen && strokeResult.popoverOpen);
   await page.keyboard.press('Escape');
 
   // 5. Stops de degradado.
-  await fill.getByRole('button', { name: 'Linear', exact: true }).click();
-  const stop2 = page.locator('.inspector .field-row', { hasText: 'Stop 2' });
+  await makeLinear(page, fill);
+  const stop2 = optionsPopover(page).locator('.field-row', { hasText: 'Stop 2' });
   await pickWith(stop2.locator('.swatch'), S);
   check('Stop de degradado: el cuentagotas aplica el color', (await stop2.locator('.color-field__hex').textContent()) === S_HEX);
   await page.screenshot({ path: path.join(OUT, 'cuentagotas-4-stop.png') });
   await page.keyboard.press('Escape');
+  await closeOptions(page);
 
   // 6. Fondo del artboard.
   await page.locator('.tree__row--artboard').first().click();

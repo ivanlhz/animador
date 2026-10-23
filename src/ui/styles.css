@@ -1173,7 +1173,7 @@ button {
 
 .paint-row {
   display: grid;
-  grid-template-columns: 28px 52px minmax(0, 1fr) 84px 28px;
+  grid-template-columns: 28px 52px minmax(0, 1fr) 28px;
   align-items: center;
   gap: 6px;
   min-height: 48px;
@@ -1217,17 +1217,21 @@ button {
   border-color: var(--line-strong);
 }
 
-.paint-row__color,
-.paint-row__width {
+.paint-row__color {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
-.paint-row__width .number-field {
-  flex: 1;
+/* El grosor del Stroke va en su propia línea bajo el color: con un campo ancho caben los steppers y un número largo. */
+.paint-row__width {
+  grid-column: 2 / -1;
   min-width: 0;
+}
+
+.paint-row__width .field-row {
+  margin-bottom: 0;
 }
 
 .paint-row__hex,

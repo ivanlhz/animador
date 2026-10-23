@@ -66,13 +66,13 @@ const setField = async (row, prefix, value) => {
   await tick(60);
 };
 const setFill = async (hex) => {
-  await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.swatch').first().click();
+  await page.locator('.inspector .paint-row[data-paint-kind="fill"]').first().locator('.swatch').click();
   await page.locator('.cp__hex').fill(hex);
   await page.locator('.cp__hex').press('Enter');
   await page.keyboard.press('Escape');
   await tick();
 };
-const fillHex = async () => (await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.color-field__hex').first().textContent()).trim();
+const fillHex = async () => (await page.locator('.inspector .paint-row[data-paint-kind="fill"]').first().locator('.paint-row__hex').inputValue()).trim();
 const treeRow = (name) => page.locator('.tree__row:not(.tree__row--artboard)', { has: page.locator('.tree__name', { hasText: new RegExp(`^${name}$`) }) });
 const renameTreeRow = async (row, name) => {
   await row.dblclick();
@@ -328,16 +328,16 @@ try {
   await page.locator('.inspector .key-btn[aria-label="Key scaleX"]').click();
   await page.locator('.inspector .key-btn[aria-label="Key scaleY"]').click();
   await selectLayerNode('button');
-  await page.locator('.inspector .key-btn[aria-label="Key fillColor"]').click();
+  await page.locator('.inspector .key-btn[aria-label="Key Fill color"]').click();
   await tick();
-  check('no hover tiene keys de escala del grupo hover y de color del botón', (await page.locator('.inspector .key-btn[aria-label="Key fillColor"]').getAttribute('data-key-state')) === 'onKey');
+  check('no hover tiene keys de escala del grupo hover y de color del botón', (await page.locator('.inspector .key-btn[aria-label="Key Fill color"]').getAttribute('data-key-state')) === 'onKey');
   await selectTimeline('hover');
   await selectLayerNode('hover');
   await setField('Scale', 'X', 110);
   await setField('Scale', 'Y', 110);
   await selectLayerNode('button');
   await setFill('#2563EB');
-  check('hover: relleno azul con key', (await fillHex()) === '#2563EB' && (await page.locator('.inspector .key-btn[aria-label="Key fillColor"]').getAttribute('data-key-state')) === 'onKey', await fillHex());
+  check('hover: relleno azul con key', (await fillHex()) === '#2563EB' && (await page.locator('.inspector .key-btn[aria-label="Key Fill color"]').getAttribute('data-key-state')) === 'onKey', await fillHex());
   await selectLayerNode('hover');
   check('hover: escala 110 % con key', Number(await fieldInput('Scale', 'X').inputValue()) === 110 && (await page.locator('.inspector .key-btn[aria-label="Key scaleX"]').getAttribute('data-key-state')) === 'onKey', await fieldInput('Scale', 'X').inputValue());
 

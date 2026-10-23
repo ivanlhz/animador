@@ -64,14 +64,14 @@ export function PaintOptionsPopover({ shape, paint, list, anchor, onClose }: Pop
   });
 
   useEffect(() => {
-    // El selector de color de una parada es otro popover: sus clics y su Esc no son de este.
+    // El selector de color de una parada es otro popover: sus clics y su Esc no son de este (el suyo ya queda con preventDefault).
     const nested = (target: Node | null) => target instanceof Element && target.closest('.cp') !== null;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (!popoverRef.current?.contains(target) && !anchor.contains(target) && !nested(target)) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Escape' || document.querySelector('.cp')) return;
+      if (event.code !== 'Escape' || event.defaultPrevented || document.querySelector('.cp')) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();

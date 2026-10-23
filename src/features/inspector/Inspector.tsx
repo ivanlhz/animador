@@ -251,7 +251,7 @@ interface ShapeSectionsProps {
   updateDesign: ReturnType<typeof useInspector>['updateDesign'];
 }
 
-/** Skin, la geometría de la forma y la lista Fills and Strokes. */
+/** La geometría de la forma, la lista Fills and Strokes y Skin. */
 function ShapeSections({ shape, updateDesign }: ShapeSectionsProps) {
   const updateShape = (recipe: (s: ShapeNode) => void, transient: boolean) =>
     updateDesign((n) => {
@@ -259,7 +259,6 @@ function ShapeSections({ shape, updateDesign }: ShapeSectionsProps) {
     }, transient);
   return (
     <>
-      <SkinSection shape={shape} />
       <Section
         title={shape.geometry.kind === 'path' ? 'Path' : shape.geometry.kind[0].toUpperCase() + shape.geometry.kind.slice(1)}
         hint={shape.geometry.kind === 'text' ? LABELS.text.hint : undefined}
@@ -268,6 +267,7 @@ function ShapeSections({ shape, updateDesign }: ShapeSectionsProps) {
         <ConvertToPath shape={shape} />
       </Section>
       <PaintsSection shape={shape} />
+      <SkinSection shape={shape} />
     </>
   );
 }

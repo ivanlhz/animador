@@ -5,7 +5,7 @@ import { formatHex, parseHex } from '../../ui/color';
 import { LABELS } from '../../ui/labels';
 import { Icon } from '../common/icons';
 import { ColorSwatch } from './ColorField';
-import { NumberField } from './fields';
+import { FieldRow, NumberField } from './fields';
 import { KeyButton } from './KeyButton';
 import { PaintOptionsPopover } from './PaintOptionsPopover';
 import type { PaintRowModel, usePaintList } from './usePaintList';
@@ -96,17 +96,16 @@ export function PaintRow({ shape, row, list, optionsOpen, onToggleOptions }: Pai
         )}
       </div>
       {solid ? <HexInput color={color} onCommit={(next) => list.setColor(row.colorProperty, next)} /> : <span className="paint-row__caption">{paint.paint.kind === 'linear' ? 'Linear' : 'Radial'}</span>}
-      <div className="paint-row__width">
-        {row.widthProperty && paint.kind === 'stroke' && (
-          <>
-            <KeyButton nodeId={shape.id} property={row.widthProperty} state={row.widthKey} label={`${paint.name} width`} />
-            <NumberField label={`${paint.name} width`} value={paint.width} min={0} keyed={row.widthKey !== 'none'} onChange={(width, transient) => list.setWidth(row.widthProperty!, width, transient)} />
-          </>
-        )}
-      </div>
       <button className="paint-row__eye" aria-label={`Visible ${paint.name}`} aria-pressed={paint.enabled} title={LABELS.paintVisible.hint} onClick={() => list.setEnabled(paint.id, !paint.enabled)}>
         <Icon name={paint.enabled ? 'eye' : 'eyeOff'} size={16} />
       </button>
+      {row.widthProperty && paint.kind === 'stroke' && (
+        <div className="paint-row__width">
+          <FieldRow label={LABELS.thickness} keyButton={<KeyButton nodeId={shape.id} property={row.widthProperty} state={row.widthKey} label={`${paint.name} width`} />}>
+            <NumberField label={`${paint.name} width`} value={paint.width} min={0} keyed={row.widthKey !== 'none'} onChange={(width, transient) => list.setWidth(row.widthProperty!, width, transient)} />
+          </FieldRow>
+        </div>
+      )}
       {optionsOpen && optionsButton && <PaintOptionsPopover shape={shape} paint={paint} list={list} anchor={optionsButton} onClose={() => onToggleOptions(null)} />}
     </div>
   );

@@ -73,7 +73,7 @@ function DashFields({ shape, effect, options }: EffectProps<DashEffect>) {
           const name = `${kind === 'dash' ? LABELS.dashLength.text : LABELS.dashGap.text} ${index + 1}`;
           return (
             <div className="dash-pair__part" title={kind === 'dash' ? LABELS.dashLength.hint : implied ? 'Sin hueco propio: usa el mismo largo del tramo' : LABELS.dashGap.hint}>
-              <NumberField label={name} suffix={dash.isPercentage ? '%' : undefined} value={dashLengthShown(dash)} decimals={1} min={0} onChange={(shown, transient) => options.setDashLength(effect.id, index, kind, shown, dash.isPercentage, transient)} />
+              <NumberField label={name} value={dashLengthShown(dash)} decimals={1} min={0} onChange={(shown, transient) => options.setDashLength(effect.id, index, kind, shown, dash.isPercentage, transient)} />
               <UnitButton percentage={dash.isPercentage} label={name} onToggle={() => options.toggleDashLengthUnit(effect.id, index, kind)} />
             </div>
           );
@@ -97,7 +97,7 @@ function DashFields({ shape, effect, options }: EffectProps<DashEffect>) {
         keyButton={<KeyButton nodeId={shape.id} property={options.property(effect.id, 'dashOffset')} state={state} label="Dash offset" onToggle={() => options.toggleKey(effect.id, 'dashOffset')} />}
       >
         <div className="dash-pair__part" title={LABELS.dashOffset.hint}>
-          <NumberField label="Dash offset" suffix={effect.offsetIsPercentage ? '%' : undefined} value={dashOffsetShown(effect)} decimals={1} keyed={state !== 'none'} onChange={(shown, transient) => options.setDashOffset(effect, shown, transient)} />
+          <NumberField label="Dash offset" value={dashOffsetShown(effect)} decimals={1} keyed={state !== 'none'} onChange={(shown, transient) => options.setDashOffset(effect, shown, transient)} />
           <UnitButton percentage={effect.offsetIsPercentage} label="Dash offset" onToggle={() => options.toggleDashOffsetUnit(effect.id)} />
         </div>
       </FieldRow>

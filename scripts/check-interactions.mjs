@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { addPaint, closeOptions, makeLinear, optionsPopover } from './lib/paint-ui.mjs';
 
 const URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
@@ -200,8 +201,9 @@ await page.screenshot({ path: path.join(OUT, '14-artboard-nuevo.png') });
 await page.locator('.tree__row--artboard').first().click();
 await page.keyboard.press('KeyR');
 await drag({ x: c.x - 80, y: c.y - 40 }, { x: c.x + 80, y: c.y + 40 });
-await page.locator('.inspector').getByRole('button', { name: 'Linear', exact: true }).click();
-check('Fill pasa a Linear Gradient con dos stops', (await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).count()) === 1);
+await makeLinear(page, page.locator('.inspector .paint-row[data-paint-kind="fill"]').first());
+check('Fill pasa a Linear Gradient con dos stops', (await optionsPopover(page).locator('.field-row', { hasText: 'Stop 2' }).count()) === 1);
+await closeOptions(page);
 await page.screenshot({ path: path.join(OUT, '15-degradado.png') });
 
 // ====================================================================
@@ -257,11 +259,19 @@ const keyCount = () => page.locator('.keyframe:not(.keyframe--summary)').count()
 const inspectorTitle = async () => (await page.locator('.inspector h3').first().textContent()).trim();
 /** React pinta un render después del evento y los campos numéricos se sincronizan en un efecto: se espera antes de leer. */
 const tick = () => page.waitForTimeout(100);
+// Fill y Stroke son filas de la lista Fills and Strokes (la primera de cada tipo, la de más arriba).
+const paintRowOf = (section) => page.locator(`.inspector .paint-row[data-paint-kind="${section.toLowerCase()}"]`).first();
 const fillHex = async (section = 'Fill') => {
   await tick();
-  return page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${section}$`) }) }).locator('.color-field__hex').first().textContent();
+  return paintRowOf(section).locator('.paint-row__hex').inputValue();
 };
-const swatchOf = (section = 'Fill', index = 0) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${section}$`) }) }).locator('.swatch').nth(index);
+/** Alfa en % de la muestra de la fila (lo que se ve). */
+const fillAlpha = async (section = 'Fill') => {
+  const color = await paintRowOf(section).locator('.swatch span').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const alpha = /rgba\(.*,\s*([\d.]+)\)/.exec(color);
+  return Math.round((alpha ? Number(alpha[1]) : 1) * 100);
+};
+const swatchOf = (section = 'Fill', index = 0) => paintRowOf(section).locator('.swatch').nth(index);
 
 // ---------------- 1. Selector de color propio ----------------
 await fresh();
@@ -302,12 +312,12 @@ check('El deslizador de tono cambia el color', hexAfterHue !== hexBeforeHue, `${
 const alpha = await page.locator('.cp input[aria-label="Alpha"]').boundingBox();
 await slowDrag({ x: alpha.x + alpha.width - 4, y: alpha.y + alpha.height / 2 }, { x: alpha.x + alpha.width * 0.3, y: alpha.y + alpha.height / 2 }, 25);
 await tick();
-const alphaField = Number(await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.number-field input').last().inputValue());
+const alphaField = await fillAlpha();
 check('El deslizador de alpha baja la opacidad del color', alphaField > 20 && alphaField < 40, `A=${alphaField}`);
 await page.keyboard.press('Escape');
 await page.keyboard.press('Control+KeyZ');
 await tick();
-check('El arrastre de alpha es un paso de deshacer', Number(await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.number-field input').last().inputValue()) === 100);
+check('El arrastre de alpha es un paso de deshacer', (await fillAlpha()) === 100);
 await page.keyboard.press('Control+KeyZ');
 check('El arrastre de tono es otro paso de deshacer', (await fillHex()) === hexBeforeHue, `${await fillHex()}`);
 
@@ -337,18 +347,19 @@ check('El modo HSL con L=100 da blanco', (await fillHex()) === '#FFFFFF');
 await page.keyboard.press('Escape');
 
 // Stroke, stops de degradado, fondo del artboard.
-await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Stroke$/ }) }).locator('input[type="checkbox"]').check();
+await addPaint(page, 'stroke');
 await swatchOf('Stroke').click();
 await page.locator('.cp__hex').fill('#112233');
 await page.locator('.cp__hex').press('Enter');
 check('El selector funciona en Stroke', (await fillHex('Stroke')) === '#112233');
 await page.keyboard.press('Escape');
-await page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).getByRole('button', { name: 'Linear', exact: true }).click();
-await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).locator('.swatch').click();
+await makeLinear(page, paintRowOf('Fill'));
+await optionsPopover(page).locator('.field-row', { hasText: 'Stop 2' }).locator('.swatch').click();
 await page.locator('.cp__hex').fill('#ff00ff');
 await page.locator('.cp__hex').press('Enter');
-check('El selector funciona en los stops del degradado', (await page.locator('.inspector .field-row', { hasText: 'Stop 2' }).locator('.color-field__hex').textContent()) === '#FF00FF');
+check('El selector funciona en los stops del degradado', (await optionsPopover(page).locator('.field-row', { hasText: 'Stop 2' }).locator('.color-field__hex').textContent()) === '#FF00FF');
 await page.keyboard.press('Escape');
+await closeOptions(page);
 await page.locator('.tree__row--artboard').first().click();
 await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.swatch').click();
 const backgroundBefore = await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.color-field__hex').textContent();

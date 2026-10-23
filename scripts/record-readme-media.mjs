@@ -157,7 +157,8 @@ const openExample = async (session, actor, file, { visible = true } = {}) => {
   await waitForStableStage(page);
 };
 
-const inspectorSection = (page, title) => page.locator('.inspector section', { has: page.locator('h3', { hasText: new RegExp(`^${title}$`) }) });
+/** La fila del Fill (la de más arriba) de la lista Fills and Strokes. */
+const fillRow = (page) => page.locator('.inspector .paint-row[data-paint-kind="fill"]').first();
 const listRow = (page, kind, name) => page.locator(`.list-row[data-kind="${kind}"]`, { has: page.locator('.list-row__name', { hasText: new RegExp(`^${name}$`) }) });
 
 // ---------- grabación de fotogramas y codificación ----------
@@ -352,7 +353,7 @@ const drawAndInspect = () =>
     await actor.dragPath([{ x: c.x - 120, y: c.y - 270 }, { x: c.x - 20, y: c.y - 210 }, { x: c.x + 40, y: c.y - 170 }]);
 
     // Fill desde el selector: muestra, tono y cuadrado de saturación
-    await actor.click(inspectorSection(page, 'Fill').locator('.swatch').first());
+    await actor.click(fillRow(page).locator('.swatch'));
     const hue = page.locator('.cp__range--hue');
     const hueBox = await hue.boundingBox();
     await actor.dragPath([{ x: hueBox.x + hueBox.width * 0.62, y: hueBox.y + hueBox.height / 2 }, { x: hueBox.x + hueBox.width * 0.9, y: hueBox.y + hueBox.height / 2 }], { steps: 14 });
@@ -382,7 +383,7 @@ const drawQuickShape = async (page, key, from, to, hex) => {
   await page.mouse.move(to.x, to.y, { steps: 6 });
   await page.mouse.up();
   if (hex) {
-    await inspectorSection(page, 'Fill').locator('.swatch').first().click();
+    await fillRow(page).locator('.swatch').click();
     await page.locator('.cp__hex').fill(hex);
     await page.locator('.cp__hex').press('Enter');
     await page.keyboard.press('Escape');
