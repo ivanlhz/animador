@@ -790,7 +790,7 @@ button {
 }
 
 /* Con la key de Animate al lado, cada campo del par ocupa todo el hueco y se aprieta lo justo para que quepa 1234.5 sin cortarse. */
-.field-pair .number-field {
+.field-pair:not(.field-pair--lock) .number-field {
   flex: 1;
   min-width: 0;
 }

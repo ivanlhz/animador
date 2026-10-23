@@ -457,19 +457,29 @@ const xFit = await textFit(xInput);
 check('X con 1234,5 en Animate: el campo estrecho no tiene steppers y el texto se lee entero', !xFit.steppers && !xFit.clipped && xFit.text <= xFit.room, JSON.stringify({ ...xFit, text: Math.round(xFit.text), room: Math.round(xFit.room) }));
 await page.screenshot({ path: path.join(OUT, 'campos-6-X-1234-5.png'), clip: { x: 1280, y: Math.max(0, (await positionRow.boundingBox()).y - 30), width: 320, height: 110 } });
 
-// 13. Un arrastre es UN paso de deshacer aunque el campo ignore los cambios transient (Speed de un estado de la State Machine):
-// si cada paso del arrastre se confirmara, Ctrl+Z solo quitaría el último.
+// 13. Un arrastre es UN paso de deshacer aunque el campo ignore los cambios transient y confirme dentro de su propia
+// transacción (Speed con dos estados seleccionados de la State Machine): si cada paso del arrastre se confirmara,
+// Ctrl+Z solo quitaría el último y el valor no volvería al de partida.
+await page.getByRole('button', { name: '+ Timeline', exact: true }).click();
 await page.getByRole('button', { name: '+ State Machine' }).click();
-const animationState = page.locator('.sm-node').filter({ hasNotText: /^(Entry|Any State|Exit)$/ }).first();
-await animationState.waitFor();
-await animationState.click();
+const graph = page.locator('.sm-graph');
+const stateNodes = page.locator('.sm-node').filter({ hasNotText: /^(Entry|Any State|Exit)$/ });
+await stateNodes.first().waitFor();
+const graphBox = await graph.boundingBox();
+await page.mouse.click(graphBox.x + graphBox.width - 160, graphBox.y + 60, { button: 'right' });
+await page.getByRole('menu').getByRole('button', { name: 'Add State: Timeline 2' }).click();
+await until(() => stateNodes.count(), (n) => n === 2);
+await stateNodes.nth(0).click();
+await page.keyboard.down('Shift');
+await stateNodes.nth(1).click();
+await page.keyboard.up('Shift');
 const speedRow = page.locator('.field-row', { has: page.locator('.field-row__label', { hasText: /^Speed$/ }) });
 const speedInput = speedRow.locator('input');
 await speedInput.waitFor();
 const speedStart = Number(await speedInput.inputValue());
 await dragBy(await centerOf(speedRow.locator('.field-row__label')), 20);
 const speedAfter = await until(async () => Number(await speedInput.inputValue()), (v) => near(v, speedStart + 1, 0.001));
-check('Speed de un estado: arrastrar la etiqueta 20 px sube 10 pasos de 0,1', near(speedAfter, speedStart + 1, 0.001), `${speedStart} -> ${speedAfter}`);
+check('Speed de dos estados: arrastrar la etiqueta 20 px sube 10 pasos de 0,1', near(speedAfter, speedStart + 1, 0.001), `${speedStart} -> ${speedAfter}`);
 await page.evaluate(() => document.activeElement?.blur());
 await page.keyboard.press('Control+KeyZ');
 const speedUndone = await until(async () => Number(await speedInput.inputValue()), (v) => near(v, speedStart, 0.001));
