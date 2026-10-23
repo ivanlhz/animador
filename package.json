@@ -40,7 +40,8 @@
     "check:arranque": "node scripts/check-arranque.mjs",
     "notices": "node scripts/gen-third-party-notices.mjs",
     "check:electron": "node scripts/check-electron.mjs",
-    "check:vertices": "node scripts/check-vertices.mjs"
+    "check:vertices": "node scripts/check-vertices.mjs",
+    "check:trazado": "node scripts/check-trazado-visible.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",

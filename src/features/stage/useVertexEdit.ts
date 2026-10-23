@@ -5,7 +5,7 @@ import type { VertexPatch } from '../../model/vertexEditing';
 import type { VertexRef } from '../../model/vertexTracks';
 import type { Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
-import { buildVertexModel, handleDragPatch, hitSegment, hitVertexModel, selectionAfterClick, verticesInRect, type VertexModel } from './vertexStage';
+import { buildVertexModel, handleDragPatch, hitSegment, hitVertexModel, selectionAfterClick, vertexHover, verticesInRect, type VertexModel } from './vertexStage';
 
 type VertexDrag =
   | { kind: 'move'; start: Vec2; items: { ref: VertexRef; position: Vec2 }[] }
@@ -35,6 +35,8 @@ export function useVertexEdit(displayed: Artboard, viewport: Viewport) {
   const model: VertexModel | null = useMemo(() => (shape ? buildVertexModel(displayed, shape) : null), [displayed, shape]);
   const drag = useRef<VertexDrag | null>(null);
   const [marquee, setMarquee] = useState<{ start: Vec2; current: Vec2 } | null>(null);
+  /** Lo que ofrece el puntero ahora mismo (añadir un vértice o agarrar uno): da el cursor. */
+  const [hover, setHover] = useState<'add' | 'grab' | null>(null);
   const selected = edit?.selected ?? [];
 
   /** Las posiciones y tangentes que se ven ahora (locales al trazado), de las que parte un arrastre. */
@@ -91,7 +93,12 @@ export function useVertexEdit(displayed: Artboard, viewport: Viewport) {
 
   const onPointerMove = (point: Vec2, info: PointerInfo): void => {
     const current = drag.current;
-    if (!current || !model) return;
+    if (!current) {
+      const next = model ? vertexHover(model, selected, tool, point, viewport.zoom) : null;
+      if (next !== hover) setHover(next);
+      return;
+    }
+    if (!model) return;
     if (current.kind === 'marquee') {
       if (!current.moved && Math.hypot(point[0] - current.start[0], point[1] - current.start[1]) * viewport.zoom <= DRAG_THRESHOLD_PX) return;
       current.moved = true;
@@ -130,5 +137,5 @@ export function useVertexEdit(displayed: Artboard, viewport: Viewport) {
     editorStore.endTransaction();
   };
 
-  return { active: edit !== null && model !== null, model, selected, marquee, onPointerDown, onPointerMove, onPointerUp };
+  return { active: edit !== null && model !== null, model, selected, marquee, hover, onPointerDown, onPointerMove, onPointerUp };
 }

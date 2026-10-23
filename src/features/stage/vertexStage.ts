@@ -53,6 +53,24 @@ export function buildVertexModel(displayed: Artboard, design: ShapeNode): Vertex
   return { nodeId: design.id, markers, outline, paths: space.paths, toLocalDelta: space.toLocalDelta, strokeVisible: design.stroke.enabled && design.stroke.width > 0 };
 }
 
+/**
+ * Los trazados seleccionados para pintarlos con su línea central y sus vértices sin entrar en Edit Vertices (como Rive):
+ * ni el que ya se edita, ni los bloqueados u ocultos. Sale en el orden de la selección.
+ */
+export function selectedPathModels(displayed: Artboard, selection: readonly string[], editing: string | null, locked: ReadonlySet<string>): VertexModel[] {
+  return selection.flatMap((id) => {
+    const node = findNode(displayed, id);
+    if (id === editing || locked.has(id) || node?.type !== 'shape' || !node.visible || node.geometry.kind !== 'path') return [];
+    const model = buildVertexModel(displayed, node);
+    return model ? [model] : [];
+  });
+}
+
+/** Si el punto cae sobre un vértice de alguno de los modelos (para que el doble clic sobre un vértice entre en el modo). */
+export function hitAnyVertex(models: readonly VertexModel[], point: Vec2, zoom: number): VertexModel | null {
+  return models.find((model) => hitVertexModel(model, [], point, zoom)?.kind === 'vertex') ?? null;
+}
+
 const VERTEX_RADIUS_PX = 8;
 const HANDLE_RADIUS_PX = 7;
 const SEGMENT_RADIUS_PX = 6;
@@ -97,6 +115,15 @@ export function hitSegment(model: VertexModel, point: Vec2, zoom: number): Segme
     if (found && (!best || found.distance < best.d)) best = { path: pathIndex, segment: found.segment, t: found.t, d: found.distance };
   });
   return best ? { path: (best as SegmentTarget).path, segment: (best as SegmentTarget).segment, t: (best as SegmentTarget).t } : null;
+}
+
+/**
+ * Qué ofrece el puntero dentro del modo: con la pluma, un tramo libre añade un vértice ('add'); sobre un vértice o un asa
+ * ('grab') se agarra. Fuera de eso, nada.
+ */
+export function vertexHover(model: VertexModel, selected: readonly VertexRef[], tool: string, point: Vec2, zoom: number): 'add' | 'grab' | null {
+  if (hitVertexModel(model, selected, point, zoom)) return 'grab';
+  return tool === 'pen' && hitSegment(model, point, zoom) ? 'add' : null;
 }
 
 /** Vértices cuyo punto cae dentro del rectángulo. */

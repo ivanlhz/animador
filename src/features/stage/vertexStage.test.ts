@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { applyToPoint } from '../../geometry/matrix';
+import { worldMatrixOf } from '../../render/scene';
 import { createShape } from '../../model/factory';
 import type { ShapeNode, Vec2 } from '../../model/types';
 import { EditorStore } from '../../store/editorStore';
-import { buildVertexModel, handleDragPatch, hitSegment, hitVertexModel, selectionAfterClick, verticesInRect } from './vertexStage';
+import { buildVertexModel, handleDragPatch, hitAnyVertex, hitSegment, hitVertexModel, selectedPathModels, selectionAfterClick, vertexHover, verticesInRect } from './vertexStage';
 
 const zero: Vec2 = [0, 0];
 
@@ -48,6 +50,14 @@ describe('modelo de vértices en el Stage', () => {
     expect(hitSegment(m, [100, 400], 1)).toBeNull();
   });
 
+  it('vertexHover: con la pluma un tramo libre ofrece añadir, un vértice se agarra y con otra herramienta un tramo no ofrece nada', () => {
+    const m = model();
+    expect(vertexHover(m, [], 'pen', [77.5, 126], 1)).toBe('add');
+    expect(vertexHover(m, [], 'select', [77.5, 126], 1)).toBeNull();
+    expect(vertexHover(m, [], 'pen', [201, 101], 1)).toBe('grab');
+    expect(vertexHover(m, [], 'pen', [100, 400], 1)).toBeNull();
+  });
+
   it('el rectángulo elige los vértices que cubre', () => {
     const m = model();
     expect(verticesInRect(m, { minX: -10, minY: 90, maxX: 210, maxY: 160 })).toEqual([{ path: 0, index: 0 }, { path: 0, index: 1 }]);
@@ -68,5 +78,48 @@ describe('modelo de vértices en el Stage', () => {
     expect(selectionAfterClick([a, b], b, true)).toEqual([a]);
     expect(selectionAfterClick([a, b], b, false)).toEqual([a, b]);
     expect(selectionAfterClick([a, b], { path: 0, index: 2 }, false)).toEqual([{ path: 0, index: 2 }]);
+  });
+});
+
+describe('trazados seleccionados fuera del modo', () => {
+  function scene() {
+    const store = new EditorStore();
+    const path = createShape({ kind: 'path', paths: [{ vertices: [[-100, 0], [0, -50], [100, 0]], inTangents: [zero, [-30, 0], zero], outTangents: [zero, [30, 0], zero], closed: false }] }, { x: 200, y: 150 });
+    const ellipse = createShape({ kind: 'ellipse', width: 40, height: 40 }, { x: 10, y: 10 });
+    store.insertNode(path);
+    store.insertNode(ellipse);
+    return { store, path, ellipse };
+  }
+
+  it('da el modelo de cada trazado seleccionado y salta formas procedurales, el que se edita, los bloqueados y los ocultos', () => {
+    const { store, path, ellipse } = scene();
+    const ids = [path.id, ellipse.id];
+    expect(selectedPathModels(store.artboard, ids, null, new Set()).map((m) => m.nodeId)).toEqual([path.id]);
+    expect(selectedPathModels(store.artboard, ids, path.id, new Set())).toEqual([]);
+    expect(selectedPathModels(store.artboard, ids, null, new Set([path.id]))).toEqual([]);
+    store.updateNode(path.id, (node) => (node.visible = false));
+    expect(selectedPathModels(store.artboard, ids, null, new Set())).toEqual([]);
+  });
+
+  it('un trazado dentro de un grupo girado lleva sus vértices a coordenadas del artboard', () => {
+    const { store, path } = scene();
+    store.select([path.id]);
+    store.groupSelection();
+    const group = store.artboard.children.find((n) => n.type === 'group')!;
+    store.updateNode(group.id, (node) => (node.transform.rotation = 90));
+    const [model] = selectedPathModels(store.artboard, [path.id], null, new Set());
+    const [first] = model.markers;
+    const expected = applyToPoint(worldMatrixOf(store.artboard, path.id)!, [-100, 0]);
+    expect(first.point[0]).toBeCloseTo(expected[0], 6);
+    expect(first.point[1]).toBeCloseTo(expected[1], 6);
+    expect(Math.abs(first.point[0] - 100)).toBeGreaterThan(1);
+  });
+
+  it('hitAnyVertex encuentra el vértice bajo el puntero según el zoom', () => {
+    const { store, path } = scene();
+    const models = selectedPathModels(store.artboard, [path.id], null, new Set());
+    expect(hitAnyVertex(models, [201, 101], 1)?.nodeId).toBe(path.id);
+    expect(hitAnyVertex(models, [201, 101], 8)).toBeNull();
+    expect(hitAnyVertex(models, [200, 130], 1)).toBeNull();
   });
 });

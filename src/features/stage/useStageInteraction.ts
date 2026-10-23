@@ -1,9 +1,9 @@
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { applyToPoint, applyToVector, invert, multiply, rotationDeg, translation, type Matrix } from '../../geometry/matrix';
 import { findNode, locateNode, lockedNodeIds } from '../../model/tree';
 import type { Artboard, Geometry, Vec2 } from '../../model/types';
 import { parentMatrixOf, worldMatrixOf } from '../../render/scene';
-import type { Viewport } from '../../store/editorStore';
+import type { ToolId, Viewport } from '../../store/editorStore';
 import { editorStore, useEditor } from '../../store/useEditor';
 import { wordRange } from '../../text/layout';
 import { computeGizmo, descendTarget, hitHandle, hitTestShape, marqueeHits, screenToArtboard, selectableNode, textIndexAt, type HandleId } from './stageGeometry';
@@ -13,6 +13,7 @@ import { hitBone } from './boneStage';
 import { useBoneTool } from './useBoneTool';
 import { usePenTool } from './usePenTool';
 import { useVertexEdit } from './useVertexEdit';
+import { hitAnyVertex, selectedPathModels } from './vertexStage';
 
 type Drag =
   | { kind: 'move'; start: Vec2; axis: Exclude<GizmoPart, 'rotate'>; items: { id: string; x0: number; y0: number; parentInverse: Matrix }[] }
@@ -32,6 +33,12 @@ const DRAG_THRESHOLD = 2;
 
 /** Cursor de rotación: flecha curva (SVG en línea), con el punto caliente en el centro. */
 const ROTATE_CURSOR = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='#111' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 12a8 8 0 1 1-2.6-5.9'/><path d='M20 4v5h-5'/></svg>")}") 12 12, alias`;
+
+/** Cursor de la pluma sobre un tramo dentro de Edit Vertices: un "+" que dice que un clic añade un vértice. */
+const ADD_VERTEX_CURSOR = `url("data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path d='M12 4v16M4 12h16' stroke='#fff' stroke-width='5' stroke-linecap='round'/><path d='M12 4v16M4 12h16' stroke='#111' stroke-width='2.2' stroke-linecap='round'/></svg>")}") 12 12, copy`;
+
+/** Herramientas con las que el trazado seleccionado enseña su línea y sus vértices. */
+const PREVIEW_TOOLS: readonly ToolId[] = ['select', 'translate', 'rotate', 'scale'];
 
 const boundsOf = (a: Vec2, b: Vec2) => ({ minX: Math.min(a[0], b[0]), minY: Math.min(a[1], b[1]), maxX: Math.max(a[0], b[0]), maxY: Math.max(a[1], b[1]) });
 
@@ -87,6 +94,12 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
   const textEditing = useEditor((s) => s.textEdit !== null);
   const originOn = useEditor((s) => s.originMode);
   const primary = selection[selection.length - 1] ?? null;
+  /** Los trazados seleccionados enseñan su línea central y sus vértices encima del dibujo, sin entrar todavía en Edit Vertices (F82). */
+  const previewing = !smPlaying && !textEditing && PREVIEW_TOOLS.includes(tool);
+  const pathPreviews = useMemo(
+    () => (previewing ? selectedPathModels(displayed, selection, vertex.model?.nodeId ?? null, lockedNodeIds(displayed)) : []),
+    [previewing, displayed, selection, vertex.model?.nodeId],
+  );
 
   /**
    * Gizmo de traslación: con Select o Translate y algo seleccionable. En modo origen (Y) solo con un
@@ -499,6 +512,13 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       if (node?.type === 'shape' && node.geometry.kind === 'text') editorStore.setTextSelection(wordRange(node.geometry.text, index));
       return;
     }
+    // Un vértice del trazado seleccionado manda sobre lo que tenga encima: el doble clic entra en Edit Vertices.
+    const onVertex = hitAnyVertex(pathPreviews, point, viewport.zoom);
+    if (onVertex) {
+      editorStore.select([onVertex.nodeId]);
+      editorStore.enterVertexEdit(onVertex.nodeId);
+      return;
+    }
     const shapeId = hitTestShape(displayed, point, viewport.zoom);
     if (!shapeId) return;
     // Con Select o Translate, entra en el grupo seleccionado: elige lo que hay bajo el puntero un nivel más abajo.
@@ -539,8 +559,21 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
     draftRect,
     marquee,
     artboardHandle,
+    pathPreviews,
     translateGizmo: gizmoAnchor && { anchor: gizmoAnchor.point, hover: axisHover, originMode, ring: withRing, arrows },
-    cursor: axisHover === 'rotate' ? ROTATE_CURSOR : axisHover ? 'pointer' : artboardHandle ? artboardHandleCursor(artboardHandle) : null,
+    cursor: vertex.active
+      ? vertex.hover === 'add'
+        ? ADD_VERTEX_CURSOR
+        : vertex.hover === 'grab'
+          ? 'pointer'
+          : null
+      : axisHover === 'rotate'
+        ? ROTATE_CURSOR
+        : axisHover
+          ? 'pointer'
+          : artboardHandle
+            ? artboardHandleCursor(artboardHandle)
+            : null,
     handleWheel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onDoubleClick, onPointerCancel: onPointerUp, onPointerLeave: () => smPlaying && editorStore.stateMachinePointer('leave'), onContextMenu: (e: ReactMouseEvent) => e.preventDefault() },
   };

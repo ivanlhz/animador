@@ -50,7 +50,7 @@ export function Stage() {
   const artboardSelected = useEditor((s) => s.artboardSelected);
   const textInput = useTextEditor(artboard, viewport);
   const vertexEdit = interaction.vertexEdit;
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: vertexEdit.marquee ?? interaction.marquee, vertexEdit: vertexEdit.active && vertexEdit.model ? { model: vertexEdit.model, selected: vertexEdit.selected } : null, translateGizmo: smPlaying ? null : interaction.translateGizmo, boneDraft: interaction.boneDraft, showBones: !smPlaying, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: vertexEdit.marquee ?? interaction.marquee, vertexEdit: vertexEdit.active && vertexEdit.model ? { model: vertexEdit.model, selected: vertexEdit.selected } : null, pathPreviews: interaction.pathPreviews, translateGizmo: smPlaying ? null : interaction.translateGizmo, boneDraft: interaction.boneDraft, showBones: !smPlaying, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
 
   const imageDrop = useImageDrop(canvasRef, viewport);
 
@@ -75,7 +75,9 @@ export function Stage() {
           ? 'Edit Vertices en Animate: arrastra vértices y asas para crear keys en el playhead. Shift+K: key a todos. Esc o Enter: salir'
           : 'Edit Vertices: clic (Shift suma) o rectángulo para elegir, arrastra para mover, Ctrl+clic: recto/curvo, Supr: borrar. Con la pluma (P), clic en un tramo: nuevo vértice. Esc o Enter: salir'
         : (TOOL_HINTS[tool] ??
-        (graphOpen
+        (interaction.pathPreviews.length > 0
+          ? 'Trazado seleccionado: Enter o doble clic para editar los vértices. Arrastra para moverlo. Ctrl+clic: Deep Select'
+          : graphOpen
           ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
           : mode === 'animate'
             ? 'Animate: mover, girar o escalar crea keys en el playhead'

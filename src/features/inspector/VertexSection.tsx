@@ -24,6 +24,7 @@ export function VertexSection({ shape }: { shape: ShapeNode }) {
         <button type="button" className="btn" title={LABELS.editVertices.hint} onClick={vertex.enter}>
           {LABELS.editVertices.text}
         </button>
+        <p className="vertex-hint vertex-hint--below">Enter o doble clic para editar los vértices.</p>
       </section>
     );
   }
@@ -48,6 +49,7 @@ export function VertexSection({ shape }: { shape: ShapeNode }) {
       <p className="vertex-hint" role="status">
         Editando vértices: elige uno en el Stage. Esc o Enter para salir.
       </p>
+      <p className="vertex-hint">Para añadir un punto: pluma (P) y clic sobre un tramo.</p>
       <div className="field-pair">
         <button type="button" className="btn" title={LABELS.doneEditing.hint} onClick={vertex.exit}>
           {LABELS.doneEditing.text}
