@@ -467,6 +467,132 @@ const startups = [];
   }
 }
 
+// ------------------------------- 5. Cuentagotas con lupa (F77): capturePage devuelve los píxeles de la ventana y la lupa los usa
+{
+  const { app, page, problems } = await launch({ userData: path.join(WORK, 'perfil-cuentagotas') });
+  try {
+    const S_HEX = '#12AB34';
+    const fillSwatch = () => page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.swatch').first();
+    const fillHex = () => page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.color-field__hex').first().textContent();
+    const box = await page.locator('.stage canvas').boundingBox();
+    const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+    // Un punto de S sin gizmos encima (los flechas del gizmo de traslación salen hacia arriba y a la derecha del centro).
+    const sPoint = { x: c.x - 50, y: c.y + 30 };
+
+    await drawRectangle(page);
+    await waitFor('rectángulo S', () => rectangles(page));
+    await fillSwatch().click();
+    await page.locator('.cp__hex').fill(S_HEX);
+    await page.locator('.cp__hex').press('Enter');
+    await page.keyboard.press('Escape');
+    await waitFor('color de S aplicado', async () => (await fillHex()) === S_HEX && S_HEX);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+    // La captura: el PNG de la ventana, en píxeles físicos, con el color de S donde está S.
+    const capture = await page.evaluate(async ([x, y]) => {
+      const result = await window.animadorDesktop.captureWindow();
+      const bitmap = await createImageBitmap(new Blob([result.png], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      const scale = bitmap.width / window.innerWidth;
+      const [r, g, b, a] = ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
+      return { size: [bitmap.width, bitmap.height], declared: [result.width, result.height], inner: [window.innerWidth, window.innerHeight], dpr: window.devicePixelRatio, pixel: [r, g, b, a] };
+    }, [sPoint.x, sPoint.y]);
+    check('capturePage devuelve el PNG de la ventana con el tamaño declarado', capture.size.join() === capture.declared.join(), JSON.stringify(capture.size));
+    check('y su escala es la de la ventana (píxeles físicos = CSS x DPR)', Math.abs(capture.size[0] - capture.inner[0] * capture.dpr) <= 1 && Math.abs(capture.size[1] - capture.inner[1] * capture.dpr) <= 1, `${capture.size} / ${capture.inner} x ${capture.dpr}`);
+    check('y el píxel donde está la forma S tiene su color (18,171,52)', capture.pixel.join() === '18,171,52,255', capture.pixel.join());
+    check('el preload expone captureWindow sin ningún parámetro (solo la propia ventana)', await page.evaluate(() => window.animadorDesktop.captureWindow.length === 0));
+
+    // La lupa en la ventana real: segunda forma T cuyo relleno se coge de S.
+    await drawRectangle(page, 150);
+    await page.locator('.tree__row--selected:not(.tree__row--artboard)').first().waitFor();
+    await fillSwatch().click();
+    const dropper = page.locator('.cp button[aria-label="Eyedropper"]');
+    const loupe = page.locator('[data-testid="color-loupe"]');
+    const loupeHex = page.locator('[data-testid="color-loupe-hex"]');
+    check('en Electron no hay botón de cuentagotas del navegador (su lupa nativa no sale)', (await page.locator('.cp button[aria-label="Screen eyedropper"]').count()) === 0);
+    await dropper.click();
+    await loupe.waitFor();
+    await page.mouse.move(sPoint.x - 30, sPoint.y - 10);
+    await page.mouse.move(sPoint.x, sPoint.y, { steps: 5 });
+    await waitFor('HEX de la lupa', async () => (await loupeHex.textContent()) === S_HEX);
+    check('la lupa de Electron muestra el HEX del píxel bajo el ratón', (await loupeHex.textContent()) === S_HEX, await loupeHex.textContent());
+    check('el popover sigue abierto durante la selección', (await page.locator('.cp').count()) === 1);
+    await page.screenshot({ path: path.join(ROOT, 'evidence', 'cuentagotas-electron-lupa.png') });
+    await page.keyboard.press('Escape');
+    await loupe.waitFor({ state: 'detached' });
+    check('Esc cancela la lupa sin cerrar el popover ni cambiar el color', (await page.locator('.cp').count()) === 1 && (await fillHex()) !== S_HEX, await fillHex());
+    await dropper.click();
+    await loupe.waitFor();
+    await page.mouse.move(sPoint.x, sPoint.y, { steps: 5 });
+    await waitFor('HEX de la lupa', async () => (await loupeHex.textContent()) === S_HEX);
+    await page.mouse.click(sPoint.x, sPoint.y);
+    await loupe.waitFor({ state: 'detached' });
+    check('el clic aplica el color a T', (await waitFor('color aplicado', async () => (await fillHex()) === S_HEX && S_HEX)) === S_HEX, await fillHex());
+    await page.keyboard.press('Escape');
+
+    // Artboard translúcido: sobre el Stage la lupa da el color del documento sobre blanco (render limpio), no el de la captura,
+    // que lleva el tablero de cuadros. #3060C0 al 50 % sobre blanco es #97AFDF en cualquier celda; sin fondo, el blanco.
+    await page.locator('.tree__row--artboard').first().click();
+    await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.swatch').click();
+    await page.locator('.cp__hex').fill('#3060C0');
+    await page.locator('.cp__hex').press('Enter');
+    await page.locator('.cp__fields .number-field input').last().fill('50');
+    await page.locator('.cp__fields .number-field input').last().press('Enter');
+    await page.keyboard.press('Escape');
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    await page.locator('.inspector:not([data-multi])').waitFor();
+    const emptyPoint = (dx) => ({ x: c.x + 60 + dx, y: c.y - 200 });
+    const sampleRow = async (expected) => {
+      const seen = [];
+      for (const dx of [0, 7, 13, 21, 28, 34, 41]) {
+        await page.mouse.move(emptyPoint(dx).x, emptyPoint(dx).y);
+        await sleep(150);
+        seen.push(await loupeHex.textContent());
+      }
+      return seen;
+    };
+    await fillSwatch().click();
+    await dropper.click();
+    await loupe.waitFor();
+    const translucentSeen = await sampleRow('#97AFDF');
+    check('artboard translúcido (#3060C0 al 50 %): la misma lupa en todas las celdas del tablero, como en Chrome', translucentSeen.every((hex) => hex === '#97AFDF'), translucentSeen.join(' '));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.locator('.tree__row--artboard').first().click();
+    await page.getByRole('button', { name: 'Quitar el fondo' }).click();
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    await page.locator('.inspector:not([data-multi])').waitFor();
+    await fillSwatch().click();
+    await dropper.click();
+    await loupe.waitFor();
+    const removedSeen = await sampleRow('#FFFFFF');
+    check('sin fondo en el artboard: blanco en todas las celdas, como en Chrome', removedSeen.every((hex) => hex === '#FFFFFF'), removedSeen.join(' '));
+    // Fuera del Stage (el panel de la derecha) manda la captura de la ventana: ahí hay color.
+    await page.mouse.move(10, 10);
+    await sleep(150);
+    check('fuera del Stage la lupa sigue dando el color de la captura de la ventana', /^#[0-9A-F]{6}$/.test(await loupeHex.textContent()), await loupeHex.textContent());
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    // Si la captura llega vacía hay un aviso con el motivo: no puede quedarse en silencio.
+    await app.evaluate(({ BrowserWindow, nativeImage }) => {
+      BrowserWindow.getAllWindows()[0].webContents.capturePage = async () => nativeImage.createEmpty();
+    });
+    await fillSwatch().click();
+    await dropper.click();
+    const toast = page.locator('.toast--error');
+    await toast.waitFor();
+    check('si capturePage llega vacío no se abre la lupa y se avisa con el motivo', (await loupe.count()) === 0 && /Cuentagotas: la captura de la ventana llegó vacía/.test(await toast.textContent()), await toast.textContent());
+    check('el renderer no dio errores ni violaciones de la CSP', problems.length === 0, problems.slice(0, 3).join(' | '));
+  } finally {
+    await app.close().catch(() => undefined);
+  }
+}
+
 console.log(`arranque (lanzar hasta Stage pintado): ${startups.map((ms) => `${ms} ms`).join(', ')}`);
 rmSync(WORK, { recursive: true, force: true });
 if (failed) {

@@ -8,6 +8,7 @@ import { exportAnimation } from './animation';
 import { exportViewModels, resolveProperty } from './data';
 import { addBone, addSkins } from './bones';
 import { addConstraints } from './constraints';
+import { addClips, withInvertHelpers } from './clipping';
 import { RivContext } from './context';
 import { encodeRiv, rivObject, type RivObject } from './file';
 import { syncDocumentFonts } from '../../text/fonts';
@@ -43,7 +44,8 @@ const DEG_TO_RAD = Math.PI / 180;
 
 const TRIM_PROPERTIES: readonly AnimatableProperty[] = ['trimStart', 'trimEnd', 'trimOffset'];
 
-function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, imageIndex: (assetId: string) => number | undefined, warn: (message: string) => void): RivObject[] {
+function buildArtboard(document: AnimDocument, source: Artboard, viewModelIds: Map<string, number>, fontIndex: (geometry: TextGeometry) => number, imageIndex: (assetId: string) => number | undefined, warn: (message: string) => void): RivObject[] {
+  const artboard = withInvertHelpers(source);
   const ctx = new RivContext(artboard, warn, (propertyId) => resolveProperty(document, artboard, propertyId), fontIndex, imageIndex);
   ctx.add(rivObject('Artboard', { name: artboard.name, width: artboard.width, height: artboard.height, clip: true, originX: 0, originY: 0, viewModelId: artboard.viewModelId === null ? undefined : viewModelIds.get(artboard.viewModelId) }));
   const backgroundColor = visibleBackground(artboard);
@@ -91,6 +93,7 @@ function buildArtboard(document: AnimDocument, artboard: Artboard, viewModelIds:
   };
   addNodes(artboard.children, 0, false);
   addConstraints(ctx);
+  addClips(ctx);
   addSkins(ctx);
 
   const machines: StateMachine[] = artboard.stateMachines;

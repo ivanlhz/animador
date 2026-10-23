@@ -5,6 +5,19 @@ import { evaluateProperty, resolveArtboard } from '../engine/evaluate';
 import { StateMachineInstance, type PointerKind, type StateMachineSnapshot } from '../engine/stateMachine';
 import { applyToPoint, applyToVector, invert, multiply, rotationDeg, scaling } from '../geometry/matrix';
 import { setVertexWeights as setSkinWeights } from '../geometry/skinning';
+import { vertexType } from '../geometry/vertexEdit';
+import {
+  allVertexProperties,
+  insertVertexIn,
+  patchChannels,
+  removeVerticesIn,
+  setVertexTypesIn,
+  toggleClosedIn,
+  writeVertexPatches,
+  type VertexPatch,
+} from '../model/vertexEditing';
+import { sameVertex, type VertexRef } from '../model/vertexTracks';
+import { vertexSpace } from '../render/vertexSpace';
 import { alignDeltas, type AlignAction } from '../model/align';
 import {
   canConnect,
@@ -53,6 +66,7 @@ import type {
   TextGeometry,
   Transform,
   Vec2,
+  VertexType,
   ViewModel,
   ViewModelProperty,
   ViewModelPropertyType,
@@ -134,6 +148,12 @@ export interface StateMachinePlayback {
   pose: Artboard;
 }
 
+/** Modo Edit Vertices: el trazado que se edita y los vértices seleccionados (no forma parte del historial). */
+export interface VertexEditState {
+  nodeId: string;
+  selected: VertexRef[];
+}
+
 export interface EditorState {
   history: History<AnimDocument>;
   /** Sube cuando termina de descargarse una fuente del catálogo: el Stage y el layout se rehacen con ella. */
@@ -174,6 +194,8 @@ export interface EditorState {
   graphTransitions: string[];
   smPlayback: StateMachinePlayback | null;
   textEdit: TextEditState | null;
+  /** Edit Vertices (F76): null = fuera del modo. Se cierra solo si el trazado deja de ser la única selección. */
+  vertexEdit: VertexEditState | null;
 }
 
 type Listener = () => void;
@@ -242,9 +264,22 @@ export class EditorStore {
       graphSelection: null, graphStates: [], graphTransitions: [],
       smPlayback: null,
       textEdit: null,
+      vertexEdit: null,
       fontsVersion: 0,
       imagesVersion: 0,
     };
+  }
+
+  /** Edit Vertices solo vale mientras el trazado exista y sea la única selección; y sus vértices seleccionados, mientras existan (deshacer los quita). */
+  private static withValidVertexEdit(state: EditorState): EditorState {
+    const edit = state.vertexEdit;
+    if (!edit) return state;
+    const artboard = state.history.present.artboards.find((a) => a.id === state.activeArtboardId);
+    const node = artboard ? findNode(artboard, edit.nodeId) : null;
+    if (node?.type !== 'shape' || node.geometry.kind !== 'path' || state.selection.length !== 1 || state.selection[0] !== edit.nodeId || state.smPlayback) return { ...state, vertexEdit: null };
+    const paths = node.geometry.paths;
+    const selected = edit.selected.filter((v) => v.index < (paths[v.path]?.vertices.length ?? 0));
+    return selected.length === edit.selected.length ? state : { ...state, vertexEdit: { ...edit, selected } };
   }
 
   // ---- suscripción (useSyncExternalStore) ----
@@ -257,7 +292,7 @@ export class EditorStore {
 
   private set(patch: Partial<EditorState>): void {
     const { fonts, images } = this.document;
-    this.state = { ...this.state, ...patch };
+    this.state = EditorStore.withValidVertexEdit({ ...this.state, ...patch });
     // Las fuentes embebidas se registran para el layout en cuanto cambian (también al deshacer).
     if (this.document.fonts !== fonts) syncDocumentFonts(this.document.fonts);
     // Las imágenes empiezan a decodificarse en cuanto aparecen en el documento (importar, deshacer o abrir).
@@ -932,8 +967,197 @@ export class EditorStore {
     );
   }
 
+  // ---- edición de vértices (F76) ----
+  /** La forma cuyos vértices se editan, tal como está en el documento (no la evaluada en el playhead). */
+  get vertexEditShape(): ShapeNode | null {
+    const edit = this.state.vertexEdit;
+    const node = edit ? findNode(this.artboard, edit.nodeId) : null;
+    return node?.type === 'shape' && node.geometry.kind === 'path' ? node : null;
+  }
+
+  /** Enter sobre un trazado (o doble clic): entra en Edit Vertices. Devuelve false si no hay un trazado que editar. */
+  enterVertexEdit(nodeId?: string): boolean {
+    const id = nodeId ?? (this.state.selection.length === 1 ? this.state.selection[0] : null);
+    const node = id ? findNode(this.artboard, id) : null;
+    if (!id || node?.type !== 'shape' || node.geometry.kind !== 'path') {
+      this.notify('Enter edita los vértices de un trazado de la pluma: selecciona uno', 'info');
+      return false;
+    }
+    if (lockedNodeIds(this.artboard).has(id)) {
+      this.notify('El trazado está bloqueado: desbloquéalo para editar sus vértices', 'info');
+      return false;
+    }
+    this.endTextEdit();
+    this.set({ vertexEdit: { nodeId: id, selected: [] }, selection: [id], selectionAnchor: id, artboardSelected: false, originMode: false, tool: this.state.tool === 'pen' ? 'pen' : 'select' });
+    return true;
+  }
+
+  exitVertexEdit(): void {
+    if (!this.state.vertexEdit) return;
+    this.set({ vertexEdit: null, ...(this.state.tool === 'pen' ? { tool: 'select' as const } : {}) });
+  }
+
+  /** Enter: entra en el modo con el trazado seleccionado y, si ya se está en él, sale. */
+  toggleVertexEdit(): void {
+    if (this.state.vertexEdit) this.exitVertexEdit();
+    else if (this.state.selection.length > 0) this.enterVertexEdit();
+  }
+
+  selectVertices(vertices: VertexRef[]): void {
+    const edit = this.state.vertexEdit;
+    if (edit) this.set({ vertexEdit: { ...edit, selected: vertices } });
+  }
+
+  toggleVertexSelection(vertex: VertexRef): void {
+    const edit = this.state.vertexEdit;
+    if (!edit) return;
+    const selected = edit.selected.some((v) => sameVertex(v, vertex)) ? edit.selected.filter((v) => !sameVertex(v, vertex)) : [...edit.selected, vertex];
+    this.set({ vertexEdit: { ...edit, selected } });
+  }
+
+  /**
+   * Mueve vértices o asas. En Design cambia la geometría; en Animate crea o actualiza las keys de esos canales en el
+   * playhead (la posición, x e y; un asa, su rotación y su distancia). Un arrastre lo envuelve en beginTransaction.
+   */
+  setVertices(patches: VertexPatch[], options: { transient?: boolean } = {}): void {
+    const shape = this.vertexEditShape;
+    if (!shape || patches.length === 0) return;
+    const keying = this.keying;
+    const animationId = this.state.activeAnimationId;
+    const frame = Math.round(this.state.playheadFrame);
+    const channels = keying ? patchChannels(patches, (property) => this.displayedValue(shape, property) as number).filter(({ property }) => supportsProperty(shape, property)) : [];
+    this.updateArtboard((artboard, draft) => {
+      const target = findNode(artboard, shape.id);
+      if (target?.type !== 'shape') return false;
+      if (!keying) {
+        writeVertexPatches(target, patches);
+        return;
+      }
+      const animation = artboard.animations.find((a) => a.id === animationId)!;
+      for (const { property, value } of channels) upsertKeyframe(animation, shape.id, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+    }, options);
+  }
+
+  /** Flechas dentro del modo: empujan los vértices seleccionados dx, dy píxeles del artboard. */
+  private nudgeVertices(dx: number, dy: number): void {
+    const edit = this.state.vertexEdit;
+    const shape = this.vertexEditShape;
+    if (!edit || !shape || edit.selected.length === 0) return;
+    const displayed = this.keying ? resolveArtboard(this.artboard, this.animation, this.state.playheadFrame) : this.artboard;
+    const shown = findNode(displayed, shape.id);
+    const space = shown?.type === 'shape' ? vertexSpace(displayed, shown) : null;
+    if (!space || shown?.type !== 'shape' || shown.geometry.kind !== 'path') return;
+    const geometry = shown.geometry;
+    this.setVertices(
+      edit.selected.flatMap((vertex) => {
+        const at = geometry.paths[vertex.path]?.vertices[vertex.index];
+        const local = space.toLocalDelta(vertex, [dx, dy]);
+        return at ? [{ ...vertex, position: [at[0] + local[0], at[1] + local[1]] as Vec2 }] : [];
+      }),
+    );
+  }
+
+  /** La estructura del trazado (vértices, tipos, abierto o cerrado) solo se edita en Design: una key por índice de vértice no sobreviviría. */
+  private structureEditable(): boolean {
+    if (this.state.mode === 'animate') {
+      this.notify('Añadir, borrar y cambiar el tipo de los vértices se hace en Design (Tab). En Animate se mueven y se keyan', 'info');
+      return false;
+    }
+    return true;
+  }
+
+  /** Aplica un cambio de estructura y avisa si deja sin Bind al trazado (los pesos son por vértice). */
+  private editStructure(recipe: (shape: ShapeNode, artboard: Artboard) => boolean | void): void {
+    const shape = this.vertexEditShape;
+    if (!shape || !this.structureEditable()) return;
+    const bound = shape.skin !== undefined;
+    this.updateArtboard((artboard) => {
+      const target = findNode(artboard, shape.id);
+      if (target?.type !== 'shape') return false;
+      return recipe(target, artboard);
+    });
+    const after = this.vertexEditShape;
+    if (bound && after && after.skin === undefined) this.notify('Cambió el número de vértices y se quitó el enlace a los huesos (Bind): vuelve a enlazar el trazado', 'info');
+  }
+
+  /** Pluma dentro del modo: un clic sobre un tramo lo parte en ese punto. El vértice nuevo queda seleccionado. */
+  addVertexAt(pathIndex: number, segment: number, t: number): void {
+    let created: number | null = null;
+    this.editStructure((shape, artboard) => {
+      created = insertVertexIn(artboard, shape, pathIndex, segment, t);
+      return created === null ? false : undefined;
+    });
+    const edit = this.state.vertexEdit;
+    if (created !== null && edit) this.set({ vertexEdit: { ...edit, selected: [{ path: pathIndex, index: created }] } });
+  }
+
+  /** Supr: borra los vértices seleccionados. Un trazado conserva al menos 2. */
+  deleteSelectedVertices(): void {
+    const edit = this.state.vertexEdit;
+    if (!edit || edit.selected.length === 0 || !this.structureEditable()) return;
+    let refused = false;
+    this.editStructure((shape, artboard) => {
+      const byPath = new Map<number, number[]>();
+      for (const vertex of edit.selected) byPath.set(vertex.path, [...(byPath.get(vertex.path) ?? []), vertex.index]);
+      for (const [pathIndex, indices] of byPath) {
+        if (!removeVerticesIn(artboard, shape, pathIndex, indices)) {
+          refused = true;
+          return false;
+        }
+      }
+    });
+    if (refused) this.notify('Un trazado necesita al menos 2 vértices. Para quitarlo entero, sal del modo (Esc) y bórralo', 'info');
+    else this.set({ vertexEdit: { ...edit, selected: [] } });
+  }
+
+  /** Inspector: tipo de los vértices seleccionados. */
+  setSelectedVertexType(type: VertexType): void {
+    const edit = this.state.vertexEdit;
+    if (!edit || edit.selected.length === 0) return;
+    this.editStructure((shape, artboard) => setVertexTypesIn(artboard, shape, edit.selected, type));
+  }
+
+  /** Ctrl+clic sobre un vértice: alterna Mirrored y Straight, como en Rive. */
+  toggleVertexStraight(vertex: VertexRef): void {
+    const shape = this.vertexEditShape;
+    const path = shape?.geometry.kind === 'path' ? shape.geometry.paths[vertex.path] : undefined;
+    if (!path) return;
+    this.editStructure((target, artboard) => setVertexTypesIn(artboard, target, [vertex], vertexType(path, vertex.index) === 'straight' ? 'mirrored' : 'straight'));
+  }
+
+  /** Open Path / Close Path del Inspector. */
+  toggleVertexPathClosed(pathIndex: number): void {
+    this.editStructure((shape) => toggleClosedIn(shape, pathIndex));
+  }
+
+  /**
+   * Shift+K: pone key a todos los vértices (x e y, y las asas de los curvos) de los trazados seleccionados, con lo que
+   * se ve en el playhead. Si no hay animación la crea y pasa a Animate, como el botón de key del Inspector.
+   */
+  keyAllVertices(): void {
+    const ids = this.state.vertexEdit ? [this.state.vertexEdit.nodeId] : this.state.selection;
+    const shapes = ids.map((id) => findNode(this.artboard, id)).filter((n): n is ShapeNode => n?.type === 'shape' && n.geometry.kind === 'path');
+    if (shapes.length === 0) {
+      this.notify('Shift+K pone key a todos los vértices de un trazado: selecciona uno', 'info');
+      return;
+    }
+    if (!this.animation) this.addAnimation();
+    if (this.state.mode !== 'animate') this.setMode('animate');
+    const animationId = this.state.activeAnimationId;
+    const frame = Math.round(this.state.playheadFrame);
+    const values = shapes.flatMap((shape) => allVertexProperties(shape).map((property) => ({ nodeId: shape.id, property, value: this.displayedValue(shape, property) })));
+    this.updateArtboard((artboard, draft) => {
+      const animation = artboard.animations.find((a) => a.id === animationId)!;
+      for (const { nodeId, property, value } of values) upsertKeyframe(animation, nodeId, property, { id: createId('key'), frame, value, interpolation: draft.defaultInterpolation });
+    });
+  }
+
   /** Flechas: empuja la selección (crea keys de x/y en Animate). */
   nudgeSelection(dx: number, dy: number): void {
+    if (this.state.vertexEdit) {
+      this.nudgeVertices(dx, dy);
+      return;
+    }
     const artboard = this.artboard;
     const locked = lockedNodeIds(artboard);
     for (const id of this.state.selection) {

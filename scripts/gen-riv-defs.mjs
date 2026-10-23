@@ -26,6 +26,7 @@ const USED = [
   'Image', 'ImageAsset',
   'ListenerAlignTarget', 'DistanceConstraint',
   'Bone', 'RootBone', 'Skin', 'Tendon', 'Weight', 'CubicWeight',
+  'ClippingShape',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).

@@ -49,7 +49,8 @@ export function Stage() {
   const originMode = useEditor((s) => s.originMode);
   const artboardSelected = useEditor((s) => s.artboardSelected);
   const textInput = useTextEditor(artboard, viewport);
-  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: interaction.marquee, translateGizmo: smPlaying ? null : interaction.translateGizmo, boneDraft: interaction.boneDraft, showBones: !smPlaying, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
+  const vertexEdit = interaction.vertexEdit;
+  const { canvasRef } = useStageCanvas({ artboard, selection: smPlaying ? NO_SELECTION : selection, mode, tool, pen: interaction.pen, draftRect: interaction.draftRect, marquee: vertexEdit.marquee ?? interaction.marquee, vertexEdit: vertexEdit.active && vertexEdit.model ? { model: vertexEdit.model, selected: vertexEdit.selected } : null, translateGizmo: smPlaying ? null : interaction.translateGizmo, boneDraft: interaction.boneDraft, showBones: !smPlaying, artboardHandles: tool === 'select' && !smPlaying && !textEdit && (artboardSelected || interaction.artboardHandle !== null), textEdit });
 
   const imageDrop = useImageDrop(canvasRef, viewport);
 
@@ -69,7 +70,11 @@ export function Stage() {
     ? 'State Machine en reproducción: el ratón dispara los listeners. Shift+Space para parar'
     : textEdit
       ? 'Editando texto: Enter nueva línea. Esc o clic fuera para terminar'
-      : (TOOL_HINTS[tool] ??
+      : vertexEdit.active
+        ? mode === 'animate'
+          ? 'Edit Vertices en Animate: arrastra vértices y asas para crear keys en el playhead. Shift+K: key a todos. Esc o Enter: salir'
+          : 'Edit Vertices: clic (Shift suma) o rectángulo para elegir, arrastra para mover, Ctrl+clic: recto/curvo, Supr: borrar. Con la pluma (P), clic en un tramo: nuevo vértice. Esc o Enter: salir'
+        : (TOOL_HINTS[tool] ??
         (graphOpen
           ? 'State Machine: Play SM o Shift+Space para probarla. Aquí los cambios son de diseño, no crean keys'
           : mode === 'animate'
@@ -89,6 +94,11 @@ export function Stage() {
       {originMode && (
         <div className="stage__badge" role="status" aria-label="Modo origen activo">
           Modo origen (Y): {selection.length === 1 ? 'las flechas mueven el pivote y el dibujo se queda quieto' : 'selecciona un solo objeto para mover su pivote'}. Y para salir
+        </div>
+      )}
+      {vertexEdit.active && (
+        <div className="stage__badge stage__badge--vertices" role="status" aria-label="Modo Edit Vertices activo">
+          Edit Vertices: {vertexEdit.selected.length === 0 ? 'ningún vértice seleccionado' : `${vertexEdit.selected.length} seleccionado${vertexEdit.selected.length === 1 ? '' : 's'}`}
         </div>
       )}
       <div className="stage__hint">{hint}</div>

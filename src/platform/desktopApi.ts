@@ -23,6 +23,13 @@ export interface PickedBytes {
   bytes: Uint8Array;
 }
 
+/** Imagen PNG de la ventana, en píxeles físicos: su tamaño dividido por el CSS de la ventana da el factor de escala. */
+export interface WindowCapture {
+  png: Uint8Array;
+  width: number;
+  height: number;
+}
+
 /** Acciones que el menú nativo (o el cierre de la ventana) pide a la app. */
 export type DesktopCommand =
   | 'new'
@@ -64,6 +71,8 @@ export interface DesktopApi {
   /** Cierra la ventana sin volver a preguntar (tras guardar desde la confirmación de cierre). */
   closeWindow(): void;
   openNotices(): Promise<void>;
+  /** Captura de la propia ventana (solo su contenido, nunca otras ventanas ni la pantalla) para la lupa del cuentagotas. */
+  captureWindow(): Promise<WindowCapture | null>;
   onCommand(listener: (command: DesktopCommand) => void): () => void;
   /** Un proyecto que llega de fuera: doble clic, argumento de línea de comandos, Abrir reciente. */
   onOpenFile(listener: (file: DesktopFile) => void): () => void;

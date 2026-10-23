@@ -2,7 +2,8 @@
 // degradados y Trim Path. Lo que dibuja cada clase está en rive-runtime
 // (src/shapes/*.cpp); aquí solo se deshacen las diferencias con el modelo de animador.
 import { packWeights } from '../../geometry/skinning';
-import type { BezierPath, BoneWeight, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
+import type { Artboard, BezierPath, BoneWeight, Paint, Rgba, ShapeNode, Vec2 } from '../../model/types';
+import { isTangentChannel, parseVertexProperty } from '../../model/vertexTracks';
 import { rgbaToArgb } from './binary';
 import type { NodeSlots, RivContext } from './context';
 import { rivObject } from './file';
@@ -115,6 +116,9 @@ function addGeometry(ctx: RivContext, node: ShapeNode, shape: number): void {
 /** Trazado de la pluma. Un vértice sin tangentes es recto; con ellas, cúbico con rotación y distancia por lado. */
 function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number; x: number; y: number }, node: ShapeNode, pathIndex: number): void {
   const pathId = ctx.add(rivObject('PointsPath', { ...at, isClosed: path.closed }));
+  const slots = ctx.slots.get(node.id)!;
+  const vertexSlots = (slots.vertices ??= new Map());
+  const tangentKeyed = verticesWithTangentKeys(ctx.artboard, node.id, pathIndex);
   const { skin } = node;
   if (skin) {
     // Skin::onAddedDirty lee la matriz de mundo del trazado al hacer el Bind; los Tendon (uno por hueso) se añaden al final.
@@ -127,11 +131,13 @@ function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number
   path.vertices.forEach(([x, y], i) => {
     const [inX, inY] = path.inTangents[i];
     const [outX, outY] = path.outTangents[i];
-    if (Math.hypot(inX, inY) < STRAIGHT_EPSILON && Math.hypot(outX, outY) < STRAIGHT_EPSILON) {
+    // Un vértice con las asas animadas es cúbico aunque en diseño no tenga asas: StraightVertex no tiene dónde guardarlas.
+    if (!tangentKeyed.has(i) && Math.hypot(inX, inY) < STRAIGHT_EPSILON && Math.hypot(outX, outY) < STRAIGHT_EPSILON) {
       // El radio de esquina es nativo de Rive (StraightVertex.radius); un extremo de un trazado abierto no se redondea.
       const interior = path.closed || (i > 0 && i < path.vertices.length - 1);
       const radius = interior && path.vertices.length >= 3 ? Math.max(0, path.radii?.[i] ?? 0) : 0;
       const vertex = ctx.add(rivObject('StraightVertex', { parentId: pathId, x, y, radius: radius > 0 ? radius : undefined }));
+      vertexSlots.set(`${pathIndex}:${i}`, { object: vertex, cubic: false });
       const weights = weightsOf(i);
       if (weights) ctx.add(rivObject('Weight', { parentId: vertex, ...packWeights(weights) }));
       return;
@@ -147,12 +153,25 @@ function addPointsPath(ctx: RivContext, path: BezierPath, at: { parentId: number
         outDistance: Math.hypot(outX, outY),
       }),
     );
+    vertexSlots.set(`${pathIndex}:${i}`, { object: vertex, cubic: true });
     const weights = weightsOf(i);
     if (weights) {
       const packed = packWeights(weights);
       ctx.add(rivObject('CubicWeight', { parentId: vertex, ...packed, inValues: packed.values, inIndices: packed.indices, outValues: packed.values, outIndices: packed.indices }));
     }
   });
+}
+
+/** Vértices de un trazado cuyas asas anima alguna animación (con keys): hay que escribirlos como cúbicos. */
+function verticesWithTangentKeys(artboard: Artboard, nodeId: string, pathIndex: number): Set<number> {
+  const keyed = new Set<number>();
+  for (const animation of artboard.animations) {
+    for (const track of animation.tracks) {
+      const vertex = track.nodeId === nodeId && track.keyframes.length > 0 ? parseVertexProperty(track.property) : null;
+      if (vertex && vertex.path === pathIndex && isTangentChannel(vertex.channel)) keyed.add(vertex.index);
+    }
+  }
+  return keyed;
 }
 
 /** Pinta el relleno o el trazo con su color o degradado; devuelve el SolidColor si es de color sólido. */

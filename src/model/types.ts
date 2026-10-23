@@ -97,7 +97,15 @@ export interface BezierPath {
    * Solo redondea un vértice recto (sin tangentes) que no sea un extremo de un trazado abierto.
    */
   radii?: number[];
+  /**
+   * Tipo de cada vértice (Straight, Mirrored, Detached o Asymmetric de Rive); ausente = el que salga de las tangentes.
+   * Solo gobierna cómo se editan las asas: la geometría la dan las tangentes. Ver geometry/vertexEdit.ts.
+   */
+  types?: VertexType[];
 }
+
+export const VERTEX_TYPES = ['straight', 'mirrored', 'detached', 'asymmetric'] as const;
+export type VertexType = (typeof VERTEX_TYPES)[number];
 
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
@@ -148,6 +156,23 @@ interface NodeBase {
   transform: Transform;
   /** Restricciones del nodo (Constraints de Rive), en el orden en que se aplican; ausente = ninguna. */
   constraints?: Constraint[];
+  /** Recortes del nodo (ClippingShape de Rive): se intersecan. Ausente = ninguno. Un hueso no se recorta. */
+  clips?: Clip[];
+}
+
+/**
+ * Un recorte: la forma `sourceId` (una forma que no sea texto) recorta al nodo y a todo lo que cuelga de él. Como
+ * ClippingShape en Rive, vale el trazado de la forma aunque esté oculta (ocultarla solo evita que se pinte). invert
+ * deja visible solo lo de fuera (en Rive se hace con un trazado grande y Even-Odd; aquí es una casilla).
+ */
+export interface Clip {
+  id: string;
+  /** Forma que recorta; null = aún sin elegir (no recorta ni se exporta). */
+  sourceId: string | null;
+  /** Recorta por fuera: se ve lo que queda fuera de la forma. */
+  invert: boolean;
+  /** ClippingShape.isVisible de Rive: false apaga el recorte sin quitarlo; ausente = activo. */
+  enabled?: boolean;
 }
 
 /** Distance Constraint de Rive: mantiene el nodo más cerca (closer), más lejos (further) o a una distancia exacta del target. */
@@ -271,7 +296,14 @@ export const ANIMATABLE_PROPERTIES = [
   'length',
 ] as const;
 
-export type AnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
+/** Lo que de un vértice se anima: su posición y, en los curvos, la rotación y la distancia de cada asa (CubicDetachedVertex de Rive). */
+export type VertexChannel = 'x' | 'y' | 'inRotation' | 'inDistance' | 'outRotation' | 'outDistance';
+
+/** Propiedad de un vértice de un trazado: `vertex:<trazado>:<vértice>:<canal>`. Ver model/vertexTracks.ts. */
+export type VertexProperty = `vertex:${number}:${number}:${VertexChannel}`;
+
+export type BaseAnimatableProperty = (typeof ANIMATABLE_PROPERTIES)[number];
+export type AnimatableProperty = BaseAnimatableProperty | VertexProperty;
 export type ColorProperty = 'fillColor' | 'strokeColor';
 export type NumericProperty = Exclude<AnimatableProperty, ColorProperty>;
 

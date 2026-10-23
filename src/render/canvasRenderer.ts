@@ -4,7 +4,8 @@ import type { Artboard, Paint, Rgba, ShapeNode } from '../model/types';
 import { layoutText, placedGlyphs, type PlacedGlyph, type TextLayout } from '../text/layout';
 import { backgroundIsTranslucent, visibleBackground } from '../model/background';
 import { getDecodedImage, isImageDamaged } from './imageStore';
-import { buildRenderList, type ImageRenderItem } from './scene';
+import { invertFramePath, type ClipRegion } from './clipping';
+import { buildRenderList, type ImageRenderItem, type RenderItem } from './scene';
 
 // Un texto se pinta glifo a glifo con un Path2D por glifo colocado: un único trazado con
 // miles de subtrazados vuelve Canvas2D superlineal. Al escribir, los glifos que no se
@@ -132,35 +133,60 @@ export function drawArtboard(ctx: CanvasRenderingContext2D, artboard: Artboard, 
     ctx.clip();
   }
   for (const item of buildRenderList(artboard)) {
-    if (item.kind === 'image') {
-      drawImageItem(ctx, item, view);
-      continue;
+    // Un recorte (F79) vale para este elemento y se deshace al acabar: el siguiente empieza con el clip del artboard.
+    const clipped = item.clips.length > 0;
+    if (clipped) {
+      ctx.save();
+      applyClips(ctx, item.clips, view);
     }
-    const { shape } = item;
-    // Un texto no necesita sus trazados bézier para pintarse (ver textPath2Ds).
-    const glyphs = textPath2Ds(shape);
-    if ((!glyphs && item.paths.length === 0) || item.opacity <= 0) continue;
-    const m = item.matrix;
-    ctx.setTransform(...toCanvas(view, m));
-    ctx.globalAlpha = item.opacity;
-    // Texto: primero todos los rellenos y luego todos los trazos, como en un único trazado.
-    if (!glyphs) {
-      ctx.beginPath();
-      tracePaths(ctx, item.paths);
-    }
-    if (shape.fill.enabled) {
-      ctx.fillStyle = paintStyle(ctx, shape.fill.paint);
-      if (glyphs) glyphs.forEach((glyph) => ctx.fill(glyph, 'nonzero'));
-      else ctx.fill('nonzero');
-    }
-    if (shape.stroke.enabled && shape.stroke.width > 0) {
-      ctx.strokeStyle = paintStyle(ctx, shape.stroke.paint);
-      ctx.lineWidth = shape.stroke.width;
-      ctx.lineCap = shape.stroke.cap;
-      ctx.lineJoin = shape.stroke.join;
-      if (glyphs) glyphs.forEach((glyph) => ctx.stroke(glyph));
-      else ctx.stroke();
-    }
+    drawRenderItem(ctx, item, view);
+    if (clipped) ctx.restore();
   }
   ctx.restore();
+}
+
+/**
+ * Recorta el contexto con cada región (se intersecan). Un recorte invertido usa la misma construcción que el .riv:
+ * un rectángulo enorme más los trazados de la forma con Even-Odd, de modo que solo queda lo de fuera.
+ */
+function applyClips(ctx: CanvasRenderingContext2D, clips: ClipRegion[], view: Matrix): void {
+  ctx.setTransform(...view);
+  for (const region of clips) {
+    ctx.beginPath();
+    tracePaths(ctx, region.invert ? [invertFramePath(), ...region.paths] : region.paths);
+    ctx.clip(region.invert ? 'evenodd' : 'nonzero');
+  }
+}
+
+/** Pinta una forma o una imagen de la lista, con la transformación y la opacidad de su nodo. */
+function drawRenderItem(ctx: CanvasRenderingContext2D, item: RenderItem, view: Matrix): void {
+  if (item.kind === 'image') {
+    drawImageItem(ctx, item, view);
+    return;
+  }
+  const { shape } = item;
+  // Un texto no necesita sus trazados bézier para pintarse (ver textPath2Ds).
+  const glyphs = textPath2Ds(shape);
+  if ((!glyphs && item.paths.length === 0) || item.opacity <= 0) return;
+  const m = item.matrix;
+  ctx.setTransform(...toCanvas(view, m));
+  ctx.globalAlpha = item.opacity;
+  // Texto: primero todos los rellenos y luego todos los trazos, como en un único trazado.
+  if (!glyphs) {
+    ctx.beginPath();
+    tracePaths(ctx, item.paths);
+  }
+  if (shape.fill.enabled) {
+    ctx.fillStyle = paintStyle(ctx, shape.fill.paint);
+    if (glyphs) glyphs.forEach((glyph) => ctx.fill(glyph, 'nonzero'));
+    else ctx.fill('nonzero');
+  }
+  if (shape.stroke.enabled && shape.stroke.width > 0) {
+    ctx.strokeStyle = paintStyle(ctx, shape.stroke.paint);
+    ctx.lineWidth = shape.stroke.width;
+    ctx.lineCap = shape.stroke.cap;
+    ctx.lineJoin = shape.stroke.join;
+    if (glyphs) glyphs.forEach((glyph) => ctx.stroke(glyph));
+    else ctx.stroke();
+  }
 }

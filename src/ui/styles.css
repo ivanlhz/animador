@@ -1708,6 +1708,58 @@ button {
   opacity: 0.4;
 }
 
+/* Lupa del cuentagotas: una capa a pantalla completa que recoge el ratón y, encima, el círculo con los píxeles ampliados. */
+.loupe-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  cursor: none;
+}
+
+.loupe {
+  position: fixed;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-style: solid;
+  border-color: #fff;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#bbb 0% 25%, #eee 0% 50%) 0 0 / 10px 10px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.loupe__pixels {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.loupe__reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.loupe__hex {
+  position: fixed;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .cp__hex {
   flex: 1;
   min-width: 0;
@@ -2457,10 +2509,72 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
+.clip__options {
+  display: flex;
+  gap: 16px;
+}
+
 .constraint__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
   font-size: 13px;
+}
+
+/* Edit Vertices (F76): insignia del Stage, fila de Hierarchy y sección del Inspector. */
+.stage__badge--vertices {
+  background: var(--accent);
+}
+
+.tree__row--vertices .tree__name {
+  font-weight: 600;
+}
+
+.tree__chip {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.vertex-section {
+  border-left: 3px solid var(--accent);
+}
+
+.vertex-hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.vertex-types {
+  margin-bottom: 10px;
+}
+
+.vertex-types .field-row__label {
+  margin-bottom: 6px;
+}
+
+/* Los cuatro tipos en 2 x 2 a todo el ancho del panel: en una sola fila no caben. */
+.segmented--grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.segmented--grid button,
+.segmented--grid button + button {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 6px 4px;
+  min-width: 0;
 }

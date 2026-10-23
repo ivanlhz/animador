@@ -4,6 +4,7 @@ import { applyToPoint, applyToVector, decompose, multiply, rotationDeg, scaling,
 import { EMPTY_BOUNDS, isEmptyBounds, pathsBounds, unionBounds, type Bounds } from '../geometry/pathOps';
 import { geometryToPaths } from '../geometry/shapes';
 import { textBox } from '../text/layout';
+import { inheritGroupClips, remapClips } from './clips';
 import { createGroup, createId } from './factory';
 import { boneOutline } from './bones';
 import { isContainer, locateNode, walkNodes } from './tree';
@@ -89,6 +90,7 @@ export function ungroupNode(artboard: Artboard, groupId: string): string[] {
   const children = group.children.map((child) => {
     const m = multiply(groupMatrix, transformToMatrix(child.transform));
     child.transform = transformFromMatrix(m, [child.transform.originX, child.transform.originY], child.transform.opacity * group.transform.opacity);
+    inheritGroupClips(group, child);
     return child;
   });
   location.siblings.splice(location.index, 1, ...children);
@@ -108,6 +110,7 @@ function cloneWithNewIds(node: SceneNode, idMap: Map<string, string>): SceneNode
   };
   reassign(copy);
   remapSkins([copy], idMap);
+  remapClips([copy], idMap);
   // Una restricción con target dentro de lo copiado sigue a la copia de su target; fuera de él, al mismo nodo.
   walkNodes([copy], (n) => {
     for (const constraint of n.constraints ?? []) {
@@ -150,6 +153,7 @@ export function duplicateNodes(artboard: Artboard, nodeIds: string[]): string[] 
     for (const [from, to] of idMap) allCopies.set(from, to);
   }
   remapSkins(copies, allCopies);
+  remapClips(copies, allCopies);
   return created;
 }
 

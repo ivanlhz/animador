@@ -7,7 +7,8 @@ import { applyToPoint, decompose, multiply, rotationDeg, scaling, translation } 
 import { assertImagesExportable } from './imageCheck';
 import { IMAGE_MIME } from '../importers/imageFile';
 import { worldMatrixOf } from '../render/scene';
-import { isContainer, locateNode, walkNodes } from '../model/tree';
+import { findNode, isContainer, locateNode, walkNodes } from '../model/tree';
+import { applyClips, clipLookup, clipWarnings, NO_CLIPS, type ClipLayerFactory, type ClipLookup } from './lottieClips';
 import { cyclicConstraintIds, hasConstraints } from '../geometry/constraints';
 import { LISTENER_EVENT_LABELS } from '../ui/labels';
 import { BAKE_TOLERANCE, elasticBakeError, elasticBreakpoints } from './elasticBake';
@@ -15,11 +16,14 @@ import { visibleBackground } from '../model/background';
 import { readProperty } from '../model/properties';
 import { textPaths } from '../text/layout';
 import { geometryToPaths, roundCorners } from '../geometry/shapes';
+import { isVertexProperty } from '../model/vertexTracks';
+import { animatedPathItems, bakedShapeSegments } from './lottieShape';
 import type {
   AnimatableProperty,
   Animation,
   Artboard,
   BezierPath,
+  Clip,
   GradientPaint,
   ContainerNode,
   ImageAsset,
@@ -40,6 +44,7 @@ import type {
   LottieGradient,
   LottieImageAsset,
   LottieLayer,
+  LottiePrecompAsset,
   LottieKeyframe,
   LottieProperty,
   LottieShapeItem,
@@ -188,7 +193,7 @@ class PropertyBuilder {
   constructor(
     private readonly node: SceneNode,
     animation: Animation | null,
-    private readonly timeline: ExportTimeline,
+    readonly timeline: ExportTimeline,
   ) {
     for (const track of animation?.tracks ?? []) {
       if (track.nodeId === node.id && track.keyframes.length > 0) this.tracks.set(track.property, track);
@@ -259,6 +264,11 @@ class PropertyBuilder {
       c: this.single(property, (value) => [...(value as Rgba).slice(0, 3), 1], false),
       o: this.single(property, (value) => [(value as Rgba)[3] * 100], true),
     };
+  }
+
+  /** Pistas de vértices del nodo (con keys). */
+  vertexTracks(): Track[] {
+    return [...this.tracks.values()].filter((track) => isVertexProperty(track.property));
   }
 
   has(property: AnimatableProperty): boolean {
@@ -332,7 +342,7 @@ function pathItems(paths: BezierPath[], round?: number): LottieShapeItem[] {
   }));
 }
 
-function geometryItems(shape: ShapeNode): LottieShapeItem[] {
+function geometryItems(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem[] {
   const g = shape.geometry;
   const center = staticProperty([0, 0], false);
   switch (g.kind) {
@@ -373,9 +383,11 @@ function geometryItems(shape: ShapeNode): LottieShapeItem[] {
           is: staticProperty([0], true),
         },
       ];
-    case 'path':
-      // Los radios por vértice se hornean en la geometría.
-      return pathItems(g.paths.map(roundCorners));
+    case 'path': {
+      // Los radios por vértice se hornean en la geometría; los vértices animados pasan a keys del shape (lottieShape.ts).
+      const vertexTracks = props.vertexTracks();
+      return vertexTracks.length > 0 ? animatedPathItems(shape, g, vertexTracks, props.timeline) : pathItems(g.paths.map(roundCorners));
+    }
     case 'text':
       // Lottie tiene capas de texto, pero dependen de las fuentes del dispositivo: se exportan los contornos.
       return pathItems(textPaths(g), 3);
@@ -407,7 +419,7 @@ function paintIsGradient(paint: Paint): paint is GradientPaint {
 }
 
 function shapeContent(shape: ShapeNode, props: PropertyBuilder): LottieShapeItem[] {
-  const items: LottieShapeItem[] = geometryItems(shape);
+  const items: LottieShapeItem[] = geometryItems(shape, props);
   const trim = shape.trim;
   const trimmed = props.has('trimStart') || props.has('trimEnd') || props.has('trimOffset') || trim.start !== 0 || trim.end !== 1 || trim.offset !== 0;
   if (trimmed) {
@@ -468,7 +480,11 @@ function nodeToGroup(node: SceneNode, animation: Animation | null, timeline: Exp
 // cada tramo de formas lleva su propia copia de la transformación del grupo, y la imagen, que no puede
 // colgar de un grupo de formas, lleva la transformación de mundo ya compuesta.
 
-type Segment = { kind: 'shapes'; items: LottieShapeItem[] } | { kind: 'image'; node: ImageNode; ancestors: ContainerNode[] };
+type Segment =
+  | { kind: 'shapes'; items: LottieShapeItem[] }
+  | { kind: 'image'; node: ImageNode; ancestors: ContainerNode[] }
+  /** Un nodo con recortes (F79): va en capas propias con su matte; ancestors son sus grupos, que se repiten alrededor. */
+  | { kind: 'clipped'; node: SceneNode; ancestors: ContainerNode[]; clips: Clip[] };
 
 const containsImage = (node: SceneNode): boolean => node.type === 'image' || (isContainer(node) && node.children.some(containsImage));
 
@@ -483,15 +499,17 @@ function mergeShapeSegments(segments: Segment[]): Segment[] {
 }
 
 /** Tramos de un nodo, de arriba abajo. Sin imágenes dentro es el mismo grupo de formas de siempre. */
-function nodeToSegments(node: SceneNode, ancestors: ContainerNode[], animation: Animation | null, timeline: ExportTimeline): Segment[] {
+function nodeToSegments(node: SceneNode, ancestors: ContainerNode[], animation: Animation | null, timeline: ExportTimeline, clips: ClipLookup = NO_CLIPS, skipOwnClips = false): Segment[] {
   if (!node.visible) return [];
+  const own = skipOwnClips ? [] : clips.of(node);
+  if (own.length > 0) return [{ kind: 'clipped', node, ancestors, clips: own }];
   if (node.type === 'image') return [{ kind: 'image', node, ancestors }];
-  if (isContainer(node) && containsImage(node)) {
+  if (isContainer(node) && (containsImage(node) || clips.below(node))) {
     const props = new PropertyBuilder(node, animation, timeline);
-    const inner = mergeShapeSegments([...node.children].reverse().flatMap((child) => nodeToSegments(child, [...ancestors, node], animation, timeline)));
+    const inner = mergeShapeSegments([...node.children].reverse().flatMap((child) => nodeToSegments(child, [...ancestors, node], animation, timeline, clips)));
     let first = true;
     return inner.map((segment): Segment => {
-      if (segment.kind === 'image') return segment;
+      if (segment.kind !== 'shapes') return segment;
       const group = wrapWithTransform(node, props, segment.items, first);
       first = false;
       return { kind: 'shapes', items: [group] };
@@ -727,7 +745,7 @@ function boneWarnings(artboard: Artboard, animation: Animation | null): string[]
 
 /** Avisos para el usuario sobre lo que el Lottie no puede guardar tal cual. */
 export function exportWarnings(animation: Animation | null, artboard?: Artboard): string[] {
-  const warnings: string[] = artboard ? [...interactivityWarnings(artboard), ...boneWarnings(artboard, animation)] : [];
+  const warnings: string[] = artboard ? [...interactivityWarnings(artboard), ...boneWarnings(artboard, animation), ...clipWarnings(artboard)] : [];
   const skewed = artboard ? skewedImages(artboard, animation) : [];
   if (skewed.length > 0) {
     warnings.push(`Imagen${skewed.length === 1 ? '' : 'es'} ${skewed.join(', ')}: dentro de un grupo con escala no uniforme y giro la matriz se inclina y la capa de imagen de Lottie no puede llevar esa inclinación; se exporta sin ella. El .riv sí la lleva.`);
@@ -737,6 +755,17 @@ export function exportWarnings(animation: Animation | null, artboard?: Artboard)
       `Playback Speed negativo (${animation.speed}x): Lottie no guarda la dirección. El JSON va hacia delante a ${Math.abs(animation.speed)}x; ` +
         'para verlo al revés, ponlo en el reproductor (speed={-1} en lottie-react-native, setDirection(-1) en web, speed = -1 en Android e iOS).',
     );
+  }
+  if (animation) {
+    const timeline = { duration: Math.max(1, animation.durationFrames), pingPong: animation.loop === 'pingPong' };
+    const nodeIds = new Set(animation.tracks.filter((track) => isVertexProperty(track.property)).map((track) => track.nodeId));
+    const segments = [...nodeIds].reduce((sum, id) => {
+      const node = artboard ? findNode(artboard, id) : null;
+      return node?.type === 'shape' && node.geometry.kind === 'path' ? sum + bakedShapeSegments(node.geometry, animation.tracks.filter((track) => track.nodeId === id), timeline) : sum;
+    }, 0);
+    if (segments > 0) {
+      warnings.push(`Vértices animados: ${segments} tramo${segments === 1 ? '' : 's'} (con Elastic, esquinas redondeadas, interpolaciones distintas entre vértices o la vuelta de un Hold en Ping-Pong) se hornea${segments === 1 ? '' : 'n'} con una key por fotograma, porque un shape de Lottie lleva una sola curva por tramo. El .riv lo lleva exacto.`);
+    }
   }
   const baked = animation ? bakedElastic(animation) : null;
   if (baked) {
@@ -769,6 +798,49 @@ export interface LottieExportOptions {
   includeBackground?: boolean;
 }
 
+/** Tramos de las capas de primer nivel del artboard, de arriba abajo. */
+function artboardSegments(artboard: Artboard, animation: Animation | null, timeline: ExportTimeline, lookup: ClipLookup): Segment[] {
+  const segments = mergeShapeSegments([...artboard.children].reverse().flatMap((node) => nodeToSegments(node, [], animation, timeline, lookup)));
+  if (segments.length === 0) segments.push({ kind: 'shapes', items: [] });
+  return segments;
+}
+
+/** Numera las capas (ind de 1 en adelante) y da nombre a las de formas que aún no lo tienen. */
+function numbered(layers: LottieLayer[], name = ''): LottieLayer[] {
+  return layers.map((layer, i) => ({ ...layer, ind: i + 1, nm: layer.nm === '' ? (i === 0 ? name : `${name} ${i + 1}`) : layer.nm }));
+}
+
+/** Rodea unos elementos con los grupos (solo su transformación) de una cadena de ancestros, el último lo más adentro. */
+function wrapInAncestors(items: LottieShapeItem[], ancestors: ContainerNode[], animation: Animation | null, timeline: ExportTimeline): LottieShapeItem[] {
+  let current = items;
+  for (let i = ancestors.length - 1; i >= 0; i--) current = [wrapWithTransform(ancestors[i], new PropertyBuilder(ancestors[i], animation, timeline), current, false)];
+  return current;
+}
+
+/** Relleno del matte: blanco opaco, solo cuenta su alfa. */
+const MATTE_FILL: LottieShapeItem = { ty: 'fl', nm: 'Matte', c: staticProperty([1, 1, 1, 1], false), o: staticProperty([100], true), r: 1, bm: 0 };
+
+/**
+ * Capa matte de un recorte: la forma que recorta con la cadena de grupos y las pistas que tiene en el artboard, pero
+ * sin opacidad (en un matte la opacidad restaría recorte) y con relleno opaco aunque la forma no lo tenga. No importa si
+ * la forma está oculta. Su Trim Path cuenta si su relleno está activo (como en el .riv, donde cuelga del Fill). Una forma
+ * enlazada a huesos va sin deformar (ver clipWarnings).
+ */
+function matteLayer(artboard: Artboard, animation: Animation | null, timeline: ExportTimeline, clip: Clip, op: number): LottieShapeLayer {
+  const source = findNode(artboard, clip.sourceId!) as ShapeNode;
+  const opaque = <T extends SceneNode>(node: T): T => ({ ...node, transform: { ...node.transform, opacity: 1 } });
+  const trims = source.fill.enabled;
+  const dropped = (property: AnimatableProperty) => property === 'opacity' || (!trims && (property === 'trimStart' || property === 'trimEnd' || property === 'trimOffset'));
+  const flat = animation && { ...animation, tracks: animation.tracks.filter((track) => !dropped(track.property)) };
+  const solid = { ...opaque(source), trim: trims ? source.trim : { start: 0, end: 1, offset: 0, mode: 'synced' as const } };
+  const props = new PropertyBuilder(solid, flat, timeline);
+  // shapeContent sin relleno ni trazo da el trazado y su Trim Path, que es lo que recorta.
+  const geometry = shapeContent({ ...solid, fill: { ...solid.fill, enabled: false }, stroke: { ...solid.stroke, enabled: false } }, props);
+  const group = wrapWithTransform(solid, props, [...geometry, MATTE_FILL], false);
+  const ancestors = locateNode(artboard, source.id)!.ancestors.map(opaque);
+  return { ddd: 0, ind: 0, ty: 4, nm: `${source.name} (recorte)`, sr: 1, ks: staticLayerTransform(), ao: 0, shapes: wrapInAncestors([group], ancestors, flat, timeline), ip: 0, op, st: 0, bm: 0, td: 1 };
+}
+
 /**
  * Exporta un artboard con una animación (o ninguna, para un Lottie estático).
  * Playback Speed positivo se traduce en fr; Work Area no se exporta (es del editor).
@@ -789,35 +861,49 @@ export function exportLottie(source: Artboard, animation: Animation | null, opti
   // Lottie no guarda la dirección: la velocidad viaja en fr y el sentido en meta.direction.
   const speed = animation && animation.speed !== 0 ? Math.abs(animation.speed) : 1;
 
-  const segments = mergeShapeSegments([...artboard.children].reverse().flatMap((node) => nodeToSegments(node, [], animation, timeline)));
-  if (segments.length === 0) segments.push({ kind: 'shapes', items: [] });
-  const assets = new Map<string, LottieImageAsset>();
-  const layers: LottieLayer[] = [];
-  for (const segment of segments) {
-    const ind = layers.length + 1;
+  const lookup = clipLookup(artboard);
+  const assets = new Map<string, LottieImageAsset | LottiePrecompAsset>();
+
+  /** Capas de un tramo. wrap: los grupos que hay que repetir alrededor de un tramo de formas que va en una capa propia (dentro de un nodo recortado). */
+  function segmentLayers(segment: Segment, wrap: ContainerNode[]): LottieLayer[] {
     if (segment.kind === 'shapes') {
-      layers.push({ ddd: 0, ind, ty: 4, nm: ind === 1 ? artboard.name : `${artboard.name} ${ind}`, sr: 1, ks: staticLayerTransform(), ao: 0, shapes: segment.items, ip: 0, op, st: 0, bm: 0 });
-      continue;
+      return [{ ddd: 0, ind: 0, ty: 4, nm: '', sr: 1, ks: staticLayerTransform(), ao: 0, shapes: wrapInAncestors(segment.items, wrap, animation, timeline), ip: 0, op, st: 0, bm: 0 }];
+    }
+    if (segment.kind === 'clipped') {
+      const content = mergeShapeSegments(nodeToSegments(segment.node, segment.ancestors, animation, timeline, lookup, true)).flatMap((inner) => segmentLayers(inner, segment.ancestors));
+      return content.length === 0 ? [] : applyClips(content, segment.clips, clipFactory);
     }
     const asset = options.images?.find((image) => image.id === segment.node.assetId);
-    if (!asset) continue;
+    if (!asset) return [];
     if (!assets.has(asset.id)) assets.set(asset.id, { id: asset.id, nm: asset.name, w: asset.width, h: asset.height, u: '', p: `data:${IMAGE_MIME[asset.format]};base64,${asset.data}`, e: 1 });
-    layers.push({
-      ddd: 0,
-      ind,
-      ty: 2,
-      nm: segment.node.name,
-      ln: segment.node.id,
-      refId: asset.id,
-      sr: 1,
-      ks: imageLayerKs(artboard, animation, segment.node, segment.ancestors, timeline, op),
-      ao: 0,
-      ip: 0,
-      op,
-      st: 0,
-      bm: 0,
-    });
+    return [
+      {
+        ddd: 0,
+        ind: 0,
+        ty: 2,
+        nm: segment.node.name,
+        ln: segment.node.id,
+        refId: asset.id,
+        sr: 1,
+        ks: imageLayerKs(artboard, animation, segment.node, segment.ancestors, timeline, op),
+        ao: 0,
+        ip: 0,
+        op,
+        st: 0,
+        bm: 0,
+      },
+    ];
   }
+
+  const clipFactory: ClipLayerFactory = {
+    matte: (clip) => matteLayer(artboard, animation, timeline, clip, op),
+    precomp(inner) {
+      const id = `recorte_${assets.size + 1}`;
+      assets.set(id, { id, nm: 'Recorte', layers: numbered(inner, 'Recorte') });
+      return { ddd: 0, ind: 0, ty: 0, nm: 'Recorte', refId: id, sr: 1, ks: staticLayerTransform(), ao: 0, w: artboard.width, h: artboard.height, ip: 0, op, st: 0, bm: 0 };
+    },
+  };
+  const layers = numbered(artboardSegments(artboard, animation, timeline, lookup).flatMap((segment) => segmentLayers(segment, [])), artboard.name);
   const includeBackground = options.includeBackground ?? visibleBackground(artboard) !== null;
 
   return {
