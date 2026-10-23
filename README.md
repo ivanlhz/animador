@@ -14,7 +14,7 @@ Licensed under [MIT](LICENSE). The bundled fonts are under the SIL Open Font Lic
 
 - Artboards with mobile presets (iPhone, Android, Icon) and transparent background.
 - Rectangles, ellipses, polygons, stars and a pen tool with rounded corners.
-- Fill, stroke and gradients with a custom color picker, with an eyedropper with a magnifier: a circle follows the pointer with the pixels enlarged 10x, a reticle on the center pixel and the HEX below; click takes the color, Esc cancels. In the desktop app it samples a capture of the window (also the panels); in the browser it samples a clean render of the Stage, without gizmos or selection, and a second button offers Chrome's native picker for anywhere on the screen.
+- Fill, stroke and gradients with a custom color picker, with an eyedropper with a magnifier: a circle follows the pointer with the pixels enlarged 10x, a reticle on the center pixel and the HEX below; click takes the color, Esc cancels. Over the Stage it samples a clean render, without gizmos, selection or checkerboard (the document color over white, the same HEX in Chrome and Electron); in the desktop app the rest of the window comes from a capture. A second button offers Chrome's native picker for anywhere on the screen.
 - On-canvas text with a catalog of free fonts (SIL OFL).
 - PNG, JPG and WebP image import.
 - Bones: skinning of vector paths with weights per vertex and rigid parenting, exported to the `.riv`.

@@ -161,12 +161,14 @@ function tools(page) {
   }));
   check('El popover sigue abierto durante la selección', (await page.locator('.cp').count()) === 1);
   await page.screenshot({ path: path.join(OUT, 'cuentagotas-2-lupa.png') });
-  const rowsBefore = await page.locator('.tree__row--selected:not(.tree__row--artboard)').allTextContents();
+  // S y T se llaman las dos Rectangle: la selección se distingue por la posición de su fila en Hierarchy.
+  const selectedRow = () => page.evaluate(() => [...document.querySelectorAll('.tree__row')].findIndex((row) => row.classList.contains('tree__row--selected')));
+  const rowBefore = await selectedRow();
   await page.mouse.click(S.x, S.y);
   await loupe.waitFor({ state: 'detached' });
   check('Fill: el clic aplica el color de S', (await hexOf(fill)) === S_HEX, await hexOf(fill));
   check('Fill: conserva el alfa actual (50 %)', (await alphaOf(fill)) === '50', await alphaOf(fill));
-  check('El clic no seleccionó la forma de debajo', JSON.stringify(await page.locator('.tree__row--selected:not(.tree__row--artboard)').allTextContents()) === JSON.stringify(rowsBefore));
+  check('El clic no seleccionó la forma de debajo (S): sigue seleccionada la misma fila', rowBefore > 0 && (await selectedRow()) === rowBefore, `fila ${rowBefore} -> ${await selectedRow()}`);
   check('El popover sigue abierto tras coger el color', (await page.locator('.cp').count()) === 1);
   await page.screenshot({ path: path.join(OUT, 'cuentagotas-3-fill-aplicado.png') });
   await page.keyboard.press('Escape');
@@ -288,6 +290,51 @@ function tools(page) {
   await tick();
   check('Animate: un Ctrl+Z quita esa key', (await keyCount()) === keysBefore, `keys=${await keyCount()}`);
   await setMode('design');
+
+  // 8b. Artboard translúcido: sobre el Stage la lupa da el color del documento sobre blanco, sin el tablero de cuadros.
+  // #3060C0 al 50 % sobre blanco es #97AFDF en cualquier celda del tablero; sin fondo, el blanco. check-electron.mjs mide lo mismo.
+  const TRANSLUCENT = '#97AFDF';
+  await page.locator('.tree__row--artboard').first().click();
+  await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.swatch').click();
+  await page.locator('.cp__hex').fill('#3060C0');
+  await page.locator('.cp__hex').press('Enter');
+  await page.locator('.cp__fields .number-field input').last().fill('50');
+  await page.locator('.cp__fields .number-field input').last().press('Enter');
+  await page.keyboard.press('Escape');
+  await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+  await page.locator('.inspector:not([data-multi])').waitFor();
+  const empty = async (dx) => {
+    const a = await anchor();
+    return { x: a.x + 60 + dx, y: a.y - 200 };
+  };
+  const sampleRow = async (expected) => {
+    const seen = [];
+    for (const dx of [0, 7, 13, 21, 28, 34, 41]) {
+      await page.mouse.move((await empty(dx)).x, (await empty(dx)).y);
+      await waitForLoupeHex(expected, 800);
+      seen.push(await loupeHex.textContent());
+    }
+    return seen;
+  };
+  await section('Fill').locator('.swatch').first().click();
+  await dropper.click();
+  await loupe.waitFor();
+  const translucentSeen = await sampleRow(TRANSLUCENT);
+  check('Artboard translúcido (#3060C0 al 50 %): la misma lupa en todas las celdas del tablero', translucentSeen.every((hex) => hex === TRANSLUCENT), translucentSeen.join(' '));
+  await page.screenshot({ path: path.join(OUT, 'cuentagotas-9-translucido.png') });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.tree__row--artboard').first().click();
+  await page.getByRole('button', { name: 'Quitar el fondo' }).click();
+  await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+  await page.locator('.inspector:not([data-multi])').waitFor();
+  await section('Fill').locator('.swatch').first().click();
+  await dropper.click();
+  await loupe.waitFor();
+  const removedSeen = await sampleRow('#FFFFFF');
+  check('Sin fondo en el artboard: blanco en todas las celdas', removedSeen.every((hex) => hex === '#FFFFFF'), removedSeen.join(' '));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
 
   // 9. Botón nativo: solo donde existe EyeDropper (aquí se comprueba que se ofrece y que sin él desaparece; el selector real es del sistema).
   await selectRowB();

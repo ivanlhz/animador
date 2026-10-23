@@ -1,8 +1,8 @@
-// Cuentagotas con lupa. Carga una imagen de píxeles (la captura de la ventana en Electron, un render limpio del Stage en
-// el navegador) y, mientras dura la selección, sigue al ratón calculando la lupa. Clic coge el color; Esc, perder el foco
+// Cuentagotas con lupa. Carga imágenes de píxeles (el render limpio del Stage y, en Electron, la captura de la ventana)
+// y, mientras dura la selección, sigue al ratón calculando la lupa. Clic coge el color; Esc, perder el foco
 // o redimensionar la ventana cancelan. El color se entrega opaco: quien lo recibe decide el alfa.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { lensAt, type Lens, type PixelSource, type Rgb8 } from '../../ui/loupe';
+import { lensFromSources, type Lens, type PixelSource, type Rgb8 } from '../../ui/loupe';
 import { LOUPE_SIZE } from './ColorLoupe';
 
 export interface ColorLoupeApi {
@@ -16,43 +16,49 @@ export interface ColorLoupeApi {
   cancel: () => void;
 }
 
-/** `loadSource` entrega la imagen en el momento de abrir; null si no hay de dónde sacar píxeles. */
-export function useColorLoupe(loadSource: () => Promise<PixelSource | null>, onPick: (color: [number, number, number]) => void): ColorLoupeApi {
+/**
+ * `loadSources` entrega las imágenes en el momento de abrir, por orden de prioridad; si falla o no hay ninguna, se avisa
+ * con `onUnavailable` (el motivo, para mostrarlo) y la lupa no se abre.
+ */
+export function useColorLoupe(loadSources: () => Promise<PixelSource[]>, onPick: (color: [number, number, number]) => void, onUnavailable: (reason: string) => void): ColorLoupeApi {
   const [picking, setPicking] = useState(false);
   const [point, setPoint] = useState({ x: 0, y: 0 });
   const [lens, setLens] = useState<Lens | null>(null);
-  const source = useRef<PixelSource | null>(null);
+  const sources = useRef<PixelSource[]>([]);
   const busy = useRef(false);
-  const latest = useRef({ loadSource, onPick });
-  latest.current = { loadSource, onPick };
+  const latest = useRef({ loadSources, onPick, onUnavailable });
+  latest.current = { loadSources, onPick, onUnavailable };
 
   const cancel = useCallback(() => {
     busy.current = false;
-    source.current = null;
+    sources.current = [];
     setPicking(false);
     setLens(null);
   }, []);
 
   const move = useCallback((x: number, y: number) => {
     setPoint({ x, y });
-    setLens(source.current ? lensAt(source.current, x, y, LOUPE_SIZE) : null);
+    setLens(lensFromSources(sources.current, x, y, LOUPE_SIZE));
   }, []);
 
   const start = useCallback(
     async (from: { x: number; y: number }) => {
       if (busy.current) return;
       busy.current = true;
-      let loaded: PixelSource | null = null;
+      let loaded: PixelSource[] = [];
+      let failure = 'No hay de dónde tomar los píxeles';
       try {
-        loaded = await latest.current.loadSource();
-      } catch {
-        loaded = null;
+        loaded = await latest.current.loadSources();
+      } catch (error) {
+        failure = error instanceof Error ? error.message : String(error);
       }
-      if (!loaded || !busy.current) {
+      if (!busy.current) return;
+      if (loaded.length === 0) {
         busy.current = false;
+        latest.current.onUnavailable(failure);
         return;
       }
-      source.current = loaded;
+      sources.current = loaded;
       move(from.x, from.y);
       setPicking(true);
     },
@@ -68,7 +74,7 @@ export function useColorLoupe(loadSource: () => Promise<PixelSource | null>, onP
     const onMove = (event: PointerEvent) => move(event.clientX, event.clientY);
     const onClick = (event: MouseEvent) => {
       swallow(event);
-      const current = source.current && lensAt(source.current, event.clientX, event.clientY, LOUPE_SIZE);
+      const current = lensFromSources(sources.current, event.clientX, event.clientY, LOUPE_SIZE);
       if (!current) return;
       const center = current.cells[Math.floor(current.cells.length / 2)] as Rgb8;
       cancel();

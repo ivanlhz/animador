@@ -16,9 +16,9 @@ const source: PixelSource = (() => {
 let root: Root | null = null;
 let api: ColorLoupeApi;
 
-function mount(loadSource: () => Promise<PixelSource | null>, onPick: (color: [number, number, number]) => void) {
+function mount(loadSources: () => Promise<PixelSource[]>, onPick: (color: [number, number, number]) => void, onUnavailable: (reason: string) => void = vi.fn()) {
   function Probe() {
-    api = useColorLoupe(loadSource, onPick);
+    api = useColorLoupe(loadSources, onPick, onUnavailable);
     return null;
   }
   root = createRoot(document.createElement('div'));
@@ -36,14 +36,14 @@ const open = () => act(async () => api.start({ x: 5, y: 5 }));
 
 describe('useColorLoupe', () => {
   it('al abrir calcula la lupa en el punto del gesto', async () => {
-    mount(async () => source, vi.fn());
+    mount(async () => [source], vi.fn());
     await open();
     expect(api.picking).toBe(true);
     expect(api.lens?.hex).toBe('#FF0000');
   });
 
   it('sigue al ratón: la lupa cambia con el píxel bajo el puntero', async () => {
-    mount(async () => source, vi.fn());
+    mount(async () => [source], vi.fn());
     await open();
     move(30, 10);
     expect(api.lens?.hex).toBe('#0000FF');
@@ -52,7 +52,7 @@ describe('useColorLoupe', () => {
 
   it('el clic entrega el color en 0..1 y cierra la lupa', async () => {
     const onPick = vi.fn();
-    mount(async () => source, onPick);
+    mount(async () => [source], onPick);
     await open();
     click(30, 10);
     expect(onPick).toHaveBeenCalledExactlyOnceWith([0, 0, 1]);
@@ -61,7 +61,7 @@ describe('useColorLoupe', () => {
 
   it('Esc cancela sin entregar nada', async () => {
     const onPick = vi.fn();
-    mount(async () => source, onPick);
+    mount(async () => [source], onPick);
     await open();
     act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true })));
     expect(api.picking).toBe(false);
@@ -71,7 +71,7 @@ describe('useColorLoupe', () => {
 
   it('un clic donde no hay color (fuera de la imagen) no coge nada y sigue abierta', async () => {
     const onPick = vi.fn();
-    mount(async () => source, onPick);
+    mount(async () => [source], onPick);
     await open();
     click(300, 300);
     expect(onPick).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe('useColorLoupe', () => {
   });
 
   it('perder el foco o cambiar el tamaño de la ventana cancela', async () => {
-    mount(async () => source, vi.fn());
+    mount(async () => [source], vi.fn());
     await open();
     act(() => void window.dispatchEvent(new Event('blur')));
     expect(api.picking).toBe(false);
@@ -88,22 +88,27 @@ describe('useColorLoupe', () => {
     expect(api.picking).toBe(false);
   });
 
-  it('sin imagen no se abre', async () => {
-    mount(async () => null, vi.fn());
+  it('sin imagen no se abre y avisa del motivo', async () => {
+    const unavailable = vi.fn();
+    mount(async () => [], vi.fn(), unavailable);
     await open();
     expect(api.picking).toBe(false);
+    expect(unavailable).toHaveBeenCalledExactlyOnceWith('No hay de dónde tomar los píxeles');
   });
 
-  it('si cargar la imagen falla no se abre ni revienta', async () => {
-    mount(async () => Promise.reject(new Error('sin captura')), vi.fn());
+  it('si cargar la imagen falla no se abre, no revienta y avisa con el motivo del error cada vez', async () => {
+    const unavailable = vi.fn();
+    mount(async () => Promise.reject(new Error('sin captura')), vi.fn(), unavailable);
     await open();
     expect(api.picking).toBe(false);
     await open();
     expect(api.picking).toBe(false);
+    expect(unavailable).toHaveBeenCalledTimes(2);
+    expect(unavailable).toHaveBeenLastCalledWith('sin captura');
   });
 
   it('un segundo start con la lupa abierta no recarga la imagen', async () => {
-    const load = vi.fn(async () => source);
+    const load = vi.fn(async () => [source]);
     mount(load, vi.fn());
     await open();
     await open();
@@ -112,7 +117,7 @@ describe('useColorLoupe', () => {
 
   it('desmontar con la lupa abierta quita los escuchadores', async () => {
     const onPick = vi.fn();
-    mount(async () => source, onPick);
+    mount(async () => [source], onPick);
     await open();
     act(() => root!.unmount());
     root = null;

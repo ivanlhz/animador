@@ -18,7 +18,7 @@ Licencia [MIT](LICENSE). Las fuentes incluidas van bajo la SIL Open Font License
 
 ![Dibujar formas](docs/media/draw-and-inspect.gif)
 
-Se dibujan un rectángulo, una elipse y una estrella, se cambia un relleno con el selector de color y se gira con los manejadores. El selector lleva un cuentagotas con lupa: un círculo junto al puntero con los píxeles ampliados 10 veces, una retícula en el píxel central y el HEX debajo (clic coge el color, Esc cancela). En la app de escritorio muestrea una captura de la ventana; en el navegador, un render limpio del Stage sin gizmos ni selección, y un segundo botón ofrece el selector nativo de Chrome para cualquier punto de la pantalla.
+Se dibujan un rectángulo, una elipse y una estrella, se cambia un relleno con el selector de color y se gira con los manejadores. El selector lleva un cuentagotas con lupa: un círculo junto al puntero con los píxeles ampliados 10 veces, una retícula en el píxel central y el HEX debajo (clic coge el color, Esc cancela). Sobre el Stage muestrea un render limpio, sin gizmos, selección ni tablero de cuadros (el color del documento sobre blanco, el mismo HEX en Chrome y en Electron); en la app de escritorio el resto de la ventana sale de una captura. Un segundo botón ofrece el selector nativo de Chrome para cualquier punto de la pantalla.
 
 ### Timeline y keys
 

@@ -21,6 +21,9 @@ export function registerStageSampler(next: PixelSampler): () => void {
 export const stageSamplerAvailable = (): boolean => sampler !== null;
 export const sampleStage = (): PixelSource | null => sampler?.() ?? null;
 
+/** El elemento visible bajo un punto, sin contar la capa de la lupa: lo que se pone encima del canvas (hint, popover) no es del Stage. */
+const topElementAt = (x: number, y: number): Element | undefined => document.elementsFromPoint(x, y).find((element) => !element.closest('.loupe-layer'));
+
 /** Pinta el artboard sobre blanco (como el Stage) en un canvas aparte del tamaño del visible y lo lee. */
 export function renderCleanStage(canvas: HTMLCanvasElement, artboard: Artboard, viewport: Viewport): PixelSource | null {
   const rect = canvas.getBoundingClientRect();
@@ -36,5 +39,5 @@ export function renderCleanStage(canvas: HTMLCanvasElement, artboard: Artboard, 
   ctx.fillRect(view[4] * dpr, view[5] * dpr, artboard.width * view[0] * dpr, artboard.height * view[3] * dpr);
   drawArtboard(ctx, artboard, [view[0] * dpr, 0, 0, view[3] * dpr, view[4] * dpr, view[5] * dpr], true, false);
   const image = ctx.getImageData(0, 0, clean.width, clean.height);
-  return { image, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } };
+  return { image, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, accepts: (x, y) => topElementAt(x, y) === canvas };
 }

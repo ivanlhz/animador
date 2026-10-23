@@ -8,7 +8,7 @@ import { formatHex, hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbaEqual, rgbToHsv,
 import { Icon } from '../common/icons';
 import { NumberField, Segmented } from './fields';
 import { ColorLoupe } from './ColorLoupe';
-import { isDesktop, loadPixelSource, pixelSourceAvailable } from './pixelSource';
+import { isDesktop, loadPixelSources, pixelSourceAvailable } from './pixelSource';
 import { useColorLoupe } from './useColorLoupe';
 import { useEyeDropper } from './useEyeDropper';
 
@@ -147,8 +147,11 @@ export function ColorPicker({ value, onChange, anchor, onClose }: ColorPickerPro
   const emitRgb = (next: [number, number, number], nextAlpha = alpha) => emit(rgbToHsv(next, hsv.h), nextAlpha);
 
   const eyeDropper = useEyeDropper([...rgb, alpha], (color) => emitRgb([color[0], color[1], color[2]], color[3]));
-  const loupe = useColorLoupe(loadPixelSource, (color) => emitRgb(color));
-  pickingRef.current = loupe.picking || eyeDropper.picking;
+  const loupe = useColorLoupe(loadPixelSources, (color) => emitRgb(color), (reason) => editorStore.notify(`Cuentagotas: ${reason}`, 'error'));
+  const anyPicking = loupe.picking || eyeDropper.picking;
+  useEffect(() => {
+    pickingRef.current = anyPicking;
+  }, [anyPicking]);
 
   const pickSv = (event: PointerEvent<HTMLDivElement>) => {
     const rect = svRef.current!.getBoundingClientRect();

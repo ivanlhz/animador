@@ -532,6 +532,61 @@ const startups = [];
     await page.mouse.click(sPoint.x, sPoint.y);
     await loupe.waitFor({ state: 'detached' });
     check('el clic aplica el color a T', (await waitFor('color aplicado', async () => (await fillHex()) === S_HEX && S_HEX)) === S_HEX, await fillHex());
+    await page.keyboard.press('Escape');
+
+    // Artboard translúcido: sobre el Stage la lupa da el color del documento sobre blanco (render limpio), no el de la captura,
+    // que lleva el tablero de cuadros. #3060C0 al 50 % sobre blanco es #97AFDF en cualquier celda; sin fondo, el blanco.
+    await page.locator('.tree__row--artboard').first().click();
+    await page.locator('.inspector .field-row', { hasText: 'Background' }).locator('.swatch').click();
+    await page.locator('.cp__hex').fill('#3060C0');
+    await page.locator('.cp__hex').press('Enter');
+    await page.locator('.cp__fields .number-field input').last().fill('50');
+    await page.locator('.cp__fields .number-field input').last().press('Enter');
+    await page.keyboard.press('Escape');
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    await page.locator('.inspector:not([data-multi])').waitFor();
+    const emptyPoint = (dx) => ({ x: c.x + 60 + dx, y: c.y - 200 });
+    const sampleRow = async (expected) => {
+      const seen = [];
+      for (const dx of [0, 7, 13, 21, 28, 34, 41]) {
+        await page.mouse.move(emptyPoint(dx).x, emptyPoint(dx).y);
+        await sleep(150);
+        seen.push(await loupeHex.textContent());
+      }
+      return seen;
+    };
+    await fillSwatch().click();
+    await dropper.click();
+    await loupe.waitFor();
+    const translucentSeen = await sampleRow('#97AFDF');
+    check('artboard translúcido (#3060C0 al 50 %): la misma lupa en todas las celdas del tablero, como en Chrome', translucentSeen.every((hex) => hex === '#97AFDF'), translucentSeen.join(' '));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.locator('.tree__row--artboard').first().click();
+    await page.getByRole('button', { name: 'Quitar el fondo' }).click();
+    await page.locator('.tree__row:not(.tree__row--artboard)').first().click();
+    await page.locator('.inspector:not([data-multi])').waitFor();
+    await fillSwatch().click();
+    await dropper.click();
+    await loupe.waitFor();
+    const removedSeen = await sampleRow('#FFFFFF');
+    check('sin fondo en el artboard: blanco en todas las celdas, como en Chrome', removedSeen.every((hex) => hex === '#FFFFFF'), removedSeen.join(' '));
+    // Fuera del Stage (el panel de la derecha) manda la captura de la ventana: ahí hay color.
+    await page.mouse.move(10, 10);
+    await sleep(150);
+    check('fuera del Stage la lupa sigue dando el color de la captura de la ventana', /^#[0-9A-F]{6}$/.test(await loupeHex.textContent()), await loupeHex.textContent());
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    // Si la captura llega vacía hay un aviso con el motivo: no puede quedarse en silencio.
+    await app.evaluate(({ BrowserWindow, nativeImage }) => {
+      BrowserWindow.getAllWindows()[0].webContents.capturePage = async () => nativeImage.createEmpty();
+    });
+    await fillSwatch().click();
+    await dropper.click();
+    const toast = page.locator('.toast--error');
+    await toast.waitFor();
+    check('si capturePage llega vacío no se abre la lupa y se avisa con el motivo', (await loupe.count()) === 0 && /Cuentagotas: la captura de la ventana llegó vacía/.test(await toast.textContent()), await toast.textContent());
     check('el renderer no dio errores ni violaciones de la CSP', problems.length === 0, problems.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

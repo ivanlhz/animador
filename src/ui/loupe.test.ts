@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampLoupe, lensAt, pixelAt, sampleGrid, type PixelImage, type PixelSource } from './loupe';
+import { clampLoupe, lensAt, lensFromSources, sourceAt, pixelAt, sampleGrid, type PixelImage, type PixelSource } from './loupe';
 
 /** Imagen RGBA de `width` x `height` donde `paint(x, y)` da el color de cada píxel. */
 function image(width: number, height: number, paint: (x: number, y: number) => [number, number, number, number]): PixelImage {
@@ -73,6 +73,34 @@ describe('lensAt', () => {
 
   it('fuera de la imagen no hay lente', () => {
     expect(lensAt(source, 50, 50, 11)).toBeNull();
+  });
+});
+
+describe('varias fuentes', () => {
+  const solid = (hex: [number, number, number], rect: PixelSource['rect'], accepts?: PixelSource['accepts']): PixelSource => ({
+    image: image(10, 10, () => [...hex, 255]),
+    rect,
+    accepts,
+  });
+  const stage = solid([0, 255, 0], { left: 0, top: 0, width: 10, height: 10 });
+  const windowCapture = solid([255, 0, 0], { left: 0, top: 0, width: 100, height: 100 });
+
+  it('manda la primera fuente cuyo rectángulo contiene el punto', () => {
+    expect(sourceAt([stage, windowCapture], 5, 5)).toBe(stage);
+    expect(sourceAt([stage, windowCapture], 50, 50)).toBe(windowCapture);
+    expect(lensFromSources([stage, windowCapture], 5, 5, 3)?.hex).toBe('#00FF00');
+    expect(lensFromSources([stage, windowCapture], 50, 50, 3)?.hex).toBe('#FF0000');
+  });
+
+  it('una fuente que no acepta el punto (algo encima) cede a la siguiente', () => {
+    const covered = solid([0, 255, 0], { left: 0, top: 0, width: 10, height: 10 }, (x) => x < 5);
+    expect(sourceAt([covered, windowCapture], 7, 5)).toBe(windowCapture);
+    expect(sourceAt([covered, windowCapture], 2, 5)).toBe(covered);
+  });
+
+  it('sin fuente que lo vea no hay lupa', () => {
+    expect(lensFromSources([stage], 50, 50, 3)).toBeNull();
+    expect(lensFromSources([], 5, 5, 3)).toBeNull();
   });
 });
 

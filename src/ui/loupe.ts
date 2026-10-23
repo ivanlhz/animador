@@ -15,6 +15,8 @@ export interface PixelImage {
 export interface PixelSource {
   image: PixelImage;
   rect: { left: number; top: number; width: number; height: number };
+  /** Si la imagen solo vale para parte de su rectángulo (algo se pone encima), dice si el punto es suyo. */
+  accepts?: (clientX: number, clientY: number) => boolean;
 }
 
 export interface Lens {
@@ -56,6 +58,17 @@ export function lensAt(source: PixelSource, clientX: number, clientY: number, si
   const center = cells[Math.floor((size * size) / 2)];
   if (!center) return null;
   return { cells, size, hex: formatHex([center[0] / 255, center[1] / 255, center[2] / 255]) };
+}
+
+/** La primera fuente que ve el punto: las del principio mandan (el render limpio del Stage antes que la captura de la ventana). */
+export function sourceAt(sources: PixelSource[], clientX: number, clientY: number): PixelSource | null {
+  return sources.find((source) => pixelAt(source, clientX, clientY) !== null && (source.accepts?.(clientX, clientY) ?? true)) ?? null;
+}
+
+/** La lupa de un punto con varias fuentes posibles; null si ninguna lo ve o no hay color. */
+export function lensFromSources(sources: PixelSource[], clientX: number, clientY: number, size: number): Lens | null {
+  const source = sourceAt(sources, clientX, clientY);
+  return source ? lensAt(source, clientX, clientY, size) : null;
 }
 
 /** Centro del círculo de la lupa, sin salirse de la ventana (la etiqueta HEX va debajo del círculo). */
