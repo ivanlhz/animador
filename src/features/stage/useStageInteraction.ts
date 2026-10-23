@@ -267,8 +267,9 @@ export function useStageInteraction(displayed: Artboard, viewport: Viewport) {
       return;
     }
     // Un vértice del trazado seleccionado se pulsa aunque otra forma lo tape: el trazado sigue seleccionado (y el doble clic entra en él).
+    // Con Ctrl manda Deep Select, como promete la ayuda del Stage.
     const onVertex = tool === 'select' || tool === 'translate' ? hitAnyVertex(pathPreviews, point, viewport.zoom) : null;
-    if (onVertex && !event.shiftKey) {
+    if (onVertex && !event.shiftKey && !(event.ctrlKey || event.metaKey)) {
       const ids = selection.includes(onVertex.nodeId) ? selection : [onVertex.nodeId];
       if (ids !== selection) editorStore.select(ids);
       editorStore.beginTransaction();
