@@ -2558,9 +2558,17 @@ button {
   padding: 0 1px 0 4px;
 }
 
+.convert-path {
+  margin-top: 12px;
+}
+
+.convert-path .vertex-hint {
+  margin: 8px 0 0;
+}
+
 .vertex-hint {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--ink-soft);
 }
