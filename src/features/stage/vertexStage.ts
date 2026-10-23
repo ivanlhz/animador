@@ -7,8 +7,7 @@ import type { Artboard, BezierPath, ShapeNode, Vec2, VertexType } from '../../mo
 import { findNode } from '../../model/tree';
 import { sameVertex, type VertexRef } from '../../model/vertexTracks';
 import { shapePaths, skinnedWorldPaths, worldMatrixOf } from '../../render/scene';
-import { vertexSpace } from '../../render/vertexSpace';
-import type { Matrix } from '../../geometry/matrix';
+import { vertexSpace, type VertexSpace } from '../../render/vertexSpace';
 
 export interface VertexMarker {
   ref: VertexRef;
@@ -26,8 +25,10 @@ export interface VertexModel {
   outline: BezierPath[];
   /** Los trazados con los mismos vértices que la geometría, para partir un tramo. */
   paths: BezierPath[];
-  /** Local → artboard con la que se convierten los arrastres. */
-  matrix: Matrix;
+  /** Desplazamiento en el artboard → desplazamiento del vértice en el espacio del trazado. */
+  toLocalDelta: VertexSpace['toLocalDelta'];
+  /** El trazado se pinta con stroke: el contorno de edición va fino para dejarlo ver. */
+  strokeVisible: boolean;
 }
 
 /**
@@ -49,7 +50,7 @@ export function buildVertexModel(displayed: Artboard, design: ShapeNode): Vertex
   );
   const world = worldMatrixOf(displayed, shown.id);
   const outline = skinnedWorldPaths(displayed, shown) ?? (world ? shapePaths(displayed, shown, world).map((path) => transformPath(path, world)) : space.paths);
-  return { nodeId: design.id, markers, outline, paths: space.paths, matrix: space.matrix };
+  return { nodeId: design.id, markers, outline, paths: space.paths, toLocalDelta: space.toLocalDelta, strokeVisible: design.stroke.enabled && design.stroke.width > 0 };
 }
 
 const VERTEX_RADIUS_PX = 8;

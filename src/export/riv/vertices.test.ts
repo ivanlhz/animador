@@ -55,6 +55,19 @@ describe('vértices animados en el .riv', () => {
     expect(objects.filter((e) => e.type === 'KeyFrameDouble').map((f) => get(f, 'KeyFrameDouble', 'value'))).toEqual([0, 1.5, 20, 40]);
   });
 
+  it('las asas de entrada animadas usan inRotation e inDistance, no las de salida', () => {
+    const { objects, get } = build([
+      { property: 'vertex:0:1:inRotation', frame: 0, value: 3 },
+      { property: 'vertex:0:1:inRotation', frame: 60, value: 4.5 },
+      { property: 'vertex:0:1:inDistance', frame: 0, value: 20 },
+      { property: 'vertex:0:1:inDistance', frame: 60, value: 35 },
+    ]);
+    const keys = objects.filter((e) => e.type === 'KeyedProperty').map((e) => get(e, 'KeyedProperty', 'propertyKey'));
+    expect(keys).toEqual([findProperty('CubicDetachedVertex', 'inRotation').key, findProperty('CubicDetachedVertex', 'inDistance').key]);
+    expect(keys).not.toContain(findProperty('CubicDetachedVertex', 'outRotation').key);
+    expect(objects.filter((e) => e.type === 'KeyFrameDouble').map((f) => get(f, 'KeyFrameDouble', 'value'))).toEqual([3, 4.5, 20, 35]);
+  });
+
   it('un vértice recto con las asas animadas se escribe cúbico aunque en diseño no tenga asas', () => {
     const { objects, get } = build([{ property: 'vertex:0:0:outDistance' as AnimatableProperty, frame: 0, value: 10 }]);
     // El vértice 0 es recto en diseño: la pista de asas no se admite en el modelo (supportsProperty), pero el exportador la respeta si llega.

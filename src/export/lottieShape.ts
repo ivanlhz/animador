@@ -26,13 +26,16 @@ export interface ShapeSegment {
 const sameInterpolation = (a: Interpolation, b: Interpolation) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Interpolaciones de las pistas que se mueven en el tramo de motor [from, to]; rotates dice si alguna es la rotación de un asa. */
-function activeInterpolations(tracks: readonly Track[], from: number, to: number): Interpolation[] & { rotates?: boolean } {
-  const found: Interpolation[] & { rotates?: boolean } = [];
+function activeInterpolations(tracks: readonly Track[], from: number, to: number): Interpolation[] & { rotates?: boolean; partialEase?: boolean } {
+  const found: Interpolation[] & { rotates?: boolean; partialEase?: boolean } = [];
   for (const track of tracks) {
     const keys = track.keyframes;
     const index = keys.findIndex((key, i) => i < keys.length - 1 && key.frame <= from && keys[i + 1].frame >= to);
     if (index < 0) continue;
     found.push(keys[index].interpolation);
+    // Un easing (cubic, elastic) solo vale tal cual si el tramo es justo el de la key: un trozo suyo no es la misma curva.
+    const { type } = keys[index].interpolation;
+    if (type !== 'linear' && type !== 'hold' && (keys[index].frame !== from || keys[index + 1].frame !== to)) found.partialEase = true;
     if (/Rotation$/.test(track.property)) found.rotates = true;
   }
   return found;
@@ -65,7 +68,7 @@ export function planShapeSegments(tracks: readonly Track[], timeline: PathTimeli
     // Dos casos en los que la forma no es lineal entre dos keys y Lottie, que mezcla formas, se equivocaría a mitad de tramo: las
     // esquinas redondeadas (el radio se recorta con las distancias) y el giro de un asa (la rotación se mezcla en polar).
     const curvedCorners = (rounded || active.rotates === true) && first.type !== 'hold';
-    if (!uniform || first.type === 'elastic' || curvedCorners || (mirrored && first.type === 'hold')) segments.push({ from, to, kind: 'bake' });
+    if (!uniform || active.partialEase === true || first.type === 'elastic' || curvedCorners || (mirrored && first.type === 'hold')) segments.push({ from, to, kind: 'bake' });
     else if (first.type === 'hold') segments.push({ from, to, kind: 'hold' });
     else segments.push({ from, to, kind: 'ease', interpolation: mirrored ? reverseInterpolation(first) : first });
   }

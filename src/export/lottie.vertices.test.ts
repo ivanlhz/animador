@@ -79,6 +79,29 @@ describe('shape animado en Lottie', () => {
     expect(await worstError(artboard, animation, shape, FRAMES)).toBeLessThan(0.05);
   });
 
+  it('un cubic que solo cubre parte del tramo se hornea (v1 cubic 0 a 60 con v2 linear 30 a 60)', async () => {
+    const { artboard, shape, animation, key } = scene();
+    key('vertex:0:1:y', 0, -50, EASE);
+    key('vertex:0:1:y', 60, -10);
+    key('vertex:0:2:y', 30, 0);
+    key('vertex:0:2:y', 60, 40);
+    const kinds = planShapeSegments(animation.tracks, { duration: 60, pingPong: false }).map((s) => s.kind);
+    expect(kinds).toEqual(['bake', 'bake']);
+    expect(exportWarnings(animation, artboard).join(' ')).toMatch(/Vértices animados/);
+    expect(await worstError(artboard, animation, shape, [0, 10, 20, 29, 30, 45, 59])).toBeLessThan(0.05);
+  });
+
+  it('dos cubic desfasados se hornean y siguen al motor', async () => {
+    const { artboard, shape, animation, key } = scene();
+    key('vertex:0:1:y', 0, -50, EASE);
+    key('vertex:0:1:y', 40, -10);
+    key('vertex:0:3:y', 20, 50, EASE);
+    key('vertex:0:3:y', 60, 90);
+    expect(planShapeSegments(animation.tracks, { duration: 60, pingPong: false }).some((s) => s.kind === 'bake')).toBe(true);
+    expect(exportWarnings(animation, artboard).join(' ')).toMatch(/Vértices animados/);
+    expect(await worstError(artboard, animation, shape, [0, 10, 20, 30, 40, 50, 59])).toBeLessThan(0.05);
+  });
+
   it('hold: salta en la key siguiente', async () => {
     const { artboard, shape, animation, key } = scene();
     key('vertex:0:0:x', 0, -60, { type: 'hold' });

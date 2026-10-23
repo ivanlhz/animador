@@ -5,6 +5,7 @@ import { vertexType } from '../geometry/vertexEdit';
 import { createShape } from '../model/factory';
 import { findNode } from '../model/tree';
 import type { BezierPath, ShapeNode, Vec2 } from '../model/types';
+import { buildVertexModel } from '../features/stage/vertexStage';
 import { EditorStore } from './editorStore';
 
 const zero: Vec2 = [0, 0];
@@ -298,6 +299,27 @@ describe('Huesos (F61)', () => {
     store.enterVertexEdit();
     return { store, id };
   }
+
+  it('con el hueso girado 90 grados, el vértice deformado sigue al ratón (arrastre y flechas)', () => {
+    const { store, id } = bound();
+    const boneId = store.artboard.children.find((n) => n.type === 'bone')!.id;
+    store.updateNode(boneId, (n) => (n.transform.rotation = 90));
+    const place = () => buildVertexModel(store.artboard, shapeOf(store, id))!.markers[1].point;
+    const start = place();
+    // Arrastre: el delta del ratón pasa por la matriz mezclada del vértice.
+    const model = buildVertexModel(store.artboard, shapeOf(store, id))!;
+    const local = model.toLocalDelta({ path: 0, index: 1 }, [10, 0]);
+    const at = pathOf(store, id).vertices[1];
+    store.setVertices([{ path: 0, index: 1, position: [at[0] + local[0], at[1] + local[1]] }]);
+    const moved = place();
+    expect(moved[0] - start[0]).toBeCloseTo(10, 6);
+    expect(moved[1] - start[1]).toBeCloseTo(0, 6);
+    store.selectVertices([{ path: 0, index: 1 }]);
+    store.nudgeSelection(0, 10);
+    const nudged = place();
+    expect(nudged[0] - moved[0]).toBeCloseTo(0, 6);
+    expect(nudged[1] - moved[1]).toBeCloseTo(10, 6);
+  });
 
   it('mover vértices conserva el Bind y sus pesos', () => {
     const { store, id } = bound();

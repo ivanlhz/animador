@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react';
-import { applyToVector, invert } from '../../geometry/matrix';
 import { findNode } from '../../model/tree';
 import type { Artboard, BezierPath, ShapeNode, Vec2 } from '../../model/types';
 import type { VertexPatch } from '../../model/vertexEditing';
@@ -43,7 +42,7 @@ export function useVertexEdit(displayed: Artboard, viewport: Viewport) {
     const shown = findNode(displayed, shape?.id ?? '');
     return pathOf(shown?.type === 'shape' ? shown : null, index);
   };
-  const toLocal = (delta: Vec2): Vec2 => (model ? applyToVector(invert(model.matrix), delta) : delta);
+  const toLocal = (ref: VertexRef, delta: Vec2): Vec2 => (model ? model.toLocalDelta(ref, delta) : delta);
 
   const onPointerDown = (point: Vec2, info: PointerInfo): void => {
     if (!model || !edit) return;
@@ -107,10 +106,14 @@ export function useVertexEdit(displayed: Artboard, viewport: Viewport) {
     if (current.kind === 'move') {
       // Shift ata el movimiento al eje en el que más se ha desplazado el ratón.
       if (info.shift) delta = Math.abs(delta[0]) >= Math.abs(delta[1]) ? [delta[0], 0] : [0, delta[1]];
-      const local = toLocal(delta);
-      editorStore.setVertices(current.items.map(({ ref, position }): VertexPatch => ({ ...ref, position: [position[0] + local[0], position[1] + local[1]] })));
+      editorStore.setVertices(
+        current.items.map(({ ref, position }): VertexPatch => {
+          const local = toLocal(ref, delta);
+          return { ...ref, position: [position[0] + local[0], position[1] + local[1]] };
+        }),
+      );
     } else {
-      const local = toLocal(delta);
+      const local = toLocal(current.ref, delta);
       editorStore.setVertices([handleDragPatch(current.shown, current.design, current.ref, current.side, [current.tangent[0] + local[0], current.tangent[1] + local[1]])]);
     }
   };

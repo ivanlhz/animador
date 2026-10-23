@@ -75,6 +75,28 @@ describe('applyVertexValues', () => {
     expect(turned.paths[0].inTangents[1]).toEqual([-20, 0]);
   });
 
+  it('la asa de entrada gira y se alarga sin tocar la de salida (espejo de la de salida)', () => {
+    const geometry: PathGeometry = { kind: 'path', paths: [path()] };
+    const turned = applyVertexValues(geometry, [{ path: 0, index: 1, channel: 'inRotation', value: Math.PI / 2 }]);
+    expect(turned.paths[0].inTangents[1][0]).toBeCloseTo(0, 9);
+    expect(turned.paths[0].inTangents[1][1]).toBeCloseTo(20, 9);
+    expect(turned.paths[0].outTangents[1]).toEqual([20, 0]);
+    const longer = applyVertexValues(geometry, [{ path: 0, index: 1, channel: 'inDistance', value: 50 }]);
+    expect(longer.paths[0].inTangents[1][0]).toBeCloseTo(-50, 9);
+    expect(longer.paths[0].inTangents[1][1]).toBeCloseTo(0, 9);
+    expect(longer.paths[0].outTangents[1]).toEqual([20, 0]);
+  });
+
+  it('inRotation e inDistance juntas dan la asa de entrada exacta', () => {
+    const geometry: PathGeometry = { kind: 'path', paths: [path()] };
+    const result = applyVertexValues(geometry, [
+      { path: 0, index: 1, channel: 'inRotation', value: 1 },
+      { path: 0, index: 1, channel: 'inDistance', value: 30 },
+    ]);
+    expect(result.paths[0].inTangents[1][0]).toBeCloseTo(30 * Math.cos(1), 9);
+    expect(result.paths[0].inTangents[1][1]).toBeCloseTo(30 * Math.sin(1), 9);
+  });
+
   it('distancia y rotación de una asa se aplican juntas aunque la distancia sea 0', () => {
     const geometry: PathGeometry = { kind: 'path', paths: [path()] };
     const result = applyVertexValues(geometry, [

@@ -1047,11 +1047,11 @@ export class EditorStore {
     const shown = findNode(displayed, shape.id);
     const space = shown?.type === 'shape' ? vertexSpace(displayed, shown) : null;
     if (!space || shown?.type !== 'shape' || shown.geometry.kind !== 'path') return;
-    const local = applyToVector(invert(space.matrix), [dx, dy]);
     const geometry = shown.geometry;
     this.setVertices(
       edit.selected.flatMap((vertex) => {
         const at = geometry.paths[vertex.path]?.vertices[vertex.index];
+        const local = space.toLocalDelta(vertex, [dx, dy]);
         return at ? [{ ...vertex, position: [at[0] + local[0], at[1] + local[1]] as Vec2 }] : [];
       }),
     );
