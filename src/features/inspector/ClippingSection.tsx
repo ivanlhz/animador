@@ -8,6 +8,7 @@ const LABEL = {
   title: 'Clipping',
   titleHint: 'Recortes: la forma elegida recorta a este nodo y a todo lo que cuelga de él. Varios recortes se intersecan',
   add: 'Añadir un recorte',
+  addText: 'Recorte',
   source: 'Forma',
   sourceHint: 'Forma que recorta. Puede estar oculta (ojo de Hierarchy): sigue recortando con su trazado',
   invert: 'Invert',
@@ -22,16 +23,16 @@ export function ClippingSection({ node }: { node: SceneNode }) {
   const clips = useClips(node);
   return (
     <section className="inspector__section" data-testid="clipping-section">
-      <h3 className="section-title" title={LABEL.titleHint} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <h3 className="section-title" title={LABEL.titleHint}>
         {LABEL.title}
-        <button type="button" className="tree__toggle sm-icon-action" data-testid="clip-add" title={LABEL.add} aria-label={LABEL.add} onClick={clips.add}>
-          +
-        </button>
       </h3>
       {clips.clips.length === 0 && <p className="empty">Sin recortes. Pulsa + y elige la forma que recorta.</p>}
       {clips.clips.map((clip) => (
         <ClipRow key={clip.id} clip={clip} clips={clips} />
       ))}
+      <button type="button" className="btn" data-testid="clip-add" title={LABEL.add} onClick={clips.add}>
+        + {LABEL.addText}
+      </button>
     </section>
   );
 }
@@ -49,7 +50,7 @@ function ClipRow({ clip, clips }: { clip: Clip; clips: ReturnType<typeof useClip
       <FieldRow label={LABEL.source}>
         <NodeSelect label="Forma que recorta" value={clip.sourceId} exclude={(id) => !clips.canUseAsSource(id)} onChange={(sourceId) => clips.setSource(clip.id, sourceId)} />
       </FieldRow>
-      <div style={{ display: 'flex', gap: 16 }}>
+      <div className="clip__options">
         <label className="checkbox" title={LABEL.invertHint}>
           <input type="checkbox" aria-label="Invert del recorte" checked={clip.invert} onChange={(event) => clips.setInvert(clip.id, event.target.checked)} />
           {LABEL.invert}

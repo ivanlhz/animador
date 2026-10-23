@@ -187,6 +187,29 @@ try {
   await clipRows().first().getByLabel('Recorte activo').check();
   await expectPixel('Recorte activo otra vez', B, WHITE, 'recorta de nuevo');
 
+  // ---- 2b. El Trim Path de la forma que recorta cuenta (medido en el runtime 2.45.0) ----
+  // Cuatro puntos en las diagonales del círculo, dentro del rectángulo: sin Trim se ven los cuatro y con End 50 % media
+  // elipse cerrada por su cuerda, que deja dos (la cuerda sigue uno de los ejes del círculo).
+  const diagonals = [-30, 30].flatMap((dx) => [-30, 30].map((dy) => ({ x: c.x + dx, y: c.y + dy })));
+  const visibleDiagonals = async (expected) => {
+    const deadline = Date.now() + 4000;
+    let count = 0;
+    do {
+      count = 0;
+      for (const point of diagonals) if (near(await pixel(point), BLUE)) count++;
+      if (count === expected) break;
+      await page.waitForTimeout(40);
+    } while (Date.now() < deadline);
+    return count;
+  };
+  check('Sin Trim Path, los cuatro puntos dentro del círculo se ven', (await visibleDiagonals(4)) === 4);
+  await selectRow(names[1]);
+  await setField('End', '%', 50);
+  check('Con Trim End 50 % en la forma que recorta, solo se ven dos de los cuatro puntos', (await visibleDiagonals(2)) === 2, `${await visibleDiagonals(2)} puntos`);
+  await page.screenshot({ path: path.join(OUT, 'clip-3b-trim.png') });
+  await setField('End', '%', 100);
+  check('Con Trim End 100 % vuelven los cuatro', (await visibleDiagonals(4)) === 4);
+
   // ---- 3. El clic en lo recortado pasa a lo de detrás ----
   await deselect();
   await page.mouse.click(B.x, B.y);

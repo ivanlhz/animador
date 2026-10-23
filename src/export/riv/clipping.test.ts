@@ -70,19 +70,25 @@ describe('ClippingShape', () => {
 });
 
 describe('Invert', () => {
-  it('añade una Shape auxiliar con el trazado de la forma más un rectángulo enorme y usa Even-Odd', () => {
+  it('añade un Node auxiliar con una copia de la forma y un rectángulo enorme, y el recorte usa Even-Odd', () => {
     const { objects, indexes } = build(({ clipped, source }) => (clipped.clips = [clip(source, { invert: true })]));
-    const shapes = indexes('Shape');
-    expect(shapes).toHaveLength(3);
+    expect(indexes('Shape')).toHaveLength(4);
     const [clipObject] = objects.filter((o) => o.type === 'ClippingShape');
     expect(clipObject.get('ClippingShape', 'fillRule')).toBe(1);
-    const helper = clipObject.get('ClippingShape', 'sourceId') as number;
-    // La auxiliar no es la forma original y no pinta: su Fill y su Stroke están apagados.
-    expect(helper).not.toBe(shapes[shapes.length - 1]);
-    const fills = objects.filter((o) => o.type === 'Fill');
-    expect(fills.filter((f) => f.get('Fill', 'isVisible') === 0).length).toBeGreaterThanOrEqual(1);
-    // Dos trazados: el de la forma (convertido a puntos) y el rectángulo enorme.
-    expect(objects.filter((o) => o.type === 'PointsPath')).toHaveLength(2);
+    // Apunta al Node auxiliar, que es el único Node del artboard.
+    expect(clipObject.get('ClippingShape', 'sourceId')).toBe(indexes('Node')[0]);
+    // La copia es una elipse y el rectángulo enorme, un trazado de puntos: no hay un trazado con los dos.
+    expect(indexes('Ellipse')).toHaveLength(2);
+    expect(objects.filter((o) => o.type === 'PointsPath')).toHaveLength(1);
+  });
+
+  it('con Trim Path en la fuente, la copia lo lleva en su Fill y el rectángulo enorme no', () => {
+    const { objects } = build(({ clipped, source }) => {
+      source.trim = { start: 0, end: 0.5, offset: 0, mode: 'synced' };
+      clipped.clips = [clip(source, { invert: true })];
+    });
+    // La fuente y su copia llevan TrimPath (en el Fill y en el Stroke de cada una solo el Fill está activo); el rectángulo, ninguno.
+    expect(objects.filter((o) => o.type === 'TrimPath')).toHaveLength(2);
   });
 
   it('las pistas de movimiento de la forma se repiten en la auxiliar para que la siga', () => {
@@ -107,7 +113,7 @@ describe('Invert', () => {
       clipped.clips = [clip(source, { invert: true })];
       second.clips = [clip(source, { invert: true })];
     });
-    expect(indexes('Shape')).toHaveLength(4);
+    expect(indexes('Shape')).toHaveLength(5);
   });
 
   it('con el recorte apagado no hace falta auxiliar', () => {

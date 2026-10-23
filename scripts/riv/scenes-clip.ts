@@ -156,6 +156,40 @@ function invertidoHuesos(): Scene {
   };
 }
 
+/**
+ * El Trim Path de la forma que recorta cuenta (medido en 2.45.0: el TrimPath cuelga del Fill y el recorte usa el trazado
+ * ya recortado), con el relleno activo; con el relleno apagado la forma se exporta sin Trim y recorta entera.
+ */
+function trim(name: string, description: string, options: { invert: boolean; fill: boolean }): Scene {
+  const artboard = board(name, 400, 300);
+  const slab = shape('Losa', { kind: 'rectangle', width: 340, height: 220, cornerRadius: 0 }, { x: 200, y: 150 }, { fill: solid(0.2, 0.55, 0.85), stroke: null });
+  const disc = shape('Disco', { kind: 'ellipse', width: 160, height: 160 }, { x: 200, y: 150 }, { fill: options.fill ? solid(0.9, 0.3, 0.2) : null, stroke: { paint: solid(0, 0, 0), width: 6, cap: 'butt', join: 'miter' }, trim: { start: 0.1, end: 0.6, offset: 0.05 } });
+  disc.visible = false;
+  slab.clips = [clip(disc, { invert: options.invert })];
+  artboard.children.push(slab, disc);
+  const sweep = animation('Recortar', { durationFrames: 60, loop: 'loop' });
+  key(sweep, disc.id, 'trimEnd', 0, 0.3);
+  key(sweep, disc.id, 'trimEnd', 60, 0.95);
+  key(sweep, disc.id, 'trimOffset', 0, 0.05);
+  key(sweep, disc.id, 'trimOffset', 60, 0.45);
+  artboard.animations.push(sweep);
+  return {
+    name: 'clip-' + name.toLowerCase(),
+    description,
+    document: documentOf(artboard),
+    probes: [{ kind: 'animation', animation: 'Recortar', seconds: SECONDS }],
+    pixelFraction: EDGE_FRACTION,
+  };
+}
+
+function trims(): Scene[] {
+  return [
+    trim('Trim', 'Una losa recortada por un disco oculto con Fill, Stroke y Trim Path (start 0,1, end 0,6, offset 0,05) cuyo end y offset se animan: el recorte usa el trazado recortado', { invert: false, fill: true }),
+    trim('Trim-invertido', 'Lo mismo con Invert: la copia de la fuente lleva su Trim Path y el rectángulo enorme va aparte para que el Trim no lo recorte', { invert: true, fill: true }),
+    trim('Trim-sin-relleno', 'El disco sin relleno (solo trazo) con el mismo Trim Path: no se exporta Trim al Fill, así que recorta con el círculo entero', { invert: false, fill: false }),
+  ];
+}
+
 function apagado(): Scene {
   const artboard = board('Apagado', 400, 300);
   const slab = shape('Losa', { kind: 'rectangle', width: 300, height: 180, cornerRadius: 0 }, { x: 200, y: 150 }, { fill: solid(0.2, 0.45, 0.9), stroke: null });
@@ -235,5 +269,5 @@ function listener(): Scene {
 }
 
 export function scenesClip(): Scene[] {
-  return [basico(), visible(), jerarquia(), varios(), invertido(), invertidoHuesos(), apagado(), huesos(), listener()];
+  return [basico(), visible(), jerarquia(), varios(), invertido(), invertidoHuesos(), ...trims(), apagado(), huesos(), listener()];
 }

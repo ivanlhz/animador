@@ -2387,6 +2387,11 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
+.clip__options {
+  display: flex;
+  gap: 16px;
+}
+
 .constraint__header {
   display: flex;
   align-items: center;

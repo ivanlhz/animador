@@ -91,6 +91,18 @@ describe('lista de dibujo con recortes', () => {
     expect(buildRenderList(artboard)[0].clips).toEqual([]);
   });
 
+  it('el Trim Path de la forma que recorta cuenta si su relleno está activo (medido en el runtime 2.45.0)', () => {
+    const { artboard, source } = scene();
+    const inside = (artboardToTest: Artboard) => pointInClips(buildRenderList(artboardToTest)[0].clips, [120, 120]);
+    expect(inside(artboard)).toBe(true);
+    source.trim = { start: 0, end: 0.5, offset: 0, mode: 'synced' };
+    // Media vuelta del rectángulo (derecha y abajo) cerrada por la diagonal: el rincón de arriba a la izquierda queda fuera.
+    expect(inside(structuredClone(artboard))).toBe(false);
+    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 180])).toBe(true);
+    source.fill.enabled = false;
+    expect(inside(structuredClone(artboard))).toBe(true);
+  });
+
   it('el trazado de una fuente girada es el girado', () => {
     const { artboard, source } = scene();
     source.transform.rotation = 45;

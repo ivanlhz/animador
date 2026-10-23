@@ -5,7 +5,7 @@ import { transformPath, trimPaths } from '../geometry/pathOps';
 import { deformPaths } from '../geometry/skinning';
 import { canBeClipSource } from '../model/clips';
 import { findNode, isContainer, locateNode } from '../model/tree';
-import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode } from '../model/types';
+import type { Artboard, BezierPath, ImageNode, SceneNode, ShapeNode, TrimPath } from '../model/types';
 import { clipRegionsOf, type ClipRegion } from './clipping';
 
 export interface ShapeRenderItem {
@@ -72,8 +72,10 @@ export function buildRenderList(artboard: Artboard): RenderItem[] {
 
 /**
  * Trazado de la forma que recorta, en coordenadas de artboard y en la pose de este artboard (su matriz de mundo con
- * restricciones y, si está enlazada a huesos, deformado). Vale aunque la forma esté oculta, como en Rive; el Trim Path
- * no cuenta. null si el nodo no existe o no puede recortar.
+ * restricciones y, si está enlazada a huesos, deformado). Vale aunque la forma esté oculta, como en Rive. El Trim Path
+ * cuenta cuando el relleno está activo (medido en el runtime 2.45.0: el TrimPath cuelga del Fill y ClippingShape usa el
+ * trazado ya recortado de los Fill); con el relleno apagado no se exporta y el recorte usa el trazado entero. null si el
+ * nodo no existe o no puede recortar.
  */
 export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPath[] | null {
   let cache = clipPathsCache.get(artboard);
@@ -81,10 +83,12 @@ export function clipSourcePaths(artboard: Artboard, sourceId: string): BezierPat
   if (!cache.has(sourceId)) {
     const source = findNode(artboard, sourceId);
     const world = source && canBeClipSource(source) ? artboardWorlds(artboard).get(sourceId) : undefined;
-    cache.set(sourceId, source && world && canBeClipSource(source) ? shapePaths(artboard, source, world).map((path) => transformPath(path, world)) : null);
+    cache.set(sourceId, source && world && canBeClipSource(source) ? trimPaths(shapePaths(artboard, source, world), source.fill.enabled ? source.trim : IDENTITY_TRIM).map((path) => transformPath(path, world)) : null);
   }
   return cache.get(sourceId)!;
 }
+
+const IDENTITY_TRIM: TrimPath = { start: 0, end: 1, offset: 0, mode: 'synced' };
 
 const clipPathsCache = new WeakMap<Artboard, Map<string, BezierPath[] | null>>();
 

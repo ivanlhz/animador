@@ -803,14 +803,20 @@ const MATTE_FILL: LottieShapeItem = { ty: 'fl', nm: 'Matte', c: staticProperty([
 /**
  * Capa matte de un recorte: la forma que recorta con la cadena de grupos y las pistas que tiene en el artboard, pero
  * sin opacidad (en un matte la opacidad restaría recorte) y con relleno opaco aunque la forma no lo tenga. No importa si
- * la forma está oculta. Una forma enlazada a huesos va sin deformar (ver clipWarnings).
+ * la forma está oculta. Su Trim Path cuenta si su relleno está activo (como en el .riv, donde cuelga del Fill). Una forma
+ * enlazada a huesos va sin deformar (ver clipWarnings).
  */
 function matteLayer(artboard: Artboard, animation: Animation | null, timeline: ExportTimeline, clip: Clip, op: number): LottieShapeLayer {
   const source = findNode(artboard, clip.sourceId!) as ShapeNode;
   const opaque = <T extends SceneNode>(node: T): T => ({ ...node, transform: { ...node.transform, opacity: 1 } });
-  const flat = animation && { ...animation, tracks: animation.tracks.filter((track) => track.property !== 'opacity') };
-  const solid = opaque(source);
-  const group = wrapWithTransform(solid, new PropertyBuilder(solid, flat, timeline), [...geometryItems(source), MATTE_FILL], false);
+  const trims = source.fill.enabled;
+  const dropped = (property: AnimatableProperty) => property === 'opacity' || (!trims && (property === 'trimStart' || property === 'trimEnd' || property === 'trimOffset'));
+  const flat = animation && { ...animation, tracks: animation.tracks.filter((track) => !dropped(track.property)) };
+  const solid = { ...opaque(source), trim: trims ? source.trim : { start: 0, end: 1, offset: 0, mode: 'synced' as const } };
+  const props = new PropertyBuilder(solid, flat, timeline);
+  // shapeContent sin relleno ni trazo da el trazado y su Trim Path, que es lo que recorta.
+  const geometry = shapeContent({ ...solid, fill: { ...solid.fill, enabled: false }, stroke: { ...solid.stroke, enabled: false } }, props);
+  const group = wrapWithTransform(solid, props, [...geometry, MATTE_FILL], false);
   const ancestors = locateNode(artboard, source.id)!.ancestors.map(opaque);
   return { ddd: 0, ind: 0, ty: 4, nm: `${source.name} (recorte)`, sr: 1, ks: staticLayerTransform(), ao: 0, shapes: wrapInAncestors([group], ancestors, flat, timeline), ip: 0, op, st: 0, bm: 0, td: 1 };
 }

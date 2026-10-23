@@ -4,13 +4,12 @@
 //
 // Rive no tiene "invertir": la documentación de Rive lo resuelve con un trazado del tamaño del artboard más el de la
 // forma en la misma Shape y la regla Even-Odd en el recorte. Aquí se hace solo: para cada forma que recorta por
-// fuera se añade, pegada a ella, una Shape sin relleno ni trazo con su mismo trazado más un rectángulo enorme
-// (withInvertHelpers); el ClippingShape apunta a esa Shape y usa Even-Odd.
-import { geometryToPaths } from '../../geometry/shapes';
+// fuera se añade, pegado a ella, un Node con una copia oculta de la forma y un rectángulo enorme (withInvertHelpers);
+// el ClippingShape apunta a ese Node y usa Even-Odd.
 import { activeClips, canBeClipSource } from '../../model/clips';
-import { createId } from '../../model/factory';
+import { createGroup, createId, createShape } from '../../model/factory';
 import { locateNode, walkNodes } from '../../model/tree';
-import type { Artboard, BezierPath, SceneNode, ShapeNode } from '../../model/types';
+import type { Artboard, GroupNode, SceneNode, ShapeNode } from '../../model/types';
 import { invertFramePath } from '../../render/clipping';
 import type { RivContext } from './context';
 import { rivObject } from './file';
@@ -18,34 +17,42 @@ import { rivObject } from './file';
 /** FillRule del ClippingShape en rive-runtime: 0 = nonZero, 1 = evenOdd. */
 export const CLIP_FILL_RULE = { nonZero: 0, evenOdd: 1 } as const;
 
-/** Propiedades que mueven una forma en el espacio de su padre: las que la Shape auxiliar tiene que repetir. */
-const FOLLOWED_PROPERTIES = new Set(['x', 'y', 'scaleX', 'scaleY', 'rotation']);
-
 /** Sufijo del id de la Shape auxiliar de una forma que recorta por fuera. */
 const HELPER_SUFFIX = ':recorte-invertido';
 
+const COPY_SUFFIX = ':copia-para-recortar';
+
 export const invertHelperId = (sourceId: string) => `${sourceId}${HELPER_SUFFIX}`;
 
-/** Copia de la forma lista para recortar: mismo trazado (y mismos huesos y restricciones) más el rectángulo enorme, sin pintar nada. */
-function invertHelper(source: ShapeNode): ShapeNode {
-  const helper = structuredClone(source);
+/** Propiedades que mueven la forma o recortan su trazado: las que la copia de la fuente tiene que repetir. */
+const FOLLOWED_PROPERTIES = new Set(['x', 'y', 'scaleX', 'scaleY', 'rotation', 'trimStart', 'trimEnd', 'trimOffset']);
+
+/**
+ * El Node auxiliar de una forma que recorta por fuera: dos formas ocultas y sin trazo, una copia de la fuente (mismo
+ * trazado, transformación, restricciones, Bind, relleno y Trim Path, que Rive aplica al trazado del recorte) y otra con
+ * el rectángulo enorme. Van en un Node sin transformación para que el ClippingShape recoja las dos (forAll) y las
+ * junte en un solo trazado con Even-Odd; el rectángulo no puede ir en la copia porque su Trim Path lo recortaría.
+ */
+function invertHelper(source: ShapeNode): GroupNode {
+  const copy = structuredClone(source);
+  copy.id = `${source.id}${COPY_SUFFIX}`;
+  copy.name = `${source.name} (copia para recortar)`;
+  copy.visible = false;
+  copy.stroke.enabled = false;
+  copy.clips = undefined;
+  for (const constraint of copy.constraints ?? []) constraint.id = createId('constraint');
+  const frame = createShape({ kind: 'path', paths: [invertFramePath()] }, {}, `${source.name} (rectángulo enorme)`);
+  frame.visible = false;
+  frame.fill.enabled = false;
+  frame.stroke.enabled = false;
+  const helper = createGroup([copy, frame], {}, `${source.name} (recorte invertido)`);
   helper.id = invertHelperId(source.id);
-  helper.name = `${source.name} (recorte invertido)`;
-  helper.fill.enabled = false;
-  helper.stroke.enabled = false;
-  helper.trim = { start: 0, end: 1, offset: 0, mode: 'synced' };
-  helper.clips = undefined;
-  const paths: BezierPath[] = source.geometry.kind === 'path' ? source.geometry.paths : geometryToPaths(source.geometry);
-  helper.geometry = { kind: 'path', paths: [...paths, invertFramePath()] };
-  // El rectángulo enorme sigue al primer hueso: cualquier peso vale, sigue siendo enorme.
-  if (helper.skin) helper.skin.weights = [...helper.skin.weights, invertFramePath().vertices.map(() => [{ tendon: 0, weight: 1 }])];
-  for (const constraint of helper.constraints ?? []) constraint.id = createId('constraint');
   return helper;
 }
 
 /**
- * El artboard con una Shape auxiliar junto a cada forma que recorta por fuera (con sus pistas de movimiento
- * repetidas) y los recortes invertidos apuntando a ella. Si ningún recorte es invertido devuelve el mismo objeto.
+ * El artboard con un Node auxiliar junto a cada forma que recorta por fuera (con las pistas de la forma repetidas en su
+ * copia) y los recortes invertidos apuntando a él. Si ningún recorte es invertido devuelve el mismo objeto.
  */
 export function withInvertHelpers(artboard: Artboard): Artboard {
   const wanted = new Set<string>();
@@ -62,7 +69,7 @@ export function withInvertHelpers(artboard: Artboard): Artboard {
     for (const animation of copy.animations) {
       const tracks = animation.tracks
         .filter((track) => track.nodeId === sourceId && FOLLOWED_PROPERTIES.has(track.property))
-        .map((track) => ({ ...structuredClone(track), nodeId: helper.id, keyframes: track.keyframes.map((key) => ({ ...structuredClone(key), id: createId('key') })) }));
+        .map((track) => ({ ...structuredClone(track), nodeId: `${sourceId}${COPY_SUFFIX}`, keyframes: track.keyframes.map((key) => ({ ...structuredClone(key), id: createId('key') })) }));
       animation.tracks.push(...tracks);
     }
   }
