@@ -14,6 +14,26 @@ function cinta(): Scene {
   };
 }
 
+function cintaDegradado(): Scene {
+  const document = boneRigExample();
+  const ribbon = document.artboards[0].children.find((node) => node.name === BONE_RIG.shape);
+  if (ribbon?.type !== 'shape') throw new Error('La cinta del ejemplo no existe');
+  const last = BONE_RIG.columns[BONE_RIG.columns.length - 1];
+  ribbon.fill.paint = {
+    kind: 'linear',
+    start: [0, 0],
+    end: [last, 0],
+    stops: [{ offset: 0, color: [0.95, 0.2, 0.2, 1] }, { offset: 0.5, color: [0.98, 0.85, 0.2, 1] }, { offset: 1, color: [0.2, 0.4, 0.95, 1] }],
+  };
+  if (ribbon.stroke) ribbon.stroke.paint = { kind: 'radial', center: [last / 2, 0], radius: last / 2, stops: [{ offset: 0, color: [0.1, 0.1, 0.1, 1] }, { offset: 1, color: [0.1, 0.6, 0.3, 1] }] };
+  return {
+    name: 'bones-cinta-degradado',
+    description: 'La misma cinta enlazada con un degradado lineal de tres paradas en el relleno y uno radial en el trazo. Se mide que el runtime y el Stage dan los mismos píxeles con degradados en una forma enlazada',
+    document,
+    probes: [{ kind: 'animation', animation: BONE_RIG.animation, seconds: [0, 0.1, 0.25, 0.4, 0.5, 0.7, 0.9] }],
+  };
+}
+
 function rigido(): Scene {
   const artboard = board('Rigido', 400, 300);
   const first = createBone(110, { x: 70, y: 180 }, 'Hueso A');
@@ -47,5 +67,5 @@ function rigido(): Scene {
 }
 
 export function scenesBones(): Scene[] {
-  return [cinta(), rigido()];
+  return [cinta(), cintaDegradado(), rigido()];
 }
