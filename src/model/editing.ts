@@ -16,7 +16,9 @@ export function localBounds(node: SceneNode): Bounds {
   if (node.type === 'shape') {
     // Un texto ocupa su caja (con el interlineado), no solo la tinta de los glifos.
     const bounds = node.geometry.kind === 'text' ? textBox(node.geometry) : pathsBounds(geometryToPaths(node.geometry));
-    const pad = maxStrokeWidth(node) / 2;
+    // Un Stroke sin Apply transform no escala con la forma: su margen local se achica con la escala del nodo.
+    const scale = Math.min(Math.abs(node.transform.scaleX), Math.abs(node.transform.scaleY));
+    const pad = maxStrokeWidth(node, scale > 1e-6 ? scale : 1) / 2;
     return isEmptyBounds(bounds) ? bounds : { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
   }
   // Un hueso ocupa su contorno, de su origen a su punta; sus hijos tienen sus propias cajas.

@@ -55,7 +55,7 @@ export function addShape(ctx: RivContext, node: ShapeNode, transform: TransformF
 
 /**
  * Un Fill o Stroke por pintura, en el orden del modelo (Rive pinta encima lo último del archivo, como animador), con
- * isVisible = activa. Cada pintura activa lleva su Trim Path si lo tiene no identidad o animado. Lo hace también el estilo
+ * isVisible = activa. Cada pintura activa (y cada Fill, también apagado) lleva su Trim Path si lo tiene no identidad o animado. Lo hace también el estilo
  * de un texto. Solo se exporta el primer efecto Trim de cada pintura; Dash y los demás efectos llegan con la fase E.
  */
 export function addPaints(ctx: RivContext, node: ShapeNode, parentId: number, slots: NodeSlots, shift: (point: Vec2) => Vec2, trimAnimated: ReadonlySet<string>): void {
@@ -67,10 +67,12 @@ export function addPaints(ctx: RivContext, node: ShapeNode, parentId: number, sl
       paint.kind === 'fill'
         ? ctx.add(rivObject('Fill', { parentId, isVisible: paint.enabled }))
         : ctx.add(rivObject('Stroke', { parentId, isVisible: visible, thickness: paint.width, cap: STROKE_CAP[paint.cap], join: STROKE_JOIN[paint.join] }));
-    paints.set(paint.id, { object, color: addPaint(ctx, object, paint.paint, shift), visible });
+    // El TrimPath de un Fill apagado se escribe igual: el runtime lo usa al recortar (rive-flujo 5.14 punto 4).
+    const writesTrim = visible || paint.kind === 'fill';
+    paints.set(paint.id, { object, color: addPaint(ctx, object, paint.paint, shift), visible, writesTrim });
     const trim = trimEffectOf(paint);
     const key = trim ? `${paint.id}:${trim.id}` : '';
-    if (trim && visible && (trimAnimated.has(key) || !isIdentityTrim(trim))) effects.set(key, addTrim(ctx, object, trim));
+    if (trim && writesTrim && (trimAnimated.has(key) || !isIdentityTrim(trim))) effects.set(key, addTrim(ctx, object, trim));
     if (paint.effects.some((effect) => effect !== trim)) ctx.warn(`${node.name}: ${paint.name} lleva más efectos de los que se exportan todavía (solo el primer Trim Path); el resto se omite`);
   }
 }

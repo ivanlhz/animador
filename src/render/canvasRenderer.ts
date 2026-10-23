@@ -1,6 +1,6 @@
-import { tracePaths } from '../geometry/pathOps';
-import type { Matrix } from '../geometry/matrix';
-import type { Artboard, Paint, Rgba, ShapeNode } from '../model/types';
+import { tracePaths, transformPath } from '../geometry/pathOps';
+import { applyToPoint, uniformScale, type Matrix } from '../geometry/matrix';
+import type { Artboard, BezierPath, Paint, Rgba, ShapeNode, StrokePaint } from '../model/types';
 import { layoutText, placedGlyphs, type PlacedGlyph, type TextLayout } from '../text/layout';
 import { backgroundIsTranslucent, visibleBackground } from '../model/background';
 import { getDecodedImage, isImageDamaged } from './imageStore';
@@ -47,12 +47,18 @@ export function rgbaToCss([r, g, b, a]: Rgba): string {
   return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a})`;
 }
 
-function paintStyle(ctx: CanvasRenderingContext2D, paint: Paint): string | CanvasGradient {
+/** El estilo de una pintura. `into` lleva los puntos del degradado (locales de la forma) a otro espacio de dibujo. */
+function paintStyle(ctx: CanvasRenderingContext2D, paint: Paint, into?: Matrix): string | CanvasGradient {
   if (paint.kind === 'solid') return rgbaToCss(paint.color);
-  const gradient =
-    paint.kind === 'linear'
-      ? ctx.createLinearGradient(paint.start[0], paint.start[1], paint.end[0], paint.end[1])
-      : ctx.createRadialGradient(paint.center[0], paint.center[1], 0, paint.center[0], paint.center[1], Math.max(paint.radius, 0.001));
+  const at = (point: [number, number]) => (into ? applyToPoint(into, point) : point);
+  let gradient: CanvasGradient;
+  if (paint.kind === 'linear') {
+    const [start, end] = [at(paint.start), at(paint.end)];
+    gradient = ctx.createLinearGradient(start[0], start[1], end[0], end[1]);
+  } else {
+    const center = at(paint.center);
+    gradient = ctx.createRadialGradient(center[0], center[1], 0, center[0], center[1], Math.max(paint.radius * (into ? Math.sqrt(Math.abs(into[0] * into[3] - into[1] * into[2])) : 1), 0.001));
+  }
   for (const stop of paint.stops) gradient.addColorStop(Math.min(1, Math.max(0, stop.offset)), rgbaToCss(stop.color));
   return gradient;
 }
@@ -167,28 +173,65 @@ function drawRenderItem(ctx: CanvasRenderingContext2D, item: RenderItem, view: M
   const { shape } = item;
   // Un texto no necesita sus trazados bézier para pintarse (ver textPath2Ds).
   const glyphs = textPath2Ds(shape);
-  if ((!glyphs && item.paths.length === 0) || item.opacity <= 0) return;
+  if (item.opacity <= 0) return;
+  // Una forma sin ningún trazado que pintar (p. ej. todo recortado a nada) no deja rastro en el contexto.
+  if (!glyphs && !(shape.paints.length ? shape.paints.some((paint) => item.paintPaths(paint).length > 0) : item.paths.length > 0)) return;
   const m = item.matrix;
-  ctx.setTransform(...toCanvas(view, m));
+  const local = toCanvas(view, m);
+  ctx.setTransform(...local);
   ctx.globalAlpha = item.opacity;
-  // Las pinturas en orden: la primera queda detrás. Un texto pinta cada pintura glifo a glifo.
-  if (!glyphs) {
+  // Las pinturas en orden: la primera queda detrás. Cada una con su trazado (efectos Trim y Dash); un texto pinta cada pintura glifo a glifo.
+  let traced: BezierPath[] | null = null;
+  const trace = (paths: BezierPath[]) => {
+    if (paths === traced) return;
     ctx.beginPath();
-    tracePaths(ctx, item.paths);
-  }
+    tracePaths(ctx, paths);
+    traced = paths;
+  };
+  if (!glyphs) trace(shape.paints.length ? item.paintPaths(shape.paints[0]) : item.paths);
   for (const paint of shape.paints) {
     if (!paint.enabled) continue;
     if (paint.kind === 'fill') {
       ctx.fillStyle = paintStyle(ctx, paint.paint);
       if (glyphs) glyphs.forEach((glyph) => ctx.fill(glyph, 'nonzero'));
-      else ctx.fill('nonzero');
+      else {
+        trace(item.paintPaths(paint));
+        ctx.fill('nonzero');
+      }
     } else if (paint.width > 0) {
+      if (!glyphs && !paint.transformAffectsStroke && uniformScale(m) === null) {
+        strokeInArtboardSpace(ctx, paint, item.paintPaths(paint), m, view);
+        ctx.setTransform(...local);
+        traced = null;
+        continue;
+      }
       ctx.strokeStyle = paintStyle(ctx, paint.paint);
-      ctx.lineWidth = paint.width;
+      // Con Apply transform apagado el grosor se mide en el artboard: se divide por la escala de la forma (el degradado sigue a la forma).
+      ctx.lineWidth = paint.transformAffectsStroke ? paint.width : paint.width / (uniformScale(m) ?? (Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1));
       ctx.lineCap = paint.cap;
       ctx.lineJoin = paint.join;
       if (glyphs) glyphs.forEach((glyph) => ctx.stroke(glyph));
-      else ctx.stroke();
+      else {
+        trace(item.paintPaths(paint));
+        ctx.stroke();
+      }
     }
   }
+}
+
+/**
+ * Stroke con Apply transform apagado bajo una matriz que no es una semejanza (escala no uniforme o sesgo): el grosor es el
+ * mismo en todos los lados, así que el trazado se pinta ya en coordenadas de artboard con el grosor sin escalar. El
+ * degradado se lleva al artboard con la misma matriz; es exacto salvo en un radial bajo escala no uniforme, que se pinta
+ * redondo con la escala media.
+ */
+function strokeInArtboardSpace(ctx: CanvasRenderingContext2D, paint: StrokePaint, paths: BezierPath[], matrix: Matrix, view: Matrix): void {
+  ctx.setTransform(...view);
+  ctx.beginPath();
+  tracePaths(ctx, paths.map((path) => transformPath(path, matrix)));
+  ctx.strokeStyle = paintStyle(ctx, paint.paint, matrix);
+  ctx.lineWidth = paint.width;
+  ctx.lineCap = paint.cap;
+  ctx.lineJoin = paint.join;
+  ctx.stroke();
 }

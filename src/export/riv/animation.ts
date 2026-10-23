@@ -80,11 +80,11 @@ const targetOf = (property: AnimatableProperty): Target => vertexTarget(property
 /** x e y del hueso raíz son propiedades de RootBone, no de Node: llevan otra clave en el fichero. */
 const ownerOf = (target: Target, slots: NodeSlots, property: string): RivClassName => (slots.bone === 'root' && (property === 'x' || property === 'y') ? 'RootBone' : target.owner);
 
-/** Un Trim de una pintura apagada no se escribe en el .riv (no se ve): su pista se omite sin avisar. */
+/** Un Trim de un Stroke apagado no se escribe en el .riv (no se ve; el de un Fill apagado sí, porque recorta): su pista se omite sin avisar. */
 function hiddenPaintTrim(slots: NodeSlots, property: string): boolean {
   const parsed = parsePaintProperty(property);
   const paint = parsed ? slots.paints?.get(parsed.paintId) : undefined;
-  return paint !== undefined && !paint.visible && parsed!.effectId !== null && parsed!.channel.startsWith('trim');
+  return paint !== undefined && !paint.writesTrim && parsed!.effectId !== null && parsed!.channel.startsWith('trim');
 }
 
 /** Nombre de la pista en un aviso: las de pintura llevan el nombre de la pintura, no sus ids. */

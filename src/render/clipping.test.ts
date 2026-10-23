@@ -92,7 +92,7 @@ describe('lista de dibujo con recortes', () => {
     expect(buildRenderList(artboard)[0].clips).toEqual([]);
   });
 
-  it('el Trim Path de la forma que recorta cuenta si su relleno está activo (medido en el runtime 2.45.0)', () => {
+  it('el Trim Path del Fill de la forma que recorta cuenta, también con el Fill apagado (medido en el runtime 2.45.0)', () => {
     const { artboard, source } = scene();
     const inside = (artboardToTest: Artboard) => pointInClips(buildRenderList(artboardToTest)[0].clips, [120, 120]);
     expect(inside(artboard)).toBe(true);
@@ -101,7 +101,8 @@ describe('lista de dibujo con recortes', () => {
     expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [120, 180])).toBe(false);
     expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 120])).toBe(true);
     fillOf(source).enabled = false;
-    expect(inside(structuredClone(artboard))).toBe(true);
+    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [120, 180])).toBe(false);
+    expect(pointInClips(buildRenderList(structuredClone(artboard))[0].clips, [180, 120])).toBe(true);
   });
 
   it('el trazado de una fuente girada es el girado', () => {

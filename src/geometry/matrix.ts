@@ -87,3 +87,11 @@ export function decompose(m: Matrix): Decomposed {
   const skew = scaleX !== 0 && Math.abs(dot) > 1e-6 * Math.max(1, scaleX * Math.abs(scaleY));
   return { x: e, y: f, scaleX, scaleY, rotation, skew };
 }
+
+/** Factor de escala si la matriz es una semejanza (rotación, escala uniforme y traslación, con o sin espejo); null si estira o sesga. */
+export function uniformScale(m: Matrix): number | null {
+  const sx = Math.hypot(m[0], m[1]);
+  const sy = Math.hypot(m[2], m[3]);
+  if (sx === 0 || Math.abs(sx - sy) > 1e-9 * Math.max(sx, sy, 1) || Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-9 * sx * sy) return null;
+  return sx;
+}
