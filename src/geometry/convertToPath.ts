@@ -1,6 +1,6 @@
 // "Convertir en trazado": la geometría procedural como trazados de la pluma, con el mismo dibujo.
 import type { BezierPath, Geometry } from '../model/types';
-import { ellipsePath, rawPolygonPath, rawStarPath, rectanglePath } from './shapes';
+import { ellipsePath, rawPolygonPath, rawRectanglePath, rawStarPath } from './shapes';
 
 type Procedural = Extract<Geometry, { kind: 'rectangle' | 'ellipse' | 'polygon' | 'star' }>;
 
@@ -15,13 +15,13 @@ function withoutZeroRadii(path: BezierPath): BezierPath {
 }
 
 /**
- * Los trazados con los que se pinta una forma procedural. El rectángulo y la elipse llevan sus curvas ya hechas; el polígono
+ * Los trazados con los que se pinta una forma procedural. La elipse lleva sus curvas ya hechas; el rectángulo, el polígono
  * y la estrella conservan el radio de esquina como `radii` por vértice, así que siguen siendo editables (F56) y se pintan igual.
  */
 export function proceduralToPaths(geometry: Geometry): BezierPath[] | null {
   switch (geometry.kind) {
     case 'rectangle':
-      return [rectanglePath(geometry.width, geometry.height, geometry.cornerRadius)];
+      return [withoutZeroRadii(rawRectanglePath(geometry.width, geometry.height, geometry.cornerRadius))];
     case 'ellipse':
       return [ellipsePath(geometry.width, geometry.height)];
     case 'polygon':

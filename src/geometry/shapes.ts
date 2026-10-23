@@ -22,36 +22,6 @@ function fromAbsoluteTriples(triples: Triple[], closed = true): BezierPath {
   };
 }
 
-export function rectanglePath(width: number, height: number, cornerRadius: number): BezierPath {
-  const hw = width / 2;
-  const hh = height / 2;
-  const round = Math.max(0, Math.min(hw, hh, cornerRadius));
-  const cp = round * (1 - ROUND_CORNER);
-  const R = hw;
-  const L = -hw;
-  const T = -hh;
-  const B = hh;
-  const t = (vertex: Vec2, out: Vec2, inn: Vec2): Triple => ({ vertex, out, in: inn });
-  if (round === 0) {
-    return fromAbsoluteTriples([
-      t([R, T], [R, T], [R, T]),
-      t([R, B], [R, B], [R, B]),
-      t([L, B], [L, B], [L, B]),
-      t([L, T], [L, T], [L, T]),
-    ]);
-  }
-  return fromAbsoluteTriples([
-    t([R, T + round], [R, T + round], [R, T + cp]),
-    t([R, B - round], [R, B - cp], [R, B - round]),
-    t([R - round, B], [R - round, B], [R - cp, B]),
-    t([L + round, B], [L + cp, B], [L + round, B]),
-    t([L, B - round], [L, B - round], [L, B - cp]),
-    t([L, T + round], [L, T + cp], [L, T + round]),
-    t([L + round, T], [L + round, T], [L + cp, T]),
-    t([R - round, T], [R - cp, T], [R - round, T]),
-  ]);
-}
-
 export function ellipsePath(width: number, height: number): BezierPath {
   const s0 = width / 2;
   const s1 = height / 2;
@@ -120,6 +90,30 @@ export function roundCorners(path: BezierPath): BezierPath {
   }
   return { vertices, inTangents, outTangents, closed: path.closed };
 }
+
+/**
+ * Rectángulo sin redondear: cuatro vértices rectos en el orden de Rectangle de rive-runtime (arriba a la izquierda, arriba a la derecha,
+ * abajo a la derecha, abajo a la izquierda), con el radio de esquina como `radii` por vértice. Ese orden fija dónde empieza Trim Path.
+ */
+export function rawRectanglePath(width: number, height: number, cornerRadius = 0): BezierPath {
+  const hw = width / 2;
+  const hh = height / 2;
+  const vertices: Vec2[] = [
+    [-hw, -hh],
+    [hw, -hh],
+    [hw, hh],
+    [-hw, hh],
+  ];
+  return {
+    vertices,
+    inTangents: vertices.map(() => [0, 0]),
+    outTangents: vertices.map(() => [0, 0]),
+    closed: true,
+    radii: vertices.map(() => Math.max(0, cornerRadius)),
+  };
+}
+
+export const rectanglePath = (width: number, height: number, cornerRadius: number): BezierPath => roundCorners(rawRectanglePath(width, height, cornerRadius));
 
 /** Polígono o estrella con vértices rectos y el radio de esquina como `radii` por vértice (F56), sin redondear todavía. */
 function rawRadialPath(radii: number[], cornerRadius = 0): BezierPath {
