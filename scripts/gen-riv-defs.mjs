@@ -27,6 +27,8 @@ const USED = [
   'ListenerAlignTarget', 'DistanceConstraint',
   'Bone', 'RootBone', 'Skin', 'Tendon', 'Weight', 'CubicWeight',
   'ClippingShape',
+  // DashPath y Dash se añadieron a mano a defs.generated.ts (F85, spike): regenerar con rive-runtime reproduce las mismas líneas.
+  'DashPath', 'Dash',
 ];
 
 // Cómo se lee cada Core*Type del fichero (src/core/field_types/*.cpp).

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["vite/client", "node"] },
-  "include": ["src", "scripts/riv/*.ts", "scripts/catalog.test.ts", "scripts/build-riv-spike.ts", "scripts/build-riv-databinding.ts"]
+  "include": ["src", "scripts/riv/*.ts", "scripts/catalog.test.ts", "scripts/build-riv-spike.ts", "scripts/build-riv-databinding.ts", "scripts/build-riv-fills-strokes-spike.ts"]
 }
