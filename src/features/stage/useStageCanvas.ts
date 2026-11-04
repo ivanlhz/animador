@@ -20,6 +20,8 @@ export function useStageCanvas(overlay: Omit<OverlayInput, 'viewport'>) {
   const artboardId = useEditor((s) => s.activeArtboardId);
   // Las imágenes se decodifican aparte: al terminar una, el Stage se repinta con ella.
   useEditor((s) => s.imagesVersion);
+  // Lo mismo con las fuentes del catálogo: hasta que llega la descarga el texto se pinta con Inter, y al llegar se repinta con la suya.
+  useEditor((s) => s.fontsVersion);
   // Re-pinta el canvas al cambiar de tema: sus colores salen de las variables CSS.
   useResolvedTheme();
 

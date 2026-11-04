@@ -434,7 +434,8 @@ export class EditorStore {
     this.smInstance = null;
     this.transactionBase = null;
     this.aspectBaseline = null;
-    this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets, documentEpoch: this.state.documentEpoch + 1 };
+    // fontsVersion sigue adelante: si volviera a 0, un suscriptor que ya vio 1 se perdería la siguiente subida.
+    this.state = { ...EditorStore.initialState(document), sidebarTab: this.state.sidebarTab, assets: this.state.assets, documentEpoch: this.state.documentEpoch + 1, fontsVersion: this.state.fontsVersion };
     syncDocumentFonts(document.fonts);
     // Los bitmaps del documento anterior se cierran antes de decodificar los del nuevo: no se acumulan al abrir y abrir.
     forgetDecodedImages();
