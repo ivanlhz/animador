@@ -65,6 +65,12 @@ The State Machine graph of the example button: with Play SM, hover and click dri
 
 The text tool: typing on the canvas and changing the font and size in the Inspector.
 
+### Bones
+
+![Rigging a tail with bones](docs/media/tail-bones.gif)
+
+The Bone tool lays a chain of four bones along the cat's tail, Bind attaches the tail to them, and in Animate each bone's rotation keys start a few frames after its parent's, so the tail waves like a whip.
+
 ### Preview and export
 
 ![Preview and export](docs/media/preview-and-export.gif)

@@ -1,4 +1,4 @@
-// Genera los medios del README (docs/media/): dos capturas hero en PNG y seis GIF
+// Genera los medios del README (docs/media/): dos capturas hero en PNG y siete GIF
 // grabados con interacciones reales en Chrome (ratón y teclado de Playwright).
 // Playwright no pinta el cursor: se inyecta una flecha falsa que sigue los eventos
 // del documento (scripts/lib/fake-cursor.mjs). Los fotogramas se capturan con page.screenshot en un bucle, con
@@ -7,7 +7,7 @@
 // Uso: pnpm dev (en otra terminal) y después
 //   node scripts\record-readme-media.mjs [demo ...]
 // Sin argumentos genera todas. Demos: hero, drawAndInspect, timelineKeyframes,
-// presets, stateMachine, textTool, previewAndExport.
+// presets, stateMachine, textTool, previewAndExport, tailBones.
 //   ANIMADOR_URL  dirección del servidor (por defecto http://localhost:5280/).
 //   CHROME_PATH   Chrome si no está en la ruta habitual.
 //
@@ -141,6 +141,7 @@ const makeActor = (session) => {
 
 /** Abre un ejemplo con File > Open y el selector de archivos, como lo haría una persona. */
 const openExample = async (session, actor, file, { visible = true } = {}) => {
+  // `file` es un nombre de examples/ o un documento en memoria ({ name, mimeType, buffer }).
   const { page } = session;
   const chooser = page.waitForEvent('filechooser');
   if (visible) {
@@ -152,7 +153,7 @@ const openExample = async (session, actor, file, { visible = true } = {}) => {
     await page.getByRole('button', { name: 'File' }).click();
     await page.locator('.menu__item', { hasText: 'Open' }).first().click();
   }
-  await (await chooser).setFiles(path.join(EXAMPLES, file));
+  await (await chooser).setFiles(typeof file === 'string' ? path.join(EXAMPLES, file) : file);
   await page.getByText('abierto').first().waitFor();
   await waitForStableStage(page);
 };
@@ -171,18 +172,39 @@ const startRecording = async (page, name) => {
   const frames = [];
   const writes = [];
   let running = true;
+  let paused = false;
+  let busy = false;
+  let skipped = 0;
   const loop = (async () => {
-    for (let index = 0; running; index++) {
+    while (running) {
+      if (paused) {
+        await page.waitForTimeout(10);
+        continue;
+      }
+      busy = true;
       const before = Date.now();
       const buffer = await page.screenshot({ type: 'png', caret: 'initial' });
-      const file = path.join(dir, `f${String(index).padStart(5, '0')}.png`);
-      frames.push({ file, time: (before + Date.now()) / 2 });
+      const file = path.join(dir, `f${String(frames.length).padStart(5, '0')}.png`);
+      frames.push({ file, time: (before + Date.now()) / 2 - skipped });
       writes.push(writeFile(file, buffer));
+      busy = false;
       await page.waitForTimeout(15);
     }
   })();
   return {
     dir,
+    /** Ejecuta `work` sin grabar y quita ese tiempo del GIF: un corte para saltarse lo repetitivo. */
+    cut: async (work) => {
+      paused = true;
+      while (busy) await page.waitForTimeout(5);
+      const start = Date.now();
+      try {
+        await work();
+      } finally {
+        skipped += Date.now() - start;
+        paused = false;
+      }
+    },
     stop: async () => {
       running = false;
       await loop;
@@ -299,7 +321,7 @@ const recordGif = async (name, fileName, body, { setup } = {}) => {
   try {
     if (setup) await setup(session, actor);
     recording = await startRecording(session.page, name);
-    await body(session, actor);
+    await body(session, actor, recording);
     await assertClean(session);
     return [await finishGif(recording, fileName)];
   } catch (error) {
@@ -578,9 +600,263 @@ const previewAndExport = () =>
     },
   );
 
+// ---------- cola con huesos ----------
+
+const cubicOf = (vertices, inTangents, outTangents, i) => [vertices[i], [0, 1].map((k) => vertices[i][k] + outTangents[i][k]), [0, 1].map((k) => vertices[i + 1][k] + inTangents[i + 1][k]), vertices[i + 1]];
+/** Punto de una cúbica [p0, p1, p2, p3] en t. */
+const cubicAt = ([p0, p1, p2, p3], t) => {
+  const u = 1 - t;
+  return [0, 1].map((k) => u ** 3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t ** 3 * p3[k]);
+};
+/** Derivada de una cúbica en t. */
+const cubicSlope = ([p0, p1, p2, p3], t) => {
+  const u = 1 - t;
+  return [0, 1].map((k) => 3 * u * u * (p1[k] - p0[k]) + 6 * u * t * (p2[k] - p1[k]) + 3 * t * t * (p3[k] - p2[k]));
+};
+
+/**
+ * El gato de examples/ con dos cambios, solo en el documento de la grabación: la cola (un trazo abierto de 3 vértices)
+ * se vuelve a muestrear con 9 vértices exactos sobre la misma curva, para que al enlazarla a 4 huesos se doble con
+ * suavidad, y su animación Cola pierde el ping-pong de rotación para empezar vacía (la moverán los huesos).
+ */
+const tailBonesDocument = async () => {
+  const project = JSON.parse(await readFile(path.join(EXAMPLES, 'gato.anim.json'), 'utf8'));
+  const artboard = project.document.artboards[0];
+  const tail = artboard.children.find((node) => node.name === 'Cola');
+  const { vertices, inTangents, outTangents } = tail.geometry.paths[0];
+  const original = [0, 1].map((i) => cubicOf(vertices, inTangents, outTangents, i));
+  const dense = original.flatMap((curve) => Array.from({ length: 24 }, (_, step) => cubicAt(curve, step / 24))).concat([vertices[vertices.length - 1]]);
+  const pieces = original.flatMap((curve) => Array.from({ length: 4 }, (_, j) => [curve, j / 4, (j + 1) / 4]));
+  const next = { vertices: [cubicAt(pieces[0][0], 0)], inTangents: [[0, 0]], outTangents: [], closed: false };
+  for (const [curve, t0, t1] of pieces) {
+    next.outTangents.push(cubicSlope(curve, t0).map((v) => (v * (t1 - t0)) / 3));
+    next.vertices.push(cubicAt(curve, t1));
+    next.inTangents.push(cubicSlope(curve, t1).map((v) => (-v * (t1 - t0)) / 3));
+  }
+  next.outTangents.push([0, 0]);
+  tail.geometry.paths[0] = next;
+  const wave = artboard.animations.find((animation) => animation.name === 'Cola');
+  wave.tracks = [];
+  wave.speed = 2;
+  // 5 puntos a igual longitud de arco: los extremos de 4 huesos iguales, en coordenadas del artboard
+  const { x, y, originX, originY } = tail.transform;
+  const arcs = dense.reduce((acc, point, i) => (acc.push(i ? acc[i - 1] + Math.hypot(point[0] - dense[i - 1][0], point[1] - dense[i - 1][1]) : 0), acc), []);
+  const joints = Array.from({ length: 5 }, (_, joint) => {
+    const point = dense[arcs.findIndex((arc) => arc >= (arcs[arcs.length - 1] * joint) / 4 - 1e-9)];
+    return [x + point[0] - originX, y + point[1] - originY];
+  });
+  return { file: { name: 'gato.anim.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) }, joints };
+};
+
+/** Cola del gato: la Bone tool pone 4 huesos, Bind los enlaza y rotaciones con retraso la hacen ondear hacia fuera. */
+const tailBones = async () => {
+  const { file, joints: jointsInArtboard } = await tailBonesDocument();
+  const BONES = ['Bone 1', 'Bone 2', 'Bone 3', 'Bone 4'];
+  // Cada hueso arranca en su pose de reposo (la del Bind) y gira `amplitude` grados hacia fuera del cuerpo (sentido horario)
+  // en el fotograma `second`; la segunda key de cada hueso va `delay` fotogramas detrás de la de su padre.
+  const WAVE = { amplitude: [9, 11, 12, 13], second: 54, delay: 7 };
+  const center = jointsInArtboard.reduce((sum, [x, y]) => [sum[0] + x / jointsInArtboard.length, sum[1] + y / jointsInArtboard.length], [0, 0]);
+  const reach = Math.max(...jointsInArtboard.map(([x, y]) => Math.hypot(x - jointsInArtboard[0][0], y - jointsInArtboard[0][1])));
+
+  return recordGif(
+    'tail-bones',
+    'tail-bones.gif',
+    async ({ page }, actor, recording) => {
+      // El store y el motor tal como los cargó la página (Vite sirve el store con ?t=<hora> tras un cambio de código)
+      await page.evaluate(async () => {
+        const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
+        window.__rig = {
+          ...(await import(url)),
+          ...(await import('/src/engine/evaluate.ts')),
+          ...(await import('/src/render/scene.ts')),
+          ...(await import('/src/model/tree.ts')),
+        };
+      });
+      const viewport = () => page.evaluate(() => window.__rig.editorStore.getState().viewport);
+      const startView = await viewport();
+      const setView = (zoom, [x, y]) =>
+        page.evaluate(
+          ({ zoom, x, y }) => {
+            const canvas = document.querySelector('.stage canvas');
+            window.__rig.editorStore.setViewport({ zoom, panX: canvas.clientWidth / 2 - x * zoom, panY: canvas.clientHeight / 2 - y * zoom });
+          },
+          { zoom, x, y },
+        );
+      /** Zoom suave hacia un encuadre (a la vista), con easing, a partir del zoom y el centro actuales. */
+      const glideView = (zoom, [x, y], ms) =>
+        page.evaluate(
+          ({ zoom, x, y, ms }) =>
+            new Promise((resolve) => {
+              const { editorStore } = window.__rig;
+              const canvas = document.querySelector('.stage canvas');
+              const from = editorStore.getState().viewport;
+              const fromCenter = [(canvas.clientWidth / 2 - from.panX) / from.zoom, (canvas.clientHeight / 2 - from.panY) / from.zoom];
+              const begin = performance.now();
+              const tick = (now) => {
+                const t = Math.min(1, (now - begin) / ms);
+                const k = t * t * (3 - 2 * t);
+                const z = from.zoom + (zoom - from.zoom) * k;
+                const cx = fromCenter[0] + (x - fromCenter[0]) * k;
+                const cy = fromCenter[1] + (y - fromCenter[1]) * k;
+                editorStore.setViewport({ zoom: z, panX: canvas.clientWidth / 2 - cx * z, panY: canvas.clientHeight / 2 - cy * z });
+                if (t < 1) requestAnimationFrame(tick);
+                else resolve();
+              };
+              requestAnimationFrame(tick);
+            }),
+          { zoom, x, y, ms },
+        );
+      const toScreen = async ([x, y]) => {
+        const view = await viewport();
+        const box = await page.locator('.stage canvas').boundingBox();
+        return [box.x + view.panX + x * view.zoom, box.y + view.panY + y * view.zoom];
+      };
+      /** Matriz de mundo del hueso en un fotograma de la animación abierta, calculada con el motor de la app. */
+      const boneWorld = (name, frame) =>
+        page.evaluate(
+          ({ name, frame }) => {
+            const { editorStore, resolveArtboard, worldMatrixOf, walkNodes } = window.__rig;
+            const posed = resolveArtboard(editorStore.artboard, editorStore.animation, frame);
+            let found = null;
+            walkNodes(posed.children, (node) => node.name === name && (found = worldMatrixOf(posed, node.id)));
+            return found;
+          },
+          { name, frame },
+        );
+      /** Estado del rig en el documento: tendones de la cola y keys de rotación de cada hueso. */
+      const rigState = () =>
+        page.evaluate((names) => {
+          const { editorStore, walkNodes } = window.__rig;
+          const ids = {};
+          let tendons = 0;
+          walkNodes(editorStore.artboard.children, (node) => {
+            if (names.includes(node.name)) ids[node.id] = node.name;
+            if (node.name === 'Cola') tendons = node.skin?.tendons.length ?? 0;
+          });
+          const keys = Object.fromEntries(names.map((name) => [name, 0]));
+          for (const track of editorStore.animation?.tracks ?? []) if (track.property === 'rotation' && ids[track.nodeId]) keys[ids[track.nodeId]] += track.keyframes.length;
+          return { tendons, keys };
+        }, BONES);
+      const row = (name) => page.locator('.tree__row:not(.tree__row--artboard)', { has: page.locator('.tree__name', { hasText: new RegExp(`^${name}$`) }) });
+      const currentFrame = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
+      const setFrame = async (frame) => {
+        await currentFrame.fill(String(frame));
+        await currentFrame.press('Enter');
+        await page.waitForTimeout(150);
+      };
+      /** Gira un hueso con el anillo del gizmo: se agarra a 92 px de su junta y se arrastra `degrees` por el anillo. */
+      const turnBone = async (name, frame, degrees, visible) => {
+        const world = await boneWorld(name, frame);
+        const [ax, ay] = await toScreen([world[4], world[5]]);
+        const start = Math.atan2(world[1], world[0]) - Math.PI / 2;
+        const at = (part) => ({ x: ax + 92 * Math.cos(start + (degrees * Math.PI * part) / 180), y: ay + 92 * Math.sin(start + (degrees * Math.PI * part) / 180) });
+        if (visible) {
+          await actor.glide(at(0).x, at(0).y, 4);
+          await page.mouse.down();
+          for (const part of [0.5, 1]) await actor.glide(at(part).x, at(part).y, 4);
+          await actor.pause(100);
+          await page.mouse.up();
+          return actor.pause(350);
+        }
+        await page.mouse.move(at(0).x, at(0).y);
+        await page.mouse.down();
+        for (const part of [0.5, 1]) await page.mouse.move(at(part).x, at(part).y, { steps: 4 });
+        await page.mouse.up();
+        await page.waitForTimeout(100);
+      };
+
+      // 1. Reposo: el gato con la cola quieta
+      await actor.pause(600);
+
+      // 2. Bone tool: 5 clics = 4 huesos encadenados a lo largo de la cola
+      const joints = await Promise.all(jointsInArtboard.map(toScreen));
+      await actor.press('KeyB', 250);
+      for (const [x, y] of joints) {
+        await actor.glide(x, y, 5);
+        await page.mouse.down();
+        await actor.pause(50);
+        await page.mouse.up();
+        await actor.pause(80);
+      }
+      await actor.press('Enter', 350);
+      await actor.press('KeyV', 300);
+
+      // 3. Bind: la cola y los cuatro huesos se seleccionan en Hierarchy (en un corte) y se pulsa Bind
+      await recording.cut(async () => {
+        await row('Cola').click();
+        await page.keyboard.down('Control');
+        for (const name of BONES) await row(name).click();
+        await page.keyboard.up('Control');
+      });
+      await actor.pause(350);
+      await actor.click(page.getByRole('button', { name: 'Bind', exact: true }), { steps: 14, settle: 150, after: 250 });
+      await actor.click(row('Cola'), { steps: 8, settle: 40, after: 450 });
+      if ((await rigState()).tendons !== BONES.length) throw new Error('Bind no enlazó la cola a los 4 huesos');
+
+      // 4. Animate: la animación Cola (vacía), con todo el gato a la vista
+      await actor.click(page.getByRole('button', { name: 'Animate', exact: true }), { steps: 12, settle: 100, after: 150 });
+      await recording.cut(async () => {
+        await waitForStableStage(page);
+        const canvas = await page.locator('.stage canvas').boundingBox();
+        await setView((Math.min(canvas.width, canvas.height) / 400) * 0.96, [200, 200]);
+        await waitForStableStage(page);
+      });
+      await actor.click(listRow(page, 'animation', 'Cola'), { steps: 8, settle: 60, after: 150 });
+      await waitForStableStage(page);
+
+      // Primera key de cada hueso en el fotograma 0: su pose de reposo (la del Bind), a la vista y rápida
+      for (const name of BONES) {
+        await actor.click(row(name), { steps: 3, settle: 20, after: 20 });
+        await actor.click(page.getByRole('button', { name: 'Key rotation' }), { steps: 3, settle: 20, after: 60 });
+      }
+      // Segunda key: el hueso 1 con el anillo a la vista y los otros tres en un corte
+      const swing = async (index, visible) => {
+        const frame = WAVE.second + WAVE.delay * index;
+        if (visible) await actor.click(row(BONES[index]), { steps: 3, settle: 20, after: 40 });
+        else await row(BONES[index]).click();
+        await setFrame(frame);
+        await turnBone(BONES[index], frame, WAVE.amplitude[index], visible);
+      };
+      await swing(0, true);
+      await recording.cut(async () => {
+        for (const index of [1, 2, 3]) await swing(index, false);
+        await setFrame(0);
+        await page.locator('.stage canvas').click({ position: { x: 5, y: 5 } });
+      });
+      const state = await rigState();
+      if (BONES.some((name) => state.keys[name] !== 2)) throw new Error(`Faltan keys de rotación: ${JSON.stringify(state.keys)}`);
+
+      // 5. Reproducir con los huesos ocultos y el zoom acercándose a la cola
+      await actor.click(row('Bone 1').locator('button[aria-label="Ocultar"]'), { steps: 8, settle: 60, after: 150 });
+      await actor.click(page.getByRole('button', { name: 'Play', exact: true }), { steps: 12, settle: 80, after: 0 });
+      await glideView(Math.min(2, 520 / (reach * 2.6)), center, 700);
+      await actor.pause(1500);
+      await actor.click(page.getByRole('button', { name: 'Pause', exact: true }), { steps: 4, settle: 40, after: 100 });
+      await recording.cut(() => setFrame(0));
+
+      // 6. Vuelta a Design con el encuadre del primer fotograma: el bucle cierra sobre el mismo plano
+      await actor.click(page.getByRole('button', { name: 'Design', exact: true }), { steps: 12, settle: 80, after: 100 });
+      await recording.cut(async () => {
+        await waitForStableStage(page);
+        await page.evaluate((view) => window.__rig.editorStore.setViewport(view), startView);
+        await waitForStableStage(page);
+        await page.evaluate(() => (document.getElementById('fake-cursor').style.display = 'none'));
+      });
+      await actor.pause(250);
+    },
+    {
+      setup: async (session, actor) => {
+        await openExample(session, actor, file, { visible: false });
+        await session.page.getByRole('button', { name: 'Cerrar aviso' }).click().catch(() => {});
+        await session.page.waitForTimeout(300);
+      },
+    },
+  );
+};
+
 // ---------- ejecución ----------
 
-const DEMOS = { hero, drawAndInspect, timelineKeyframes, presets, stateMachine, textTool, previewAndExport };
+const DEMOS = { hero, drawAndInspect, timelineKeyframes, presets, stateMachine, textTool, previewAndExport, tailBones };
 const requested = process.argv.slice(2);
 const unknown = requested.filter((name) => !(name in DEMOS));
 if (unknown.length) {
