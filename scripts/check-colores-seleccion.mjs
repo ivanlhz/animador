@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { fillRow } from './lib/paint-ui.mjs';
 
 const APP_URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
@@ -100,7 +101,7 @@ async function drawRect([x0, y0], [x1, y1]) {
   await page.mouse.move(a.x + x1, a.y + y1, { steps: 6 });
   await page.mouse.up();
   await waitFor(treeRows, (n) => n === rows + 1);
-  await section('Fill').waitFor();
+  await fillRow(page).waitFor();
 }
 
 async function setHex(swatch, hex) {
@@ -114,7 +115,7 @@ async function setHex(swatch, hex) {
 
 async function drawFilled(from, to, hex) {
   await drawRect(from, to);
-  await setHex(section('Fill').locator('.swatch').first(), hex);
+  await setHex(fillRow(page).locator('.swatch'), hex);
 }
 
 /** Filas de Selected Colors como "HEX|alfa|recuento", en el orden en que salen. */
@@ -163,7 +164,7 @@ check('Las cuatro formas se ven con sus colores', (await pixelsAre(before)).ok, 
 
 // Una sola forma seleccionada: no sale Selected Colors.
 await clickAt(POINTS.a);
-await section('Fill').waitFor();
+await fillRow(page).waitFor();
 check('Con una sola forma seleccionada no hay Selected Colors', (await selectedColors().count()) === 0);
 
 // A y B se agrupan.

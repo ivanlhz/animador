@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { closeOptions, fillRow, openOptions, optionsPopover } from './lib/paint-ui.mjs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { compareLottieClips, readEntries } from './lib/clip-lottie.mjs';
@@ -107,6 +108,15 @@ try {
   const readField = async (row, prefix) => {
     const rowLocator = page.locator('.inspector .field-row', { has: page.locator('.field-row__label', { hasText: new RegExp(`^${row}$`) }) });
     return Number(await rowLocator.locator('.number-field', { has: page.locator(`span:text-is("${prefix}")`) }).locator('input').inputValue());
+  };
+  /** Trim End (%) del Fill de la forma seleccionada, por el popover Fill Options; añade el Trim Path si aún no lo tiene. */
+  const setTrimEnd = async (percent) => {
+    await openOptions(page, fillRow(page));
+    if ((await optionsPopover(page).locator('.effect-card').count()) === 0) await optionsPopover(page).locator('.paint-effects__head').getByRole('button', { name: /Trim/ }).click();
+    const input = optionsPopover(page).getByRole('spinbutton', { name: 'Trim End' });
+    await input.fill(String(percent));
+    await input.press('Enter');
+    await closeOptions(page);
   };
   const setFrame = async (frame) => {
     const current = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
@@ -204,10 +214,10 @@ try {
   };
   check('Sin Trim Path, los cuatro puntos dentro del círculo se ven', (await visibleDiagonals(4)) === 4);
   await selectRow(names[1]);
-  await setField('End', '%', 50);
+  await setTrimEnd(50);
   check('Con Trim End 50 % en la forma que recorta, solo se ven dos de los cuatro puntos', (await visibleDiagonals(2)) === 2, `${await visibleDiagonals(2)} puntos`);
   await page.screenshot({ path: path.join(OUT, 'clip-3b-trim.png') });
-  await setField('End', '%', 100);
+  await setTrimEnd(100);
   check('Con Trim End 100 % vuelven los cuatro', (await visibleDiagonals(4)) === 4);
 
   // ---- 3. El clic en lo recortado pasa a lo de detrás ----

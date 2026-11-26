@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { addPaint, closeOptions, fillRow, makeLinear, optionsPopover, setRowAlpha, strokeRow, widthInput } from './lib/paint-ui.mjs';
 
 const APP_URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
@@ -107,7 +108,7 @@ async function drawRect([x0, y0], [x1, y1]) {
   await page.mouse.down();
   await page.mouse.move(a.x + x1, a.y + y1, { steps: 6 });
   await page.mouse.up();
-  await section('Fill').waitFor();
+  await fillRow(page).waitFor();
 }
 
 /** Fija un color con el campo HEX del selector y lo cierra con Esc. */
@@ -117,13 +118,6 @@ async function setHex(swatch, hex) {
   await field.fill(hex);
   await field.press('Enter');
   await page.keyboard.press('Escape');
-  await tick();
-}
-
-async function setAlpha(scope, percent) {
-  const input = scope.locator('.color-field .number-field input').last();
-  await input.fill(String(percent));
-  await input.press('Enter');
   await tick();
 }
 
@@ -164,23 +158,24 @@ const rowByHex = (hex, alpha = '') => colorsSection().locator('.artboard-colors_
 // ====================== 1. Tres formas ======================
 // A: Fill y Stroke del mismo color con alfa distinto. B: el mismo color al 50 %. C: degradado verde a rojo.
 await drawRect([-150, -250], [-30, -160]);
-await setHex(section('Fill').locator('.swatch').first(), RED);
-await section('Stroke').locator('input[type="checkbox"]').check();
-await setHex(section('Stroke').locator('.swatch').first(), RED);
-await setAlpha(section('Stroke'), 50);
-const thickness = page.locator('.inspector .field-row', { hasText: 'Thickness' }).locator('.number-field input').first();
+await setHex(fillRow(page).locator('.swatch'), RED);
+await addPaint(page, 'stroke');
+await setHex(strokeRow(page).locator('.swatch'), RED);
+await setRowAlpha(page, strokeRow(page), 50);
+const thickness = widthInput(strokeRow(page));
 await thickness.fill('20');
 await thickness.press('Enter');
 await tick();
 
 await drawRect([10, -250], [130, -160]);
-await setHex(section('Fill').locator('.swatch').first(), RED);
-await setAlpha(section('Fill'), 50);
+await setHex(fillRow(page).locator('.swatch'), RED);
+await setRowAlpha(page, fillRow(page), 50);
 
 await drawRect([-150, -100], [130, 0]);
-await section('Fill').getByRole('button', { name: 'Linear', exact: true }).click();
-await setHex(page.locator('.inspector .field-row', { hasText: 'Stop 1' }).locator('.swatch'), GREEN);
-await setHex(page.locator('.inspector .field-row', { hasText: 'Stop 2' }).locator('.swatch'), RED);
+await makeLinear(page, fillRow(page));
+await setHex(optionsPopover(page).locator('.field-row', { hasText: 'Stop 1' }).locator('.swatch'), GREEN);
+await setHex(optionsPopover(page).locator('.field-row', { hasText: 'Stop 2' }).locator('.swatch'), RED);
+await closeOptions(page);
 
 // ====================== 2. La lista del artboard ======================
 await selectArtboard();
@@ -304,9 +299,9 @@ await frameInput.press('Enter');
 // A es la tercera fila de Hierarchy (C, B, A). Se crea la key y se deja con el rojo de diseño.
 await page.locator('.tree__row:not(.tree__row--artboard)').nth(2).click();
 await page.locator('.inspector:not([data-multi])').waitFor();
-await setHex(section('Fill').locator('.swatch').first(), KEYED);
+await setHex(fillRow(page).locator('.swatch'), KEYED);
 const keysAfterKeyed = await keyCount();
-await setHex(section('Fill').locator('.swatch').first(), RED);
+await setHex(fillRow(page).locator('.swatch'), RED);
 const keys = await keyCount();
 check('En Animate el cambio de color crea la key de A en el playhead', keys >= 1 && keys === keysAfterKeyed, `keys=${keys}`);
 await selectArtboard();

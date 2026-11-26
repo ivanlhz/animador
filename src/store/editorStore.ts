@@ -38,13 +38,12 @@ import { createAnimation, createArtboard, createBone, createDocument, createId, 
 import { isRootBone, normalizeBones, removeBonePositionTracks } from '../model/bones';
 import { duplicateNodes, groupNodes, setOriginKeepingPosition, ungroupNode } from '../model/editing';
 import { copyKeyframes, findTrack, lastKeyFrame, moveKeyframes, pasteKeyframes, removeKeyframes, upsertKeyframe, type KeyClip } from '../model/keyframes';
-import { ensureTrimEffects, isPaintProperty, remapPaintProperty, trimProperties, type TrimChannel } from '../model/paints';
+import { addEffect, addPaint, createDashEffect, createFillPaint, createStrokePaint, createTrimEffect, defaultPaintName, dropPaintTracks, findEffect, findPaint, isPaintProperty, moveEffect, movePaint, paintAcceptsEffect, remapPaintProperty, removeEffect, removePaint, toggleDashOffsetUnit as toggleEffectOffsetUnit } from '../model/paints';
 import { readProperty, supportsProperty, writeProperty } from '../model/properties';
 import { findNode, locateNode, lockedNodeIds, moveNodeTo, rangeBetween, removeNode, reorderNodes, walkNodes, type ReorderMode } from '../model/tree';
 import type {
   AnimatableProperty,
   AnimDocument,
-  TrimMode,
   ConditionOperator,
   Animation,
   Artboard,
@@ -59,9 +58,11 @@ import type {
   KeyframeValue,
   ListenerAction,
   ListenerActionDraft,
+  PaintEffect,
   PropertyValue,
   SceneNode,
   ShapeNode,
+  ShapePaint,
   StateMachine,
   StateMachineLayer,
   StateMachineListener,
@@ -626,38 +627,107 @@ export class EditorStore {
     }
   }
 
-  /**
-   * Un canal del Trim Path del Inspector. Hasta que cada pintura tenga el suyo (fase D) el Trim es uno para toda la
-   * forma: se escribe (o se keya en Animate) en el de todas las pinturas, y las que no lo tienen lo reciben. Un solo
-   * paso de deshacer.
-   */
-  setTrim(nodeId: string, channel: TrimChannel, value: number, options: { transient?: boolean } = {}): void {
-    this.updateArtboard((artboard, draft) => {
+  // ---- pinturas de una forma (F85): una operación por pintura y por efecto, un paso de deshacer cada una ----
+
+  /** Añade un Fill o un Stroke delante de las demás pinturas y devuelve su id. */
+  addShapePaint(nodeId: string, kind: ShapePaint['kind']): string | null {
+    let created: string | null = null;
+    this.updateArtboard((artboard) => {
       const node = findNode(artboard, nodeId);
-      if (node?.type !== 'shape' || node.geometry.kind === 'text') return;
-      ensureTrimEffects(node);
-      this.applyValues(artboard, draft, node, Object.fromEntries(trimProperties(node, channel).map((property) => [property, value])));
-    }, options);
-  }
-
-  /** Botón de key de un canal del Trim: lo pone o quita en el Trim de todas las pinturas (que antes recibe si no lo tenían). */
-  toggleTrimKey(nodeId: string, channel: TrimChannel): void {
-    const shape = findNode(this.artboard, nodeId);
-    if (shape?.type !== 'shape' || shape.geometry.kind === 'text') return;
-    const owner = this.transactionBase === null;
-    if (owner) this.beginTransaction();
-    if (trimProperties(shape, channel).length < shape.paints.length) this.updateNode(nodeId, (node) => node.type === 'shape' && ensureTrimEffects(node));
-    const updated = findNode(this.artboard, nodeId);
-    if (updated?.type === 'shape') this.toggleKeys(nodeId, trimProperties(updated, channel));
-    if (owner) this.endTransaction();
-  }
-
-  /** Mode del Trim Path de la forma, en todas sus pinturas (diseño, no se anima). */
-  setTrimMode(nodeId: string, mode: TrimMode): void {
-    this.updateNode(nodeId, (node) => {
-      if (node.type !== 'shape' || node.geometry.kind === 'text') return;
-      for (const { trim } of ensureTrimEffects(node)) trim.mode = mode;
+      if (node?.type !== 'shape') return false;
+      const paint = kind === 'fill' ? createFillPaint() : createStrokePaint();
+      paint.name = defaultPaintName(node, kind);
+      addPaint(node, paint);
+      created = paint.id;
     });
+    return created;
+  }
+
+  /** Quita una pintura y sus pistas en todas las animaciones. */
+  removeShapePaint(nodeId: string, paintId: string): void {
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      if (node?.type !== 'shape' || !findPaint(node, paintId)) return false;
+      removePaint(node, paintId, artboard.animations);
+    });
+    this.dropStaleKeySelection();
+  }
+
+  /** Cambia una pintura de sitio en la lista del modelo (el índice 0 queda detrás). */
+  moveShapePaint(nodeId: string, paintId: string, index: number): void {
+    this.updateNode(nodeId, (node) => node.type === 'shape' && movePaint(node, paintId, index));
+  }
+
+  /** Cambio de diseño de una pintura (nombre, ojo, cap, join, degradado...). Los valores animables van por setProperty. */
+  updateShapePaint(nodeId: string, paintId: string, recipe: (paint: ShapePaint) => void, options?: { transient?: boolean }): void {
+    this.updateNode(
+      nodeId,
+      (node) => {
+        const paint = node.type === 'shape' ? findPaint(node, paintId) : undefined;
+        if (paint) recipe(paint);
+      },
+      options,
+    );
+  }
+
+  /** Añade un efecto al final de la lista de la pintura (se aplica el último) y devuelve su id. El texto y el Dash de un Fill no lo admiten. */
+  addPaintEffect(nodeId: string, paintId: string, kind: PaintEffect['kind']): string | null {
+    let created: string | null = null;
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      const paint = node?.type === 'shape' ? findPaint(node, paintId) : undefined;
+      if (node?.type !== 'shape' || !paint || !paintAcceptsEffect(node, paint, kind)) return false;
+      const effect = kind === 'trim' ? createTrimEffect() : createDashEffect();
+      addEffect(paint, effect);
+      created = effect.id;
+    });
+    return created;
+  }
+
+  /** Quita un efecto y sus pistas en todas las animaciones. */
+  removePaintEffect(nodeId: string, paintId: string, effectId: string): void {
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      if (node?.type !== 'shape' || !findPaint(node, paintId)) return false;
+      removeEffect(node, paintId, effectId, artboard.animations);
+    });
+    this.dropStaleKeySelection();
+  }
+
+  movePaintEffect(nodeId: string, paintId: string, effectId: string, index: number): void {
+    this.updateShapePaint(nodeId, paintId, (paint) => moveEffect(paint, effectId, index));
+  }
+
+  /** Cambio de diseño de un efecto (modo del Trim, tramos del Dash, unidades). Start, End y Offset son animables: van por setProperty. */
+  updatePaintEffect(nodeId: string, paintId: string, effectId: string, recipe: (effect: PaintEffect) => void, options?: { transient?: boolean }): void {
+    this.updateShapePaint(
+      nodeId,
+      paintId,
+      (paint) => {
+        const effect = findEffect(paint, effectId);
+        if (effect) recipe(effect);
+      },
+      options,
+    );
+  }
+
+  /** Offset del Dash en px o en %: sus keys guardan números de la otra unidad, así que se quitan (un solo paso de deshacer). */
+  toggleDashOffsetUnit(nodeId: string, paintId: string, effectId: string): void {
+    this.updateArtboard((artboard) => {
+      const node = findNode(artboard, nodeId);
+      const effect = node?.type === 'shape' ? findPaint(node, paintId)?.effects.find((candidate) => candidate.id === effectId) : undefined;
+      if (effect?.kind !== 'dash') return false;
+      toggleEffectOffsetUnit(effect);
+      dropPaintTracks(artboard.animations, nodeId, paintId, effectId);
+    });
+    this.dropStaleKeySelection();
+  }
+
+  /** Tras quitar pistas, las keys seleccionadas que ya no existen salen de la selección. */
+  private dropStaleKeySelection(): void {
+    const alive = new Set(this.artboard.animations.flatMap((animation) => animation.tracks.flatMap((track) => track.keyframes.map((key) => key.id))));
+    const kept = this.state.selectedKeyIds.filter((id) => alive.has(id));
+    if (kept.length !== this.state.selectedKeyIds.length) this.set({ selectedKeyIds: kept });
   }
 
   /**

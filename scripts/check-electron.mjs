@@ -472,8 +472,9 @@ const startups = [];
   const { app, page, problems } = await launch({ userData: path.join(WORK, 'perfil-cuentagotas') });
   try {
     const S_HEX = '#12AB34';
-    const fillSwatch = () => page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.swatch').first();
-    const fillHex = () => page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Fill$/ }) }).locator('.color-field__hex').first().textContent();
+    const fillRow = () => page.locator('.inspector .paint-row[data-paint-kind="fill"]').first();
+    const fillSwatch = () => fillRow().locator('.swatch');
+    const fillHex = () => fillRow().locator('.paint-row__hex').inputValue();
     const box = await page.locator('.stage canvas').boundingBox();
     const c = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
     // Un punto de S sin gizmos encima (los flechas del gizmo de traslación salen hacia arriba y a la derecha del centro).

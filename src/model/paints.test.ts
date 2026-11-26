@@ -11,6 +11,7 @@ import {
   createTrimEffect,
   defaultPaintName,
   dropOrphanPaintTracks,
+  effectKindsFor,
   ensureTrimEffects,
   fillsOf,
   firstFill,
@@ -19,6 +20,7 @@ import {
   maxStrokeWidth,
   moveEffect,
   movePaint,
+  paintAcceptsEffect,
   paintProperty,
   paintPropertyLabel,
   paintPropertyOrder,
@@ -26,8 +28,7 @@ import {
   remapPaintProperty,
   removeEffect,
   removePaint,
-  setFirstPaintEnabled,
-  shapeTrim,
+  shapeTrimSource,
   strokesOf,
   supportsPaintProperty,
   trimProperties,
@@ -157,18 +158,6 @@ describe('editar la lista', () => {
     expect(animation.tracks.map((t) => t.property)).toEqual([paintProperty(stroke.id, 'dashOffset', dash.id)]);
   });
 
-  it('setFirstPaintEnabled crea el Fill detrás de todo y el Stroke delante cuando faltan', () => {
-    const shape = rect();
-    shape.paints = [];
-    setFirstPaintEnabled(shape, 'stroke', true);
-    setFirstPaintEnabled(shape, 'fill', true);
-    expect(shape.paints.map((paint) => paint.kind)).toEqual(['fill', 'stroke']);
-    setFirstPaintEnabled(shape, 'stroke', false);
-    expect(firstStroke(shape)!.enabled).toBe(false);
-    setFirstPaintEnabled(shape, 'stroke', true);
-    expect(shape.paints).toHaveLength(2);
-  });
-
   it('clonePaints no comparte nada mutable con el original', () => {
     const shape = rect();
     addPaint(shape, createStrokePaint());
@@ -271,13 +260,13 @@ describe('Trim de la forma', () => {
     expect(shape.paints.every((paint) => paint.effects.length === 1)).toBe(true);
   });
 
-  it('shapeTrim es el primer Trim que aparece en las pinturas y trimProperties da una pista por pintura', () => {
+  it('shapeTrimSource es el primer Trim que aparece en las pinturas y trimProperties da una pista por pintura', () => {
     const { shape } = twoStrokes();
-    expect(shapeTrim(shape)).toBeNull();
+    expect(shapeTrimSource(shape)).toBeNull();
     const [, second] = ensureTrimEffects(shape);
     second.trim.end = 0.4;
     shape.paints[0].effects = [];
-    expect(shapeTrim(shape)?.end).toBe(0.4);
+    expect(shapeTrimSource(shape)?.trim.end).toBe(0.4);
     expect(trimProperties(shape, 'trimEnd')).toHaveLength(2);
   });
 });
@@ -306,6 +295,31 @@ describe('etiquetas, orden y huérfanas', () => {
     expect(paintPropertyLabel(shape, paintProperty(thin, 'trimEnd', trim.id))).toBe('Stroke 2 · Trim End');
     expect(paintPropertyLabel(shape, paintProperty(thin, 'color'))).toBe('Stroke 2 · Color');
     expect(paintPropertyLabel(shape, 'opacity')).toBeNull();
+  });
+
+  it('con varios efectos del mismo tipo en la pintura, el número de orden distingue las pistas', () => {
+    const { shape, thin } = twoStrokes();
+    const stroke = strokesOf(shape)[1];
+    const first = createTrimEffect();
+    const dash = createDashEffect();
+    const second = createTrimEffect();
+    addEffect(stroke, first);
+    addEffect(stroke, dash);
+    expect(paintPropertyLabel(shape, paintProperty(thin, 'trimEnd', first.id))).toBe('Stroke · Trim End');
+    addEffect(stroke, second);
+    expect(paintPropertyLabel(shape, paintProperty(thin, 'trimEnd', first.id))).toBe('Stroke · Trim 1 End');
+    expect(paintPropertyLabel(shape, paintProperty(thin, 'trimOffset', second.id))).toBe('Stroke · Trim 2 Offset');
+    expect(paintPropertyLabel(shape, paintProperty(thin, 'dashOffset', dash.id))).toBe('Stroke · Dash Offset');
+  });
+
+  it('qué efectos admite cada pintura: el Dash solo en un Stroke y el texto ninguno', () => {
+    const shape = rect();
+    const stroke = createStrokePaint();
+    expect(effectKindsFor(shape, shape.paints[0])).toEqual(['trim']);
+    expect(effectKindsFor(shape, stroke)).toEqual(['trim', 'dash']);
+    const text = createText('a');
+    expect(effectKindsFor(text, text.paints[0])).toEqual([]);
+    expect(paintAcceptsEffect(shape, shape.paints[0], 'dash')).toBe(false);
   });
 
   it('el orden va por pintura, luego por efecto y canal, y queda entre las propiedades de la capa y las de vértices', () => {

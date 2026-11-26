@@ -10,6 +10,7 @@ import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { addPaint } from './lib/paint-ui.mjs';
 
 const APP_URL = process.env.ANIMADOR_URL ?? 'http://localhost:5280/';
 const OUT = path.resolve('evidence');
@@ -234,8 +235,7 @@ await page.mouse.move(RECT.left, RECT.top);
 await page.mouse.down();
 await page.mouse.move(c.x + 60, RECT.bottom, { steps: 6 });
 await page.mouse.up();
-const stroke = page.locator('.inspector section', { has: page.locator('h3', { hasText: /^Stroke$/ }) });
-await stroke.locator('input[type="checkbox"]').check();
+await addPaint(page, 'stroke');
 await thickness.waitFor();
 const zoomNow = await zoom();
 const startWidth = await widthOf();
