@@ -635,7 +635,9 @@ const tailBonesDocument = async () => {
   }
   next.outTangents.push([0, 0]);
   tail.geometry.paths[0] = next;
-  artboard.animations.find((animation) => animation.name === 'Cola').tracks = [];
+  const wave = artboard.animations.find((animation) => animation.name === 'Cola');
+  wave.tracks = [];
+  wave.speed = 2;
   // 5 puntos a igual longitud de arco: los extremos de 4 huesos iguales, en coordenadas del artboard
   const { x, y, originX, originY } = tail.transform;
   const arcs = dense.reduce((acc, point, i) => (acc.push(i ? acc[i - 1] + Math.hypot(point[0] - dense[i - 1][0], point[1] - dense[i - 1][1]) : 0), acc), []);
@@ -646,36 +648,74 @@ const tailBonesDocument = async () => {
   return { file: { name: 'gato.anim.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) }, joints };
 };
 
-/** Cola del gato: la Bone tool pone 4 huesos, Bind los enlaza y rotaciones con retraso la hacen ondear. */
+/** Cola del gato: la Bone tool pone 4 huesos, Bind los enlaza y rotaciones con retraso la hacen ondear hacia fuera. */
 const tailBones = async () => {
   const { file, joints: jointsInArtboard } = await tailBonesDocument();
   const BONES = ['Bone 1', 'Bone 2', 'Bone 3', 'Bone 4'];
-  // Cada hueso gira -amplitud en su primera key y +amplitud en la segunda, `delay` fotogramas después que su padre
-  const WAVE = { amplitude: [9, 11, 12, 13], first: 0, second: 54, delay: 7 };
+  // Cada hueso arranca en su pose de reposo (la del Bind) y gira `amplitude` grados hacia fuera del cuerpo (sentido horario)
+  // en el fotograma `second`; la segunda key de cada hueso va `delay` fotogramas detrás de la de su padre.
+  const WAVE = { amplitude: [9, 11, 12, 13], second: 54, delay: 7 };
+  const center = jointsInArtboard.reduce((sum, [x, y]) => [sum[0] + x / jointsInArtboard.length, sum[1] + y / jointsInArtboard.length], [0, 0]);
+  const reach = Math.max(...jointsInArtboard.map(([x, y]) => Math.hypot(x - jointsInArtboard[0][0], y - jointsInArtboard[0][1])));
 
   return recordGif(
     'tail-bones',
     'tail-bones.gif',
     async ({ page }, actor, recording) => {
-      // El store tal como lo cargó la página (Vite lo sirve con ?t=<hora> tras un cambio de código)
+      // El store y el motor tal como los cargó la página (Vite sirve el store con ?t=<hora> tras un cambio de código)
+      await page.evaluate(async () => {
+        const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
+        window.__rig = {
+          ...(await import(url)),
+          ...(await import('/src/engine/evaluate.ts')),
+          ...(await import('/src/render/scene.ts')),
+          ...(await import('/src/model/tree.ts')),
+        };
+      });
+      const viewport = () => page.evaluate(() => window.__rig.editorStore.getState().viewport);
+      const startView = await viewport();
+      const setView = (zoom, [x, y]) =>
+        page.evaluate(
+          ({ zoom, x, y }) => {
+            const canvas = document.querySelector('.stage canvas');
+            window.__rig.editorStore.setViewport({ zoom, panX: canvas.clientWidth / 2 - x * zoom, panY: canvas.clientHeight / 2 - y * zoom });
+          },
+          { zoom, x, y },
+        );
+      /** Zoom suave hacia un encuadre (a la vista), con easing, a partir del zoom y el centro actuales. */
+      const glideView = (zoom, [x, y], ms) =>
+        page.evaluate(
+          ({ zoom, x, y, ms }) =>
+            new Promise((resolve) => {
+              const { editorStore } = window.__rig;
+              const canvas = document.querySelector('.stage canvas');
+              const from = editorStore.getState().viewport;
+              const fromCenter = [(canvas.clientWidth / 2 - from.panX) / from.zoom, (canvas.clientHeight / 2 - from.panY) / from.zoom];
+              const begin = performance.now();
+              const tick = (now) => {
+                const t = Math.min(1, (now - begin) / ms);
+                const k = t * t * (3 - 2 * t);
+                const z = from.zoom + (zoom - from.zoom) * k;
+                const cx = fromCenter[0] + (x - fromCenter[0]) * k;
+                const cy = fromCenter[1] + (y - fromCenter[1]) * k;
+                editorStore.setViewport({ zoom: z, panX: canvas.clientWidth / 2 - cx * z, panY: canvas.clientHeight / 2 - cy * z });
+                if (t < 1) requestAnimationFrame(tick);
+                else resolve();
+              };
+              requestAnimationFrame(tick);
+            }),
+          { zoom, x, y, ms },
+        );
       const toScreen = async ([x, y]) => {
-        const view = await page.evaluate(async () => {
-          const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
-          const { editorStore } = await import(url);
-          return editorStore.getState().viewport;
-        });
+        const view = await viewport();
         const box = await page.locator('.stage canvas').boundingBox();
         return [box.x + view.panX + x * view.zoom, box.y + view.panY + y * view.zoom];
       };
       /** Matriz de mundo del hueso en un fotograma de la animación abierta, calculada con el motor de la app. */
       const boneWorld = (name, frame) =>
         page.evaluate(
-          async ({ name, frame }) => {
-            const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((entry) => /\/src\/store\/useEditor\.ts/.test(entry));
-            const { editorStore } = await import(url);
-            const { resolveArtboard } = await import('/src/engine/evaluate.ts');
-            const { worldMatrixOf } = await import('/src/render/scene.ts');
-            const { walkNodes } = await import('/src/model/tree.ts');
+          ({ name, frame }) => {
+            const { editorStore, resolveArtboard, worldMatrixOf, walkNodes } = window.__rig;
             const posed = resolveArtboard(editorStore.artboard, editorStore.animation, frame);
             let found = null;
             walkNodes(posed.children, (node) => node.name === name && (found = worldMatrixOf(posed, node.id)));
@@ -683,6 +723,20 @@ const tailBones = async () => {
           },
           { name, frame },
         );
+      /** Estado del rig en el documento: tendones de la cola y keys de rotación de cada hueso. */
+      const rigState = () =>
+        page.evaluate((names) => {
+          const { editorStore, walkNodes } = window.__rig;
+          const ids = {};
+          let tendons = 0;
+          walkNodes(editorStore.artboard.children, (node) => {
+            if (names.includes(node.name)) ids[node.id] = node.name;
+            if (node.name === 'Cola') tendons = node.skin?.tendons.length ?? 0;
+          });
+          const keys = Object.fromEntries(names.map((name) => [name, 0]));
+          for (const track of editorStore.animation?.tracks ?? []) if (track.property === 'rotation' && ids[track.nodeId]) keys[ids[track.nodeId]] += track.keyframes.length;
+          return { tendons, keys };
+        }, BONES);
       const row = (name) => page.locator('.tree__row:not(.tree__row--artboard)', { has: page.locator('.tree__name', { hasText: new RegExp(`^${name}$`) }) });
       const currentFrame = page.locator('.timeline__control', { hasText: 'Current' }).locator('input');
       const setFrame = async (frame) => {
@@ -735,62 +789,60 @@ const tailBones = async () => {
         await page.keyboard.up('Control');
       });
       await actor.pause(350);
-      await actor.click(page.getByRole('button', { name: 'Bind', exact: true }), { steps: 14, settle: 150, after: 500 });
+      await actor.click(page.getByRole('button', { name: 'Bind', exact: true }), { steps: 14, settle: 150, after: 250 });
+      await actor.click(row('Cola'), { steps: 8, settle: 40, after: 450 });
+      if ((await rigState()).tendons !== BONES.length) throw new Error('Bind no enlazó la cola a los 4 huesos');
 
-      // 4. Animate: la animación Cola (vacía); el primer hueso se mueve a la vista y el resto en un corte
+      // 4. Animate: la animación Cola (vacía), con todo el gato a la vista
       await actor.click(page.getByRole('button', { name: 'Animate', exact: true }), { steps: 12, settle: 100, after: 150 });
       await recording.cut(async () => {
         await waitForStableStage(page);
-        // Vista cerrada sobre la cola: el Stage de Animate es la mitad de alto y la cola entera cabe con holgura
-        await page.evaluate(async (center) => {
-          const url = performance.getEntriesByType('resource').map((entry) => entry.name).reverse().find((name) => /\/src\/store\/useEditor\.ts/.test(name));
-          const { editorStore } = await import(url);
-          const canvas = document.querySelector('.stage canvas');
-          const zoom = 2.2;
-          editorStore.setViewport({ zoom, panX: canvas.clientWidth / 2 - center[0] * zoom, panY: canvas.clientHeight / 2 - center[1] * zoom });
-        }, [268, 305]);
+        const canvas = await page.locator('.stage canvas').boundingBox();
+        await setView((Math.min(canvas.width, canvas.height) / 400) * 0.96, [200, 200]);
         await waitForStableStage(page);
       });
       await actor.click(listRow(page, 'animation', 'Cola'), { steps: 8, settle: 60, after: 150 });
       await waitForStableStage(page);
-      const track = await page.locator('.timeline__ruler-track').boundingBox();
-      const duration = Number(await page.locator('.timeline__control', { hasText: 'Duration' }).locator('input').inputValue());
-      const frameX = (frame) => track.x + 8 + frame * ((track.width - 24) / duration);
-      const scrubTo = (frame) => actor.dragPath([{ x: frameX(frame) - 1, y: track.y + track.height / 2 }, { x: frameX(frame), y: track.y + track.height / 2 }], { steps: 2, settle: 60 });
-      /** Una key de rotación del hueso: `which` 0 = la primera (-amplitud), 1 = la segunda (+amplitud). */
-      const poseBone = async (index, which, visible) => {
-        const name = BONES[index];
-        const turns = [-WAVE.amplitude[index], WAVE.amplitude[index] * 2];
-        for (const [k, base] of [WAVE.first, WAVE.second].entries()) {
-          if (k !== which) continue;
-          const frame = base + WAVE.delay * index;
-          if (visible) {
-            await actor.click(row(name), { steps: 5, settle: 40, after: 60 });
-            await scrubTo(frame);
-          } else {
-            await row(name).click();
-            await setFrame(frame);
-          }
-          await turnBone(name, frame, turns[k], visible);
-        }
-      };
-      await recording.cut(async () => {
-        for (const index of [0, 1, 2, 3]) await poseBone(index, 0, false);
-      });
-      await poseBone(0, 1, true);
-      await recording.cut(async () => {
-        for (const index of [1, 2, 3]) await poseBone(index, 1, false);
-        await setFrame(0);
-      });
-      await actor.pause(500);
 
-      // 5. Reproducir (ping-pong) y volver al fotograma 0
-      // sin selección: sin anillo del gizmo mientras la cola ondea
-      await recording.cut(() => page.locator('.stage canvas').click({ position: { x: 5, y: 5 } }));
-      await actor.press('Space', 0);
-      await actor.pause(2700);
-      await actor.press('Space', 150);
-      await actor.click(page.locator('.timeline .icon-btn').first(), { steps: 8, settle: 60, after: 150 });
+      // Primera key de cada hueso en el fotograma 0: su pose de reposo (la del Bind), a la vista y rápida
+      for (const name of BONES) {
+        await actor.click(row(name), { steps: 3, settle: 20, after: 20 });
+        await actor.click(page.getByRole('button', { name: 'Key rotation' }), { steps: 3, settle: 20, after: 60 });
+      }
+      // Segunda key: el hueso 1 con el anillo a la vista y los otros tres en un corte
+      const swing = async (index, visible) => {
+        const frame = WAVE.second + WAVE.delay * index;
+        if (visible) await actor.click(row(BONES[index]), { steps: 3, settle: 20, after: 40 });
+        else await row(BONES[index]).click();
+        await setFrame(frame);
+        await turnBone(BONES[index], frame, WAVE.amplitude[index], visible);
+      };
+      await swing(0, true);
+      await recording.cut(async () => {
+        for (const index of [1, 2, 3]) await swing(index, false);
+        await setFrame(0);
+        await page.locator('.stage canvas').click({ position: { x: 5, y: 5 } });
+      });
+      const state = await rigState();
+      if (BONES.some((name) => state.keys[name] !== 2)) throw new Error(`Faltan keys de rotación: ${JSON.stringify(state.keys)}`);
+
+      // 5. Reproducir con los huesos ocultos y el zoom acercándose a la cola
+      await actor.click(row('Bone 1').locator('button[aria-label="Ocultar"]'), { steps: 8, settle: 60, after: 150 });
+      await actor.click(page.getByRole('button', { name: 'Play', exact: true }), { steps: 12, settle: 80, after: 0 });
+      await glideView(Math.min(2, 520 / (reach * 2.6)), center, 700);
+      await actor.pause(1500);
+      await actor.click(page.getByRole('button', { name: 'Pause', exact: true }), { steps: 4, settle: 40, after: 100 });
+      await recording.cut(() => setFrame(0));
+
+      // 6. Vuelta a Design con el encuadre del primer fotograma: el bucle cierra sobre el mismo plano
+      await actor.click(page.getByRole('button', { name: 'Design', exact: true }), { steps: 12, settle: 80, after: 100 });
+      await recording.cut(async () => {
+        await waitForStableStage(page);
+        await page.evaluate((view) => window.__rig.editorStore.setViewport(view), startView);
+        await waitForStableStage(page);
+        await page.evaluate(() => (document.getElementById('fake-cursor').style.display = 'none'));
+      });
+      await actor.pause(250);
     },
     {
       setup: async (session, actor) => {
