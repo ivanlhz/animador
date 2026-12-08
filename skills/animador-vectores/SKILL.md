@@ -23,7 +23,8 @@ Flujo: referencia -> SVG animable -> comprobación de importación -> revisión 
 
 - Solo rellenos planos y trazos. Sin gradientes, filtros, `clipPath`, `mask` ni `use`. Comandos de trazado M, L, Q, C, Z absolutos.
 - **Una pieza que se mueve = un `<g id>` con nombre**, y su pivote como primer hijo: `<!-- pivot: 125 285 (hombro) -->`
-  (o en un `<nombre>.pivots.json` aparte: `{ "id": [x, y] }`).
+  (o en un `<nombre>.pivots.json` aparte: `{ "id": [x, y] }`). Ojo: el importador de animador aún NO lee el pivote
+  (solo el `id` del grupo); lo leen los generadores de la app. En el editor, el origen se coloca a mano o por script.
 - Nombres estables: `eyes` > `eye-left`/`eye-right`, `eyebrows`, `mouth`, `cheeks`, `head`, `arm-*`, `leg-*`, `tail` > `tail-1..n`.
 - El `<g>` solo lleva `id` y `display`: un `transform`, `fill` u `opacity` en el grupo se pierde al importar.
   Los `id` no se repiten en los `path` hijos.
