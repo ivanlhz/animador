@@ -29,13 +29,13 @@ const safeName = (name: string) => name.replace(/[^\p{L}\p{N}_-]+/gu, '-').repla
 /** Inserta un SVG en el centro del artboard activo y lo registra en Assets. */
 export function insertSvg(name: string, text: string, registerAsset: boolean): void {
   try {
-    const { group } = importSvg(text, name.replace(/\.svg$/i, ''));
+    const { group, warnings } = importSvg(text, name.replace(/\.svg$/i, ''));
     const artboard = editorStore.artboard;
     group.transform.x = artboard.width / 2;
     group.transform.y = artboard.height / 2;
     editorStore.insertNode(group);
     if (registerAsset) editorStore.addAsset(name, text);
-    editorStore.notify(`${name} importado`);
+    editorStore.notify(warnings.length ? `${name} importado. ${warnings.join(' ')}` : `${name} importado`);
   } catch (error) {
     editorStore.notify(error instanceof Error ? error.message : 'No se pudo importar el SVG', 'error');
   }

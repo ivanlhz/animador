@@ -382,6 +382,25 @@ LottieView(animation: .named("me-gusta-like"))
   .playing(loopMode: .playOnce)
 ```
 
+## MCP: animar desde un agente
+
+animador trae un servidor [MCP](https://modelcontextprotocol.io) que trabaja directamente sobre el modelo, el motor y los exportadores, sin abrir el editor. Un agente puede crear o abrir un documento, importar un SVG con sus pivotes, poner keys, consultar cómo queda en un instante, pintar un fotograma a PNG y exportar a Lottie y `.riv`.
+
+Registrarlo en Claude Code (cambia `<repo>` por la ruta de este repositorio):
+
+```
+claude mcp add animador -- node <repo>/mcp/launch.mjs
+```
+
+o, desde el repositorio, `pnpm mcp` (stdio). Variables de entorno:
+
+- `ANIMADOR_MCP_ROOTS`: carpetas donde puede leer y escribir, separadas por `;` en Windows y `:` en el resto. Por defecto, la carpeta desde la que se lanza. Cualquier ruta fuera de ellas se rechaza.
+- `CHROME_PATH`: Chrome para pintar PNG (por defecto `C:/Program Files/Google/Chrome/Application/chrome.exe`). Sin Chrome solo falla `render_frame`.
+
+Herramientas: `doc_new`, `doc_open`, `doc_save`, `svg_import`, `tree_get`, `animation_create`, `keyframe_set`, `state_at`, `render_frame`, `export_lottie` y `export_riv`. Un nodo se indica por id o por nombre; un instante, por fotograma o por segundos.
+
+Los pivotes de un SVG se leen de un comentario `<!-- pivot: x y -->` dentro de cada `<g id>` o de un `<nombre>.pivots.json` junto al SVG (`{ "id": [x, y] }`) o del parámetro `pivots` de `svg_import`. File > Import SVG lee solo los comentarios: el selector de archivos del navegador no ve el archivo vecino. `pnpm check:mcp` (con `pnpm dev` en marcha) recorre el servidor real de punta a punta. Plan y fases: [docs/mcp-plan.md](docs/mcp-plan.md).
+
 ## Estructura
 
 ```
