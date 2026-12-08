@@ -1,7 +1,7 @@
 // @vitest-environment node
 // El servidor MCP de punta a punta con cliente y servidor unidos en memoria (sin Chrome: el pintado se simula).
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
@@ -13,7 +13,9 @@ import { decodeRiv } from '../src/export/riv/file';
 import { findNode, walkNodes } from '../src/model/tree';
 import type { Artboard, Interpolation, SceneNode } from '../src/model/types';
 import { parseProject } from '../src/persistence/projectFile';
+import { chromeCandidates } from './browserRenderer';
 import { createAnimadorServer, type FrameRenderer, type RenderRequest } from './server';
+import { PathGuard } from './session';
 
 const ROBOT = readFileSync('mcp/testing/robot.svg', 'utf8');
 const PNG_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -109,28 +111,93 @@ describe('herramientas', () => {
     expect(result.warnings.some((w: string) => w.includes('fantasma'))).toBe(true);
   });
 
-  const CASES: [string, Interpolation][] = [
-    ['linear', { type: 'linear' }],
-    ['hold', { type: 'hold' }],
-    ['cubic', { type: 'cubic', x1: 0.42, y1: 0, x2: 0.58, y2: 1 }],
-    ['elastic', { type: 'elastic', amplitude: 1, period: 0.5, easing: 'easeOut' }],
+  /** Curva Bézier de CSS resuelta por bisección en x, escrita aquí aparte del motor: el progreso y para un x dado. */
+  const bezierProgress = (x1: number, y1: number, x2: number, y2: number, x: number) => {
+    const at = (t: number, a: number, b: number) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 60; i++) {
+      const mid = (low + high) / 2;
+      if (at(mid, x1, x2) < x) low = mid;
+      else high = mid;
+    }
+    return at((low + high) / 2, y1, y2);
+  };
+
+  // Rotación 0 -> 90 en 30 fotogramas; el esperado a la mitad sale de la fórmula de cada interpolación, no del motor ni del documento guardado.
+  it.each(['robot.xml', 'robot'])('svg_import con el archivo %s lee robot.pivots.json (nunca el SVG como sidecar)', async (file) => {
+    const dir = path.join(root, 'otros');
+    mkdirSync(dir);
+    writeFileSync(path.join(dir, file), ROBOT.replace(/<!--.*?-->/g, ''));
+    writeFileSync(path.join(dir, 'robot.pivots.json'), JSON.stringify({ arm: [118, 112] }));
+    const { doc } = await call('doc_new', { width: 200, height: 200 });
+    const result = await call('svg_import', { doc, path: path.join(dir, file) });
+    expect(result.pieces.find((p: Json) => p.name === 'arm').pivot).toEqual([118, 112]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('svg_import sin sidecar y con extensión rara no falla ni avisa', async () => {
+    writeFileSync(path.join(root, 'solo.txt'), ROBOT.replace(/<!--.*?-->/g, ''));
+    const { doc } = await call('doc_new', { width: 200, height: 200 });
+    const result = await call('svg_import', { doc, path: path.join(root, 'solo.txt') });
+    expect(result.warnings).toEqual([]);
+  });
+
+  const CASES: [string, Interpolation, number][] = [
+    ['linear', { type: 'linear' }, 45],
+    ['hold', { type: 'hold' }, 0],
+    ['cubic', { type: 'cubic', x1: 0.9, y1: 0, x2: 1, y2: 0.1 }, 90 * bezierProgress(0.9, 0, 1, 0.1, 0.5)],
+    // ElasticEase easeOut con amplitud 1 y periodo 0,5: s = 0,5/(2π)·asin(1) = 0,125 y f(0,5) = 2^-5·sin((0,5-0,125)·4π) + 1 = 0,96875.
+    ['elastic', { type: 'elastic', amplitude: 1, period: 0.5, easing: 'easeOut' }, 90 * 0.96875],
   ];
 
-  it.each(CASES)('keyframe_set + state_at (%s) coincide con evaluateProperty al principio, a la mitad y al final', async (_name, interpolation) => {
+  it.each(CASES)('keyframe_set + state_at (%s): valor esperado al principio, a la mitad y al final', async (_name, interpolation, middle) => {
     const doc = await robotDoc();
     await call('animation_create', { doc, name: 'saludo', fps: 30, duration_frames: 30, loop: 'oneShot' });
     await call('keyframe_set', { doc, animation: 'saludo', node: 'arm', property: 'rotation', frame: 0, value: 0, interpolation });
     await call('keyframe_set', { doc, animation: 'saludo', node: 'arm', property: 'rotation', frame: 30, value: 90 });
+    const rotationAt = async (args: Json) => (await call('state_at', { doc, animation: 'saludo', nodes: ['arm'], ...args })).nodes[0].values.rotation;
+    expect(await rotationAt({ frame: 0 })).toBe(0);
+    expect(await rotationAt({ frame: 15 })).toBeCloseTo(middle, 6);
+    expect(await rotationAt({ seconds: 0.5 })).toBeCloseTo(middle, 6);
+    expect(await rotationAt({ frame: 30 })).toBe(90);
+    // La interpolación guardada es la pedida, y coincide con el motor.
     const artboard = await savedArtboard(doc);
     const arm = named(artboard, 'arm');
-    const animation = artboard.animations.find((a) => a.name === 'saludo')!;
-    for (const frame of [0, 15, 30]) {
-      const state = await call('state_at', { doc, animation: 'saludo', frame, nodes: ['arm'] });
-      expect(state.nodes[0].values.rotation).toBeCloseTo(evaluateProperty(arm, animation, 'rotation', frame) as number, 9);
-    }
-    const middle = (await call('state_at', { doc, animation: 'saludo', seconds: 0.5, nodes: ['arm'] })).nodes[0].values.rotation;
-    if (interpolation.type === 'linear') expect(middle).toBeCloseTo(45, 6);
-    if (interpolation.type === 'hold') expect(middle).toBe(0);
+    const track = artboard.animations[0].tracks.find((t) => t.nodeId === arm.id && t.property === 'rotation')!;
+    expect(track.keyframes[0].interpolation).toEqual(interpolation);
+    expect(evaluateProperty(arm, artboard.animations[0], 'rotation', 15)).toBeCloseTo(middle, 6);
+  });
+
+  it.each(['banana', 'scalex', 'Rotation', 'vertex:0:0:x', 'paint:nope:color', 'length'])('keyframe_set rechaza la propiedad %s, lista las válidas y el .riv se sigue exportando', async (property) => {
+    const doc = await robotDoc();
+    await call('animation_create', { doc, name: 'a' });
+    await expect(call('keyframe_set', { doc, animation: 'a', node: 'arm', property, frame: 0, value: 1 })).rejects.toThrow(/rotation/);
+    const { nodes } = await call('state_at', { doc, animation: 'a', nodes: ['arm'] });
+    expect(Object.keys(nodes[0].values).sort()).toEqual(['opacity', 'rotation', 'scaleX', 'scaleY', 'x', 'y']);
+    expect((await call('export_riv', { doc, path: path.join(root, 'ok.riv') })).bytes).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['opacity', 7],
+    ['opacity', -0.1],
+    ['scaleX', Number.MAX_VALUE * 2],
+    ['rotation', 1e9],
+  ])('keyframe_set rechaza %s = %s', async (property, value) => {
+    const doc = await robotDoc();
+    await call('animation_create', { doc, name: 'a' });
+    await expect(call('keyframe_set', { doc, animation: 'a', node: 'arm', property, frame: 0, value })).rejects.toThrow();
+  });
+
+  it('keyframe_set acepta las propiedades de pintura que existen y valida el color', async () => {
+    const doc = await robotDoc();
+    await call('animation_create', { doc, name: 'a' });
+    const artboard = await savedArtboard(doc);
+    const shape = named(artboard, 'path') as Extract<SceneNode, { type: 'shape' }>;
+    const paintId = shape.paints[0].id;
+    await call('keyframe_set', { doc, animation: 'a', node: shape.id, property: `paint:${paintId}:color`, frame: 0, value: [1, 0, 0, 1] });
+    await expect(call('keyframe_set', { doc, animation: 'a', node: shape.id, property: `paint:${paintId}:color`, frame: 1, value: [2, 0, 0, 1] })).rejects.toThrow(/0 y 1/);
+    await expect(call('keyframe_set', { doc, animation: 'a', node: shape.id, property: `paint:${paintId}:color`, frame: 1, value: 3 })).rejects.toThrow();
   });
 
   it('keyframe_set acepta un nodo por nombre o por id, y una opacidad en la tira', async () => {
@@ -225,9 +292,46 @@ describe('herramientas', () => {
   });
 });
 
+describe('rutas y entorno', () => {
+  it('ANIMADOR_MCP_ROOTS relativo se resuelve contra la carpeta de lanzamiento, no contra donde estén el proceso ni el repo', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'animador-base-'));
+    try {
+      const guard = new PathGuard(['carpeta'], base);
+      expect(guard.roots).toEqual([path.join(realpathSync.native(base), 'carpeta')]);
+      expect(guard.resolve('a.animador')).toBe(path.join(guard.roots[0], 'a.animador'));
+      expect(() => guard.resolve(path.join(base, 'otra', 'a.animador'))).toThrow(/fuera de las carpetas permitidas/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('una carpeta que empieza por «..» es una carpeta normal, y «..» sí sale', () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'animador-base-'));
+    try {
+      const guard = new PathGuard(['..cosas'], base);
+      expect(() => guard.resolve('x.animador')).not.toThrow();
+      expect(() => guard.resolve('../x.animador')).toThrow(/fuera/);
+      expect(() => guard.resolve('..')).toThrow(/fuera/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('los candidatos de Chrome: CHROME_PATH primero y rutas propias de cada plataforma', () => {
+    expect(chromeCandidates('win32', { CHROME_PATH: 'X', ProgramFiles: 'C:/PF' })[0]).toBe('X');
+    expect(chromeCandidates('win32', { ProgramFiles: 'C:/PF' })).toContain('C:/PF/Google/Chrome/Application/chrome.exe');
+    expect(chromeCandidates('darwin', {})).toContain('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+    expect(chromeCandidates('linux', {})).toContain('/usr/bin/google-chrome');
+    expect(chromeCandidates('linux', {})).not.toContain('C:/Program Files/Google/Chrome/Application/chrome.exe');
+  });
+});
+
 describe('stdio', () => {
   it('pnpm mcp: por stdout solo sale protocolo (cada línea es un mensaje JSON-RPC)', async () => {
-    const child = spawn(process.execPath, ['mcp/launch.mjs'], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ANIMADOR_MCP_ROOTS: root } });
+    // Lanzado desde otra carpeta y con una raíz relativa: debe colgar de la carpeta de lanzamiento.
+    const child = spawn(process.execPath, [path.resolve('mcp/launch.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ANIMADOR_MCP_ROOTS: 'sub' } });
+    let stderr = '';
+    child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
     const lines: string[] = [];
     let pending = '';
     child.stdout.on('data', (chunk: Buffer) => {
@@ -258,6 +362,7 @@ describe('stdio', () => {
       // Todo lo que salió por stdout es JSON-RPC; el resto (Vite, avisos) va a stderr.
       expect(lines.length).toBeGreaterThanOrEqual(3);
       for (const line of lines) expect(JSON.parse(line).jsonrpc).toBe('2.0');
+      expect(stderr).toContain(path.join(realpathSync.native(root), 'sub'));
     } finally {
       child.kill();
     }

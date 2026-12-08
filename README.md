@@ -431,7 +431,7 @@ or, from the repository, `pnpm mcp` (stdio). Environment variables:
 
 Tools: `doc_new`, `doc_open`, `doc_save`, `svg_import`, `tree_get`, `animation_create`, `keyframe_set`, `state_at`, `render_frame`, `export_lottie` and `export_riv`. A node is given by id or name; an instant, by frame or seconds.
 
-SVG pivots are read from a `<!-- pivot: x y -->` comment inside each `<g id>` or from a `<name>.pivots.json` (`{ "id": [x, y] }`); File > Import SVG does the same. `pnpm check:mcp` (with `pnpm dev` running) exercises the real server end to end. Plan and phases: [docs/mcp-plan.md](docs/mcp-plan.md) (in Spanish).
+SVG pivots are read from a `<!-- pivot: x y -->` comment inside each `<g id>` or from a `<name>.pivots.json` next to the SVG (`{ "id": [x, y] }`) or from the `pivots` parameter of `svg_import`. File > Import SVG reads the comments only: the browser file picker cannot see a sibling file. `pnpm check:mcp` (with `pnpm dev` running) exercises the real server end to end. Plan and phases: [docs/mcp-plan.md](docs/mcp-plan.md) (in Spanish).
 
 ## Project structure
 

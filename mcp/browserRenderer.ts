@@ -6,7 +6,20 @@ import type { FrameRenderer, RenderRequest } from './server';
 import type { RenderAssets, RenderPageApi } from './renderPage';
 import { documentFamilies } from '../src/text/fonts';
 
-const DEFAULT_CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+/** Dónde buscar Chrome, por orden: CHROME_PATH y las rutas habituales de cada plataforma. */
+export function chromeCandidates(platform: string, env: Record<string, string | undefined>): string[] {
+  const candidates: (string | undefined)[] = [env.CHROME_PATH];
+  if (platform === 'win32') {
+    for (const base of [env.ProgramFiles ?? 'C:/Program Files', env['ProgramFiles(x86)'] ?? 'C:/Program Files (x86)', env.LOCALAPPDATA]) {
+      if (base) candidates.push(`${base}/Google/Chrome/Application/chrome.exe`);
+    }
+  } else if (platform === 'darwin') {
+    candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+  } else {
+    candidates.push('/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser');
+  }
+  return candidates.filter((c): c is string => Boolean(c));
+}
 
 export class BrowserRenderer implements FrameRenderer {
   private browser: Browser | null = null;
@@ -15,10 +28,14 @@ export class BrowserRenderer implements FrameRenderer {
   constructor(private readonly pageUrl: string) {}
 
   private async open(): Promise<Page> {
-    const executablePath = [process.env.CHROME_PATH, DEFAULT_CHROME].find((candidate): candidate is string => Boolean(candidate) && existsSync(candidate!));
-    if (!executablePath) throw new Error('No se puede pintar: no hay Chrome en C:/Program Files/Google/Chrome. Define CHROME_PATH con su ejecutable.');
+    const executablePath = chromeCandidates(process.platform, process.env).find((candidate) => existsSync(candidate));
     const { chromium } = await import('playwright-core');
-    this.browser = await chromium.launch({ executablePath, headless: true });
+    try {
+      // Sin ruta conocida, playwright busca el Chrome instalado por su cuenta (channel 'chrome').
+      this.browser = await chromium.launch(executablePath ? { executablePath, headless: true } : { channel: 'chrome', headless: true });
+    } catch (error) {
+      throw new Error(`No se puede pintar: no se encontró Chrome (${error instanceof Error ? error.message.split('\n')[0] : String(error)}). Instálalo o define CHROME_PATH con la ruta de su ejecutable.`);
+    }
     const page = await this.browser.newPage();
     page.on('pageerror', (error) => console.error(`[render] ${error.message}`));
     await page.goto(this.pageUrl);

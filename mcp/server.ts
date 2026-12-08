@@ -1,7 +1,7 @@
 // Servidor MCP de animador: las herramientas editan el mismo modelo, motor y exportadores que el editor, sin interfaz.
 // El pintado de PNG lo hace un FrameRenderer (Chrome sin ventana en producción); el resto corre en Node.
 import './environment';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -11,10 +11,10 @@ import { exportRiv } from '../src/export/riv/serialize';
 import { importSvg } from '../src/importers/svgImport';
 import { createDocument, createId } from '../src/model/factory';
 import { upsertKeyframe } from '../src/model/keyframes';
-import { supportsProperty } from '../src/model/properties';
 import { findNode } from '../src/model/tree';
 import type { AnimatableProperty, AnimDocument, Artboard, Interpolation, KeyframeValue, Rgba } from '../src/model/types';
 import { parseProjectWithNotes, PROJECT_EXTENSION, serializeProject } from '../src/persistence/projectFile';
+import { validateKeyValue } from './properties';
 import { describeNodes, resolveAnimation, resolveFrame, resolveNode } from './nodes';
 import { PathGuard, Session } from './session';
 
@@ -33,6 +33,8 @@ export interface FrameRenderer {
 export interface ServerOptions {
   /** Carpetas donde se puede leer y escribir (ANIMADOR_MCP_ROOTS). */
   roots: readonly string[];
+  /** Carpeta de la que cuelgan las rutas relativas de roots (por defecto, el directorio de trabajo). */
+  baseDir?: string;
   /** null si no hay forma de pintar (sin Chrome): render_frame lo dice y el resto sigue funcionando. */
   renderer: FrameRenderer | null;
 }
@@ -42,8 +44,8 @@ const MAX_RENDER_PIXELS = 4096 * 4096;
 const doc = z.string().describe('Id del documento (doc1, doc2...) que devolvió doc_new o doc_open');
 const animationRef = z.string().describe('Id o nombre de la animación');
 const nodeRef = z.string().describe('Id o nombre del nodo (si el nombre se repite, usa el id)');
-const frame = z.number().min(0).optional().describe('Instante en fotogramas');
-const seconds = z.number().min(0).optional().describe('Instante en segundos (x fps de la animación)');
+const frame = z.number().min(0).max(100000).optional().describe('Instante en fotogramas');
+const seconds = z.number().min(0).max(10000).optional().describe('Instante en segundos (x fps de la animación)');
 
 const interpolationSchema = z
   .object({
@@ -92,7 +94,7 @@ const withExtension = (file: string) => (/\.(animador|json)$/i.test(file) ? file
 
 export function createAnimadorServer(options: ServerOptions): McpServer {
   const session = new Session();
-  const guard = new PathGuard(options.roots);
+  const guard = new PathGuard(options.roots, options.baseDir);
   const server = new McpServer({ name: 'animador', version: '0.1.0' });
   server.server.onclose = () => void options.renderer?.close();
 
@@ -166,10 +168,15 @@ export function createAnimadorServer(options: ServerOptions): McpServer {
           const file = guard.resolve(requested);
           text = readFileSync(file, 'utf8');
           groupName = name ?? path.basename(file).replace(/\.svg$/i, '');
-          try {
-            sidecar = JSON.parse(readFileSync(file.replace(/\.svg$/i, '.pivots.json'), 'utf8'));
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`${groupName}.pivots.json: no se puede leer (${error instanceof Error ? error.message : String(error)})`);
+          // <nombre>.pivots.json junto al SVG (nombre sin su extensión), por la misma lista de carpetas permitidas.
+          const { dir, name: stem } = path.parse(file);
+          const sidecarFile = guard.resolve(path.join(dir, `${stem}.pivots.json`));
+          if (sidecarFile !== file && existsSync(sidecarFile)) {
+            try {
+              sidecar = JSON.parse(readFileSync(sidecarFile, 'utf8'));
+            } catch (error) {
+              throw new Error(`${path.basename(sidecarFile)}: no se puede leer (${error instanceof Error ? error.message : String(error)})`);
+            }
           }
         }
         const imported = importSvg(text, groupName, { ...sidecar, ...pivots });
@@ -251,9 +258,7 @@ export function createAnimadorServer(options: ServerOptions): McpServer {
         const animation = resolveAnimation(artboard, args.animation, true)!;
         const node = resolveNode(artboard, args.node);
         const property = args.property as AnimatableProperty;
-        if (!supportsProperty(node, property)) throw new Error(`"${node.name}" (${node.type}) no admite la propiedad ${args.property}.`);
-        const isColor = property.endsWith(':color');
-        if (isColor !== Array.isArray(args.value)) throw new Error(isColor ? 'Un color es [r, g, b, a].' : 'Esta propiedad lleva un número.');
+        validateKeyValue(node, property, args.value);
         if (args.frame === undefined && args.seconds === undefined) throw new Error('Indica frame o seconds.');
         const at = resolveFrame(animation, args, true);
         const interpolation = args.interpolation ? toInterpolation(args.interpolation) : undefined;

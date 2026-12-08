@@ -23,8 +23,9 @@ Flujo: referencia -> SVG animable -> comprobación de importación -> revisión 
 
 - Solo rellenos planos y trazos. Sin gradientes, filtros, `clipPath`, `mask` ni `use`. Comandos de trazado M, L, Q, C, Z absolutos.
 - **Una pieza que se mueve = un `<g id>` con nombre**, y su pivote como primer hijo: `<!-- pivot: 125 285 (hombro) -->`
-  (o en un `<nombre>.pivots.json` aparte: `{ "id": [x, y] }`). El importador (File > Import SVG y el servidor MCP) pone el
-  origen de cada grupo en su pivote sin mover la pieza.
+  (o en un `<nombre>.pivots.json` aparte: `{ "id": [x, y] }`). File > Import SVG lee los comentarios; el `pivots.json`
+  solo lo lee el servidor MCP (`svg_import`, o su parámetro `pivots`), porque el selector de archivos del navegador no ve el
+  archivo vecino. En ambos, el origen de cada grupo queda en su pivote sin mover la pieza.
 - Nombres estables: `eyes` > `eye-left`/`eye-right`, `eyebrows`, `mouth`, `cheeks`, `head`, `arm-*`, `leg-*`, `tail` > `tail-1..n`.
 - El `<g>` solo lleva `id` y `display`: un `transform`, `fill` u `opacity` en el grupo se pierde al importar.
   Los `id` no se repiten en los `path` hijos.

@@ -31,8 +31,6 @@ export class Session {
   }
 }
 
-const sameFile = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
-
 /** Resuelve la parte que ya existe del camino (enlaces simbólicos incluidos) y añade el resto tal cual. */
 function realPathOfNearest(target: string): string {
   const rest: string[] = [];
@@ -51,11 +49,13 @@ function realPathOfNearest(target: string): string {
 
 /** Carpetas permitidas (ANIMADOR_MCP_ROOTS): ninguna ruta que llegue al servidor sale de ellas. */
 export class PathGuard {
-  private readonly roots: string[];
+  /** Las carpetas permitidas, ya absolutas. */
+  readonly roots: string[];
 
-  constructor(roots: readonly string[]) {
+  /** Las carpetas relativas cuelgan de `base` (la carpeta desde la que se lanzó el servidor), no del directorio de trabajo actual. */
+  constructor(roots: readonly string[], base: string = process.cwd()) {
     if (roots.length === 0) throw new Error('Hace falta al menos una carpeta permitida (ANIMADOR_MCP_ROOTS)');
-    this.roots = roots.map((root) => realPathOfNearest(path.resolve(root)));
+    this.roots = roots.map((root) => realPathOfNearest(path.resolve(base, root)));
   }
 
   /** Las rutas relativas cuelgan de la primera carpeta permitida. */
@@ -63,7 +63,7 @@ export class PathGuard {
     const absolute = realPathOfNearest(path.resolve(this.roots[0], requested));
     const inside = this.roots.some((root) => {
       const relative = path.relative(root, absolute);
-      return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative)) || sameFile(root, absolute);
+      return relative === '' || (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..');
     });
     if (!inside) throw new Error(`${requested}: fuera de las carpetas permitidas (${this.roots.join(', ')}). Se cambian con ANIMADOR_MCP_ROOTS.`);
     return absolute;

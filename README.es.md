@@ -399,7 +399,7 @@ o, desde el repositorio, `pnpm mcp` (stdio). Variables de entorno:
 
 Herramientas: `doc_new`, `doc_open`, `doc_save`, `svg_import`, `tree_get`, `animation_create`, `keyframe_set`, `state_at`, `render_frame`, `export_lottie` y `export_riv`. Un nodo se indica por id o por nombre; un instante, por fotograma o por segundos.
 
-Los pivotes de un SVG se leen de un comentario `<!-- pivot: x y -->` dentro de cada `<g id>` o de un `<nombre>.pivots.json` (`{ "id": [x, y] }`); File > Import SVG hace lo mismo. `pnpm check:mcp` (con `pnpm dev` en marcha) recorre el servidor real de punta a punta. Plan y fases: [docs/mcp-plan.md](docs/mcp-plan.md).
+Los pivotes de un SVG se leen de un comentario `<!-- pivot: x y -->` dentro de cada `<g id>` o de un `<nombre>.pivots.json` junto al SVG (`{ "id": [x, y] }`) o del parámetro `pivots` de `svg_import`. File > Import SVG lee solo los comentarios: el selector de archivos del navegador no ve el archivo vecino. `pnpm check:mcp` (con `pnpm dev` en marcha) recorre el servidor real de punta a punta. Plan y fases: [docs/mcp-plan.md](docs/mcp-plan.md).
 
 ## Estructura
 
