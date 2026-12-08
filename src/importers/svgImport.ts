@@ -6,6 +6,8 @@ import { geometryToPaths } from '../geometry/shapes';
 import { createGroup, createShape } from '../model/factory';
 import { createFillPaint, createStrokePaint } from '../model/paints';
 import type { BezierPath, Geometry, GradientStop, GroupNode, Paint, Rgba, SceneNode, ShapeNode, StrokeCap, StrokeJoin, Transform } from '../model/types';
+import { setOriginKeepingPosition } from '../model/editing';
+import { readPivots } from './pivots';
 import { parsePathData } from './svgPath';
 
 const NAMED_COLORS: Record<string, string> = {
@@ -293,13 +295,26 @@ export interface SvgImportResult {
   group: GroupNode;
   width: number;
   height: number;
+  /** Avisos de la importación (pivotes que no encajan, grupos con transform). */
+  warnings: string[];
+}
+
+/** Pone el origen de cada grupo con pivote en su pivote sin mover la pieza. */
+function applyPivots(nodes: SceneNode[], pivots: Record<string, [number, number]>): void {
+  for (const node of nodes) {
+    if (node.type !== 'group') continue;
+    const pivot = pivots[node.name];
+    if (pivot) setOriginKeepingPosition(node.transform, pivot);
+    applyPivots(node.children, pivots);
+  }
 }
 
 /**
  * Convierte un SVG en un grupo listo para insertar. El grupo queda con su
- * origen en el centro del viewBox para poder animarlo sin tocar nada.
+ * origen en el centro del viewBox para poder animarlo sin tocar nada. Los grupos con pivote (`readPivots`) quedan con
+ * el origen en él, sin moverse.
  */
-export function importSvg(text: string, name = 'SVG'): SvgImportResult {
+export function importSvg(text: string, name = 'SVG', sidecarPivots?: Record<string, unknown>): SvgImportResult {
   const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
   const svg = parsed.querySelector('svg');
   if (!svg || parsed.querySelector('parsererror')) throw new Error('El archivo no es un SVG válido');
@@ -312,5 +327,7 @@ export function importSvg(text: string, name = 'SVG'): SvgImportResult {
   if (children.length === 0) throw new Error('No se ha encontrado ninguna forma compatible (path, rect, circle, ellipse, polygon)');
   const center: [number, number] = [offset[0] + width / 2, offset[1] + height / 2];
   const group = createGroup(children, { x: center[0], y: center[1], originX: center[0], originY: center[1] }, name);
-  return { group, width, height };
+  const { pivots, warnings } = readPivots(text, sidecarPivots);
+  applyPivots(group.children, pivots);
+  return { group, width, height, warnings };
 }

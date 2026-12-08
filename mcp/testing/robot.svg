@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <g id="body">
+    <path d="M70 100 L130 100 L130 170 L70 170 Z" fill="#3366cc"/>
+  </g>
+  <g id="arm">
+    <!-- pivot: 120 110 (hombro) -->
+    <path d="M120 105 L170 105 L170 115 L120 115 Z" fill="#cc3333"/>
+  </g>
+  <g id="head">
+    <!-- pivot: 100 95 -->
+    <circle cx="100" cy="70" r="25" fill="#f2c94c"/>
+  </g>
+</svg>
