@@ -1,6 +1,6 @@
 # Plan: servidor MCP para animador
 
-8/12/2026. Es un plan y todavía no hay nada implementado. Las rutas son relativas a la raíz del repo.
+8/12/2026. Estado: base y MVP implementados (F93); las fases 2 y 3 siguen siendo plan. Las rutas son relativas a la raíz del repo.
 
 ## Qué conseguimos
 
