@@ -42,6 +42,7 @@
     "check:ojos": "node scripts/check-ojos.mjs",
     "check:huesos": "node scripts/check-huesos.mjs",
     "check:clip": "node scripts/check-clip.mjs",
+    "import:svg": "node scripts/import-svg.mjs",
     "check:arranque": "node scripts/check-arranque.mjs",
     "notices": "node scripts/gen-third-party-notices.mjs",
     "check:electron": "node scripts/check-electron.mjs",
